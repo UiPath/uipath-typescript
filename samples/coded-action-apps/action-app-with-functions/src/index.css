@@ -1,0 +1,21 @@
+@import '@uipath/apollo-wind/tailwind.css';
+
+/* Tailwind skips node_modules, so apollo-wind's own classes need listing here. */
+@source '../node_modules/@uipath/apollo-wind/dist';
+@source './';
+
+@keyframes rise-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.rise-in { animation: rise-in 220ms ease-out; }
+
+@keyframes flash-value {
+  0%   { background-color: color-mix(in srgb, currentColor 14%, transparent); }
+  100% { background-color: transparent; }
+}
+.flash-value { animation: flash-value 620ms ease-out; border-radius: 4px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .rise-in, .flash-value { animation: none; }
+}

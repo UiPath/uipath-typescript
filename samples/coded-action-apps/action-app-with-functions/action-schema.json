@@ -1,0 +1,64 @@
+{
+  "inputs": {
+    "type": "object",
+    "properties": {
+      "customerName": {
+        "type": "string",
+        "required": true,
+        "description": "Customer asking for the discount"
+      },
+      "items": {
+        "type": "array",
+        "required": true,
+        "description": "Basket lines: a product id and a quantity each",
+        "items": {
+          "type": "object",
+          "properties": {
+            "productId": { "type": "string" },
+            "quantity": { "type": "integer" }
+          }
+        }
+      },
+      "requestedDiscountPercent": {
+        "type": "number",
+        "required": true,
+        "description": "Discount the customer asked for, 0 to 100"
+      },
+      "reason": {
+        "type": "string",
+        "description": "Why the customer is asking"
+      }
+    }
+  },
+  "outputs": {
+    "type": "object",
+    "properties": {
+      "approvedDiscountPercent": {
+        "type": "number",
+        "description": "Discount the reviewer approved"
+      },
+      "finalTotal": {
+        "type": "number",
+        "description": "Order total at the approved discount"
+      },
+      "withinPolicy": {
+        "type": "boolean",
+        "description": "Whether the discount keeps the order above the minimum profit margin"
+      },
+      "reviewerComments": {
+        "type": "string"
+      }
+    }
+  },
+  "inOuts": {
+    "type": "object",
+    "properties": {}
+  },
+  "outcomes": {
+    "type": "object",
+    "properties": {
+      "Approve": { "type": "string" },
+      "Reject": { "type": "string" }
+    }
+  }
+}

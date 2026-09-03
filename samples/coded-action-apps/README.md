@@ -1,6 +1,6 @@
 # Coded Action App Samples
 
-A collection of UiPath **Coded Action App** samples, built with the `@uipath/coded-action-app` and `@uipath/uipath-typescript` SDKs. The starter is a bare template to build your own app from. Every other sample implements the same **Loan Application Review** action — a reviewer assesses an applicant and completes the task with an **Approve** or **Reject** decision — and each one demonstrates a different way of bringing the supporting document or data into the app.
+A collection of UiPath **Coded Action App** samples, built with the `@uipath/coded-action-app` and `@uipath/uipath-typescript` SDKs. The starter is a bare template to build your own app from. Most other samples implement the same **Loan Application Review** action — a reviewer assesses an applicant and completes the task with an **Approve** or **Reject** decision — and each one demonstrates a different way of bringing the supporting document or data into the app.
 
 Start from the starter for a blank app, or pick the sample that matches how your document/data is delivered, then open its folder and follow that README to set up and deploy.
 
@@ -13,6 +13,7 @@ Start from the starter for a blank app, or pick the sample that matches how your
 | [`action-app-with-image`](./action-app-with-image) | You need to show a **bundled image** instead of a PDF | Rendering a bundled image alongside the review form | _None_ |
 | [`action-app-with-file-attachment-document`](./action-app-with-file-attachment-document) | The document arrives as a **direct file attachment** on the task, or the reviewer needs to attach a file back | Previewing a task file attachment via `Attachments`, and uploading one bound to the job with `attachments.create({ jobKey })` | `OR.Folders.Read`, `OR.Folders.Write` |
 | [`action-app-with-storage-bucket-document`](./action-app-with-storage-bucket-document) | The document lives in an Orchestrator **Storage Bucket** | Looking up a bucket by name and fetching a file by path via `Buckets` | `OR.Buckets.Read` |
+| [`action-app-with-functions`](./action-app-with-functions) | The decision depends on **data the reviewer must not see**, or on logic that has to run while the task is open | Calling a **coded function** with typed input and output via `Functions`, which checks a discount against a Secret asset and returns only the verdict | `OR.Jobs`, `OR.Folders.Read` |
 | [`action-app-with-data-fabric-entity`](./action-app-with-data-fabric-entity) | Applicant data is stored in a **Data Fabric** entity | Reading an entity record, viewing its file attachment, and writing the decision back via `Entities` | `DataFabric.Schema.Read`, `DataFabric.Data.Read`, `DataFabric.Data.Write` |
 | [`action-app-with-document-validation`](./action-app-with-document-validation) | A **Document Understanding** workflow raises a validation action | Embedding the **Validation Station** widget as the whole app — field correction, table editing, submit and save-as-draft | `OR.Buckets`, `OR.Tasks` |
 | [`action-app-with-document-validation-subcomponents`](./action-app-with-document-validation-subcomponents) | You need a **custom layout** for that validation UI — rearranging, hiding, or embedding individual panels | Composing the Validation Station from its five subcomponents, linked by a shared `instanceId` | `OR.Buckets`, `OR.Tasks` |
@@ -25,7 +26,7 @@ All samples share the same baseline:
 - A **UiPath Automation Cloud** tenant
 - The [uip](https://github.com/UiPath/cli#installation) CLI: `npm i -g @uipath/cli`
 
-The five samples that call a UiPath service (file attachment, storage bucket, data fabric, and the two document validation apps) additionally require a non-confidential **External Application** (OAuth client) with the scopes listed above. See the individual sample README for the exact registration steps.
+The six samples that call a UiPath service (file attachment, storage bucket, functions, data fabric, and the two document validation apps) additionally require a non-confidential **External Application** (OAuth client) with the scopes listed above. See the individual sample README for the exact registration steps.
 
 ## Getting started
 
