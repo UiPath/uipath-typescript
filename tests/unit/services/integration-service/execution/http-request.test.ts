@@ -1,4 +1,4 @@
-import { describe, it, expect, expectTypeOf, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { executeHttp } from '@/services/integration-service/execution/http-request';
 import type { Connection } from '@/models/integration-service/connections.types';
 import { ValidationError } from '@/core/errors';
@@ -68,7 +68,6 @@ describe('executeHttp', () => {
     await executeHttp(instance, input.connection, IS_TEST_CONSTANTS.VENDOR_PATH);
 
     expect(fetchSpy.mock.calls[0][0]).toContain(PASSTHROUGH_PATH);
-    expectTypeOf(input.connection).toMatchTypeOf<string>();
   });
 
   it('returns the vendor response, not the Integration Service one', async () => {

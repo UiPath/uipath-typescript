@@ -63,7 +63,7 @@ A handle fixes the connection when you write the code. When the caller picks the
 
 ```typescript
 import { UiPath } from '@uipath/uipath-typescript';
-import { executeHttp, type Connection } from '@uipath/uipath-typescript/integration-service';
+import { executeHttp, type Connection } from '@uipath/uipath-typescript/connections';
 
 interface ListChannelsInput {
   slack: Connection<'uipath-salesforce-slack'>;
