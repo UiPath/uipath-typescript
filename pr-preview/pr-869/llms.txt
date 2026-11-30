@@ -7,6 +7,16 @@
 - [Pagination](https://uipath.github.io/uipath-typescript/pagination/index.md): Pagination guide
 - [Helper Methods](https://uipath.github.io/uipath-typescript/helpers/index.md): Helper methods guide
 
+## React Widgets
+
+- [Overview](https://uipath.github.io/uipath-typescript/react-widgets/index.md): React widgets overview
+- [Validation Station](https://uipath.github.io/uipath-typescript/react-widgets/validation-station/index.md): Validation Station widget
+- [Conversational Agent Chat](https://uipath.github.io/uipath-typescript/react-widgets/conversational-agent-chat/index.md): Conversational Agent Chat widget
+- [DataTable](https://uipath.github.io/uipath-typescript/react-widgets/datatable/index.md): DataTable widget
+- [Multi File Upload](https://uipath.github.io/uipath-typescript/react-widgets/multi-file-upload/index.md): Multi File Upload widget
+- [PDF Viewer](https://uipath.github.io/uipath-typescript/react-widgets/pdf-viewer/index.md): PDF Viewer widget
+- [External Auth](https://uipath.github.io/uipath-typescript/react-widgets/external-auth/index.md): External Auth widget
+
 ## API Reference
 
 - [Assets](https://uipath.github.io/uipath-typescript/api/interfaces/AssetServiceModel/index.md): Asset service methods

@@ -2,7 +2,7 @@
 
 ## Prerequisites
 
-- Node.js v20+
+- Node.js v24.12+
 - UiPath CLI with the functions tool installed:
 
 ```
