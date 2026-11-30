@@ -1,11 +1,12 @@
-name: Weekly Coverage (main)
+name: Daily Coverage (main)
 
-# Runs the full coverage pipeline against main on a schedule. PR checks only run
-# coverage against PR branches, so this keeps SonarCloud's main-branch analysis
-# up to date.
+# Runs the full coverage pipeline against main every day and posts the result to
+# Slack. PR checks only run coverage against PR branches, and only the suites a
+# PR's changes can affect, so this keeps SonarCloud's main-branch analysis up to
+# date and shows how the whole suite is doing.
 on:
   schedule:
-    - cron: '0 6 * * 1'   # Every Monday at 06:00 UTC
+    - cron: '30 23 * * *'   # Every day at 23:30 UTC, ahead of test-health-stats.yml
   workflow_dispatch:        # Allows manual trigger from GitHub UI
 
 permissions:
@@ -24,3 +25,26 @@ jobs:
     secrets: inherit
     with:
       ref_label: main
+
+  report:
+    name: Report to Slack
+    needs: coverage
+    # A failed or cancelled run is reported too.
+    if: always()
+    runs-on: uipath-ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read   # this run's jobs and their logs
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+
+      - name: Post the result
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+          SLACK_CHANNEL_ID: ${{ vars.COVERAGE_SLACK_CHANNEL_ID }}
+          # A run from another branch prints the message instead of posting it.
+          DRY_RUN: ${{ github.ref != 'refs/heads/main' }}
+        run: python3 scripts/test-health/report-run.py
