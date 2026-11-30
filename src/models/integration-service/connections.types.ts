@@ -121,16 +121,16 @@ export interface ConnectionGetByIdOptions extends IntegrationServiceFolderContex
  *
  * Use it for a coded function input that takes a connection. At run time the value is the
  * connection id string, so it goes wherever a connection id does: `executeHttp()`,
- * `executeActivity()`, `execute()` and `connections.getById()`. The connector key exists only in
- * the type: tools that read the function's input type use it to offer a picker of that
- * connector's connections. A call that needs the key at run time, such as a version 4
- * `executeHttp()`, still takes it as `connectorKey`.
+ * `executeActivity()`, `execute()`, `connections.getById()` and `elements.getInstance*()`. The
+ * connector key exists only in the type: tools that read the function's input type use it to
+ * offer a picker of that connector's connections. A call that needs the key at run time, such
+ * as a version 4 `executeActivity()`, still takes it as `connectorKey`.
  *
  * @typeParam ConnectorKey - Key of the connector, e.g. `uipath-zendesk`
  *
  * @example
  * ```typescript
- * import { UiPath } from '@uipath/uipath-typescript';
+ * import { UiPath } from '@uipath/uipath-typescript/core';
  * import { executeHttp, type Connection } from '@uipath/uipath-typescript/connections';
  *
  * interface ListTicketsInput {

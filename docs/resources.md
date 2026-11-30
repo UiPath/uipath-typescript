@@ -62,7 +62,7 @@ const result = await execute(sdk, ProjectResources.financeSlack, 'channels', 'GE
 A handle fixes the connection when you write the code. When the caller picks the connection, as with a coded function input, type the input as `Connection<'<connectorKey>'>` instead. The value is a plain connection id, and the connector key in the type tells tools which connector's connections to offer.
 
 ```typescript
-import { UiPath } from '@uipath/uipath-typescript';
+import { UiPath } from '@uipath/uipath-typescript/core';
 import { executeHttp, type Connection } from '@uipath/uipath-typescript/connections';
 
 interface ListChannelsInput {
