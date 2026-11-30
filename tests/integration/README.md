@@ -626,7 +626,7 @@ npm run test:integration -- --reporter=verbose --reporter=json --outputFile=test
 
 In this repository, `.github/workflows/coverage.yml` runs the suites on every pull
 request (scoped to the changed files, see below) and `weekly-coverage.yml` runs the
-full set against `main` every day and posts the result to Slack. To run them in another CI/CD pipeline:
+full set against `main` every day. To run them in another CI/CD pipeline:
 
 1. Store secrets securely (GitHub Secrets, etc.)
 2. Configure environment variables in CI pipeline
