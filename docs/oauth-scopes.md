@@ -106,7 +106,9 @@ This page lists the specific OAuth scopes required in external app for each SDK 
 
 | Function | OAuth Scope |
 |----------|-------------|
-| `execute()` | `IS.Connections.Read` (plus any third-party scopes required by the underlying connection) |
+| `execute()` | `IS.Connections.Read`, `OR.Folders`, `OR.Users.Read` (plus any third-party scopes required by the underlying connection) |
+| `executeActivity()` | `IS.Connections.Read`, `OR.Folders`, `OR.Users.Read` (plus any third-party scopes required by the underlying connection) |
+| `executeHttp()` | `IS.Connections.Read`, `OR.Folders`, `OR.Users.Read` (plus any third-party scopes required by the underlying connection) |
 
 ## Conversational Agent
 
@@ -222,23 +224,24 @@ Creating a validation action and polling its result both go through the [Documen
 | `create()` | `DataFabric.Schema.Write` |
 | `updateById()` / `update()` | `DataFabric.Schema.Write` |
 | `deleteById()` / `delete()` | `DataFabric.Schema.Write` |
+| `clone()` | `DataFabric.Schema.Read`, `DataFabric.Data.Read`, `DataFabric.Schema.Write`, `DataFabric.Data.Write` |
+| `getCloneJob()` | `DataFabric.Schema.Read` |
 
 ## Folders
 
 | Method | OAuth Scope |
 |--------|-------------|
+| `getAll()` | `OR.Folders` or `OR.Folders.Read` |
 | `getByKey()` | `OR.Folders` or `OR.Folders.Read` |
 
 ## Functions
 
-Coded functions are invoked through their HTTP endpoint, which requires the [`OR.Default`](https://docs.uipath.com/automation-cloud/automation-cloud/latest/api-guide/accessing-uipath-resources-using-external-applications#declaring-scopes) scope. It acts as a wildcard granting fine-grained access based on the app's assigned role, and must appear explicitly in the app's scope string.
-
-Before running the function, `invoke()` also acquires a Studio Web license for the calling user. That call requires a valid Orchestrator token but no scope of its own, so it adds nothing to the table below.
+`getAll()` reads the folder's HTTP triggers, which needs `OR.Jobs.Read`. `invoke()` reads the triggers to find the function and then calls its HTTP endpoint, which also needs `OR.Jobs.Write`, so it needs `OR.Jobs`.
 
 | Method | OAuth Scope |
 |--------|-------------|
-| `getAll()` | `OR.Default` |
-| `invoke()` | `OR.Default`, `OR.Folders` or `OR.Folders.Read` |
+| `getAll()` | `OR.Jobs.Read` |
+| `invoke()` | `OR.Jobs`, `OR.Folders.Read` |
 
 ## Governance
 
@@ -329,14 +332,29 @@ Before running the function, `invoke()` also acquires a Studio Web license for t
 | `getElementStats()` | `Insights.RealTimeData Insights OR.Folders.Read` |
 | `getInstanceStats()` | `Insights.RealTimeData Insights OR.Folders.Read` |
 
+## Ontologies
+
+| Method | OAuth Scope |
+|--------|-------------|
+| `getAll()` | `Ontology.Definition.Read OR.Folders.Read` |
+| `getById()` | `Ontology.Definition.Read OR.Folders.Read` |
+| `getByName()` | `Ontology.Definition.Read OR.Folders.Read` |
+| `validateArtifactContent()` | `Ontology.Definition.Read` |
+
+## Orchestrator Users
+
+| Method | OAuth Scope |
+|--------|-------------|
+| `getAll()` | `OR.Users` or `OR.Users.Read` |
+
 ## Platform
 
 ### Directory
 
 | Method | OAuth Scope |
 |--------|-------------|
-| `search()` | `PM.Directory.Read` |
-| `getGroupMembership()` | `PM.Directory.Read` |
+| `search()` | `PM.Directory` |
+| `getGroupMembership()` | `PM.Directory` |
 
 ### Groups
 
@@ -429,6 +447,8 @@ Caller's platform roles govern access
 | `complete()` | `OR.Tasks` or `OR.Tasks.Write` |
 | `getDataById()` | `OR.Tasks` or `OR.Tasks.Read` |
 | `getDataByKey()` | `OR.Tasks` or `OR.Tasks.Read` |
+| `getSchemaByKey()` | `OR.Tasks` or `OR.Tasks.Read` |
+| `getSchema()` | `OR.Tasks` or `OR.Tasks.Read`. For App tasks, also `Apps` or `Apps.Read` |
 | `saveData()` | `OR.Tasks` or `OR.Tasks.Write` |
 | `saveTags()` | `OR.Tasks` or `OR.Tasks.Write` |
 | `editMetadata()` | `OR.Tasks` or `OR.Tasks.Write` |
@@ -441,3 +461,12 @@ Caller's platform roles govern access
 |--------|-------------|
 | `getById()` | `Traces.Api` |
 | `getSpansByIds()` | `Traces.Api` |
+
+### Decisions
+
+| Method | OAuth Scope |
+|--------|-------------|
+| `create()` | `Traces.Api` |
+| `getById()` | `Traces.Api` |
+| `getAll()` | `Traces.Api` |
+| `query()` | `Traces.Api` |

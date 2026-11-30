@@ -1,5 +1,6 @@
 import { ValidationError } from '../../core/errors';
 import { BaseService } from '../base';
+import { type EntityResource, isEntityResource } from '@/resources';
 import { EntityServiceModel, EntityGetResponse, createEntityWithMethods } from '../../models/data-fabric/entities.models';
 import {
   EntityGetRecordsByIdOptions,
@@ -51,6 +52,11 @@ import {
   EntityClass,
   EntityCreateExternalSource,
   EntityCreateExternalField,
+  EntityCloneRequest,
+  EntityCloneJob,
+  EntityCloneJobState,
+  EntityCloneMode,
+  EntityCloneScopeType,
 } from '../../models/data-fabric/entities.types';
 import { PaginatedResponse, NonPaginatedResponse, HasPaginationOptions } from '../../utils/pagination/types';
 import { PaginationType } from '../../utils/pagination/internal-types';
@@ -72,8 +78,9 @@ import {
   MAX_QUERY_JOINS,
   EntityClassToIdMap,
 } from '../../models/data-fabric/entities.constants';
-import { FieldSchemaPayload, SqlFieldType, EntityFieldConstraint, ResolvedReferenceMeta, EntityJoinPayload, FederatedUpsertParts, FederatedUpdateDeltas } from '../../models/data-fabric/entities.internal-types';
+import { FieldSchemaPayload, SqlFieldType, EntityFieldConstraint, ResolvedReferenceMeta, EntityJoinPayload, FederatedUpsertParts, FederatedUpdateDeltas, RawEntityCloneJob } from '../../models/data-fabric/entities.internal-types';
 import { track } from '../../core/telemetry';
+import { PUBLIC_APP_ENDPOINTS } from '../../core/http/public-app-client';
 import { resolveOverride } from '../../utils/overrides/resolve-override';
 
 /** Wire values for join types on the name-based multi-entity query route. */
@@ -186,6 +193,18 @@ function unwrapEntityRef(entityRef: EntityRef, callerLabel: string): { byId: boo
   });
 }
 
+/** Map the clone-job wire shape to the public type, renaming `createdAt` to `createdTime`. */
+function toEntityCloneJob(raw: RawEntityCloneJob): EntityCloneJob {
+  return {
+    jobId: raw.jobId,
+    state: raw.state as EntityCloneJobState,
+    createdTime: raw.createdAt,
+    failureReasonCode: raw.failureReasonCode,
+    failurePhase: raw.failurePhase,
+    failureMessage: raw.failureMessage,
+  };
+}
+
 /**
  * Service for interacting with the Data Fabric Entity API
  */
@@ -195,8 +214,11 @@ export class EntityService extends BaseService implements EntityServiceModel {
     return this.fetchEntityMetadata(DATA_FABRIC_ENDPOINTS.ENTITY.GET_BY_ID(id), options?.folderKey);
   }
 
+  getByName(entityName: string, options?: EntityGetByNameOptions): Promise<EntityGetResponse>;
+  getByName(entity: EntityResource, options?: EntityGetByNameOptions): Promise<EntityGetResponse>;
   @track('Entities.GetByName')
-  async getByName(entityName: string, options?: EntityGetByNameOptions): Promise<EntityGetResponse> {
+  async getByName(nameOrHandle: string | EntityResource, options?: EntityGetByNameOptions): Promise<EntityGetResponse> {
+    const entityName = isEntityResource(nameOrHandle) ? nameOrHandle.name : nameOrHandle;
     return this.fetchEntityMetadata(DATA_FABRIC_ENDPOINTS.ENTITY.GET_BY_NAME(applyEntityNameOverride(entityName)), options?.folderKey);
   }
 
@@ -221,7 +243,7 @@ export class EntityService extends BaseService implements EntityServiceModel {
       ? PaginatedResponse<EntityRecord>
       : NonPaginatedResponse<EntityRecord>
   > {
-    return this.getRecordsImpl<T>(false, applyEntityNameOverride(entityName), options);
+    return this.getRecordsImpl<T>(false, this.publicApp ? entityName : applyEntityNameOverride(entityName), options);
   }
 
   @track('Entities.GetRecordById')
@@ -239,11 +261,18 @@ export class EntityService extends BaseService implements EntityServiceModel {
     recordId: string,
     options: EntityGetRecordByNameOptions = {}
   ): Promise<EntityRecord> {
-    return this.getRecordImpl(false, applyEntityNameOverride(entityName), recordId, options);
+    return this.getRecordImpl(false, this.publicApp ? entityName : applyEntityNameOverride(entityName), recordId, options);
   }
 
   @track('Entities.InsertRecord')
   async insertRecord(entityRef: EntityRef, data: Record<string, any>, options: EntityInsertRecordOptions = {}): Promise<EntityInsertResponse> {
+    if (this.publicApp) {
+      const { name } = (entityRef ?? {}) as { name?: string };
+      if (!name) {
+        throw new ValidationError({ message: 'Entities.insertRecord: a public app reaches an entity by its binding name (`{ name }`), not by id.' });
+      }
+      return this.insertRecordImpl(false, name, data, options);
+    }
     const { byId, identifier } = unwrapEntityRef(entityRef, 'Entities.insertRecord');
     return this.insertRecordImpl(byId, identifier, data, options);
   }
@@ -322,17 +351,14 @@ export class EntityService extends BaseService implements EntityServiceModel {
 
   @track('Entities.GetAll')
   async getAll(options?: EntityGetAllOptions): Promise<EntityGetResponse[]> {
-    // Use the v3 endpoint whenever a folder scope is requested: a folderKey scopes to that
-    // folder via the header, and includeFolderEntities returns tenant + folder entities
-    // together. Only the default (no folderKey and includeFolderEntities omitted) stays on
-    // the v1 endpoint = tenant only, since v3 has no tenant-only listing.
-    const endpoint = options?.folderKey || options?.includeFolderEntities
-      ? DATA_FABRIC_ENDPOINTS.ENTITY.GET_ALL_V3
-      : DATA_FABRIC_ENDPOINTS.ENTITY.GET_ALL;
+    // Tenant-only by default via the tenant-marker folder key (v3 has no other tenant filter);
+    // includeFolderEntities opts into cross-scope. folderKey wins over includeFolderEntities.
+    const folderKey = options?.folderKey
+      ?? (options?.includeFolderEntities ? undefined : DATA_FABRIC_TENANT_FOLDER_ID);
 
     const response = await this.get<RawEntityGetResponse[]>(
-      endpoint,
-      { headers: createHeaders({ [FOLDER_KEY]: options?.folderKey }) }
+      DATA_FABRIC_ENDPOINTS.ENTITY.GET_ALL,
+      { headers: createHeaders({ [FOLDER_KEY]: folderKey }) }
     );
     
     // Apply transformations
@@ -490,6 +516,46 @@ export class EntityService extends BaseService implements EntityServiceModel {
       { headers: createHeaders({ [FOLDER_KEY]: opts.folderKey }) },
     );
     return response.data;
+  }
+
+  @track('Entities.Clone')
+  async clone(request: EntityCloneRequest): Promise<EntityCloneJob> {
+    const targetFolderKey = request.target?.scopeType === EntityCloneScopeType.Folder
+      ? request.target.folderKey?.trim()
+      : undefined;
+    if (!targetFolderKey) {
+      throw new ValidationError({
+        message: 'clone requires a folder-scoped target with a non-empty folderKey.',
+      });
+    }
+    if (!request.entityIds?.length) {
+      throw new ValidationError({
+        message: 'clone requires at least one entity id in entityIds.',
+      });
+    }
+    // The SDK surfaces the user-facing `folderKey`; the clone API wire shape expects `folderId`.
+    const sourceFolderKey = request.source?.folderKey?.trim();
+    const payload = {
+      source: {
+        scopeType: request.source.scopeType,
+        ...(sourceFolderKey && { folderId: sourceFolderKey }),
+      },
+      target: { scopeType: request.target.scopeType, folderId: targetFolderKey },
+      entityIds: request.entityIds,
+      options: { mode: request.options?.mode ?? EntityCloneMode.SchemaAndData },
+    };
+    const response = await this.post<RawEntityCloneJob>(DATA_FABRIC_ENDPOINTS.ENTITY.CLONE, payload);
+    return toEntityCloneJob(response.data);
+  }
+
+  @track('Entities.GetCloneJob')
+  async getCloneJob(jobId: string): Promise<EntityCloneJob> {
+    const trimmedJobId = jobId?.trim();
+    if (!trimmedJobId) {
+      throw new ValidationError({ message: 'getCloneJob requires a non-empty job id.' });
+    }
+    const response = await this.get<RawEntityCloneJob>(DATA_FABRIC_ENDPOINTS.ENTITY.CLONE_JOB(trimmedJobId));
+    return toEntityCloneJob(response.data);
   }
 
   @track('Entities.DeleteById')
@@ -1150,7 +1216,9 @@ export class EntityService extends BaseService implements EntityServiceModel {
       serviceAccess: this.createPaginationServiceAccess(),
       getEndpoint: () => byId
         ? DATA_FABRIC_ENDPOINTS.ENTITY.GET_ENTITY_RECORDS(identifier)
-        : DATA_FABRIC_ENDPOINTS.ENTITY.GET_ENTITY_RECORDS_BY_NAME(identifier),
+        : this.publicApp
+          ? PUBLIC_APP_ENDPOINTS.ENTITY_RECORDS(identifier)
+          : DATA_FABRIC_ENDPOINTS.ENTITY.GET_ENTITY_RECORDS_BY_NAME(identifier),
       headers: createHeaders({ [FOLDER_KEY]: folderKey }),
       pagination: {
         paginationType: PaginationType.OFFSET,
@@ -1176,7 +1244,9 @@ export class EntityService extends BaseService implements EntityServiceModel {
     const response = await this.get<EntityRecord>(
       byId
         ? DATA_FABRIC_ENDPOINTS.ENTITY.GET_RECORD_BY_ID(identifier, recordId)
-        : DATA_FABRIC_ENDPOINTS.ENTITY.GET_RECORD_BY_NAME(identifier, recordId),
+        : this.publicApp
+          ? PUBLIC_APP_ENDPOINTS.ENTITY_RECORD(identifier, recordId)
+          : DATA_FABRIC_ENDPOINTS.ENTITY.GET_RECORD_BY_NAME(identifier, recordId),
       { params, headers: createHeaders({ [FOLDER_KEY]: options.folderKey }) }
     );
     return response.data;
@@ -1187,7 +1257,9 @@ export class EntityService extends BaseService implements EntityServiceModel {
     const response = await this.post<EntityInsertResponse>(
       byId
         ? DATA_FABRIC_ENDPOINTS.ENTITY.INSERT_BY_ID(identifier)
-        : DATA_FABRIC_ENDPOINTS.ENTITY.INSERT_BY_NAME(identifier),
+        : this.publicApp
+          ? PUBLIC_APP_ENDPOINTS.ENTITY_RECORDS(identifier)
+          : DATA_FABRIC_ENDPOINTS.ENTITY.INSERT_BY_NAME(identifier),
       data,
       { params, headers: createHeaders({ [FOLDER_KEY]: options.folderKey }) }
     );

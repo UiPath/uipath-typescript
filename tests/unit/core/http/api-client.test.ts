@@ -1,11 +1,14 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { ApiClient } from '../../../../src/core/http/api-client';
+import { DEBUG_CONTEXT_KEY, ExecutionContext } from '../../../../src/core/context/execution';
 import { ServerError } from '../../../../src/core/errors/server';
 import { NetworkError } from '../../../../src/core/errors/network';
 import { TEST_CONSTANTS } from '../../../utils/constants/common';
 import { HTTP_TEST_CONSTANTS } from '../../../utils/constants/http';
-
-const TRACEPARENT_REGEX = /^00-[0-9a-f]{32}-[0-9a-f]{16}-01$/;
+import { JOB_TEST_CONSTANTS } from '../../../utils/constants/jobs';
+import { JOB_KEY } from '../../../../src/utils/constants/headers';
+import { TRACE_CONTEXT_KEY } from '@/core/context/trace';
+import { TRACE_CONTEXT_TEST_CONSTANTS, TRACEPARENT_REGEX } from '@tests/utils/constants/tracing';
 
 const mockTokenManager = {
   getValidToken: vi.fn().mockResolvedValue(TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN),
@@ -17,7 +20,7 @@ const mockConfig = {
   tenantName: TEST_CONSTANTS.TENANT_ID,
 };
 
-const mockExecutionContext = {};
+const mockExecutionContext = { get: vi.fn() };
 
 let capturedHeaders: Record<string, string> = {};
 let capturedUrl = '';
@@ -36,10 +39,10 @@ beforeEach(() => {
   });
 });
 
-function createClient(clientConfig = {}) {
+function createClient(clientConfig = {}, context: Pick<ExecutionContext, 'get'> = mockExecutionContext) {
   return new ApiClient(
     mockConfig as any,
-    mockExecutionContext as any,
+    context as any,
     mockTokenManager as any,
     clientConfig,
   );
@@ -93,6 +96,72 @@ describe('ApiClient traceparent', () => {
     await client.get('/test', { headers: { traceparent: custom } });
 
     expect(capturedHeaders['traceparent']).toBe(custom);
+  });
+});
+
+describe('ApiClient session trace context', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  function tracedContext(spanId?: string): ExecutionContext {
+    const context = new ExecutionContext();
+    context.set(TRACE_CONTEXT_KEY, () => ({ traceId: TRACE_CONTEXT_TEST_CONSTANTS.TRACE_ID, spanId }));
+    return context;
+  }
+
+  it('carries the session trace id and active span id on both trace headers', async () => {
+    await createClient({}, tracedContext(TRACE_CONTEXT_TEST_CONSTANTS.SPAN_ID)).get('/test');
+
+    const expected = `00-${TRACE_CONTEXT_TEST_CONSTANTS.TRACE_ID}-${TRACE_CONTEXT_TEST_CONSTANTS.SPAN_ID}-01`;
+    expect(capturedHeaders['x-uipath-traceparent-id']).toBe(expected);
+    expect(capturedHeaders['traceparent']).toBe(expected);
+  });
+
+  it('keeps the session trace id across requests when no span is active', async () => {
+    const client = createClient({}, tracedContext());
+
+    await client.get('/test1');
+    const first = capturedHeaders['x-uipath-traceparent-id'];
+    await client.get('/test2');
+    const second = capturedHeaders['x-uipath-traceparent-id'];
+
+    expect(first).toMatch(TRACEPARENT_REGEX);
+    expect(first.split('-')[1]).toBe(TRACE_CONTEXT_TEST_CONSTANTS.TRACE_ID);
+    expect(second.split('-')[1]).toBe(TRACE_CONTEXT_TEST_CONSTANTS.TRACE_ID);
+  });
+
+  it('falls back to a one-off trace id when the provider reports no trace', async () => {
+    const context = new ExecutionContext();
+    context.set(TRACE_CONTEXT_KEY, () => undefined);
+
+    await createClient({}, context).get('/test');
+
+    expect(capturedHeaders['x-uipath-traceparent-id']).toMatch(TRACEPARENT_REGEX);
+    expect(capturedHeaders['x-uipath-traceparent-id'].split('-')[1]).not.toBe(TRACE_CONTEXT_TEST_CONSTANTS.TRACE_ID);
+  });
+
+  it('still sends the request when the provider throws', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const context = new ExecutionContext();
+    context.set(TRACE_CONTEXT_KEY, () => {
+      throw new Error(TRACE_CONTEXT_TEST_CONSTANTS.PROVIDER_ERROR_MESSAGE);
+    });
+
+    await createClient({}, context).get('/test');
+
+    expect(capturedHeaders['x-uipath-traceparent-id']).toMatch(TRACEPARENT_REGEX);
+  });
+});
+
+describe('ApiClient debug context', () => {
+  it('leaves X-UIPATH-JobKey to the services that start jobs, even while a debug context is set', async () => {
+    const context = new ExecutionContext();
+    context.set(DEBUG_CONTEXT_KEY, { jobKey: JOB_TEST_CONSTANTS.JOB_KEY });
+
+    await createClient({}, context).get('/test');
+
+    expect(capturedHeaders[JOB_KEY]).toBeUndefined();
   });
 });
 
@@ -167,6 +236,34 @@ describe('ApiClient Content-Type header', () => {
     await client.post('/test', { foo: 'bar' });
 
     expect(capturedHeaders['Content-Type']).toBe('application/xml');
+  });
+});
+
+describe('ApiClient raw text bodies and responses', () => {
+  it('sends a string body verbatim when bodyOptions.stringify is false', async () => {
+    let capturedBody: unknown;
+    global.fetch = vi.fn().mockImplementation((_url: string, options: any) => {
+      capturedBody = options.body;
+      return Promise.resolve({ ok: true, status: 200, text: () => Promise.resolve('{}') });
+    });
+
+    const client = createClient();
+    await client.put('/test', HTTP_TEST_CONSTANTS.TEXT_BODY, { bodyOptions: { stringify: false } });
+
+    expect(capturedBody).toBe(HTTP_TEST_CONSTANTS.TEXT_BODY);
+  });
+
+  it('JSON-stringifies a string body by default', async () => {
+    let capturedBody: unknown;
+    global.fetch = vi.fn().mockImplementation((_url: string, options: any) => {
+      capturedBody = options.body;
+      return Promise.resolve({ ok: true, status: 200, text: () => Promise.resolve('{}') });
+    });
+
+    const client = createClient();
+    await client.put('/test', HTTP_TEST_CONSTANTS.TEXT_BODY);
+
+    expect(capturedBody).toBe(JSON.stringify(HTTP_TEST_CONSTANTS.TEXT_BODY));
   });
 });
 

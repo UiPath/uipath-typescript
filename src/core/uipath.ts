@@ -1,9 +1,13 @@
 import { UiPathConfig } from './config/config';
-import { ExecutionContext } from './context/execution';
+import { DEBUG_CONTEXT_KEY, ExecutionContext } from './context/execution';
 import { AuthService } from './auth/service';
 import { TokenInfo, LogoutOptions } from './auth/types';
-import { UiPathSDKConfig, PartialUiPathConfig, BaseConfig, hasOAuthConfig, hasSecretConfig } from './config/sdk-config';
-import { normalizeBaseUrl, isCompleteConfig, compactConfig, missingConfigMessage, conflictingAuthMessage } from './config/config-utils';
+import { NO_TOKEN_MESSAGE } from './auth/constants';
+import { AuthenticationError } from './errors';
+import type { DebugContext } from '../models/common/types';
+import { UiPathSDKConfig, PartialUiPathConfig, BaseConfig, hasOAuthConfig, hasSecretConfig, isPublicMode } from './config/sdk-config';
+import { normalizeBaseUrl, isCompleteConfig, compactConfig, missingConfigMessage, conflictingAuthMessage, hasRequiredBaseFields } from './config/config-utils';
+import { PublicAppClient } from './http/public-app-client';
 import { telemetryClient, trackEvent } from './telemetry';
 import { SDKInternalsRegistry } from './internals';
 import { loadFromMetaTags } from './config/runtime';
@@ -16,7 +20,13 @@ import {
   type CodedFunctionContext,
 } from './config/function-context';
 import type { IUiPath } from './types';
-import { isInActionCenter } from '../utils/platform';
+import { isBrowser, isInActionCenter } from '../utils/platform';
+import { GUID_REGEX } from '../utils/validation/guid';
+import { DEBUG_JOB_KEY_QUERY_PARAM } from '../utils/runtime/constants';
+import { SessionLicense } from './licensing/session-license';
+import { ApiClient } from './http/api-client';
+import { SessionStore } from '../utils/storage/session-store';
+import { MemoryStore } from '../utils/storage/memory-store';
 import { hostEmbeddingOrigin } from './auth/host-token-request';
 
 /**
@@ -92,6 +102,12 @@ export class UiPath implements IUiPath {
   // Not a configuration field; lives here so the SDK can flow it through to
   // BaseService.config without polluting BaseConfig.
   #metaFolderKey?: string;
+  // `<meta name="uipath:debug-source">`, present only on pages Studio Web stages for a
+  // debug run; without it a `?jobKey=` on a production app must not become a debug header.
+  #metaDebugSource?: string;
+  // Set before initialize() configured the instance; applied once the execution context exists.
+  #pendingDebugContext?: DebugContext | null;
+  #debugContextSetByApp = false;
   // Folder key off a coded function's `ctx.platform`; its own field because
   // #loadConfig rewrites the meta one from a re-read. Beats the meta tag, as
   // constructor input beats meta tags everywhere else — except as Integration
@@ -136,6 +152,7 @@ export class UiPath implements IUiPath {
     // Load configuration from meta tags
     const configFromMetaTags = loadFromMetaTags();
     this.#metaFolderKey = configFromMetaTags?.folderKey;
+    this.#metaDebugSource = configFromMetaTags?.debugSource;
     this.#metaOrgId = configFromMetaTags?.organizationId ?? configFromMetaTags?.orgName;
     this.#metaTenantId = configFromMetaTags?.tenantName;
 
@@ -143,7 +160,7 @@ export class UiPath implements IUiPath {
     // override the ambient execution-context environment contract.
     const mergedConfig = UiPath.#mergeConfigSources(configFromMetaTags, resolved);
 
-    if (mergedConfig && isCompleteConfig(mergedConfig)) {
+    if (mergedConfig && (isCompleteConfig(mergedConfig) || (isPublicMode(mergedConfig) && hasRequiredBaseFields(mergedConfig)))) {
       this.#initializeWithConfig(mergedConfig);
     } else {
       if (resolved) {
@@ -155,26 +172,44 @@ export class UiPath implements IUiPath {
     }
   }
 
-  #initializeWithConfig(config: UiPathSDKConfig): void {
+  #initializeWithConfig(config: PartialUiPathConfig): void {
+    const publicMode = isPublicMode(config);
     const hasSecretAuth = hasSecretConfig(config);
-    const hasOAuthAuth = hasOAuthConfig(config);
+    const hasOAuthAuth = !publicMode && hasOAuthConfig(config);
 
     // Initialize core components
     const internalConfig = new UiPathConfig({
-      baseUrl: normalizeBaseUrl(config.baseUrl),
-      orgName: config.orgName,
-      tenantName: config.tenantName,
+      baseUrl: normalizeBaseUrl(config.baseUrl!),
+      orgName: config.orgName!,
+      tenantName: config.tenantName!,
       organizationId: config.organizationId,
       secret: hasSecretAuth ? config.secret : undefined,
       clientId: hasOAuthAuth ? config.clientId : undefined,
       redirectUri: hasOAuthAuth ? config.redirectUri : undefined,
       scope: hasOAuthAuth ? config.scope : undefined,
       enforceSso: config.enforceSso,
+      appKey: config.appKey,
     });
 
     const executionContext = new ExecutionContext();
     this.#authService = new AuthService(internalConfig, executionContext);
     this.#config = internalConfig;
+
+    const tokenManager = this.#authService.getTokenManager();
+    const sessionLicense = hasSecretAuth || publicMode ? undefined : new SessionLicense(
+      internalConfig,
+      new ApiClient(internalConfig, executionContext, tokenManager),
+      SessionStore.open() ?? new MemoryStore(),
+    );
+    if (sessionLicense) tokenManager.onTokenChange((tokenInfo) => sessionLicense.onTokenChange(tokenInfo));
+    // Action Center sends the debug job key with the token of a debug task; a context the app set itself wins.
+    tokenManager.onDebugJobKey((jobKey) => {
+      if (!this.#debugContextSetByApp) executionContext.set(DEBUG_CONTEXT_KEY, { jobKey });
+    });
+
+    const publicAppClient = publicMode
+      ? new PublicAppClient(internalConfig.baseUrl, internalConfig.orgName, internalConfig.appKey!)
+      : undefined;
 
     // Store internals in SDKInternalsRegistry (not visible on instance).
     // The folder keys are kept off `UiPathConfig` (which mirrors user-passed
@@ -182,11 +217,18 @@ export class UiPath implements IUiPath {
     SDKInternalsRegistry.set(this, {
       config: internalConfig,
       context: executionContext,
-      tokenManager: this.#authService.getTokenManager(),
+      tokenManager: tokenManager,
       folderKey: this.#contextFolderKey ?? this.#metaFolderKey,
       metaFolderKey: this.#metaFolderKey,
       robotKey: this.#functionContext && robotKeyFromFunctionContext(this.#functionContext),
+      sessionLicense,
+      publicAppClient,
     });
+
+    if (this.#pendingDebugContext !== undefined) {
+      executionContext.set(DEBUG_CONTEXT_KEY, this.#pendingDebugContext ?? undefined);
+      this.#pendingDebugContext = undefined;
+    }
 
     // Expose read-only config for user convenience
     (this as any).config = {
@@ -216,7 +258,7 @@ export class UiPath implements IUiPath {
      */
     if (hasSecretAuth || isInActionCenter || hostEmbeddingOrigin) {
       this.#authService.authenticateWithSecret(config.secret ?? '');
-      this.#initialized = true;
+      this.#markInitialized();
     }
   }
 
@@ -278,6 +320,7 @@ export class UiPath implements IUiPath {
     // runs at all.
     const metaConfig = loadFromMetaTags();
     this.#metaFolderKey = metaConfig?.folderKey;
+    this.#metaDebugSource = metaConfig?.debugSource;
     this.#metaOrgId = metaConfig?.organizationId ?? metaConfig?.orgName;
     this.#metaTenantId = metaConfig?.tenantName;
 
@@ -310,6 +353,12 @@ export class UiPath implements IUiPath {
       return;
     }
 
+    if (isPublicMode(this.#config!)) {
+      await SDKInternalsRegistry.get(this).publicAppClient?.ensureSession().catch((error) => console.warn('[UiPath SDK] Could not open the public app session; the first call opens it instead:', error));
+      this.#initialized = true;
+      return;
+    }
+
     try {
       // Check for OAuth callback first
       if (AuthService.isInOAuthCallback()) {
@@ -320,7 +369,7 @@ export class UiPath implements IUiPath {
 
       // Check if already authenticated
       if (this.isAuthenticated()) {
-        this.#initialized = true;
+        this.#markInitialized();
         return;
       }
 
@@ -328,7 +377,7 @@ export class UiPath implements IUiPath {
       await this.#authService!.authenticate(this.#config!);
 
       if (this.isAuthenticated()) {
-        this.#initialized = true;
+        this.#markInitialized();
       }
     } catch (error: unknown) {
       const errorMessage = error instanceof Error ? error.message : 'An unknown error occurred';
@@ -367,7 +416,7 @@ export class UiPath implements IUiPath {
     try {
       const success = await this.#authService!.authenticate(this.#config!);
       if (success && this.isAuthenticated()) {
-        this.#initialized = true;
+        this.#markInitialized();
         return true;
       }
       return false;
@@ -389,6 +438,14 @@ export class UiPath implements IUiPath {
    */
   public getToken(): string | undefined {
     return this.#authService?.getToken();
+  }
+
+  public async getValidToken(): Promise<string> {
+    // An instance that never resolved a configuration has no session either.
+    if (!this.#authService) {
+      throw new AuthenticationError({ message: NO_TOKEN_MESSAGE });
+    }
+    return this.#authService.getTokenManager().getValidToken();
   }
 
   /**
@@ -438,4 +495,30 @@ export class UiPath implements IUiPath {
     this.#authService?.updateToken(tokenInfo);
   }
 
+  public setDebugContext(context: DebugContext | null): void {
+    this.#debugContextSetByApp = true;
+    if (!this.#config) {
+      this.#pendingDebugContext = context;
+      return;
+    }
+    SDKInternalsRegistry.get(this).context.set(DEBUG_CONTEXT_KEY, context ?? undefined);
+  }
+
+  #markInitialized(): void {
+    this.#initialized = true;
+    this.#applyDebugContextFromPage();
+  }
+
+  #applyDebugContextFromPage(): void {
+    if (!this.#metaDebugSource || !isBrowser) return;
+    // A context the app set itself, even one cleared with null, wins over the page's query parameter,
+    // and so does a key the host has already delivered.
+    if (this.#debugContextSetByApp) return;
+    const context = SDKInternalsRegistry.get(this).context;
+    if (context.get(DEBUG_CONTEXT_KEY) !== undefined) return;
+    const jobKey = new URLSearchParams(window.location.search).get(DEBUG_JOB_KEY_QUERY_PARAM);
+    if (jobKey && GUID_REGEX.test(jobKey)) {
+      context.set(DEBUG_CONTEXT_KEY, { jobKey });
+    }
+  }
 }

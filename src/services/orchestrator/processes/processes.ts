@@ -1,4 +1,6 @@
 import { FolderScopedService } from '../../folder-scoped';
+import type { ProcessResource } from '@/resources';
+import { unpackFolderScopedHandle } from '@/utils/overrides/handles';
 import { CollectionResponse, RequestOptions } from '../../../models/common/types';
 import {
   ProcessGetResponse,
@@ -15,7 +17,7 @@ import { ProcessServiceModel } from '../../../models/orchestrator/processes.mode
 import { addPrefixToKeys, pascalToCamelCaseKeys, transformData, transformRequest, transformOptions } from '../../../utils/transform';
 import { createHeaders } from '../../../utils/http/headers';
 import { ProcessMap } from '../../../models/orchestrator/processes.constants';
-import { FOLDER_ID } from '../../../utils/constants/headers';
+import { FOLDER_ID, JOB_KEY } from '../../../utils/constants/headers';
 import { PROCESS_ENDPOINTS } from '../../../utils/constants/endpoints';
 import { ODATA_PREFIX, ODATA_PAGINATION, ODATA_OFFSET_PARAMS } from '../../../utils/constants/common';
 import { PaginatedResponse, NonPaginatedResponse, HasPaginationOptions } from '../../../utils/pagination';
@@ -25,11 +27,28 @@ import { track } from '../../../core/telemetry';
 import { resolveFolderHeaders } from '../../../utils/folder/folder-headers';
 import { resolveOverride } from '../../../utils/overrides/resolve-override';
 import { ValidationError } from '../../../core/errors';
+import type { IUiPath } from '../../../core/types';
+import { SDKInternalsRegistry } from '../../../core/internals';
+import type { SessionLicense } from '../../../core/licensing/session-license';
+import { DEBUG_CONTEXT_KEY, ExecutionContext } from '../../../core/context/execution';
+import type { DebugContext } from '../../../models/common/types';
+import { PUBLIC_APP_ENDPOINTS, publicBindingKey } from '../../../core/http/public-app-client';
+import { currentTraceContext, type TraceContext } from '@/core/context/trace';
 
 /**
  * Service for interacting with UiPath Orchestrator Processes API
  */
 export class ProcessService extends FolderScopedService implements ProcessServiceModel {
+  private readonly sessionLicense?: SessionLicense;
+  private readonly executionContext: ExecutionContext;
+
+  constructor(instance: IUiPath) {
+    super(instance);
+    const { sessionLicense, context } = SDKInternalsRegistry.get(instance);
+    this.sessionLicense = sessionLicense;
+    this.executionContext = context;
+  }
+
   @track('Processes.GetAll')
   async getAll<T extends ProcessGetAllOptions = ProcessGetAllOptions>(
     options?: T
@@ -123,6 +142,22 @@ export class ProcessService extends FolderScopedService implements ProcessServic
       queryOptions = rest;
     }
 
+    const toStartResponses = (data?: CollectionResponse<ProcessStartResponse>) =>
+      (data?.value ?? []).map(process => transformData(pascalToCamelCaseKeys(process) as ProcessStartResponse, ProcessMap));
+
+    if (this.publicApp) {
+      const name = looksLikeRef ? (firstArg as ProcessRef).name : (firstArg as ProcessStartRequest).processName;
+      if (!name) {
+        throw new ValidationError({
+          message: 'Processes.start: a public app starts a process by its binding name (`{ name }`), not by key.',
+        });
+      }
+      const inputArguments = looksLikeRef ? startInfoExtras.inputArguments : (firstArg as ProcessStartRequest).inputArguments;
+      const bindingKey = publicBindingKey(name, (firstArg as { folderPath?: string }).folderPath ?? folderPath);
+      const response = await this.post<CollectionResponse<ProcessStartResponse>>(PUBLIC_APP_ENDPOINTS.START_JOB(bindingKey), { inputArguments });
+      return toStartResponses(response.data);
+    }
+
     // Resolve the effective identity + folderPath. Overrides apply to name/key on both the
     // new ref form and the legacy processName/processKey path — matching Assets and Queues.
     const identity = looksLikeRef
@@ -137,6 +172,15 @@ export class ProcessService extends FolderScopedService implements ProcessServic
       fallbackFolderKey: this.config.folderKey,
     });
 
+    // Orchestrator reads the parent job key on StartJobs alone, and not every backend's CORS allows
+    // the header, so it travels only on this request (JIT debug sub-jobs of the parent run).
+    // Action Center delivers the key with a token, so an app's first call must fetch one before the read.
+    await this.getValidAuthToken();
+    const debugContext = this.executionContext.get<DebugContext>(DEBUG_CONTEXT_KEY);
+    if (debugContext?.jobKey) {
+      headers[JOB_KEY] = debugContext.jobKey;
+    }
+
     // Build the startInfo shape. For the ref form we synthesize a ProcessStartRequest with just
     // the resolved identity + the extra startInfo fields the caller passed via options.
     const startInfoSdk: Record<string, unknown> = looksLikeRef
@@ -150,6 +194,11 @@ export class ProcessService extends FolderScopedService implements ProcessServic
       delete startInfoSdk.processKey;
     }
 
+    const trace = currentTraceContext(this.executionContext);
+    if (trace) {
+      addTraceContext(startInfoSdk, trace);
+    }
+
     const apiRequest = transformRequest(startInfoSdk, ProcessMap);
     const requestBody = { startInfo: apiRequest };
 
@@ -158,6 +207,7 @@ export class ProcessService extends FolderScopedService implements ProcessServic
     const apiFieldOptions = transformOptions(queryOptions, ProcessMap);
     const apiOptions = addPrefixToKeys(apiFieldOptions, ODATA_PREFIX, Object.keys(apiFieldOptions));
 
+    await this.sessionLicense?.ensure();
     const response = await this.post<CollectionResponse<ProcessStartResponse>>(
       PROCESS_ENDPOINTS.START_PROCESS,
       requestBody,
@@ -167,11 +217,7 @@ export class ProcessService extends FolderScopedService implements ProcessServic
       }
     );
 
-    const transformedProcess = response.data?.value.map(process =>
-      transformData(pascalToCamelCaseKeys(process) as ProcessStartResponse, ProcessMap)
-    );
-
-    return transformedProcess;
+    return toStartResponses(response.data);
   }
 
   @track('Processes.GetById')
@@ -192,18 +238,39 @@ export class ProcessService extends FolderScopedService implements ProcessServic
     return transformData(pascalToCamelCaseKeys(response.data) as ProcessGetResponse, ProcessMap);
   }
 
+  getByName(name: string, options?: ProcessGetByNameOptions): Promise<ProcessGetResponse>;
+  getByName(process: ProcessResource, options?: ProcessGetByNameOptions): Promise<ProcessGetResponse>;
   @track('Processes.GetByName')
-  async getByName(name: string, options: ProcessGetByNameOptions = {}): Promise<ProcessGetResponse> {
+  async getByName(nameOrHandle: string | ProcessResource, options: ProcessGetByNameOptions = {}): Promise<ProcessGetResponse> {
+    const { name, options: effectiveOptions, overrideScope } = unpackFolderScopedHandle(nameOrHandle, options);
     const { result } = await this.getByNameLookup<ProcessGetResponse, ProcessGetResponse>(
       'Process',
       PROCESS_ENDPOINTS.GET_ALL,
       name,
-      options,
+      effectiveOptions,
       (raw) => transformData(pascalToCamelCaseKeys(raw), ProcessMap),
       ProcessMap,
+      undefined,
+      overrideScope,
     );
     return result;
   }
+}
+
+/**
+ * Links the started job to the session trace. Robots, agents and Trace View read `traceId` and
+ * `parentSpanId`; App Insights correlation and the jobs-by-session filter read `parentOperationId`.
+ * `traceId` and `parentSpanId` always come from the session, so the job never names a parent span
+ * from another trace. Only `parentOperationId`, a typed start field, keeps the caller's value.
+ */
+function addTraceContext(startInfo: Record<string, unknown>, trace: TraceContext): void {
+  startInfo.traceId = trace.traceId;
+  if (trace.spanId) {
+    startInfo.parentSpanId = trace.spanId;
+  } else {
+    delete startInfo.parentSpanId;
+  }
+  startInfo.parentOperationId ??= trace.traceId;
 }
 
 /**

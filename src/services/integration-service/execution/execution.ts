@@ -1,22 +1,18 @@
-import { BaseService } from '../../base';
 import { track } from '../../../core/telemetry';
 import { ValidationError } from '../../../core/errors';
-import { SDKInternalsRegistry } from '../../../core/internals';
 import { ELEMENT_ENDPOINTS } from '../../../utils/constants/endpoints';
-import { CONTENT_TYPES, TRACEPARENT, UIPATH_TRACEPARENT_ID } from '../../../utils/constants/headers';
-import { resolveFolderScope } from '../folder-scope';
-import { fetchWithRetry } from '../../../utils/http/fetch-with-retry';
+import type { ConnectionResource } from '@/resources';
+import { resolveConnectionTarget } from '@/services/integration-service/connection-target';
 import { resolveRetryOptions, DEFAULT_API_CLIENT_RETRY } from '../../../utils/http/retry-policy';
 import type { IUiPath } from '../../../core/types';
-import type { UiPathConfig } from '../../../core/config/config';
 import {
   ExecuteMethod,
   ExecuteOptions,
   ExecuteResult,
 } from '../../../models/integration-service/execution.types';
+import { ConnectionRequestService } from './connection-request';
 
-/** HTTP methods that carry a request body. */
-const BODY_METHODS = new Set<ExecuteMethod>(['POST', 'PUT', 'PATCH']);
+const RESOURCE_TYPE = 'Execution.execute';
 
 /**
  * Internal class so we can decorate `execute` with `@track`. Method decorators
@@ -24,108 +20,40 @@ const BODY_METHODS = new Set<ExecuteMethod>(['POST', 'PUT', 'PATCH']);
  *
  * @internal
  */
-class Execution extends BaseService {
-  private readonly execConfig: Pick<UiPathConfig, 'baseUrl' | 'orgName' | 'tenantName'>;
-
-  /**
-   * Creates an instance of the Execution service.
-   *
-   * @param instance - UiPath SDK instance providing authentication and configuration
-   */
-  constructor(instance: IUiPath) {
-    super(instance);
-    const { config } = SDKInternalsRegistry.get(instance);
-    this.execConfig = config;
-  }
-
+class Execution extends ConnectionRequestService {
   @track('Execution.Execute')
   async execute(
-    connectionId: string,
+    connection: string | ConnectionResource,
     objectName: string,
     method: ExecuteMethod,
     options: ExecuteOptions,
   ): Promise<ExecuteResult> {
-    if (!connectionId) {
-      throw new ValidationError({ message: 'connectionId is required for execute' });
-    }
+    const target = resolveConnectionTarget(connection, 'execute');
     if (!objectName) {
       throw new ValidationError({ message: 'objectName is required for execute' });
     }
 
-    const token = await this.getValidAuthToken();
-
-    const relativePath = ELEMENT_ENDPOINTS.INSTANCE.EXECUTE(connectionId, objectName);
-    const baseSegment = `${this.execConfig.orgName}/${this.execConfig.tenantName}/`;
-    const url = new URL(baseSegment + relativePath, this.execConfig.baseUrl).toString();
-
-    let fullUrl = url;
-    if (options.queryParams && Object.keys(options.queryParams).length > 0) {
-      const qs = new URLSearchParams(options.queryParams).toString();
-      const sep = url.includes('?') ? '&' : '?';
-      fullUrl = `${url}${sep}${qs}`;
-    }
-
-    const traceId = crypto.randomUUID().replace(/-/g, '');
-    const spanId = crypto.randomUUID().replace(/-/g, '').slice(0, 16);
-    const traceparentValue = `00-${traceId}-${spanId}-01`;
-
-    const { headers: folderHeaders } = resolveFolderScope(
-      options,
-      'Execution.execute',
-      this.config.metaFolderKey,
-    );
-
-    const headers: Record<string, string> = {
-      Authorization: `Bearer ${token}`,
-      [TRACEPARENT]: traceparentValue,
-      [UIPATH_TRACEPARENT_ID]: traceparentValue,
-      ...folderHeaders,
-    };
-
-    const hasBody = options.body !== undefined && BODY_METHODS.has(method);
-    if (hasBody) {
-      headers['Content-Type'] = CONTENT_TYPES.JSON;
-    }
-
-    const response = await fetchWithRetry(
-      fullUrl,
+    return this.send(
+      target,
       {
+        path: ELEMENT_ENDPOINTS.INSTANCE.EXECUTE(target.id, objectName),
         method,
-        headers,
-        body: hasBody ? JSON.stringify(options.body) : undefined,
-      },
-      {
+        queryParams: options.queryParams,
+        body: options.body,
+        // `execute` has always returned text or parsed JSON, never bytes
+        textResponse: true,
+        label: 'execute',
         // Defaults to no retries, so an existing caller that supplies no `retry` keeps its
         // single-attempt behaviour
         retry: resolveRetryOptions(options.retry, DEFAULT_API_CLIENT_RETRY),
         timeoutMs: options.timeoutMs,
         signal: options.signal,
+        folderId: options.folderId,
+        folderKey: options.folderKey,
+        folderPath: options.folderPath,
       },
+      RESOURCE_TYPE,
     );
-
-    const text = await response.text();
-    let parsed: unknown = text;
-    if (text) {
-      try {
-        parsed = JSON.parse(text);
-      } catch (error) {
-        console.warn('execute: response body is not valid JSON, returning raw text', error);
-        parsed = text;
-      }
-    }
-
-    const flatHeaders: Record<string, string> = {};
-    response.headers.forEach((value, key) => {
-      flatHeaders[key] = value;
-    });
-
-    return {
-      ok: response.ok,
-      status: response.status,
-      statusText: response.statusText,
-      body: parsed,
-      headers: flatHeaders,
-    };
   }
 }
 
@@ -146,6 +74,9 @@ class Execution extends BaseService {
  * Unlike standard SDK methods, **this does not throw on non-2xx responses**.
  * The full HTTP envelope (`ok`, `status`, `body`, `headers`) is returned so
  * callers can surface connector-specific error bodies.
+ *
+ * When an admin remapped this connection id at deployment, the call targets the
+ * connection it was mapped to.
  *
  * @param uipath - UiPath SDK instance providing authentication and configuration
  * @param connectionId - Connection GUID
@@ -214,12 +145,63 @@ class Execution extends BaseService {
  * });
  * ```
  */
-export async function execute(
+export function execute(
   uipath: IUiPath,
   connectionId: string,
+  objectName: string,
+  method?: ExecuteMethod,
+  options?: ExecuteOptions,
+): Promise<ExecuteResult>;
+/**
+ * Execute an arbitrary HTTP operation against a connection declared in
+ * `uipath_resources.ts`, through the Integration Service passthrough endpoint.
+ *
+ * @experimental
+ *
+ * /// warning
+ * Preview: This function is experimental and may change or be removed in future releases.
+ * ///
+ *
+ * When an admin remapped the connection at deployment, the call targets the
+ * connection it was mapped to, in that connection's folder, even when a folder
+ * option is passed. Like the id form, this does not throw on non-2xx responses.
+ *
+ * @param uipath - UiPath SDK instance providing authentication and configuration
+ * @param connection - Handle created with `resource.connection()` from `@uipath/uipath-typescript/resources`
+ * @param objectName - Connector object name (e.g. `tickets`, `messages`)
+ * @param method - HTTP method (defaults to `GET`)
+ * @param options - Body, query params, folder scoping (`folderId` / `folderKey` / `folderPath`),
+ *   and robustness knobs (`retry`, `timeoutMs`, `signal`)
+ * @returns Promise resolving to an {@link ExecuteResult}
+ *
+ * @example
+ * ```typescript
+ * // uipath_resources.ts
+ * import { resource } from '@uipath/uipath-typescript/resources';
+ *
+ * export class ProjectResources {
+ *   static readonly helpdesk = resource.connection({ id: '<connectionId>', connector: 'uipath-zendesk' });
+ * }
+ *
+ * // anywhere in the project
+ * import { execute } from '@uipath/uipath-typescript/connections';
+ *
+ * const result = await execute(sdk, ProjectResources.helpdesk, 'tickets', 'GET');
+ * ```
+ */
+export function execute(
+  uipath: IUiPath,
+  connection: ConnectionResource,
+  objectName: string,
+  method?: ExecuteMethod,
+  options?: ExecuteOptions,
+): Promise<ExecuteResult>;
+export async function execute(
+  uipath: IUiPath,
+  connection: string | ConnectionResource,
   objectName: string,
   method: ExecuteMethod = 'GET',
   options: ExecuteOptions = {},
 ): Promise<ExecuteResult> {
-  return new Execution(uipath).execute(connectionId, objectName, method, options);
+  return new Execution(uipath).execute(connection, objectName, method, options);
 }

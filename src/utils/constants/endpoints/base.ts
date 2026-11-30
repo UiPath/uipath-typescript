@@ -5,6 +5,7 @@
 export const ORCHESTRATOR_BASE = 'orchestrator_';
 export const PIMS_BASE = 'pims_';
 export const DATAFABRIC_BASE = 'datafabric_';
+export const ONTOLOGY_BASE = 'ontology_';
 export const IDENTITY_BASE = 'identity_';
 /**
  * Identity API base for requests routed through {@link ApiClient}.
@@ -57,3 +58,4 @@ export const DU_FRAMEWORK_BASE = 'du_/api/framework';
 export const NOTIFICATION_BASE = '../notificationservice_';
 export const CONNECTIONS_BASE = 'connections_';
 export const ELEMENTS_BASE = 'elements_/v3/element';
+export const ELEMENTS_V4_BASE = 'elements_/v4';

@@ -1,5 +1,6 @@
 // ===== IMPORTS =====
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import { resource } from "../../../../src/resources";
 import { EntityService } from "../../../../src/services/data-fabric/entities";
 import { ApiClient } from "../../../../src/core/http/api-client";
 import { PaginationHelpers } from "../../../../src/utils/pagination/helpers";
@@ -36,8 +37,12 @@ import type {
   EntityUpdateByIdOptions,
   EntityGetRecordByNameOptions,
   EntityRef,
+  EntityCloneRequest,
 } from "../../../../src/models/data-fabric/entities.types";
 import {
+  EntityCloneScopeType,
+  EntityCloneMode,
+  EntityCloneJobState,
   EntityFieldDataType,
   EntityAggregateFunction,
   EntityHavingOperator,
@@ -361,10 +366,10 @@ describe("EntityService Unit Tests", () => {
         expect(typeof entity.getAllRecords).toBe("function");
       });
 
-      // Verify the API call — default tenant-only via v1 endpoint
+      // Verify the API call — default tenant-only via the tenant-marker folder key
       expect(mockApiClient.get).toHaveBeenCalledWith(
         DATA_FABRIC_ENDPOINTS.ENTITY.GET_ALL,
-        { headers: {} },
+        { headers: { "X-UIPATH-FolderKey": DATA_FABRIC_TENANT_FOLDER_ID } },
       );
 
       expect(result[0].fields).toBeDefined();
@@ -420,10 +425,10 @@ describe("EntityService Unit Tests", () => {
         });
       });
 
-      // Verify the API call — default tenant-only via v1 endpoint
+      // Verify the API call — default tenant-only via the tenant-marker folder key
       expect(mockApiClient.get).toHaveBeenCalledWith(
         DATA_FABRIC_ENDPOINTS.ENTITY.GET_ALL,
-        { headers: {} },
+        { headers: { "X-UIPATH-FolderKey": DATA_FABRIC_TENANT_FOLDER_ID } },
       );
     });
 
@@ -436,32 +441,21 @@ describe("EntityService Unit Tests", () => {
       );
     });
 
-    it("should call the v3 endpoint and pass folderKey via X-UIPATH-FolderKey header when provided", async () => {
+    it("should pass folderKey via X-UIPATH-FolderKey header when provided", async () => {
       mockApiClient.get.mockResolvedValue([createMockEntityResponse()]);
 
       await entityService.getAll({ folderKey: ENTITY_TEST_CONSTANTS.FIELD_ID });
 
       expect(mockApiClient.get).toHaveBeenCalledWith(
-        DATA_FABRIC_ENDPOINTS.ENTITY.GET_ALL_V3,
+        DATA_FABRIC_ENDPOINTS.ENTITY.GET_ALL,
         { headers: { "X-UIPATH-FolderKey": ENTITY_TEST_CONSTANTS.FIELD_ID } },
       );
     });
 
-    it("should call the v3 endpoint when includeFolderEntities is true (cross-scope)", async () => {
+    it("should send no folder header when includeFolderEntities is true (cross-scope)", async () => {
       mockApiClient.get.mockResolvedValue([createMockEntityResponse()]);
 
       await entityService.getAll({ includeFolderEntities: true });
-
-      expect(mockApiClient.get).toHaveBeenCalledWith(
-        DATA_FABRIC_ENDPOINTS.ENTITY.GET_ALL_V3,
-        { headers: {} },
-      );
-    });
-
-    it("should call the v1 endpoint when includeFolderEntities is false (tenant-only)", async () => {
-      mockApiClient.get.mockResolvedValue([createMockEntityResponse()]);
-
-      await entityService.getAll({ includeFolderEntities: false });
 
       expect(mockApiClient.get).toHaveBeenCalledWith(
         DATA_FABRIC_ENDPOINTS.ENTITY.GET_ALL,
@@ -469,7 +463,18 @@ describe("EntityService Unit Tests", () => {
       );
     });
 
-    it("should call the v3 endpoint with the header when both folderKey and includeFolderEntities are provided", async () => {
+    it("should send the tenant-marker folder key when includeFolderEntities is false (tenant-only)", async () => {
+      mockApiClient.get.mockResolvedValue([createMockEntityResponse()]);
+
+      await entityService.getAll({ includeFolderEntities: false });
+
+      expect(mockApiClient.get).toHaveBeenCalledWith(
+        DATA_FABRIC_ENDPOINTS.ENTITY.GET_ALL,
+        { headers: { "X-UIPATH-FolderKey": DATA_FABRIC_TENANT_FOLDER_ID } },
+      );
+    });
+
+    it("should prefer folderKey when both folderKey and includeFolderEntities are provided", async () => {
       mockApiClient.get.mockResolvedValue([createMockEntityResponse()]);
 
       await entityService.getAll({
@@ -478,7 +483,7 @@ describe("EntityService Unit Tests", () => {
       });
 
       expect(mockApiClient.get).toHaveBeenCalledWith(
-        DATA_FABRIC_ENDPOINTS.ENTITY.GET_ALL_V3,
+        DATA_FABRIC_ENDPOINTS.ENTITY.GET_ALL,
         { headers: { "X-UIPATH-FolderKey": ENTITY_TEST_CONSTANTS.FIELD_ID } },
       );
     });
@@ -2152,6 +2157,36 @@ describe("EntityService Unit Tests", () => {
   // ===== By-name method tests =====
 
   describe("getByName", () => {
+    it("should accept a uipath_resources.ts handle and look the entity up by its declared name", async () => {
+      mockApiClient.get.mockResolvedValue(createMockEntityResponse());
+
+      await entityService.getByName(resource.entity({ name: ENTITY_TEST_CONSTANTS.ENTITY_NAME }));
+
+      expect(mockApiClient.get).toHaveBeenCalledWith(
+        DATA_FABRIC_ENDPOINTS.ENTITY.GET_BY_NAME(ENTITY_TEST_CONSTANTS.ENTITY_NAME),
+        { headers: {} },
+      );
+    });
+
+    it("applies a runtime override when called with a handle", async () => {
+      const OVERRIDE_KEY = Symbol.for(OVERRIDE_TEST_CONSTANTS.CHANNEL_KEY);
+      (globalThis as Record<symbol, unknown>)[OVERRIDE_KEY] = () => ({
+        [`entity.${ENTITY_TEST_CONSTANTS.ENTITY_NAME}`]: { name: OVERRIDE_TEST_CONSTANTS.TARGET_NAME },
+      });
+      try {
+        mockApiClient.get.mockResolvedValue(createMockEntityResponse());
+
+        await entityService.getByName(resource.entity({ name: ENTITY_TEST_CONSTANTS.ENTITY_NAME }));
+
+        expect(mockApiClient.get).toHaveBeenCalledWith(
+          DATA_FABRIC_ENDPOINTS.ENTITY.GET_BY_NAME(OVERRIDE_TEST_CONSTANTS.TARGET_NAME),
+          expect.anything(),
+        );
+      } finally {
+        delete (globalThis as Record<symbol, unknown>)[OVERRIDE_KEY];
+      }
+    });
+
     it("should get entity by name with fields transformed and methods attached", async () => {
       const mockResponse = createMockEntityResponse();
       mockApiClient.get.mockResolvedValue(mockResponse);
@@ -5628,6 +5663,237 @@ describe("EntityService Unit Tests", () => {
         }),
       ).rejects.toThrow(/Cannot update field\(s\).*non-existent-id/);
       expect(mockApiClient.post).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("clone", () => {
+    const TARGET_FOLDER = "b1b1b1b1-0000-0000-0000-000000000001";
+    const SOURCE_FOLDER = "c1c1c1c1-0000-0000-0000-000000000001";
+    const ENTITY_A = "e1e1e1e1-0000-0000-0000-000000000001";
+    const JOB_ID = "a1a1a1a1-0000-0000-0000-000000000001";
+
+    const cloneRequest: EntityCloneRequest = {
+      source: { scopeType: EntityCloneScopeType.Tenant },
+      target: { scopeType: EntityCloneScopeType.Folder, folderKey: TARGET_FOLDER },
+      entityIds: [ENTITY_A],
+      options: { mode: EntityCloneMode.SchemaAndData },
+    };
+
+    // Wire shape as returned by the API (createdAt); the SDK renames it to createdTime.
+    const queuedJob = {
+      jobId: JOB_ID,
+      state: EntityCloneJobState.Queued,
+      createdAt: "2026-09-25T14:30:00Z",
+      failureReasonCode: null,
+      failurePhase: null,
+      failureMessage: null,
+    };
+
+    const queuedJobResult = {
+      jobId: JOB_ID,
+      state: EntityCloneJobState.Queued,
+      createdTime: "2026-09-25T14:30:00Z",
+      failureReasonCode: null,
+      failurePhase: null,
+      failureMessage: null,
+    };
+
+    it("starts a clone job and returns the job descriptor with createdTime", async () => {
+      mockApiClient.post.mockResolvedValue(queuedJob);
+
+      const result = await entityService.clone(cloneRequest);
+
+      expect(result).toEqual(queuedJobResult);
+      expect(mockApiClient.post).toHaveBeenCalledWith(
+        expect.stringContaining("/api/v3/clone/entities"),
+        expect.objectContaining({
+          entityIds: [ENTITY_A],
+          target: { scopeType: EntityCloneScopeType.Folder, folderId: TARGET_FOLDER },
+          options: { mode: EntityCloneMode.SchemaAndData },
+        }),
+        expect.any(Object),
+      );
+    });
+
+    it("defaults mode to SchemaAndData when options are omitted", async () => {
+      mockApiClient.post.mockResolvedValue(queuedJob);
+      const { options: _options, ...withoutOptions } = cloneRequest;
+
+      await entityService.clone(withoutOptions);
+
+      expect(mockApiClient.post).toHaveBeenCalledWith(
+        expect.any(String),
+        expect.objectContaining({ options: { mode: EntityCloneMode.SchemaAndData } }),
+        expect.any(Object),
+      );
+    });
+
+    it("forwards a caller-supplied DataOnly mode", async () => {
+      mockApiClient.post.mockResolvedValue(queuedJob);
+
+      await entityService.clone({ ...cloneRequest, options: { mode: EntityCloneMode.DataOnly } });
+
+      expect(mockApiClient.post).toHaveBeenCalledWith(
+        expect.any(String),
+        expect.objectContaining({ options: { mode: EntityCloneMode.DataOnly } }),
+        expect.any(Object),
+      );
+    });
+
+    it("rejects when the target is not folder-scoped", async () => {
+      await expect(
+        entityService.clone({
+          ...cloneRequest,
+          target: { scopeType: EntityCloneScopeType.Tenant, folderKey: TARGET_FOLDER } as any,
+        }),
+      ).rejects.toThrow(ValidationError);
+      expect(mockApiClient.post).not.toHaveBeenCalled();
+    });
+
+    it("rejects when the target folderKey is missing", async () => {
+      await expect(
+        entityService.clone({
+          ...cloneRequest,
+          target: { scopeType: EntityCloneScopeType.Folder } as any,
+        }),
+      ).rejects.toThrow(ValidationError);
+      expect(mockApiClient.post).not.toHaveBeenCalled();
+    });
+
+    it("rejects when the target folderKey is whitespace-only", async () => {
+      await expect(
+        entityService.clone({
+          ...cloneRequest,
+          target: { scopeType: EntityCloneScopeType.Folder, folderKey: "   " },
+        }),
+      ).rejects.toThrow(ValidationError);
+      expect(mockApiClient.post).not.toHaveBeenCalled();
+    });
+
+    it("remaps the target folderKey to the wire folderId, trimmed, when it has surrounding whitespace", async () => {
+      mockApiClient.post.mockResolvedValue(queuedJob);
+
+      await entityService.clone({
+        ...cloneRequest,
+        target: { scopeType: EntityCloneScopeType.Folder, folderKey: `  ${TARGET_FOLDER}  ` },
+      });
+
+      expect(mockApiClient.post).toHaveBeenCalledWith(
+        expect.any(String),
+        expect.objectContaining({
+          target: { scopeType: EntityCloneScopeType.Folder, folderId: TARGET_FOLDER },
+        }),
+        expect.any(Object),
+      );
+    });
+
+    it("remaps a folder-scoped source folderKey to the wire folderId, trimmed", async () => {
+      mockApiClient.post.mockResolvedValue(queuedJob);
+
+      await entityService.clone({
+        ...cloneRequest,
+        source: { scopeType: EntityCloneScopeType.Folder, folderKey: `  ${SOURCE_FOLDER}  ` },
+      });
+
+      expect(mockApiClient.post).toHaveBeenCalledWith(
+        expect.any(String),
+        expect.objectContaining({
+          source: { scopeType: EntityCloneScopeType.Folder, folderId: SOURCE_FOLDER },
+        }),
+        expect.any(Object),
+      );
+    });
+
+    it("omits folderId from a tenant-scoped source on the wire", async () => {
+      mockApiClient.post.mockResolvedValue(queuedJob);
+
+      await entityService.clone(cloneRequest);
+
+      const [, sentPayload] = mockApiClient.post.mock.calls[0];
+      expect(sentPayload.source).toEqual({ scopeType: EntityCloneScopeType.Tenant });
+      expect(sentPayload.source).not.toHaveProperty("folderId");
+    });
+
+    it("rejects when no entity ids are supplied", async () => {
+      await expect(
+        entityService.clone({ ...cloneRequest, entityIds: [] }),
+      ).rejects.toThrow(ValidationError);
+      expect(mockApiClient.post).not.toHaveBeenCalled();
+    });
+
+    it("propagates API errors", async () => {
+      mockApiClient.post.mockRejectedValue(
+        createMockError(TEST_CONSTANTS.ERROR_MESSAGE),
+      );
+
+      await expect(
+        entityService.clone(cloneRequest),
+      ).rejects.toThrow(TEST_CONSTANTS.ERROR_MESSAGE);
+    });
+  });
+
+  describe("getCloneJob", () => {
+    const JOB_ID = "a1a1a1a1-0000-0000-0000-000000000001";
+
+    // Wire shape as returned by the API (createdAt); the SDK renames it to createdTime.
+    const doneJob = {
+      jobId: JOB_ID,
+      state: EntityCloneJobState.Done,
+      createdAt: "2026-09-25T14:30:00Z",
+      failureReasonCode: null,
+      failurePhase: null,
+      failureMessage: null,
+    };
+
+    const doneJobResult = {
+      jobId: JOB_ID,
+      state: EntityCloneJobState.Done,
+      createdTime: "2026-09-25T14:30:00Z",
+      failureReasonCode: null,
+      failurePhase: null,
+      failureMessage: null,
+    };
+
+    it("fetches a clone job status by id and returns createdTime", async () => {
+      mockApiClient.get.mockResolvedValue(doneJob);
+
+      const result = await entityService.getCloneJob(JOB_ID);
+
+      expect(result).toEqual(doneJobResult);
+      expect(mockApiClient.get).toHaveBeenCalledWith(
+        expect.stringContaining(`/api/v3/clone/entities/${JOB_ID}`),
+        expect.any(Object),
+      );
+    });
+
+    it("rejects when the job id is empty", async () => {
+      await expect(
+        entityService.getCloneJob("  "),
+      ).rejects.toThrow(ValidationError);
+      expect(mockApiClient.get).not.toHaveBeenCalled();
+    });
+
+    it("sends the job id trimmed when it has surrounding whitespace", async () => {
+      mockApiClient.get.mockResolvedValue(doneJob);
+
+      await entityService.getCloneJob(`  ${JOB_ID}  `);
+
+      expect(mockApiClient.get).toHaveBeenCalledWith(
+        expect.stringContaining(`/api/v3/clone/entities/${JOB_ID}`),
+        expect.any(Object),
+      );
+      const [sentUrl] = mockApiClient.get.mock.calls[0];
+      expect(sentUrl).not.toContain(" ");
+    });
+
+    it("propagates API errors", async () => {
+      mockApiClient.get.mockRejectedValue(
+        createMockError(TEST_CONSTANTS.ERROR_MESSAGE),
+      );
+
+      await expect(
+        entityService.getCloneJob(JOB_ID),
+      ).rejects.toThrow(TEST_CONSTANTS.ERROR_MESSAGE);
     });
   });
 });
