@@ -6,7 +6,7 @@ name: Daily Coverage (main)
 # date and shows how the whole suite is doing.
 on:
   schedule:
-    - cron: '30 23 * * *'   # Every day at 23:30 UTC, ahead of test-health-stats.yml
+    - cron: '30 23 * * *'   # Every day at 23:30 UTC
   workflow_dispatch:        # Allows manual trigger from GitHub UI
 
 permissions:
