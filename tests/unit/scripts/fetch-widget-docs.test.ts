@@ -255,6 +255,14 @@ describe('links', () => {
     expect(out).toContain('https://uipath.github.io/uipath-typescript/no/such/page/');
     expect(warnings.join()).toMatch(/matches no page under docs\//);
   });
+
+  it('leaves an absolute site link inside fenced code alone', () => {
+    const { out } = render(
+      '# @uipath/ui-widgets-pdf-viewer\n\n```md\n[Auth](https://uipath.github.io/uipath-typescript/authentication/)\n```\n',
+    );
+    expect(out).toContain('[Auth](https://uipath.github.io/uipath-typescript/authentication/)');
+    expect(out).not.toContain('../authentication.md');
+  });
 });
 
 describe('referencedPages', () => {
@@ -356,5 +364,11 @@ describe('transform', () => {
     expect(() =>
       render('# @uipath/ui-widgets-pdf-viewer\n\n<!-- tabs -->\n<!-- tab: One -->\nbody\n\n## Later section\n'),
     ).toThrow(/unclosed <!-- tabs -->/);
+  });
+
+  it('fails on an unclosed details block rather than swallowing the rest of the page', () => {
+    expect(() =>
+      render('# @uipath/ui-widgets-pdf-viewer\n\n<!-- details warning: A title -->\nbody\n\n## Later section\n'),
+    ).toThrow(/unclosed <!-- details: A title -->/);
   });
 });

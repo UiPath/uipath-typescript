@@ -447,8 +447,9 @@ function rewriteHeading(lines, { slug, title, warn }) {
  */
 function localizeSiteLinks(lines, warn) {
   const absolute = new RegExp(`\\]\\(${SITE_URL.replace(/[.*+?^$()|[\]\\]/g, '\\$&')}([^)\\s#]*)(#[^)]*)?\\)`, 'g');
-  return lines.map((line) =>
-    line.replace(absolute, (whole, path, anchor = '') => {
+  const fenced = fenceMask(lines);
+  return lines.map((line, i) =>
+    fenced[i] ? line : line.replace(absolute, (whole, path, anchor = '') => {
       const clean = path.replace(/^\/+|\/+$/g, '');
       // The bare site root is the docs home page; anything else has to match a
       // real file, or the link keeps its absolute form.
