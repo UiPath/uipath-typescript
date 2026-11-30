@@ -10,7 +10,10 @@ WORK=${1:?usage: refresh-data.sh <work-dir>}
 REPO=${GITHUB_REPOSITORY:-UiPath/uipath-typescript}
 HERE=$(cd "$(dirname "$0")" && pwd)
 SINCE=$(python3 -c "import datetime; print((datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=30)).strftime('%Y-%m-%d'))")
-export REPO SINCE
+# From 2.97 on the GitHub CLI refuses to print a response that holds terminal escape sequences
+# unless told to, and job logs are coloured. Older versions do not know the flag.
+LOG_FLAG=$(gh api --help 2>/dev/null | grep -o -m1 -- '--allow-escape-sequences' || true)
+export REPO SINCE LOG_FLAG
 MAX_RUNS=1000   # GitHub lists at most this many runs for a `created` filter
 MAX_PRS=300
 
@@ -50,9 +53,9 @@ fetch_jobs() {
   fetch "jobs/$1.jsonl" -X GET "repos/$REPO/actions/runs/$1/jobs" -f filter=all -f per_page=100 --paginate \
     --jq '.jobs[] | {run_id, id, name, status, conclusion, run_attempt, started_at, completed_at} | @json' || true
 }
-fetch_log() { fetch "logs/$1.log" "repos/$REPO/actions/jobs/$1/logs" || true; }
+fetch_log() { fetch "logs/$1.log" $LOG_FLAG "repos/$REPO/actions/jobs/$1/logs" || true; }
 fetch_scope() {
-  if fetch "scopelogs/$1.log" "repos/$REPO/actions/jobs/$2/logs"; then
+  if fetch "scopelogs/$1.log" $LOG_FLAG "repos/$REPO/actions/jobs/$2/logs"; then
     grep -E "scope=" "scopelogs/$1.log" > "scopelogs/$1.txt" || true
     rm -f "scopelogs/$1.log"
   fi

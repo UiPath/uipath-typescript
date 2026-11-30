@@ -27,11 +27,11 @@ MAX_LISTED = 15  # more failing tests than this are counted, not named
 MAX_FILES = 5  # then the files with the most failures are named instead
 
 
-def gh(path):
+def gh(path, *flags):
     """One GitHub API call; a download that stalls or fails is tried a second time."""
     for last in (False, True):
         try:
-            return subprocess.run(['gh', 'api', path], check=True, capture_output=True, timeout=120).stdout.decode(errors='replace')
+            return subprocess.run(['gh', 'api', *flags, path], check=True, capture_output=True, timeout=120).stdout.decode(errors='replace')
         except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as error:
             if last:
                 print(f'gh api {path} failed: {(error.stderr or b"").decode(errors="replace").strip()[:300] or error}', file=sys.stderr)
@@ -43,9 +43,16 @@ def escape(text):
     return text.replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;').replace('`', "'")
 
 
-def log_of(job):
+def log_flags():
+    """From 2.97 on the GitHub CLI refuses to print a response that holds terminal escape sequences
+    unless told to, and job logs are coloured. Older versions do not know the flag."""
+    usage = subprocess.run(['gh', 'api', '--help'], capture_output=True, text=True).stdout
+    return ['--allow-escape-sequences'] if '--allow-escape-sequences' in usage else []
+
+
+def log_of(job, flags):
     try:
-        return vitest_log.clean(gh(f"repos/{REPO}/actions/jobs/{job['id']}/logs").splitlines())
+        return vitest_log.clean(gh(f"repos/{REPO}/actions/jobs/{job['id']}/logs", *flags).splitlines())
     except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
         return None
 
@@ -55,6 +62,7 @@ def build_message():
     done = [job for job in jobs if job['conclusion']]  # the job running this script has none yet
     legs = {job['name'][len(INTEGRATION):].rstrip(')'): job for job in done if job['name'].startswith(INTEGRATION)}
 
+    flags = log_flags()
     failing = collections.defaultdict(list)  # (file, test) -> the legs it failed on
     leg_lines, idle = [], []
     for leg, label in LEGS.items():
@@ -62,7 +70,7 @@ def build_message():
         if not job or job['conclusion'] == 'skipped':
             leg_lines.append(f'Integration tests, {label}: did not run')
             continue
-        lines = log_of(job)
+        lines = log_of(job, flags)
         counts = vitest_log.totals(lines or [])
         if counts:
             result = f"{counts['passed']} passed, {counts['failed']} failed, {counts['skipped']} skipped"
@@ -117,27 +125,35 @@ def slack(method, **params):
         sys.exit(f'Could not reach Slack: {error.reason}')
 
 
-def check(channel):
-    """What a dry run can tell without posting: whether the token works and the bot is in the channel."""
-    auth = slack('auth.test')
-    print('Slack token:', 'accepted' if auth.get('ok') else f"rejected ({auth.get('error')})")
-    info = slack('conversations.info', channel=channel)  # the bot may lack the scope to read this
-    member = info['channel']['is_member'] if info.get('ok') else None
-    print('Bot is a member of the channel:', f"unknown ({info.get('error')})" if member is None else member)
-    if not auth.get('ok') or member is False:
-        sys.exit('The report cannot be posted with these settings')
+def check(token, channel):
+    """What a dry run can tell without posting: whether the settings are there, the token works and
+    the bot is in the channel."""
+    problems = [f'{name} is not set' for name, value in (('SLACK_BOT_TOKEN', token), ('SLACK_CHANNEL_ID', channel)) if not value]
+    if token:
+        auth = slack('auth.test')
+        print('Slack token:', 'accepted' if auth.get('ok') else f"rejected ({auth.get('error')})")
+        if not auth.get('ok'):
+            problems.append('the token is rejected')
+        elif channel:
+            info = slack('conversations.info', channel=channel)  # the bot may lack the scope to read this
+            member = info['channel']['is_member'] if info.get('ok') else None
+            print('Bot is a member of the channel:', f"unknown ({info.get('error')})" if member is None else member)
+            if member is False:
+                problems.append('the bot is not in the channel')
+    if problems:
+        sys.exit('The report cannot be posted yet: ' + ', '.join(problems))
 
 
 def main():
     text = build_message()
-    print(text + '\n')
-    channel = os.environ.get('SLACK_CHANNEL_ID')
-    if not os.environ.get('SLACK_BOT_TOKEN') or not channel:
-        sys.exit('SLACK_BOT_TOKEN and SLACK_CHANNEL_ID have to be set to post the report')
+    print(text + '\n', flush=True)
+    token, channel = os.environ.get('SLACK_BOT_TOKEN'), os.environ.get('SLACK_CHANNEL_ID')
     if os.environ.get('DRY_RUN') == 'true':
-        check(channel)
+        check(token, channel)
         print('DRY_RUN is set: nothing was posted')
         return
+    if not token or not channel:
+        sys.exit('SLACK_BOT_TOKEN and SLACK_CHANNEL_ID have to be set to post the report')
     reply = slack('chat.postMessage', channel=channel, text=text, unfurl_links='false', unfurl_media='false')
     if not reply.get('ok'):
         sys.exit(f"Slack did not accept the message: {reply.get('error')}")
