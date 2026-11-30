@@ -6,7 +6,7 @@ name: Daily Coverage (main)
 # suite is doing.
 on:
   schedule:
-    - cron: '30 23 * * *'   # Every day at 23:30 UTC
+    - cron: '30 3 * * *'    # Every day at 03:30 UTC (09:00 IST)
   workflow_dispatch:        # Allows manual trigger from GitHub UI
 
 permissions:
