@@ -12,7 +12,7 @@
 
 ## Prerequisites
 
-- **Node.js** 20.x or higher
+- **Node.js** 20.19+ or 22.12+ (Vite 8)
 - **npm** 8.x or higher
 
 ## Install the CLI

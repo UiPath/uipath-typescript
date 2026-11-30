@@ -21,7 +21,7 @@ Start from the starter for a blank app, or pick the sample that matches how your
 
 All samples share the same baseline:
 
-- **Node.js** 20.x or later and **npm** 8.x or later
+- **Node.js** 20.19+ or 22.12+ (Vite 8) and **npm** 8.x or later
 - A **UiPath Automation Cloud** tenant
 - The [uip](https://github.com/UiPath/cli#installation) CLI: `npm i -g @uipath/cli`
 

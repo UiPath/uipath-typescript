@@ -28,6 +28,8 @@ What is already wired up:
 
   ```bash
   npm i -g @uipath/cli
+  # One-time: install the codedapp tool plugin, which section 4 uses.
+  uip tools install codedapp
   ```
 
 An External Application (OAuth client) is needed only once the app calls other UiPath services, such as
