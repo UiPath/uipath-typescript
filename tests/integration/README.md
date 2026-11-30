@@ -625,7 +625,7 @@ npm run test:integration -- --reporter=verbose --reporter=json --outputFile=test
 ## CI/CD Integration
 
 In this repository, `.github/workflows/coverage.yml` runs the suites on every pull
-request (scoped to the changed files, see below) and `weekly-coverage.yml` runs the
+request (scoped to the changed files, see below) and `daily-coverage.yml` runs the
 full set against `main` every day. To run them in another CI/CD pipeline:
 
 1. Store secrets securely (GitHub Secrets, etc.)
@@ -658,7 +658,7 @@ vitest path filters. The rule is name-based:
 | The same paths where the service folder `src/services/<name>/` exists but `tests/integration/shared/<name>/` does not (for example `integration-service`) | Nothing: there is no suite for it |
 | One of the always-on suites: `shared/smoke.integration.test.ts`, `shared/http/`, `auth-errors.integration.test.ts` | The always-on suites only |
 | A file beside the service folders, `src/services/<file>.ts` (`folder-scoped.ts`, `base.ts`) | The suites of the domains whose code imports it, following imports through the barrel; everything when `src/core/` or `src/utils/` imports it (so `base.ts` runs everything, `folder-scoped.ts` runs action-center and orchestrator) |
-| `docs/`, `samples/`, `packages/`, `scripts/` (CI and release tooling), `tests/unit/`, `tests/utils/` (unit-test fixtures and helpers), `*.md`, lint/build/docs config, `package.json`, `.github/workflows/coverage.yml` and `weekly-coverage.yml`, `tests/integration/config/` (the shared harness), the shared `endpoints/base.ts` and the barrel `endpoints/index.ts` | Nothing: the `integration` job is skipped |
+| `docs/`, `samples/`, `packages/`, `scripts/` (CI and release tooling), `tests/unit/`, `tests/utils/` (unit-test fixtures and helpers), `*.md`, lint/build/docs config, `package.json`, `.github/workflows/coverage.yml` and `daily-coverage.yml`, `tests/integration/config/` (the shared harness), the shared `endpoints/base.ts` and the barrel `endpoints/index.ts` | Nothing: the `integration` job is skipped |
 | Anything else: `src/core/`, the rest of `src/utils/`, `src/models/common/`, `tests/integration/utils/`, other workflows, `package-lock.json` | Everything |
 
 The only shared files deliberately ignored are `package.json`, `endpoints/base.ts` and

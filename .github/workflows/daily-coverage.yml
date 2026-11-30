@@ -16,7 +16,7 @@ permissions:
 # don't hit the same dev tenant's integration data at once. Let an in-flight run
 # finish rather than cancelling it.
 concurrency:
-  group: weekly-coverage
+  group: daily-coverage
   cancel-in-progress: false
 
 jobs:

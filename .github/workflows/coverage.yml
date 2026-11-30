@@ -2,7 +2,7 @@ name: Coverage
 
 # Reusable workflow holding the full coverage pipeline (unit + integration +
 # SonarCloud). Invoked by pr-checks.yml on pull requests and by
-# weekly-coverage.yml on a schedule so the integration-test secret mapping
+# daily-coverage.yml on a schedule so the integration-test secret mapping
 # lives in exactly one place.
 on:
   workflow_call:

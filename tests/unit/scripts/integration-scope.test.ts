@@ -38,7 +38,7 @@ describe('integration-scope resolveScope', () => {
       'README.md',
       'rollup.config.js',
       '.github/workflows/coverage.yml',
-      '.github/workflows/weekly-coverage.yml', // scheduled on main; a pull-request run never executes it
+      '.github/workflows/daily-coverage.yml', // scheduled on main; a pull-request run never executes it
       REGISTRY, // the shared harness: a harness-only change is knowingly uncovered
       'tests/integration/config/test-config.ts',
       'package.json', // exports, scripts, version; a dependency change also edits the lock file, which runs everything

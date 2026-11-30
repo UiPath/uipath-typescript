@@ -5,7 +5,7 @@
 // when no such suite folder exists; a file beside the service folders (base.ts,
 // folder-scoped.ts) runs the suites of the domains that import it, or everything when
 // src/core or src/utils does; docs/samples/packages/scripts/tests/unit/tests/utils,
-// tests/integration/config, package.json, coverage.yml and weekly-coverage.yml run nothing;
+// tests/integration/config, package.json, coverage.yml and daily-coverage.yml run nothing;
 // anything else runs everything.
 // Usage: --base <ref> [--labels <a,b,...>] | --files <list> | --all.
 import { execFileSync } from 'node:child_process';
@@ -36,7 +36,7 @@ const IGNORED_PATTERNS = [
   // fixtures (a few fixture values are read by suites; a fixture-only edit is knowingly uncovered).
   /^(docs|samples|packages|plugins|scripts|agent_docs|\.claude|\.agents|tests\/unit|tests\/utils|tests\/integration\/config)\//,
   /\.md$/,
-  /^(mkdocs\.yml|typedoc\.json|typedoc\.validation\.json|\.oxlintrc\.json|\.prettierrc\.docs|commitlint\.config\.js|release-metadata\.json|sonar-project\.properties|LICENSE|\.gitignore|\.npmrc|vitest\.config\.ts|rollup\.config\.js|package\.json|\.github\/workflows\/(?:coverage|weekly-coverage)\.yml|tests\/\.env\.integration\.example|src\/utils\/constants\/endpoints\/(?:index|base)\.ts)$/,
+  /^(mkdocs\.yml|typedoc\.json|typedoc\.validation\.json|\.oxlintrc\.json|\.prettierrc\.docs|commitlint\.config\.js|release-metadata\.json|sonar-project\.properties|LICENSE|\.gitignore|\.npmrc|vitest\.config\.ts|rollup\.config\.js|package\.json|\.github\/workflows\/(?:coverage|daily-coverage)\.yml|tests\/\.env\.integration\.example|src\/utils\/constants\/endpoints\/(?:index|base)\.ts)$/,
 ];
 // The endpoint-constants folders are named after their service folder. base.ts and
 // the barrel beside them are ignored: every new service adds a line to each, and its
