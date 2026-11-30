@@ -198,7 +198,7 @@ Called automatically by `new` as a prerequisite. Run explicitly to set up Deno:
 uip functions setup --runtime deno
 ```
 
-Requires Node.js v20+.
+Requires Node.js v24.12+.
 
 ______________________________________________________________________
 
