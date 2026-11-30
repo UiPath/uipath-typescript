@@ -4256,10 +4256,10 @@
 <p>A connection id typed by the key of the connector it belongs to.</p>
 <p>Use it for a coded function input that takes a connection. At run time the value is the
 connection id string, so it goes wherever a connection id does: <code>executeHttp()</code>,
-<code>executeActivity()</code>, <code>execute()</code> and <code>connections.getById()</code>. The connector key exists only in
-the type: tools that read the function's input type use it to offer a picker of that
-connector's connections. A call that needs the key at run time, such as a version 4
-<code>executeHttp()</code>, still takes it as <code>connectorKey</code>.</p>
+<code>executeActivity()</code>, <code>execute()</code>, <code>connections.getById()</code> and <code>elements.getInstance*()</code>. The
+connector key exists only in the type: tools that read the function's input type use it to
+offer a picker of that connector's connections. A call that needs the key at run time, such
+as a version 4 <code>executeActivity()</code>, still takes it as <code>connectorKey</code>.</p>
 <h2 id="type-declaration">Type Declaration<a class="headerlink" href="#type-declaration" title="Permanent link">&para;</a></h2>
 <h3 id="__uipathconnector">__uipathConnector?<a class="headerlink" href="#__uipathconnector" title="Permanent link">&para;</a></h3>
 <blockquote>
@@ -4283,7 +4283,7 @@ connector's connections. A call that needs the key at run time, such as a versio
 </tbody>
 </table>
 <h2 id="example">Example<a class="headerlink" href="#example" title="Permanent link">&para;</a></h2>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">UiPath</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s1">&#39;@uipath/uipath-typescript&#39;</span><span class="p">;</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">UiPath</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s1">&#39;@uipath/uipath-typescript/core&#39;</span><span class="p">;</span>
 <a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">executeHttp</span><span class="p">,</span><span class="w"> </span><span class="kr">type</span><span class="w"> </span><span class="nx">Connection</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s1">&#39;@uipath/uipath-typescript/connections&#39;</span><span class="p">;</span>
 <a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>
 <a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="kd">interface</span><span class="w"> </span><span class="nx">ListTicketsInput</span><span class="w"> </span><span class="p">{</span>
