@@ -20,6 +20,11 @@ type PendingAction = 'save' | 'submit' | 'report';
 // extraction state — without this the draft upload is a silent no-op.
 const VALIDATION_STATION_OPTIONS: IValidationStationOptions = {
   emitDtoStateChanges: true,
+  // Adds "Download document" to the document viewer's menu, which saves the
+  // original file. Off by default; needs du-validation-station-wc 1.0.0-rc.6+.
+  documentViewerOptions: {
+    floatingButtonsOptions: { showDownloadButton: true },
+  },
 };
 
 interface ValidationPanelProps {
