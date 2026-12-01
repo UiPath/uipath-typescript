@@ -60,6 +60,33 @@ const sdk = new UiPath({ enforceSso: true });
 !!! note "Organization name or id"
     `orgName` can be either the organization name or the organization id.
 
+### Using the SDK without a tenant
+
+Sign-in is always per organization. The tenant only decides where tenant-scoped requests go. For an app that only calls organization-level services, or picks a tenant later, set `skipTenant: true` to create the SDK without one. Sign-in works the same. Then:
+
+- Platform services, such as Directory or Settings, work as usual.
+- Tenant-scoped services, such as Jobs, Assets or Conversational Agent, throw a `ValidationError` before sending the request or opening a connection.
+- `sdk.config.tenantName` is an empty string.
+- A tenant from meta tags or the environment, such as the one a deployed coded app receives, is ignored.
+
+```typescript
+import { UiPath } from '@uipath/uipath-typescript/core';
+
+const sdk = new UiPath({
+  baseUrl: 'https://cloud.uipath.com',
+  orgName: 'your-organization',
+  clientId: 'your-client-id',
+  redirectUri: 'http://localhost:3000',
+  scope: 'PM.Directory.Read PM.Setting.Read',
+  skipTenant: true
+});
+await sdk.initialize();
+```
+
+Passing `skipTenant` together with `tenantName` is an error. To work in a tenant after signing in, create the instance again with `tenantName`, for example after a reload.
+
+Without `skipTenant`, a tenant is required as before.
+
 
 ## Secret-based Authentication
 ```typescript

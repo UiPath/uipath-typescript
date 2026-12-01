@@ -3,7 +3,7 @@ import { z } from 'zod';
 export const ConfigSchema = z.object({
   baseUrl: z.string().url().default('https://cloud.uipath.com'),
   orgName: z.string().min(1),
-  tenantName: z.string().min(1),
+  tenantName: z.string().min(1).optional(),
   organizationId: z.string().optional(),
   secret: z.string().optional(),
   clientId: z.string().optional(),
@@ -18,7 +18,7 @@ export type Config = z.infer<typeof ConfigSchema>;
 interface ConfigOptions {
   baseUrl: string;
   orgName: string;
-  tenantName: string;
+  tenantName?: string;
   organizationId?: string;
   secret?: string;
   clientId?: string;
@@ -31,7 +31,7 @@ interface ConfigOptions {
 export class UiPathConfig {
   public readonly baseUrl: string;
   public readonly orgName: string;
-  public readonly tenantName: string;
+  public readonly tenantName?: string;
   /** Organization (partition) GUID when supplied explicitly; otherwise resolved lazily by the SDK. */
   public readonly organizationId?: string;
   public readonly secret?: string;

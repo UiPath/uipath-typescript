@@ -42,6 +42,12 @@ export interface TracingFields {
   sessionTracing?: boolean;
 }
 
+// Opt-in start without a tenant. Constructor input only.
+export interface TenantFields {
+  /** Start without a tenant, ignoring any from meta tags or the environment. Tenant-scoped requests then throw. */
+  skipTenant?: boolean;
+}
+
 // Configuration type that enforces either secret or complete OAuth fields
 export type UiPathSDKConfig = BaseConfig & LoginFields & TracingFields & (
   | { secret: string; clientId?: never; redirectUri?: never; scope?: never }
@@ -50,7 +56,7 @@ export type UiPathSDKConfig = BaseConfig & LoginFields & TracingFields & (
 
 // Flexible partial type for constructor input (allows any combination of fields)
 // The isCompleteConfig function validates the final merged config
-export type PartialUiPathConfig = Partial<BaseConfig & OAuthFields & { secret: string } & LoginFields & PublicModeFields & TracingFields>;
+export type PartialUiPathConfig = Partial<BaseConfig & OAuthFields & { secret: string } & LoginFields & PublicModeFields & TracingFields & TenantFields>;
 
 export function isPublicMode(config: { appKey?: string }): config is { appKey: string } {
   return Boolean(config.appKey);

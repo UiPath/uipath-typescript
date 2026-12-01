@@ -9,6 +9,8 @@ import { JOB_TEST_CONSTANTS } from '../../../utils/constants/jobs';
 import { JOB_KEY } from '../../../../src/utils/constants/headers';
 import { TRACE_CONTEXT_KEY } from '@/core/context/trace';
 import { TRACE_CONTEXT_TEST_CONSTANTS, TRACEPARENT_REGEX } from '@tests/utils/constants/tracing';
+import { ValidationError } from '@/core/errors/validation';
+import { IDENTITY_API_BASE, IDENTITY_BASE, ORCHESTRATOR_BASE } from '@/utils/constants/endpoints';
 
 const mockTokenManager = {
   getValidToken: vi.fn().mockResolvedValue(TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN),
@@ -405,5 +407,34 @@ describe('ApiClient retry', () => {
       client.get('/test', { retry: { maxRetries: 2, initialDelayMs: 0 } })
     ).rejects.toBeInstanceOf(ServerError);
     expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+});
+
+describe('ApiClient request path', () => {
+  function createOrgLevelClient() {
+    return new ApiClient(
+      { baseUrl: TEST_CONSTANTS.BASE_URL, orgName: TEST_CONSTANTS.ORGANIZATION_ID } as any,
+      mockExecutionContext as any,
+      mockTokenManager as any,
+    );
+  }
+
+  it('sends an organization-level request to the organization path without a tenant', async () => {
+    await createOrgLevelClient().get(`/${IDENTITY_API_BASE}/api/Setting`);
+
+    expect(capturedUrl).toBe(`${TEST_CONSTANTS.BASE_URL}/${TEST_CONSTANTS.ORGANIZATION_ID}/${IDENTITY_BASE}/api/Setting`);
+  });
+
+  it('rejects a tenant-scoped request without a tenant before reaching the network', async () => {
+    await expect(createOrgLevelClient().get(`/${ORCHESTRATOR_BASE}/odata/Jobs`)).rejects.toBeInstanceOf(ValidationError);
+    expect(global.fetch).not.toHaveBeenCalled();
+  });
+
+  it('keeps the tenant segment when a tenant is set', async () => {
+    await createClient().get(`/${ORCHESTRATOR_BASE}/odata/Jobs`);
+
+    expect(capturedUrl).toBe(
+      `${TEST_CONSTANTS.BASE_URL}/${TEST_CONSTANTS.ORGANIZATION_ID}/${TEST_CONSTANTS.TENANT_ID}/${ORCHESTRATOR_BASE}/odata/Jobs`,
+    );
   });
 });

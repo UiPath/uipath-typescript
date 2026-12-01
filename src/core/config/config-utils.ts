@@ -1,11 +1,14 @@
-import { UiPathSDKConfig, PartialUiPathConfig, hasOAuthConfig, hasSecretConfig } from './sdk-config';
+import { PartialUiPathConfig, BaseConfig, hasOAuthConfig, hasSecretConfig } from './sdk-config';
 import type { CodedFunctionContext } from './function-context';
 import { isBrowser } from '../../utils/platform';
 import { UiPathMetaTags } from '../../utils/runtime/constants';
 import { UiPathEnvVars } from './environment';
 
-/** The base fields every configuration needs, whichever authentication method it carries. */
+/** Base fields every configuration needs unless it sets `skipTenant`. */
 const BASE_FIELDS = ['baseUrl', 'orgName', 'tenantName'] as const;
+
+/** Base fields for a configuration that sets `skipTenant`. */
+const ORG_BASE_FIELDS = ['baseUrl', 'orgName'] as const;
 
 /** The three fields that together make one complete OAuth configuration. */
 const OAUTH_FIELDS = ['clientId', 'redirectUri', 'scope'] as const;
@@ -17,11 +20,19 @@ type AuthField = typeof AUTH_FIELDS[number];
 
 const HTTP_PROTOCOLS = new Set(['http:', 'https:']);
 
+/** A merged config the SDK can start from. Wider than `UiPathSDKConfig`: `skipTenant` omits the tenant. */
+export type ResolvedConfig = PartialUiPathConfig & Pick<BaseConfig, typeof ORG_BASE_FIELDS[number]>;
+
+/** Base fields `config` must carry: the tenant only when `skipTenant` is not set. */
+function requiredBaseFields(config: PartialUiPathConfig): readonly (keyof PartialUiPathConfig)[] {
+  return config.skipTenant ? ORG_BASE_FIELDS : BASE_FIELDS;
+}
+
 /**
  * Check if config has all required base fields
  */
-export function hasRequiredBaseFields(config: PartialUiPathConfig): boolean {
-  return Boolean(config.baseUrl && config.orgName && config.tenantName);
+export function hasRequiredBaseFields(config: PartialUiPathConfig): config is ResolvedConfig {
+  return requiredBaseFields(config).every((field) => Boolean(config[field]));
 }
 
 /**
@@ -74,7 +85,7 @@ function joinNames(names: string[]): string {
  * Check if partial config has all required fields for a complete SDK config
  * Requires base fields and exactly one authentication method (secret XOR oauth)
  */
-export function isCompleteConfig(config: PartialUiPathConfig): config is UiPathSDKConfig {
+export function isCompleteConfig(config: PartialUiPathConfig): config is ResolvedConfig {
   return hasRequiredBaseFields(config) && hasValidAuthConfig(config);
 }
 
@@ -96,7 +107,7 @@ export function normalizeBaseUrl(url: string): string {
 
 function describeGaps(found: PartialUiPathConfig): string {
   const gaps: string[] = [];
-  const missingBase = BASE_FIELDS.filter((field) => !found[field]);
+  const missingBase = requiredBaseFields(found).filter((field) => !found[field]);
   if (missingBase.length > 0) gaps.push(`missing ${missingBase.join(', ')}`);
 
   // Read both first: chaining the predicates leaves the second nothing to test.
@@ -230,6 +241,10 @@ function sourceOf(field: AuthField, sources: ConfigSources): string | undefined 
   if (envVar && sources.environment?.[field]) return `the ${envVar} environment variable`;
   return undefined;
 }
+
+/** The error for `skipTenant` together with a `tenantName`, a contradiction no precedence rule resolves. */
+export const CONFLICTING_TENANT_MESSAGE =
+  'UiPath SDK configuration is contradictory: skipTenant is set together with tenantName. Pass one or the other.';
 
 /** Names every auth field and the layer that supplied it, so both halves are visible. */
 export function conflictingAuthMessage(sources: ConfigSources): string {

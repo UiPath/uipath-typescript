@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
-import { conflictingAuthMessage, missingConfigMessage, nonBlank, toHttpOrigin } from '@/core/config/config-utils';
+import { conflictingAuthMessage, isCompleteConfig, missingConfigMessage, nonBlank, toHttpOrigin } from '@/core/config/config-utils';
 import { UiPathEnvVars } from '@/core/config/environment';
 import type { PartialUiPathConfig } from '@/core/config/sdk-config';
 import { TEST_CONSTANTS } from '../../../utils/constants/common';
@@ -7,6 +7,8 @@ import { functionContext, TEST_PLATFORM } from '../../../utils/function-context'
 
 const BASE_URL = TEST_CONSTANTS.BASE_URL;
 const TOKEN = TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN;
+const ORG_NAME = TEST_CONSTANTS.ORGANIZATION_ID;
+const TENANT_NAME = TEST_CONSTANTS.TENANT_ID;
 const OAUTH = {
   clientId: TEST_CONSTANTS.CLIENT_ID,
   redirectUri: TEST_CONSTANTS.REDIRECT_URI,
@@ -133,6 +135,32 @@ describe('conflictingAuthMessage', () => {
   });
 });
 
+describe('isCompleteConfig', () => {
+  it('rejects an OAuth config without a tenant', () => {
+    expect(isCompleteConfig({ baseUrl: BASE_URL, orgName: ORG_NAME, ...OAUTH })).toBe(false);
+  });
+
+  it('accepts an OAuth config with skipTenant', () => {
+    expect(isCompleteConfig({ baseUrl: BASE_URL, orgName: ORG_NAME, ...OAUTH, skipTenant: true })).toBe(true);
+  });
+
+  it('accepts a secret-based config with skipTenant', () => {
+    expect(isCompleteConfig({ baseUrl: BASE_URL, orgName: ORG_NAME, secret: TOKEN, skipTenant: true })).toBe(true);
+  });
+
+  it('accepts an OAuth config with a tenant', () => {
+    expect(isCompleteConfig({ baseUrl: BASE_URL, orgName: ORG_NAME, tenantName: TENANT_NAME, ...OAUTH })).toBe(true);
+  });
+
+  it('rejects a secret-based config without a tenant', () => {
+    expect(isCompleteConfig({ baseUrl: BASE_URL, orgName: ORG_NAME, secret: TOKEN })).toBe(false);
+  });
+
+  it('rejects an OAuth config without an organization', () => {
+    expect(isCompleteConfig({ baseUrl: BASE_URL, tenantName: TENANT_NAME, ...OAUTH })).toBe(false);
+  });
+});
+
 describe('missingConfigMessage', () => {
   afterEach(() => {
     vi.resetModules();
@@ -181,6 +209,19 @@ describe('missingConfigMessage', () => {
     expect(message).toContain('UiPath SDK configuration is incomplete: missing orgName.');
     expect(message).not.toContain('the OAuth configuration is incomplete');
     expect(message).not.toMatch(/\bset,\s{2,}missing\b/);
+  });
+
+  it('does not report a missing tenant with skipTenant', () => {
+    const message = missingConfigMessage({ baseUrl: BASE_URL, clientId: OAUTH.clientId, skipTenant: true });
+
+    expect(message).toContain('missing orgName;');
+    expect(message).not.toContain('missing orgName, tenantName');
+  });
+
+  it('reports a missing tenant for a secret-based config', () => {
+    const message = missingConfigMessage({ baseUrl: BASE_URL, orgName: ORG_NAME, secret: TOKEN });
+
+    expect(message).toContain('UiPath SDK configuration is incomplete: missing tenantName.');
   });
 
   it('reports missing base fields and the absent auth method together', () => {

@@ -11,6 +11,7 @@ import { CONTENT_TYPES, RESPONSE_TYPES, TRACEPARENT, UIPATH_TRACEPARENT_ID } fro
 import { toSearchParams } from '../../utils/http/params';
 import { fetchWithRetry } from '../../utils/http/fetch-with-retry';
 import { DEFAULT_API_CLIENT_RETRY, resolveRetryOptions } from '../../utils/http/retry-policy';
+import { buildRequestPath } from './request-path';
 
 export const PUBLIC_APP_UNSUPPORTED_CALL =
   "This call isn't available in a public coded app. A public app can start processes, read their job output, " +
@@ -68,11 +69,8 @@ export class ApiClient {
     // Ensure path starts with a forward slash
     const normalizedPath = path.startsWith('/') ? path.substring(1) : path;
     
-    // Construct URL with org and tenant names
-    const url = new URL(
-      `${this.config.orgName}/${this.config.tenantName}/${normalizedPath}`,
-      this.config.baseUrl
-    ).toString();
+    // Throws for a tenant-scoped path without a tenant.
+    const url = new URL(buildRequestPath(this.config, normalizedPath), this.config.baseUrl).toString();
 
     const isFormData = options.body instanceof FormData;
     // FormData sets its own boundary header; GET/HEAD carry no body, and some
