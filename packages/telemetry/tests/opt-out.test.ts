@@ -246,6 +246,7 @@ describe('isGovernmentCloud', () => {
         'https://GOVCLOUD.UIPATH.US',
         'https://govcloud.uipath.us./',
         'govcloud.uipath.us',
+        'govcloud.uipath.us:443',
     ])('matches the government base URL %s', baseUrl => {
         expect(isGovernmentCloud(baseUrl)).toBe(true);
     });
@@ -268,50 +269,5 @@ describe('isGovernmentCloud', () => {
         vi.stubGlobal('location', { hostname: 'e2etest.uipathgov.host' });
 
         expect(isGovernmentCloud()).toBe(true);
-    });
-});
-
-describe('TelemetryClient in a government cloud', () => {
-    const SHARED_OPTIONS = { ...OPTIONS, connectionString: undefined };
-
-    async function clientWithSharedString() {
-        vi.resetModules();
-        vi.doMock('../src/constants', async () => ({
-            ...(await vi.importActual<typeof import('../src/constants')>('../src/constants')),
-            CONNECTION_STRING: 'InstrumentationKey=abc;IngestionEndpoint=https://example.com',
-        }));
-        return freshClient();
-    }
-
-    afterEach(() => {
-        vi.doUnmock('../src/constants');
-    });
-
-    it('does not send through the shared connection string', async () => {
-        const client = await clientWithSharedString();
-
-        client.initialize({ ...SHARED_OPTIONS, context: { baseUrl: 'https://govcloud.uipath.us' } });
-        client.track('Queue.GetAll');
-
-        expect(mocks.LoggerProvider).not.toHaveBeenCalled();
-        expect(mocks.emit).not.toHaveBeenCalled();
-    });
-
-    it('sends through a connection string the consumer supplies', async () => {
-        const client = await clientWithSharedString();
-
-        client.initialize({ ...OPTIONS, context: { baseUrl: 'https://govcloud.uipath.us' } });
-        client.track('Queue.GetAll');
-
-        expect(mocks.emit).toHaveBeenCalledTimes(1);
-    });
-
-    it('sends through the shared connection string outside government clouds', async () => {
-        const client = await clientWithSharedString();
-
-        client.initialize({ ...SHARED_OPTIONS, context: { baseUrl: 'https://cloud.uipath.com' } });
-        client.track('Queue.GetAll');
-
-        expect(mocks.emit).toHaveBeenCalledTimes(1);
     });
 });

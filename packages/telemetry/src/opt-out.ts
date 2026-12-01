@@ -102,13 +102,18 @@ function isGovernmentHost(host: string | undefined): boolean {
 }
 
 // The SDK passes `baseUrl` as configured, which may omit the scheme.
+// Without one, `host:443` parses with `host:` as the scheme, so only
+// http(s) results count.
 function hostOf(url: string | undefined): string | undefined {
     if (!url) {
         return undefined;
     }
     for (const candidate of [url, `https://${url}`]) {
         try {
-            return new URL(candidate).hostname;
+            const parsed = new URL(candidate);
+            if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+                return parsed.hostname;
+            }
         } catch {
             // Try the next form.
         }

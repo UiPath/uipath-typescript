@@ -352,3 +352,39 @@ describe('TelemetryClient.getDefaultEventName', () => {
         expect(client.getDefaultEventName()).toBe('Test.Run');
     });
 });
+
+describe('TelemetryClient in a government cloud', () => {
+    const GOV_CONTEXT = { baseUrl: 'https://govcloud.uipath.us' };
+
+    it('does not send through the shared connection string', async () => {
+        const client = await clientWithConnectionString(VALID_CONNECTION_STRING);
+
+        client.initialize({ ...VALID_OPTIONS, context: GOV_CONTEXT });
+        client.track('Queue.GetAll');
+
+        expect(mocks.LoggerProvider).not.toHaveBeenCalled();
+        expect(mocks.emit).not.toHaveBeenCalled();
+    });
+
+    it('sends through a connection string the consumer supplies', async () => {
+        const client = await clientWithConnectionString(VALID_CONNECTION_STRING);
+
+        client.initialize({
+            ...VALID_OPTIONS,
+            connectionString: VALID_CONNECTION_STRING,
+            context: GOV_CONTEXT,
+        });
+        client.track('Queue.GetAll');
+
+        expect(mocks.emit).toHaveBeenCalledTimes(1);
+    });
+
+    it('sends through the shared connection string outside government clouds', async () => {
+        const client = await clientWithConnectionString(VALID_CONNECTION_STRING);
+
+        client.initialize({ ...VALID_OPTIONS, context: { baseUrl: 'https://cloud.uipath.com' } });
+        client.track('Queue.GetAll');
+
+        expect(mocks.emit).toHaveBeenCalledTimes(1);
+    });
+});
