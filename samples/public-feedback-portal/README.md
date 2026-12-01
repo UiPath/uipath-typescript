@@ -2,8 +2,9 @@
 
 A **public coded app** that anyone with its link can use without signing in to UiPath. Visitors read
 announcements, send feedback with an optional screenshot, and get a reference number back. Built with
-React, Vite and the [`@uipath/uipath-typescript`](https://www.npmjs.com/package/@uipath/uipath-typescript)
-SDK.
+React, Vite, the [`@uipath/uipath-typescript`](https://www.npmjs.com/package/@uipath/uipath-typescript)
+SDK and the Apollo design system ([`@uipath/apollo-wind`](https://www.npmjs.com/package/@uipath/apollo-wind)),
+with a light/dark theme toggle.
 
 Public coded apps are in preview. For what they are and their limits, see
 [Public coded apps](https://uipath.github.io/uipath-typescript/coded-apps/getting-started/#public-coded-apps-preview).
@@ -72,6 +73,7 @@ mkdir -p feedback-portal/source/public
 cp feedback-portal/source/uipath.json.example feedback-portal/source/public/uipath.json
 rm feedback-portal/source/uipath.json   # the placeholder from codedapp init
 
+(cd feedback-portal/source && npm install && npm run build)   # pack ships dist as it is, it doesn't build
 uip solution resources refresh          # copies the entity and bucket definitions into the solution
 uip solution pack . ./output --version 1.0.0
 uip solution publish ./output/FeedbackPortal_1.0.0.zip
