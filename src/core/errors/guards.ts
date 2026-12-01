@@ -1,14 +1,15 @@
 import { UiPathError } from './base';
-import { AuthenticationError } from './authentication';
-import { AuthorizationError } from './authorization';
-import { ValidationError } from './validation';
-import { NotFoundError } from './not-found';
-import { RateLimitError } from './rate-limit';
-import { ServerError } from './server';
-import { NetworkError } from './network';
+import type { AuthenticationError } from './authentication';
+import type { AuthorizationError } from './authorization';
+import type { ValidationError } from './validation';
+import type { NotFoundError } from './not-found';
+import type { RateLimitError } from './rate-limit';
+import type { ServerError } from './server';
+import type { NetworkError } from './network';
+import { ErrorType } from './constants';
 
 /**
- * Type guard to check if an error is a UiPathError
+ * Type guard to check if an error is a UiPathError, thrown by any entry point of the SDK
  *
  * @param error - The value to check
  * @returns True if the value is a UiPathError
@@ -24,7 +25,7 @@ export function isUiPathError(error: unknown): error is UiPathError {
  * @returns True if the value is an AuthenticationError
  */
 export function isAuthenticationError(error: unknown): error is AuthenticationError {
-  return error instanceof AuthenticationError;
+  return isUiPathError(error) && error.type === ErrorType.AUTHENTICATION;
 }
 
 /**
@@ -34,7 +35,7 @@ export function isAuthenticationError(error: unknown): error is AuthenticationEr
  * @returns True if the value is an AuthorizationError
  */
 export function isAuthorizationError(error: unknown): error is AuthorizationError {
-  return error instanceof AuthorizationError;
+  return isUiPathError(error) && error.type === ErrorType.AUTHORIZATION;
 }
 
 /**
@@ -44,7 +45,7 @@ export function isAuthorizationError(error: unknown): error is AuthorizationErro
  * @returns True if the value is a ValidationError
  */
 export function isValidationError(error: unknown): error is ValidationError {
-  return error instanceof ValidationError;
+  return isUiPathError(error) && error.type === ErrorType.VALIDATION;
 }
 
 /**
@@ -54,7 +55,7 @@ export function isValidationError(error: unknown): error is ValidationError {
  * @returns True if the value is a NotFoundError
  */
 export function isNotFoundError(error: unknown): error is NotFoundError {
-  return error instanceof NotFoundError;
+  return isUiPathError(error) && error.type === ErrorType.NOT_FOUND;
 }
 
 /**
@@ -64,7 +65,7 @@ export function isNotFoundError(error: unknown): error is NotFoundError {
  * @returns True if the value is a RateLimitError
  */
 export function isRateLimitError(error: unknown): error is RateLimitError {
-  return error instanceof RateLimitError;
+  return isUiPathError(error) && error.type === ErrorType.RATE_LIMIT;
 }
 
 /**
@@ -74,7 +75,7 @@ export function isRateLimitError(error: unknown): error is RateLimitError {
  * @returns True if the value is a ServerError
  */
 export function isServerError(error: unknown): error is ServerError {
-  return error instanceof ServerError;
+  return isUiPathError(error) && error.type === ErrorType.SERVER;
 }
 
 /**
@@ -84,7 +85,7 @@ export function isServerError(error: unknown): error is ServerError {
  * @returns True if the value is a NetworkError
  */
 export function isNetworkError(error: unknown): error is NetworkError {
-  return error instanceof NetworkError;
+  return isUiPathError(error) && error.type === ErrorType.NETWORK;
 }
 
 /**

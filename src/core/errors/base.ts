@@ -1,5 +1,8 @@
 import { ErrorParams } from './types';
 
+// Each entry point bundles its own copy of the error classes; `Symbol.for` gives every copy the same brand.
+const UIPATH_ERROR_BRAND: unique symbol = Symbol.for('@uipath/uipath-typescript/UiPathError');
+
 /**
  * Base error class for all UiPath SDK errors
  * Extends Error for standard error handling compatibility
@@ -32,11 +35,26 @@ export abstract class UiPathError extends Error {
     this.statusCode = params.statusCode;
     this.requestId = params.requestId;
     this.timestamp = new Date();
+    // Non-enumerable, so spreads and Object.assign don't copy it
+    Object.defineProperty(this, UIPATH_ERROR_BRAND, { value: true });
 
     // Maintains proper stack trace for where our error was thrown
     if (Error.captureStackTrace) {
       Error.captureStackTrace(this, this.constructor);
     }
+  }
+
+  /**
+   * Makes `instanceof UiPathError` also match an error thrown by another entry point, which has its own copy of
+   * this class. Subclasses such as `NotFoundError` keep the default check, so test for one with its type guard.
+   *
+   * @internal
+   */
+  static [Symbol.hasInstance](value: unknown): boolean {
+    if (Function.prototype[Symbol.hasInstance].call(this, value)) {
+      return true;
+    }
+    return this === UiPathError && typeof value === 'object' && value !== null && UIPATH_ERROR_BRAND in value;
   }
 
   /**

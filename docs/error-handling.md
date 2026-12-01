@@ -2,6 +2,9 @@
 
 The SDK provides a comprehensive error handling system that helps you handle different types of errors gracefully and get meaningful error information for debugging.
 
+!!! note "Check for an error type with its type guard"
+    Each import path, such as `/entities` or `/assets`, carries its own copy of the error classes. So `error instanceof NotFoundError` is false when the class and the service come from different import paths, for example `NotFoundError` from `/core` and `Entities` from `/entities`. Use the matching type guard (`isNotFoundError(error)`) or `instanceof UiPathError`, which recognize an error from any import path.
+
 ## Error Types
 
 The SDK defines several specific error types that inherit from a base [`UiPathError`](/uipath-typescript/api/classes/UiPathError) class:
