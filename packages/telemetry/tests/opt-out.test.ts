@@ -4,6 +4,7 @@ import {
     APPS_ENV_GLOBAL,
     APPS_TELEMETRY_DISABLED_ENV,
     TELEMETRY_DISABLED_ENV,
+    isGovernmentCloud,
     isTelemetryDisabled,
 } from '../src/opt-out';
 import type { TelemetryClientInitOptions } from '../src/types';
@@ -57,6 +58,7 @@ afterEach(() => {
     vi.unstubAllEnvs();
     delete holder[APPS_ENV_GLOBAL];
     delete holder.Deno;
+    vi.unstubAllGlobals();
     vi.restoreAllMocks();
 });
 
@@ -231,6 +233,85 @@ describe('TelemetryClient with telemetry disabled', () => {
         client.track('Queue.GetAll');
 
         expect(mocks.LoggerProvider).toHaveBeenCalledTimes(1);
+        expect(mocks.emit).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe('isGovernmentCloud', () => {
+    it.each([
+        'https://govcloud.uipath.us',
+        'https://alpha.gov.uipath-dev.com',
+        'https://staging.gov.uipath-dev.com/',
+        'https://e2etest.uipathgov.host/my-app',
+        'https://GOVCLOUD.UIPATH.US',
+        'https://govcloud.uipath.us./',
+        'govcloud.uipath.us',
+    ])('matches the government base URL %s', baseUrl => {
+        expect(isGovernmentCloud(baseUrl)).toBe(true);
+    });
+
+    it.each([
+        'https://cloud.uipath.com',
+        'https://alpha.uipath.com',
+        'https://notgovcloud.uipath.us',
+        'https://uipathgov.host.example.com',
+        'not a url',
+    ])('does not match %s', baseUrl => {
+        expect(isGovernmentCloud(baseUrl)).toBe(false);
+    });
+
+    it('does not match when there is no base URL or page', () => {
+        expect(isGovernmentCloud()).toBe(false);
+    });
+
+    it('matches a page served from a government host when the base URL is missing', () => {
+        vi.stubGlobal('location', { hostname: 'e2etest.uipathgov.host' });
+
+        expect(isGovernmentCloud()).toBe(true);
+    });
+});
+
+describe('TelemetryClient in a government cloud', () => {
+    const SHARED_OPTIONS = { ...OPTIONS, connectionString: undefined };
+
+    async function clientWithSharedString() {
+        vi.resetModules();
+        vi.doMock('../src/constants', async () => ({
+            ...(await vi.importActual<typeof import('../src/constants')>('../src/constants')),
+            CONNECTION_STRING: 'InstrumentationKey=abc;IngestionEndpoint=https://example.com',
+        }));
+        return freshClient();
+    }
+
+    afterEach(() => {
+        vi.doUnmock('../src/constants');
+    });
+
+    it('does not send through the shared connection string', async () => {
+        const client = await clientWithSharedString();
+
+        client.initialize({ ...SHARED_OPTIONS, context: { baseUrl: 'https://govcloud.uipath.us' } });
+        client.track('Queue.GetAll');
+
+        expect(mocks.LoggerProvider).not.toHaveBeenCalled();
+        expect(mocks.emit).not.toHaveBeenCalled();
+    });
+
+    it('sends through a connection string the consumer supplies', async () => {
+        const client = await clientWithSharedString();
+
+        client.initialize({ ...OPTIONS, context: { baseUrl: 'https://govcloud.uipath.us' } });
+        client.track('Queue.GetAll');
+
+        expect(mocks.emit).toHaveBeenCalledTimes(1);
+    });
+
+    it('sends through the shared connection string outside government clouds', async () => {
+        const client = await clientWithSharedString();
+
+        client.initialize({ ...SHARED_OPTIONS, context: { baseUrl: 'https://cloud.uipath.com' } });
+        client.track('Queue.GetAll');
+
         expect(mocks.emit).toHaveBeenCalledTimes(1);
     });
 });

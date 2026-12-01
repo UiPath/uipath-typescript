@@ -24,7 +24,7 @@ import {
     UNKNOWN,
     VERSION,
 } from './constants';
-import { isTelemetryDisabled } from './opt-out';
+import { isGovernmentCloud, isTelemetryDisabled } from './opt-out';
 import {
     TelemetryAttributes,
     TelemetryClientInitOptions,
@@ -216,6 +216,12 @@ export class TelemetryClient {
             // Checked before anything is built, so an opted-out host never
             // creates the exporter and `track` stays a no-op.
             if (isTelemetryDisabled()) {
+                return;
+            }
+
+            // The shared string reports to commercial Azure; a government
+            // cloud only reports to a resource its consumer supplies.
+            if (!options.connectionString && isGovernmentCloud(options.context?.baseUrl)) {
                 return;
             }
 
