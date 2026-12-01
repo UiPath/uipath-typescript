@@ -22,19 +22,18 @@ const writeSent = (entries: SentEntry[]) => localStorage.setItem(SENT_KEY, JSON.
 
 // A new or expired session gets 404 or 403 for earlier records, so those are dropped from the list.
 // Other errors (a network blip) keep the entry for the next load.
+const gone = (result: PromiseSettledResult<Feedback>) =>
+  result.status === 'rejected' && [403, 404].includes(result.reason?.statusCode)
+
 async function loadSent(): Promise<Feedback[]> {
   const entries = readSent()
   const results = await Promise.allSettled(entries.map(entry => getFeedback(entry.id)))
-  const gone = (result: PromiseSettledResult<Feedback>) =>
-    result.status === 'rejected' && [403, 404].includes(result.reason?.statusCode)
   writeSent(entries.filter((_, i) => !gone(results[i])))
   return entries.flatMap((entry, i) => {
     const result = results[i]
     return result.status === 'fulfilled' ? [{ ...result.value, ...entry }] : []
   })
 }
-
-const errorMessage = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
 function App() {
   const [ready, setReady] = useState(false)
@@ -51,7 +50,11 @@ function App() {
         setSent(sentList)
         sentList.forEach(fetchReference)
       })
-      .catch(err => setError(errorMessage(err)))
+      .catch(err => {
+        // Visitors see a plain message; the SDK's error can name internal services, so it goes to the console.
+        console.error('Could not load the portal', err)
+        setError("The portal couldn't load. Refresh the page to try again.")
+      })
       .finally(() => setReady(true))
   }, [])
 
@@ -167,7 +170,8 @@ function FeedbackForm({ onSent }: { onSent: (feedback: Feedback) => void }) {
       onSent(feedback)
       form.reset()
     } catch (err) {
-      setError(errorMessage(err))
+      console.error('Could not send feedback', err)
+      setError("Your feedback wasn't sent. Please try again.")
     } finally {
       setSending(false)
     }

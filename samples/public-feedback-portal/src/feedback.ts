@@ -53,7 +53,8 @@ export async function getFeedback(id: string): Promise<Feedback> {
 }
 
 export async function submitFeedback({ title, message, screenshot }: FeedbackInput): Promise<Feedback> {
-  // The bucket stores the upload under a new name, so a visitor never overwrites another file.
+  // The server stores the upload under a new name (`<name>_<random id>.<ext>`) and returns it, so a
+  // visitor never overwrites another file, even with the same file name.
   const screenshotPath = screenshot
     ? (await buckets.uploadFile({ name: SCREENSHOTS_BUCKET }, screenshot.name, screenshot, { folderPath: FOLDER })).path
     : undefined
@@ -62,19 +63,24 @@ export async function submitFeedback({ title, message, screenshot }: FeedbackInp
 
   // A public app can only add records. Anything more (triage, a ticket in another system, an
   // email to the team, updating the record) runs in a process the app starts.
-  const [job] = await processes.start(
-    { name: TRIAGE_PROCESS },
-    { folderPath: FOLDER, inputArguments: JSON.stringify({ recordId: record.Id, title, message }) },
-  )
+  // The feedback is saved by now, so a failed start leaves the reference pending instead of failing the
+  // send. Failing it would make the visitor retry and save the same feedback twice.
+  const job = await processes
+    .start(
+      { name: TRIAGE_PROCESS },
+      { folderPath: FOLDER, inputArguments: JSON.stringify({ recordId: record.Id, title, message }) },
+    )
+    .then(([started]) => started)
+    .catch(error => console.error('Could not start the triage process', error))
 
   // The insert response carries only the new record's Id, so show what the visitor sent.
-  return { id: record.Id, title, message, screenshotPath, jobKey: job.key }
+  return { id: record.Id, title, message, screenshotPath, jobKey: job?.key }
 }
 
 // The feedback is saved before the job runs, so the app shows it at once and fetches the reference after.
 // getOutput returns null until the job has written its output arguments. Public app calls are rate
 // limited, so poll slowly.
-// ponytail: fixed 5s poll for up to a minute; a faulted job just times out here and the reference stays pending.
+// A fixed 5s poll for up to a minute: a faulted job just times out here and the reference stays pending.
 export async function getReference(jobKey: string): Promise<string | undefined> {
   for (let attempt = 0; attempt < 12; attempt++) {
     await new Promise(resolve => setTimeout(resolve, 5000))

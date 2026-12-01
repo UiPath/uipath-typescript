@@ -3,6 +3,6 @@
   "version": "1.0.0",
   "type": "module",
   "devDependencies": {
-    "@uipath/coded-functions-js-sdk": "^0.7.0-0"
+    "@uipath/coded-functions-js-sdk": "^0.7.0"
   }
 }
