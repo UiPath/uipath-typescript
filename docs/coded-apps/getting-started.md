@@ -342,6 +342,8 @@ Requires:
 - `@uipath/coded-apps-dev` `1.0.0` or later, to run the app locally
 - For AI coding agents, the UiPath skills (`@uipath/skills`) `1.207.0` or later. Until `1.207.0` is released, use the preview: `npm install @uipath/skills@preview`.
 
+For a complete app, see the [Public Feedback Portal](https://github.com/UiPath/uipath-typescript/tree/main/samples/public-feedback-portal) sample.
+
 You don't change any code to make an app public. Initialize the SDK as usual:
 
 ```typescript
