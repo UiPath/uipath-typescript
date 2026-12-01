@@ -4,3 +4,5 @@ dist
 uipath.json
 .uipath
 .uipath-build.json
+# The function's config lists its entry points and holds no secrets.
+!/triage-function/uipath.json
