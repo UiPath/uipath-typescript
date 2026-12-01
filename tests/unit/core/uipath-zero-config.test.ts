@@ -38,6 +38,7 @@ vi.mock('@/core/config/runtime', () => ({ loadFromMetaTags: vi.fn(() => null) })
 import { UiPath } from '@/core/uipath';
 import { loadFromMetaTags } from '@/core/config/runtime';
 import { SDKInternalsRegistry } from '@/core/internals';
+import { ValidationError } from '@/core/errors';
 import type { CodedFunctionContext } from '@/core/config/function-context';
 import { clearContractEnv } from '../../utils/env-contract';
 import { getPrivateSDK } from '../../utils/setup';
@@ -388,9 +389,10 @@ describe('UiPath started without a tenant', () => {
   });
 
   it('rejects skipTenant together with a tenantName', () => {
-    expect(
-      () => new UiPath({ baseUrl: BASE_URL, orgName: ORG_ID, tenantName: TENANT_ID, ...OAUTH, skipTenant: true }),
-    ).toThrow(/skipTenant is set together with tenantName/);
+    const create = () => new UiPath({ baseUrl: BASE_URL, orgName: ORG_ID, tenantName: TENANT_ID, ...OAUTH, skipTenant: true });
+
+    expect(create).toThrow(ValidationError);
+    expect(create).toThrow(/skipTenant is set together with tenantName/);
   });
 
   it('keeps the tenant when the OAuth config carries one', () => {

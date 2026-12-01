@@ -5,7 +5,7 @@ import { createSessionTrace, type SessionTrace } from './context/session-trace';
 import { AuthService } from './auth/service';
 import { TokenInfo, LogoutOptions } from './auth/types';
 import { NO_TOKEN_MESSAGE } from './auth/constants';
-import { AuthenticationError } from './errors';
+import { AuthenticationError, ValidationError } from './errors';
 import type { DebugContext } from '../models/common/types';
 import { PartialUiPathConfig, BaseConfig, TracingFields, hasOAuthConfig, hasSecretConfig, isPublicMode } from './config/sdk-config';
 import { normalizeBaseUrl, isCompleteConfig, compactConfig, missingConfigMessage, conflictingAuthMessage, hasRequiredBaseFields, CONFLICTING_TENANT_MESSAGE, type ResolvedConfig } from './config/config-utils';
@@ -278,7 +278,7 @@ export class UiPath implements IUiPath {
   ): PartialUiPathConfig | undefined {
     // Only the caller can start without a tenant. Naming a tenant as well is its own contradiction.
     const skipTenant = Boolean(config?.skipTenant);
-    if (skipTenant && config?.tenantName) throw new Error(CONFLICTING_TENANT_MESSAGE);
+    if (skipTenant && config?.tenantName) throw new ValidationError({ message: CONFLICTING_TENANT_MESSAGE });
 
     const environment = loadFromEnvironment();
     const layers = [environment, metaConfig, config]
