@@ -20,6 +20,7 @@ import {
     CLOUD_URL,
     CLOUD_USER_ID,
     CONNECTION_STRING,
+    GOV_CONNECTION_STRING,
     SERVICE,
     UNKNOWN,
     VERSION,
@@ -219,16 +220,12 @@ export class TelemetryClient {
                 return;
             }
 
-            // The shared string reports to commercial Azure; a government
-            // cloud only reports to a resource its consumer supplies.
-            if (!options.connectionString && isGovernmentCloud(options.context?.baseUrl)) {
-                return;
-            }
-
             // A consumer pointing at its own Application Insights resource
-            // supplies its own string; the shared one is the default.
+            // supplies its own string. Otherwise a government cloud reports
+            // to the government resource, never the commercial one.
             const connectionString =
-                options.connectionString ?? CONNECTION_STRING;
+                options.connectionString ??
+                (isGovernmentCloud(options.context?.baseUrl) ? GOV_CONNECTION_STRING : CONNECTION_STRING);
 
             if (!this.isValidConnectionString(connectionString)) {
                 return;

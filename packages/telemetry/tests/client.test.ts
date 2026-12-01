@@ -38,13 +38,20 @@ const TEST_USER_ID = 'user-guid-1234';
  * `../src/constants`, resets the module cache, and re-imports
  * `TelemetryClient` so the constant is read fresh.
  */
-async function clientWithConnectionString(connectionString: string) {
+async function clientWithConnectionString(
+    connectionString: string,
+    govConnectionString = '$GOV_CONNECTION_STRING'
+) {
     vi.resetModules();
     vi.doMock('../src/constants', async () => {
         const actual = await vi.importActual<typeof import('../src/constants')>(
             '../src/constants'
         );
-        return { ...actual, CONNECTION_STRING: connectionString };
+        return {
+            ...actual,
+            CONNECTION_STRING: connectionString,
+            GOV_CONNECTION_STRING: govConnectionString,
+        };
     });
     const mod = await import('../src/client');
     return new mod.TelemetryClient();
@@ -355,9 +362,27 @@ describe('TelemetryClient.getDefaultEventName', () => {
 
 describe('TelemetryClient in a government cloud', () => {
     const GOV_CONTEXT = { baseUrl: 'https://govcloud.uipath.us' };
+    const COMMERCIAL = 'InstrumentationKey=commercial;IngestionEndpoint=https://commercial.example.com';
+    const GOV = 'InstrumentationKey=gov;IngestionEndpoint=https://gov.example.us';
 
-    it('does not send through the shared connection string', async () => {
-        const client = await clientWithConnectionString(VALID_CONNECTION_STRING);
+    function exportedConnectionString(): string | undefined {
+        // The exporter is the processor's only constructor argument.
+        const exporter = mocks.BatchLogRecordProcessor.mock.calls[0]?.[0] as
+            | { connectionString?: string }
+            | undefined;
+        return exporter?.connectionString;
+    }
+
+    it('sends through the government connection string', async () => {
+        const client = await clientWithConnectionString(COMMERCIAL, GOV);
+
+        client.initialize({ ...VALID_OPTIONS, context: GOV_CONTEXT });
+
+        expect(exportedConnectionString()).toBe(GOV);
+    });
+
+    it('sends nothing when the government connection string is not patched', async () => {
+        const client = await clientWithConnectionString(COMMERCIAL);
 
         client.initialize({ ...VALID_OPTIONS, context: GOV_CONTEXT });
         client.track('Queue.GetAll');
@@ -367,24 +392,19 @@ describe('TelemetryClient in a government cloud', () => {
     });
 
     it('sends through a connection string the consumer supplies', async () => {
-        const client = await clientWithConnectionString(VALID_CONNECTION_STRING);
+        const client = await clientWithConnectionString(COMMERCIAL, GOV);
+        const own = 'InstrumentationKey=own;IngestionEndpoint=https://own.example.us';
 
-        client.initialize({
-            ...VALID_OPTIONS,
-            connectionString: VALID_CONNECTION_STRING,
-            context: GOV_CONTEXT,
-        });
-        client.track('Queue.GetAll');
+        client.initialize({ ...VALID_OPTIONS, connectionString: own, context: GOV_CONTEXT });
 
-        expect(mocks.emit).toHaveBeenCalledTimes(1);
+        expect(exportedConnectionString()).toBe(own);
     });
 
-    it('sends through the shared connection string outside government clouds', async () => {
-        const client = await clientWithConnectionString(VALID_CONNECTION_STRING);
+    it('sends through the commercial connection string outside government clouds', async () => {
+        const client = await clientWithConnectionString(COMMERCIAL, GOV);
 
         client.initialize({ ...VALID_OPTIONS, context: { baseUrl: 'https://cloud.uipath.com' } });
-        client.track('Queue.GetAll');
 
-        expect(mocks.emit).toHaveBeenCalledTimes(1);
+        expect(exportedConnectionString()).toBe(COMMERCIAL);
     });
 });

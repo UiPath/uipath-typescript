@@ -10,6 +10,10 @@
 // Connection string placeholder that will be replaced during build
 export const CONNECTION_STRING = '$CONNECTION_STRING';
 
+// Government cloud resource, patched the same way. Unpatched, government
+// clouds send nothing rather than fall back to the commercial resource.
+export const GOV_CONNECTION_STRING = '$GOV_CONNECTION_STRING';
+
 export const VERSION = 'Version';
 export const SERVICE = 'Service';
 export const CLOUD_ORGANIZATION_NAME = 'CloudOrganizationName';
