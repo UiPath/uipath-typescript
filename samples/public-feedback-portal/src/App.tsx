@@ -10,12 +10,29 @@ import { Label } from '@uipath/apollo-wind/components/ui/label'
 import { Spinner } from '@uipath/apollo-wind/components/ui/spinner'
 import { Textarea } from '@uipath/apollo-wind/components/ui/textarea'
 import { ThemeToggle } from './components/Theme'
-import { getFeedback, listAnnouncements, submitFeedback, type Announcement, type Feedback } from './feedback'
+import { getFeedback, getReference, listAnnouncements, submitFeedback, type Announcement, type Feedback } from './feedback'
 import { sdk } from './uipath'
 
-// The ids this visitor sent. The session that can read them back ends with the browser session too.
+// What this visitor sent: the record id, the job key, and the reference once the job returns it. Kept for
+// every tab of this browser. Only the visitor session that added a record can read it, and that session expires.
 const SENT_KEY = 'feedback-portal:sent'
-const readSentIds = (): string[] => JSON.parse(sessionStorage.getItem(SENT_KEY) ?? '[]')
+type SentEntry = { id: string; jobKey?: string; reference?: string }
+const readSent = (): SentEntry[] => JSON.parse(localStorage.getItem(SENT_KEY) ?? '[]')
+const writeSent = (entries: SentEntry[]) => localStorage.setItem(SENT_KEY, JSON.stringify(entries))
+
+// A new or expired session gets 404 or 403 for earlier records, so those are dropped from the list.
+// Other errors (a network blip) keep the entry for the next load.
+async function loadSent(): Promise<Feedback[]> {
+  const entries = readSent()
+  const results = await Promise.allSettled(entries.map(entry => getFeedback(entry.id)))
+  const gone = (result: PromiseSettledResult<Feedback>) =>
+    result.status === 'rejected' && [403, 404].includes(result.reason?.statusCode)
+  writeSent(entries.filter((_, i) => !gone(results[i])))
+  return entries.flatMap((entry, i) => {
+    const result = results[i]
+    return result.status === 'fulfilled' ? [{ ...result.value, ...entry }] : []
+  })
+}
 
 const errorMessage = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
@@ -28,18 +45,30 @@ function App() {
   useEffect(() => {
     sdk
       .initialize()
-      .then(() => Promise.all([listAnnouncements(), Promise.all(readSentIds().map(getFeedback))]))
+      .then(() => Promise.all([listAnnouncements(), loadSent()]))
       .then(([announcementList, sentList]) => {
         setAnnouncements(announcementList)
         setSent(sentList)
+        sentList.forEach(fetchReference)
       })
       .catch(err => setError(errorMessage(err)))
       .finally(() => setReady(true))
   }, [])
 
+  // The reference is not saved on the record. It comes from the job's output, and is kept with the id.
+  function fetchReference({ id, jobKey, reference }: Feedback) {
+    if (!jobKey || reference) return
+    getReference(jobKey).then(found => {
+      if (!found) return
+      writeSent(readSent().map(entry => (entry.id === id ? { ...entry, reference: found } : entry)))
+      setSent(previous => previous.map(item => (item.id === id ? { ...item, reference: found } : item)))
+    })
+  }
+
   const onSent = (feedback: Feedback) => {
-    sessionStorage.setItem(SENT_KEY, JSON.stringify([feedback.id, ...readSentIds()]))
+    writeSent([{ id: feedback.id, jobKey: feedback.jobKey }, ...readSent()])
     setSent(previous => [feedback, ...previous])
+    fetchReference(feedback)
   }
 
   return (
@@ -91,8 +120,8 @@ function App() {
             {sent.length > 0 && (
               <Card>
                 <CardHeader>
-                  <CardTitle>Sent this visit</CardTitle>
-                  <CardDescription>Only you can see these, until you close the browser.</CardDescription>
+                  <CardTitle>You sent</CardTitle>
+                  <CardDescription>Only this browser can see these, for a few hours.</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
                   {sent.map(item => (
@@ -118,7 +147,7 @@ function App() {
 function FeedbackForm({ onSent }: { onSent: (feedback: Feedback) => void }) {
   const [sending, setSending] = useState(false)
   const [error, setError] = useState<string>()
-  const [confirmation, setConfirmation] = useState<Feedback>()
+  const [sentOk, setSentOk] = useState(false)
 
   const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -127,14 +156,14 @@ function FeedbackForm({ onSent }: { onSent: (feedback: Feedback) => void }) {
     const screenshot = data.get('screenshot')
     setSending(true)
     setError(undefined)
-    setConfirmation(undefined)
+    setSentOk(false)
     try {
       const feedback = await submitFeedback({
         title: String(data.get('title')),
         message: String(data.get('message')),
         screenshot: screenshot instanceof File && screenshot.size > 0 ? screenshot : undefined,
       })
-      setConfirmation(feedback)
+      setSentOk(true)
       onSent(feedback)
       form.reset()
     } catch (err) {
@@ -173,14 +202,10 @@ function FeedbackForm({ onSent }: { onSent: (feedback: Feedback) => void }) {
             <AlertDescription>{error}</AlertDescription>
           </Alert>
         )}
-        {confirmation && (
+        {sentOk && (
           <Alert variant="success" className="mt-4">
             <CheckCircle2 className="h-4 w-4" />
-            <AlertDescription>
-              Thanks! {confirmation.reference
-                ? <>Your reference number is <strong>{confirmation.reference}</strong>.</>
-                : 'Your reference number is on its way.'}
-            </AlertDescription>
+            <AlertDescription>Thanks! Your reference number appears below once it's ready.</AlertDescription>
           </Alert>
         )}
       </CardContent>

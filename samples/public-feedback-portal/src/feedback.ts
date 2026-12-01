@@ -23,6 +23,7 @@ export interface Feedback {
   message: string
   screenshotPath?: string
   reference?: string
+  jobKey?: string
 }
 
 export interface FeedbackInput {
@@ -65,21 +66,20 @@ export async function submitFeedback({ title, message, screenshot }: FeedbackInp
     { name: TRIAGE_PROCESS },
     { folderPath: FOLDER, inputArguments: JSON.stringify({ recordId: record.Id, title, message }) },
   )
-  // The feedback is saved by now, so a failed read leaves the reference pending instead of failing the send.
-  const output = await waitForOutput(job.key).catch(() => null)
 
   // The insert response carries only the new record's Id, so show what the visitor sent.
-  const reference = typeof output?.reference === 'string' ? output.reference : undefined
-  return { id: record.Id, title, message, screenshotPath, reference }
+  return { id: record.Id, title, message, screenshotPath, jobKey: job.key }
 }
 
-// getOutput returns null until the job has written its output arguments.
-// ponytail: fixed 2s poll for up to a minute; a faulted job just times out here.
-async function waitForOutput(jobKey: string): Promise<Record<string, unknown> | null> {
-  for (let attempt = 0; attempt < 30; attempt++) {
-    const output = await jobs.getOutput(jobKey)
-    if (output) return output
-    await new Promise(resolve => setTimeout(resolve, 2000))
+// The feedback is saved before the job runs, so the app shows it at once and fetches the reference after.
+// getOutput returns null until the job has written its output arguments. Public app calls are rate
+// limited, so poll slowly.
+// ponytail: fixed 5s poll for up to a minute; a faulted job just times out here and the reference stays pending.
+export async function getReference(jobKey: string): Promise<string | undefined> {
+  for (let attempt = 0; attempt < 12; attempt++) {
+    await new Promise(resolve => setTimeout(resolve, 5000))
+    const output = await jobs.getOutput(jobKey).catch(() => null)
+    if (typeof output?.reference === 'string') return output.reference
   }
-  return null
+  return undefined
 }

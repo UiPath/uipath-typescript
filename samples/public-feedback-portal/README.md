@@ -23,7 +23,7 @@ It uses every call a public app supports, and both access modes:
 | Attaches a screenshot | `buckets.uploadFile({ name: 'FeedbackScreenshots' }, ...)` | |
 | Sends feedback | `entities.insertRecord({ name: 'Feedback' }, ...)` | `session` |
 | Gets a reference number | `processes.start({ name: 'TriageFeedback' }, ...)`, then `jobs.getOutput(jobKey)` | `session` |
-| Sees what they sent this visit, after a reload | `entities.getRecordByName('Feedback', id)` | `session`: only records they added |
+| Sees what they sent, after a reload | `entities.getRecordByName('Feedback', id)` | `session`: only records they added |
 
 The calls are in [`src/feedback.ts`](./src/feedback.ts). There is no sign-in code:
 [`src/uipath.ts`](./src/uipath.ts) creates the SDK, and `sdk.initialize()` opens a visitor session.
@@ -136,8 +136,9 @@ feedback.
 ## Design notes
 
 - **No personal data.** Anyone with the link can use the app, so the form asks for none.
-- **Show results in the same visit.** A visitor is identified by their browser session. Another browser,
-  a private window or cleared cookies start a new session, which can't read earlier feedback. So the
-  reference number is shown right after sending.
+- **Show results while the session lasts.** A visitor is identified by a session cookie, which lasts 8 hours
+  by default. Another browser, a private window, cleared cookies or an expired session start a new session,
+  which can't read earlier feedback. So the app shows the reference number right after sending, and keeps
+  the ids it sent in `localStorage` to show them again after a reload.
 - **No secrets in job output.** The visitor's browser receives the output of the jobs it starts, so
   `TriageFeedback` should return only the reference number.
