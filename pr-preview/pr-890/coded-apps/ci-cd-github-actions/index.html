@@ -2711,17 +2711,6 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#use-a-pat-instead" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Use a PAT instead
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
   <a href="#reference-an-existing-app" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2737,6 +2726,17 @@
     <span class="md-ellipsis">
       
         Activate low-code apps
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#use-a-pat-instead" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Use a PAT instead
       
     </span>
   </a>
@@ -4511,17 +4511,6 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#use-a-pat-instead" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Use a PAT instead
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
   <a href="#reference-an-existing-app" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -4537,6 +4526,17 @@
     <span class="md-ellipsis">
       
         Activate low-code apps
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#use-a-pat-instead" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Use a PAT instead
       
     </span>
   </a>
@@ -4613,9 +4613,9 @@
 <ul>
 <li><a href="#standalone-coded-app">Standalone Coded App</a></li>
 <li><a href="#coded-app-inside-solution">Coded App inside Solution</a><ul>
-<li><a href="#use-a-pat-instead">Use a PAT instead</a></li>
 <li><a href="#reference-an-existing-app">Reference an existing app</a></li>
 <li><a href="#activate-low-code-apps">Activate low-code apps</a></li>
+<li><a href="#use-a-pat-instead">Use a PAT instead</a></li>
 </ul>
 </li>
 </ul>
@@ -5004,33 +5004,21 @@
 <p class="admonition-title">Approval gates</p>
 <p>Gate the <code>deploy</code> job, as above, rather than activation. <code>deploy run --skip-activate</code> followed by <code>uip solution deploy activate &lt;name&gt;</code> holds back only the first install; on an upgrade the new version goes live during <code>deploy run</code>.</p>
 </div>
-<h3 id="use-a-pat-instead">Use a PAT instead<a class="headerlink" href="#use-a-pat-instead" title="Permanent link">&para;</a></h3>
-<p>To authenticate the <code>deploy</code> job with a <a href="#personal-access-token">Personal Access Token</a>, delete the <strong>Login to UiPath</strong> step and add these variables to the job's <code>env</code>. <code>UIPATH_URL</code> is required because a PAT carries no server information:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="w">  </span><span class="nt">deploy</span><span class="p">:</span>
-<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="w">    </span><span class="nt">env</span><span class="p">:</span>
-<a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a><span class="w">      </span><span class="nt">UIPATH_CLI_ENABLE_ENV_AUTH</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;true&quot;</span>
-<a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a><span class="w">      </span><span class="nt">UIPATH_CLI_AUTH_TOKEN</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">${{ secrets.UIPATH_PAT }}</span>
-<a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a><span class="w">      </span><span class="nt">UIPATH_URL</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;https://cloud.uipath.com&quot;</span>
-<a id="__codelineno-7-6" name="__codelineno-7-6" href="#__codelineno-7-6"></a><span class="w">      </span><span class="nt">UIPATH_CLI_ORGANIZATION_NAME</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">${{ vars.UIPATH_ORG }}</span>
-<a id="__codelineno-7-7" name="__codelineno-7-7" href="#__codelineno-7-7"></a><span class="w">      </span><span class="nt">UIPATH_CLI_ORGANIZATION_ID</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">${{ vars.UIPATH_ORG_ID }}</span>
-<a id="__codelineno-7-8" name="__codelineno-7-8" href="#__codelineno-7-8"></a><span class="w">      </span><span class="nt">UIPATH_CLI_TENANT_NAME</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">${{ vars.UIPATH_TENANT }}</span>
-<a id="__codelineno-7-9" name="__codelineno-7-9" href="#__codelineno-7-9"></a><span class="w">      </span><span class="nt">UIPATH_CLI_TENANT_ID</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">${{ vars.UIPATH_TENANT_ID }}</span>
-</code></pre></div>
 <h3 id="reference-an-existing-app">Reference an existing app<a class="headerlink" href="#reference-an-existing-app" title="Permanent link">&para;</a></h3>
 <p>A solution can use an app that is already deployed outside it, such as a Coded Action App or a low-code app built in the Apps designer.</p>
 <ol type="1">
 <li>
 <p><strong>Add the app to the solution.</strong> Run this once on your machine, signed in with <code>uip login</code>, and commit the files it writes under <code>resources/</code>:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>uip<span class="w"> </span>solution<span class="w"> </span>resources<span class="w"> </span>add<span class="w"> </span>--source<span class="w"> </span>remote<span class="w"> </span>--kind<span class="w"> </span>App<span class="w"> </span>--name<span class="w"> </span>my-action-app<span class="w"> </span>--folder-path<span class="w"> </span>Shared
+<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>uip<span class="w"> </span>solution<span class="w"> </span>resources<span class="w"> </span>add<span class="w"> </span>--source<span class="w"> </span>remote<span class="w"> </span>--kind<span class="w"> </span>App<span class="w"> </span>--name<span class="w"> </span>my-action-app<span class="w"> </span>--folder-path<span class="w"> </span>Shared
 </code></pre></div>
 <p>It is safe to run again: an app that is already in the solution is reported as <code>Unchanged</code>. It can also run in the pipeline, where the external app finds only apps in the folders it is <a href="#confidential-external-application">assigned to</a>. Allow for a short delay when the app was deployed moments earlier, for example by the same pipeline. A newly deployed app takes up to a couple of minutes to become findable, and until then the command fails with <code>No remote resource found</code>. An app deployed earlier is found on the first attempt.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Add the app</span>
-<a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a><span class="w">  </span><span class="nt">run</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">|</span>
-<a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a><span class="w">    </span><span class="no">for attempt in 1 2 3 4 5; do</span>
-<a id="__codelineno-9-4" name="__codelineno-9-4" href="#__codelineno-9-4"></a><span class="w">      </span><span class="no">uip solution resources add --source remote --kind App --name my-action-app --folder-path Shared &amp;&amp; exit 0</span>
-<a id="__codelineno-9-5" name="__codelineno-9-5" href="#__codelineno-9-5"></a><span class="w">      </span><span class="no">sleep 30</span>
-<a id="__codelineno-9-6" name="__codelineno-9-6" href="#__codelineno-9-6"></a><span class="w">    </span><span class="no">done</span>
-<a id="__codelineno-9-7" name="__codelineno-9-7" href="#__codelineno-9-7"></a><span class="w">    </span><span class="no">exit 1</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Add the app</span>
+<a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a><span class="w">  </span><span class="nt">run</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">|</span>
+<a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a><span class="w">    </span><span class="no">for attempt in 1 2 3 4 5; do</span>
+<a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a><span class="w">      </span><span class="no">uip solution resources add --source remote --kind App --name my-action-app --folder-path Shared &amp;&amp; exit 0</span>
+<a id="__codelineno-8-5" name="__codelineno-8-5" href="#__codelineno-8-5"></a><span class="w">      </span><span class="no">sleep 30</span>
+<a id="__codelineno-8-6" name="__codelineno-8-6" href="#__codelineno-8-6"></a><span class="w">    </span><span class="no">done</span>
+<a id="__codelineno-8-7" name="__codelineno-8-7" href="#__codelineno-8-7"></a><span class="w">    </span><span class="no">exit 1</span>
 </code></pre></div>
 </li>
 <li>
@@ -5038,7 +5026,7 @@
 <ul>
 <li>
 <p><strong>Link it</strong> to the deployed app. The solution uses the existing deployment and installs no copy. Add this to the <strong>Prepare the deploy config</strong> step:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a>uip<span class="w"> </span>solution<span class="w"> </span>deploy<span class="w"> </span>config<span class="w"> </span>link<span class="w"> </span>deploy-config.json<span class="w"> </span>my-action-app<span class="w"> </span>--name<span class="w"> </span>my-action-app<span class="w"> </span>--folder-path<span class="w"> </span>Shared
+<div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a>uip<span class="w"> </span>solution<span class="w"> </span>deploy<span class="w"> </span>config<span class="w"> </span>link<span class="w"> </span>deploy-config.json<span class="w"> </span>my-action-app<span class="w"> </span>--name<span class="w"> </span>my-action-app<span class="w"> </span>--folder-path<span class="w"> </span>Shared
 </code></pre></div>
 <p>Coded Apps and Coded Action Apps can be linked; a low-code app cannot.</p>
 </li>
@@ -5051,6 +5039,18 @@
 <h3 id="activate-low-code-apps">Activate low-code apps<a class="headerlink" href="#activate-low-code-apps" title="Permanent link">&para;</a></h3>
 <p>A low-code app built in the Apps designer is activated in the browser. When the solution contains one, <code>deploy run</code> installs the new version but does not activate the solution, and still exits <code>0</code>. Its output reads <code>"Status": "ValidationFailed"</code> and <code>"ActivationStatus": "NeedsSetupToActivate"</code>, and lists the app under <code>PendingResources</code>.</p>
 <p>To activate the solution, open the deployment in Orchestrator and select <strong>Setup activation</strong>. To check the state from a later pipeline step, read <code>Data.ActivationStatus</code> from <code>uip solution deploy status "$SOLUTION" --output json</code>; it is <code>Active</code> once the solution is activated. Coded Apps and Coded Action Apps need no browser step.</p>
+<h3 id="use-a-pat-instead">Use a PAT instead<a class="headerlink" href="#use-a-pat-instead" title="Permanent link">&para;</a></h3>
+<p>To authenticate the <code>deploy</code> job with a <a href="#personal-access-token">Personal Access Token</a>, delete the <strong>Login to UiPath</strong> step and add these variables to the job's <code>env</code>. <code>UIPATH_URL</code> is required because a PAT carries no server information:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a><span class="w">  </span><span class="nt">deploy</span><span class="p">:</span>
+<a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a><span class="w">    </span><span class="nt">env</span><span class="p">:</span>
+<a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a><span class="w">      </span><span class="nt">UIPATH_CLI_ENABLE_ENV_AUTH</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;true&quot;</span>
+<a id="__codelineno-10-4" name="__codelineno-10-4" href="#__codelineno-10-4"></a><span class="w">      </span><span class="nt">UIPATH_CLI_AUTH_TOKEN</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">${{ secrets.UIPATH_PAT }}</span>
+<a id="__codelineno-10-5" name="__codelineno-10-5" href="#__codelineno-10-5"></a><span class="w">      </span><span class="nt">UIPATH_URL</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;https://cloud.uipath.com&quot;</span>
+<a id="__codelineno-10-6" name="__codelineno-10-6" href="#__codelineno-10-6"></a><span class="w">      </span><span class="nt">UIPATH_CLI_ORGANIZATION_NAME</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">${{ vars.UIPATH_ORG }}</span>
+<a id="__codelineno-10-7" name="__codelineno-10-7" href="#__codelineno-10-7"></a><span class="w">      </span><span class="nt">UIPATH_CLI_ORGANIZATION_ID</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">${{ vars.UIPATH_ORG_ID }}</span>
+<a id="__codelineno-10-8" name="__codelineno-10-8" href="#__codelineno-10-8"></a><span class="w">      </span><span class="nt">UIPATH_CLI_TENANT_NAME</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">${{ vars.UIPATH_TENANT }}</span>
+<a id="__codelineno-10-9" name="__codelineno-10-9" href="#__codelineno-10-9"></a><span class="w">      </span><span class="nt">UIPATH_CLI_TENANT_ID</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">${{ vars.UIPATH_TENANT_ID }}</span>
+</code></pre></div>
 <h2 id="deploy-on-push-to-main">Deploy on push to main<a class="headerlink" href="#deploy-on-push-to-main" title="Permanent link">&para;</a></h2>
 <p>Either workflow can run on every push instead of on demand. Replace the trigger:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a><span class="nt">on</span><span class="p">:</span>
