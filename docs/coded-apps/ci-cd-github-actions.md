@@ -12,9 +12,9 @@ This page covers:
 
 - [Standalone Coded App](#standalone-coded-app)
 - [Coded App inside Solution](#coded-app-inside-solution)
-    - [Use a PAT instead](#use-a-pat-instead)
     - [Reference an existing app](#reference-an-existing-app)
     - [Activate low-code apps](#activate-low-code-apps)
+    - [Use a PAT instead](#use-a-pat-instead)
 
 !!! note "Requirements"
     - `@uipath/cli` **1.205.0** or later, with the `codedapp` tool (and the `solution` tool for apps inside a solution).
@@ -360,22 +360,6 @@ jobs:
 !!! tip "Approval gates"
     Gate the `deploy` job, as above, rather than activation. `deploy run --skip-activate` followed by `uip solution deploy activate <name>` holds back only the first install; on an upgrade the new version goes live during `deploy run`.
 
-### Use a PAT instead
-
-To authenticate the `deploy` job with a [Personal Access Token](#personal-access-token), delete the **Login to UiPath** step and add these variables to the job's `env`. `UIPATH_URL` is required because a PAT carries no server information:
-
-```yaml
-  deploy:
-    env:
-      UIPATH_CLI_ENABLE_ENV_AUTH: "true"
-      UIPATH_CLI_AUTH_TOKEN: ${{ secrets.UIPATH_PAT }}
-      UIPATH_URL: "https://cloud.uipath.com"
-      UIPATH_CLI_ORGANIZATION_NAME: ${{ vars.UIPATH_ORG }}
-      UIPATH_CLI_ORGANIZATION_ID: ${{ vars.UIPATH_ORG_ID }}
-      UIPATH_CLI_TENANT_NAME: ${{ vars.UIPATH_TENANT }}
-      UIPATH_CLI_TENANT_ID: ${{ vars.UIPATH_TENANT_ID }}
-```
-
 ### Reference an existing app
 
 A solution can use an app that is already deployed outside it, such as a Coded Action App or a low-code app built in the Apps designer.
@@ -414,6 +398,22 @@ A solution can use an app that is already deployed outside it, such as a Coded A
 A low-code app built in the Apps designer is activated in the browser. When the solution contains one, `deploy run` installs the new version but does not activate the solution, and still exits `0`. Its output reads `"Status": "ValidationFailed"` and `"ActivationStatus": "NeedsSetupToActivate"`, and lists the app under `PendingResources`.
 
 To activate the solution, open the deployment in Orchestrator and select **Setup activation**. To check the state from a later pipeline step, read `Data.ActivationStatus` from `uip solution deploy status "$SOLUTION" --output json`; it is `Active` once the solution is activated. Coded Apps and Coded Action Apps need no browser step.
+
+### Use a PAT instead
+
+To authenticate the `deploy` job with a [Personal Access Token](#personal-access-token), delete the **Login to UiPath** step and add these variables to the job's `env`. `UIPATH_URL` is required because a PAT carries no server information:
+
+```yaml
+  deploy:
+    env:
+      UIPATH_CLI_ENABLE_ENV_AUTH: "true"
+      UIPATH_CLI_AUTH_TOKEN: ${{ secrets.UIPATH_PAT }}
+      UIPATH_URL: "https://cloud.uipath.com"
+      UIPATH_CLI_ORGANIZATION_NAME: ${{ vars.UIPATH_ORG }}
+      UIPATH_CLI_ORGANIZATION_ID: ${{ vars.UIPATH_ORG_ID }}
+      UIPATH_CLI_TENANT_NAME: ${{ vars.UIPATH_TENANT }}
+      UIPATH_CLI_TENANT_ID: ${{ vars.UIPATH_TENANT_ID }}
+```
 
 ## Deploy on push to main
 
