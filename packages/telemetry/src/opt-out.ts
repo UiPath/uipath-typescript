@@ -88,3 +88,45 @@ export function isTelemetryDisabled(): boolean {
         isOptOutValue(readAppsEnv(APPS_TELEMETRY_DISABLED_ENV))
     );
 }
+
+/**
+ * Hosts of the UiPath government clouds, matched as the host itself or any
+ * subdomain: the platform hosts and the coded app vanity domain.
+ */
+const GOVERNMENT_CLOUD_HOSTS = ['govcloud.uipath.us', 'gov.uipath-dev.com', 'uipathgov.host'];
+
+function isGovernmentHost(host: string | undefined): boolean {
+    // A fully qualified host may end in a dot; it names the same host.
+    const name = host?.toLowerCase().replace(/\.$/, '') ?? '';
+    return GOVERNMENT_CLOUD_HOSTS.some(suffix => name === suffix || name.endsWith(`.${suffix}`));
+}
+
+// The SDK passes `baseUrl` as configured, which may omit the scheme.
+// Without one, `host:443` parses with `host:` as the scheme, so only
+// http(s) results count.
+function hostOf(url: string | undefined): string | undefined {
+    if (!url) {
+        return undefined;
+    }
+    for (const candidate of [url, `https://${url}`]) {
+        try {
+            const parsed = new URL(candidate);
+            if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+                return parsed.hostname;
+            }
+        } catch {
+            // Try the next form.
+        }
+    }
+    return undefined;
+}
+
+/**
+ * Whether the consumer runs against a UiPath government cloud: its `baseUrl`,
+ * or the page it runs on, is a government host. The shared connection string
+ * reports to commercial Azure, so these hosts never use it.
+ */
+export function isGovernmentCloud(baseUrl?: string): boolean {
+    const pageHost = (globalThis as { location?: { hostname?: string } }).location?.hostname;
+    return isGovernmentHost(hostOf(baseUrl)) || isGovernmentHost(pageHost);
+}

@@ -4,6 +4,7 @@ import {
     APPS_ENV_GLOBAL,
     APPS_TELEMETRY_DISABLED_ENV,
     TELEMETRY_DISABLED_ENV,
+    isGovernmentCloud,
     isTelemetryDisabled,
 } from '../src/opt-out';
 import type { TelemetryClientInitOptions } from '../src/types';
@@ -57,6 +58,7 @@ afterEach(() => {
     vi.unstubAllEnvs();
     delete holder[APPS_ENV_GLOBAL];
     delete holder.Deno;
+    vi.unstubAllGlobals();
     vi.restoreAllMocks();
 });
 
@@ -232,5 +234,40 @@ describe('TelemetryClient with telemetry disabled', () => {
 
         expect(mocks.LoggerProvider).toHaveBeenCalledTimes(1);
         expect(mocks.emit).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe('isGovernmentCloud', () => {
+    it.each([
+        'https://govcloud.uipath.us',
+        'https://alpha.gov.uipath-dev.com',
+        'https://staging.gov.uipath-dev.com/',
+        'https://e2etest.uipathgov.host/my-app',
+        'https://GOVCLOUD.UIPATH.US',
+        'https://govcloud.uipath.us./',
+        'govcloud.uipath.us',
+        'govcloud.uipath.us:443',
+    ])('matches the government base URL %s', baseUrl => {
+        expect(isGovernmentCloud(baseUrl)).toBe(true);
+    });
+
+    it.each([
+        'https://cloud.uipath.com',
+        'https://alpha.uipath.com',
+        'https://notgovcloud.uipath.us',
+        'https://uipathgov.host.example.com',
+        'not a url',
+    ])('does not match %s', baseUrl => {
+        expect(isGovernmentCloud(baseUrl)).toBe(false);
+    });
+
+    it('does not match when there is no base URL or page', () => {
+        expect(isGovernmentCloud()).toBe(false);
+    });
+
+    it('matches a page served from a government host when the base URL is missing', () => {
+        vi.stubGlobal('location', { hostname: 'e2etest.uipathgov.host' });
+
+        expect(isGovernmentCloud()).toBe(true);
     });
 });
