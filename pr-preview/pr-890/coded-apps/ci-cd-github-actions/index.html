@@ -4682,7 +4682,6 @@
 <li>Standalone workflow: the folder you deploy to.</li>
 <li>Solution workflow: the parent folder you deploy the solution into, and every folder that holds an app the solution <a href="#reference-an-existing-app">references</a>.</li>
 </ul>
-<p>Assign it in Orchestrator: <code>uip or users import</code> fails for external apps.</p>
 </li>
 <li>
 <p><strong>Store</strong> <code>UIPATH_CLIENT_ID</code> and <code>UIPATH_CLIENT_SECRET</code> as secrets. For the solution workflow, also store the tenant name as the variable <code>UIPATH_TENANT</code>, and keep the two secrets in the <code>production</code> <a href="https://docs.github.com/en/actions/managing-workflow-runs-and-deployments/managing-deployments/managing-environments-for-deployment">environment</a> (Settings → Environments) so that only an approved <code>deploy</code> job can read them. For the standalone workflow, use the repository settings (Settings → Secrets and variables → Actions).</p>
