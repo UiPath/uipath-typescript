@@ -232,10 +232,6 @@ function sourceOf(field: AuthField, sources: ConfigSources): string | undefined 
   return undefined;
 }
 
-/** The error for a `tenantName` passed but empty, which would otherwise hide an injected tenant. */
-export const EMPTY_TENANT_MESSAGE =
-  'UiPath SDK configuration has an empty tenantName. Pass a tenant name, or leave tenantName out to use the tenant the page or environment provides.';
-
 /** Names every auth field and the layer that supplied it, so both halves are visible. */
 export function conflictingAuthMessage(sources: ConfigSources): string {
   const inventory = AUTH_FIELDS

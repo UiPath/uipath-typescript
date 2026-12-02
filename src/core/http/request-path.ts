@@ -5,7 +5,7 @@ const ORG_LEVEL_PATH_PREFIX = '../';
 
 const NO_TENANT_MESSAGE =
   'This request needs a tenant, but the UiPath instance has none. ' +
-  'Create the UiPath instance with a tenantName, or set UIPATH_TENANT_NAME, to call tenant-scoped services.';
+  'Create the UiPath instance with a tenantName to call tenant-scoped services.';
 
 const noTenantError = (): ValidationError => new ValidationError({ message: NO_TENANT_MESSAGE });
 

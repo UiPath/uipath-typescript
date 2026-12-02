@@ -192,31 +192,6 @@ The access token is consumed internally and is never exposed on `sdk.config`.
     other's inherited fields. If the merge still carries `secret` beside a
     **complete** OAuth set, the constructor throws, naming each field and its source.
 
-## Using the SDK without a tenant
-
-Sign-in is per organization. The tenant only decides where tenant-scoped requests go. If your app only calls organization-level services, you can leave out `tenantName`, with OAuth or a secret. When no source provides a tenant:
-
-- Platform services, such as Directory or Settings, work as usual.
-- Tenant-scoped services, such as Jobs, Assets or Conversational Agent, throw a `ValidationError` before sending the request or opening a connection.
-- `sdk.config.tenantName` is an empty string.
-
-```typescript
-import { UiPath } from '@uipath/uipath-typescript/core';
-
-const sdk = new UiPath({
-  baseUrl: 'https://cloud.uipath.com',
-  orgName: 'your-organization',
-  clientId: 'your-client-id',
-  redirectUri: 'http://localhost:3000',
-  scope: 'PM.Directory.Read PM.Setting.Read'
-});
-await sdk.initialize();
-```
-
-A deployed coded app always receives its deployment's tenant through meta tags, so leaving out `tenantName` there uses that tenant, as before.
-
-Tenant-scoped services need a tenant: create the `UiPath` instance with a `tenantName` to call them.
-
 ## SDK Initialization - The initialize() Method
 
 ### When to Use initialize()

@@ -38,7 +38,6 @@ vi.mock('@/core/config/runtime', () => ({ loadFromMetaTags: vi.fn(() => null) })
 import { UiPath } from '@/core/uipath';
 import { loadFromMetaTags } from '@/core/config/runtime';
 import { SDKInternalsRegistry } from '@/core/internals';
-import { ValidationError } from '@/core/errors';
 import type { CodedFunctionContext } from '@/core/config/function-context';
 import { clearContractEnv } from '../../utils/env-contract';
 import { getPrivateSDK } from '../../utils/setup';
@@ -384,19 +383,6 @@ describe('UiPath without a tenant', () => {
 
     expect(sdk.config.tenantName).toBe(TENANT_ID);
     expect(getPrivateSDK(sdk).config.tenantName).toBe(TENANT_ID);
-  });
-
-  it.each([
-    ['an empty', ''],
-    ['a blank', '   '],
-    ['a null', null],
-  ])('rejects %s tenantName instead of letting it hide an injected tenant', (_label, tenantName) => {
-    vi.mocked(loadFromMetaTags).mockReturnValue({ baseUrl: BASE_URL, orgName: ORG_ID, tenantName: TENANT_ID, ...OAUTH });
-    // @ts-expect-error -- deliberately malformed: null is not a valid tenantName
-    const create = () => new UiPath({ tenantName });
-
-    expect(create).toThrow(ValidationError);
-    expect(create).toThrow(/empty tenantName/);
   });
 });
 

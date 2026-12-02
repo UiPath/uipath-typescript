@@ -5,10 +5,10 @@ import { createSessionTrace, type SessionTrace } from './context/session-trace';
 import { AuthService } from './auth/service';
 import { TokenInfo, LogoutOptions } from './auth/types';
 import { NO_TOKEN_MESSAGE } from './auth/constants';
-import { AuthenticationError, ValidationError } from './errors';
+import { AuthenticationError } from './errors';
 import type { DebugContext } from '../models/common/types';
 import { PartialUiPathConfig, BaseConfig, TracingFields, hasOAuthConfig, hasSecretConfig, isPublicMode } from './config/sdk-config';
-import { normalizeBaseUrl, isCompleteConfig, compactConfig, missingConfigMessage, conflictingAuthMessage, hasRequiredBaseFields, nonBlank, EMPTY_TENANT_MESSAGE, type ResolvedConfig } from './config/config-utils';
+import { normalizeBaseUrl, isCompleteConfig, compactConfig, missingConfigMessage, conflictingAuthMessage, hasRequiredBaseFields, type ResolvedConfig } from './config/config-utils';
 import { PublicAppClient } from './http/public-app-client';
 import { telemetryClient, trackEvent } from './telemetry';
 import { SDKInternalsRegistry } from './internals';
@@ -181,8 +181,8 @@ export class UiPath implements IUiPath {
 
     // Initialize core components
     const internalConfig = new UiPathConfig({
-      baseUrl: normalizeBaseUrl(config.baseUrl!),
-      orgName: config.orgName!,
+      baseUrl: normalizeBaseUrl(config.baseUrl),
+      orgName: config.orgName,
       tenantName: config.tenantName,
       organizationId: config.organizationId,
       secret: hasSecretAuth ? config.secret : undefined,
@@ -276,11 +276,6 @@ export class UiPath implements IUiPath {
     metaConfig?: PartialUiPathConfig | null,
     config?: PartialUiPathConfig | null,
   ): PartialUiPathConfig | undefined {
-    // Passed but blank or null: the merge would let it override an injected tenant.
-    if (config?.tenantName !== undefined && !nonBlank(config.tenantName)) {
-      throw new ValidationError({ message: EMPTY_TENANT_MESSAGE });
-    }
-
     const environment = loadFromEnvironment();
     const layers = [environment, metaConfig, config]
       .filter((layer): layer is PartialUiPathConfig => Boolean(layer))
