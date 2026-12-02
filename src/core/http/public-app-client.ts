@@ -2,6 +2,7 @@ import { ErrorFactory } from '../errors/error-factory';
 import { errorResponseParser } from '../errors/parser';
 import { ServerError } from '../errors/server';
 import { CONTENT_TYPES } from '../../utils/constants/headers';
+import { hasOverrideKey } from '../../utils/overrides/resolve-override';
 
 const APPS_API_BASE = 'apps_/default/api/v1/default';
 
@@ -18,8 +19,15 @@ export const PUBLIC_APP_ENDPOINTS = {
 
 const APP_KEY_HEADER = 'X-UiPath-App-Key';
 
-export function publicBindingKey(name: string, folderPath?: string): string {
-  return folderPath ? `${name}.${folderPath}` : name;
+/**
+ * The key the app's fence knows this binding by. A binding declared without a folder is keyed by its name alone, so
+ * when the caller also names a folder, the unscoped key is used if only that one is published: the same scoped-then-
+ * unscoped order as resolveOverride. The page's override table and the fence both come from the app's merged overwrites.
+ */
+export function publicBindingKey(resourceType: string, name: string, folderPath?: string): string {
+  if (!folderPath) return name;
+  const scoped = `${name}.${folderPath}`;
+  return !hasOverrideKey(resourceType, scoped) && hasOverrideKey(resourceType, name) ? name : scoped;
 }
 
 export class PublicAppClient {

@@ -153,7 +153,7 @@ export class ProcessService extends FolderScopedService implements ProcessServic
         });
       }
       const inputArguments = looksLikeRef ? startInfoExtras.inputArguments : (firstArg as ProcessStartRequest).inputArguments;
-      const bindingKey = publicBindingKey(name, (firstArg as { folderPath?: string }).folderPath ?? folderPath);
+      const bindingKey = publicBindingKey('Process', name, (firstArg as { folderPath?: string }).folderPath ?? folderPath);
       const response = await this.post<CollectionResponse<ProcessStartResponse>>(PUBLIC_APP_ENDPOINTS.START_JOB(bindingKey), { inputArguments });
       return toStartResponses(response.data);
     }
