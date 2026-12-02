@@ -122,41 +122,6 @@ jobs:
           echo "- **Package:** @uipath/uipath-typescript" >> $GITHUB_STEP_SUMMARY
           echo "- **Version:** $SDK_VERSION" >> $GITHUB_STEP_SUMMARY
 
-  deploy-docs:
-    if: ${{ !inputs.github_packages_only && !inputs.preview }}
-    needs: publish-sdk
-    uses: ./.github/workflows/docs.yml
-    # Called workflows receive no secrets by default. Pass just the two the docs
-    # build needs to mint a token for the JS Functions pages -- `inherit` would
-    # hand over the entire repository secret store.
-    secrets:
-      CODED_FUNCTIONS_DOCS_APP_ID: ${{ secrets.CODED_FUNCTIONS_DOCS_APP_ID }}
-      CODED_FUNCTIONS_DOCS_PRIVATE_KEY: ${{ secrets.CODED_FUNCTIONS_DOCS_PRIVATE_KEY }}
-    permissions:
-      contents: write
-      pages: write
-      id-token: write
-      deployments: write
-
-  trigger-cf-worker:
-    if: ${{ !inputs.github_packages_only }}
-    needs: publish-sdk
-    runs-on: uipath-ubuntu-latest
-    permissions: {}
-    steps:
-      - name: Trigger API CORS Worker deploy (staging + production)
-        env:
-          GH_TOKEN: ${{ secrets.APPS_DEV_TOOLS_PAT }}
-        run: |
-          gh workflow run deploy-api-cors.yml \
-            --repo UiPath/apps-dev-tools \
-            --field environments="staging,production"
-
-          echo "### CF Worker Deploy Triggered" >> $GITHUB_STEP_SUMMARY
-          echo "- Triggered deploy-api-cors.yml in UiPath/apps-dev-tools" >> $GITHUB_STEP_SUMMARY
-          echo "- Environments: staging, production" >> $GITHUB_STEP_SUMMARY
-          echo "- [View Runs](https://github.com/UiPath/apps-dev-tools/actions/workflows/deploy-api-cors.yml)" >> $GITHUB_STEP_SUMMARY
-          
   publish-coded-action-app-sdk:
     if: github.event.inputs.package == 'coded-action-app-sdk'
     runs-on: uipath-ubuntu-latest
