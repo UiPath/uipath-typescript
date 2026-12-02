@@ -4,6 +4,7 @@ import type { TelemetryContext } from '@uipath/core-telemetry';
 import { UiPath } from '../../../src/core/uipath';
 import { UiPathConfig } from '../../../src/core/config/config';
 import { DEBUG_CONTEXT_KEY, ExecutionContext } from '../../../src/core/context/execution';
+import { TRACE_CONTEXT_KEY, currentTraceContext } from '@/core/context/trace';
 import { telemetryClient } from '../../../src/core/telemetry';
 import { SessionLicense } from '../../../src/core/licensing/session-license';
 import { AuthService } from '../../../src/core/auth/service';
@@ -217,6 +218,70 @@ describe('UiPath Core', () => {
 
       sdk.setDebugContext(null);
       expect(context.get(DEBUG_CONTEXT_KEY)).toBeUndefined();
+    });
+  });
+
+  describe('Session tracing', () => {
+    const oauthConfig = {
+      baseUrl: TEST_CONSTANTS.BASE_URL,
+      orgName: TEST_CONSTANTS.ORGANIZATION_ID,
+      tenantName: TEST_CONSTANTS.TENANT_ID,
+      clientId: TEST_CONSTANTS.CLIENT_ID,
+      redirectUri: TEST_CONSTANTS.REDIRECT_URI,
+      scope: 'offline_access',
+    };
+
+    function openPage(): void {
+      mockPlatform.isBrowser = true;
+      vi.stubGlobal('window', { location: { search: '' } });
+    }
+
+    afterEach(() => {
+      mockPlatform.isBrowser = false;
+      vi.unstubAllGlobals();
+    });
+
+    it('sets no trace context unless the app turns session tracing on', () => {
+      openPage();
+      const sdk = new UiPath(oauthConfig);
+
+      expect(getContext(sdk).get(TRACE_CONTEXT_KEY)).toBeUndefined();
+      expect(getPrivateSDK(sdk).sessionTrace).toBeUndefined();
+    });
+
+    it('sets no trace context outside a browser', () => {
+      const sdk = new UiPath({ ...oauthConfig, sessionTracing: true });
+
+      expect(getContext(sdk).get(TRACE_CONTEXT_KEY)).toBeUndefined();
+      expect(getPrivateSDK(sdk).sessionTrace).toBeUndefined();
+    });
+
+    it('gives every call the session trace id when turned on', () => {
+      openPage();
+      const sdk = new UiPath({ ...oauthConfig, sessionTracing: true });
+
+      const session = getPrivateSDK(sdk).sessionTrace;
+      expect(session).toBeDefined();
+      expect(currentTraceContext(getContext(sdk))).toEqual({ traceId: session?.traceId });
+    });
+
+    it('keeps the same session when the SDK initializes again', async () => {
+      openPage();
+      const sdk = new UiPath({ ...oauthConfig, sessionTracing: true });
+      const before = getPrivateSDK(sdk).sessionTrace?.traceId;
+
+      await sdk.initialize();
+
+      expect(getPrivateSDK(sdk).sessionTrace?.traceId).toBe(before);
+      expect(currentTraceContext(getContext(sdk))?.traceId).toBe(before);
+    });
+
+    it('gives each SDK instance its own session', () => {
+      openPage();
+      const first = new UiPath({ ...oauthConfig, sessionTracing: true });
+      const second = new UiPath({ ...oauthConfig, sessionTracing: true });
+
+      expect(getPrivateSDK(second).sessionTrace?.traceId).not.toBe(getPrivateSDK(first).sessionTrace?.traceId);
     });
   });
 

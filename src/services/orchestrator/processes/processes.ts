@@ -258,19 +258,18 @@ export class ProcessService extends FolderScopedService implements ProcessServic
 }
 
 /**
- * Links the started job to the session trace. Robots, agents and Trace View read `traceId` and
- * `parentSpanId`; App Insights correlation and the jobs-by-session filter read `parentOperationId`.
- * `traceId` and `parentSpanId` always come from the session, so the job never names a parent span
- * from another trace. Only `parentOperationId`, a typed start field, keeps the caller's value.
+ * Links the started job to the session trace. App Insights correlation and the jobs-by-session
+ * filter read `parentOperationId`, a typed start field, so it is always set and keeps the caller's
+ * value. Robots, agents and Trace View read `traceId` and `parentSpanId`, which are written only
+ * while a span is active: without one the session has no record for the job to sit under, and the
+ * job keeps its own trace. When they are written both come from the session, so the job never
+ * names a parent span from another trace.
  */
 function addTraceContext(startInfo: Record<string, unknown>, trace: TraceContext): void {
-  startInfo.traceId = trace.traceId;
-  if (trace.spanId) {
-    startInfo.parentSpanId = trace.spanId;
-  } else {
-    delete startInfo.parentSpanId;
-  }
   startInfo.parentOperationId ??= trace.traceId;
+  if (!trace.spanId) return;
+  startInfo.traceId = trace.traceId;
+  startInfo.parentSpanId = trace.spanId;
 }
 
 /**

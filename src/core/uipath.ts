@@ -1,11 +1,13 @@
 import { UiPathConfig } from './config/config';
 import { DEBUG_CONTEXT_KEY, ExecutionContext } from './context/execution';
+import { TRACE_CONTEXT_KEY } from './context/trace';
+import { createSessionTrace, type SessionTrace } from './context/session-trace';
 import { AuthService } from './auth/service';
 import { TokenInfo, LogoutOptions } from './auth/types';
 import { NO_TOKEN_MESSAGE } from './auth/constants';
 import { AuthenticationError } from './errors';
 import type { DebugContext } from '../models/common/types';
-import { UiPathSDKConfig, PartialUiPathConfig, BaseConfig, hasOAuthConfig, hasSecretConfig, isPublicMode } from './config/sdk-config';
+import { UiPathSDKConfig, PartialUiPathConfig, BaseConfig, TracingFields, hasOAuthConfig, hasSecretConfig, isPublicMode } from './config/sdk-config';
 import { normalizeBaseUrl, isCompleteConfig, compactConfig, missingConfigMessage, conflictingAuthMessage, hasRequiredBaseFields } from './config/config-utils';
 import { PublicAppClient } from './http/public-app-client';
 import { telemetryClient, trackEvent } from './telemetry';
@@ -108,6 +110,8 @@ export class UiPath implements IUiPath {
   // Set before initialize() configured the instance; applied once the execution context exists.
   #pendingDebugContext?: DebugContext | null;
   #debugContextSetByApp = false;
+  /** Made once per instance, so initializing again keeps the same session. */
+  #sessionTrace?: SessionTrace;
   // Folder key off a coded function's `ctx.platform`; its own field because
   // #loadConfig rewrites the meta one from a re-read. Beats the meta tag, as
   // constructor input beats meta tags everywhere else — except as Integration
@@ -223,6 +227,7 @@ export class UiPath implements IUiPath {
       robotKey: this.#functionContext && robotKeyFromFunctionContext(this.#functionContext),
       sessionLicense,
       publicAppClient,
+      sessionTrace: this.#sessionTraceFor(config, executionContext),
     });
 
     if (this.#pendingDebugContext !== undefined) {
@@ -502,6 +507,14 @@ export class UiPath implements IUiPath {
       return;
     }
     SDKInternalsRegistry.get(this).context.set(DEBUG_CONTEXT_KEY, context ?? undefined);
+  }
+
+  /** Registers the session trace as the trace context of every call, when the app opted in. */
+  #sessionTraceFor(config: TracingFields, executionContext: ExecutionContext): SessionTrace | undefined {
+    if (!config.sessionTracing || !isBrowser) return undefined;
+    this.#sessionTrace ??= createSessionTrace();
+    executionContext.set(TRACE_CONTEXT_KEY, this.#sessionTrace.provider);
+    return this.#sessionTrace;
   }
 
   #markInitialized(): void {
