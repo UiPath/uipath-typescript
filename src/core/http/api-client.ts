@@ -1,14 +1,20 @@
 import { Config } from '../config/config';
 import { ExecutionContext } from '../context/execution';
+import { createTraceparent, currentTraceContext } from '@/core/context/trace';
 import { RequestSpec } from '../../models/common/request-spec';
 import { TokenManager } from '../auth/token-manager';
 import { errorResponseParser } from '../errors/parser';
 import { ErrorFactory } from '../errors/error-factory';
 import { ServerError } from '../errors/server';
+import { ValidationError } from '../errors/validation';
 import { CONTENT_TYPES, RESPONSE_TYPES, TRACEPARENT, UIPATH_TRACEPARENT_ID } from '../../utils/constants/headers';
 import { toSearchParams } from '../../utils/http/params';
 import { fetchWithRetry } from '../../utils/http/fetch-with-retry';
 import { DEFAULT_API_CLIENT_RETRY, resolveRetryOptions } from '../../utils/http/retry-policy';
+
+export const PUBLIC_APP_UNSUPPORTED_CALL =
+  "This call isn't available in a public coded app. A public app can start processes, read their job output, " +
+  'insert and read entity records, and upload files to buckets.';
 
 export interface ApiClientConfig {
   headers?: Record<string, string>;
@@ -39,6 +45,9 @@ export class ApiClient {
    * @throws AuthenticationError if no token available or refresh fails
    */
   public async getValidToken(): Promise<string> {
+    if (this.config.appKey) {
+      throw new ValidationError({ message: PUBLIC_APP_UNSUPPORTED_CALL });
+    }
     return this.tokenManager.getValidToken();
   }
 
@@ -75,9 +84,8 @@ export class ApiClient {
     const isBodyless = isFormData || method === 'GET' || method === 'HEAD';
     const defaultHeaders = await this.getDefaultHeaders(!isBodyless);
 
-    const traceId = crypto.randomUUID().replace(/-/g, '');
-    const spanId = crypto.randomUUID().replace(/-/g, '').slice(0, 16);
-    const traceparentValue = `00-${traceId}-${spanId}-01`;
+    // Inside a traced session every call joins the session's trace; otherwise each call gets its own.
+    const traceparentValue = createTraceparent(currentTraceContext(this.executionContext));
 
     const headers: Record<string, string> = {
       ...defaultHeaders,

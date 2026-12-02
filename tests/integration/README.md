@@ -252,7 +252,7 @@ A suite declares what it *needs* from a credential:
 | Requirement | Runs under | Declared by |
 |-------------|-----------|-------------|
 | `both` | **Every configured credential** — both, when both are set | Every suite unless noted below |
-| `user` | The user token only | Agents, Agent Memory, Agent Traces, Governance, AgentHub, Notifications, Subscriptions, CAS Connections, Integration Service (Connections, Connectors, Elements, Execute) |
+| `user` | The user token only | Agents, Agent Memory, Agent Traces, Traces, Governance, AgentHub, Notifications, Subscriptions, CAS Connections, Integration Service (Connections, Connectors, Elements, Execute) |
 | `pat` | The PAT only | None currently — `auth-errors` builds its own SDK instances directly |
 
 `resolveAuthModes(requirement)` returns the list, and `describeIntegration` expands the
@@ -411,6 +411,9 @@ passes `'both'` and runs under both.
 | `INTEGRATION_SERVICE_TEST_CONNECTION_ID` | Pre-existing connection id used by all four Integration Service suites; its folder also scopes the connection listings | (required for those suites) |
 | `INTEGRATION_SERVICE_TEST_OBJECT_NAME` | Object name that supports GET, used by the Elements and Execute tests | Required by Execute; Elements resolves one from the connector when unset |
 | `INTEGRATION_SERVICE_TEST_EVENT_OPERATION` | Event operation name for the Elements event tests | (required for the Elements suite) |
+| `INTEGRATION_SERVICE_TEST_V4_CONNECTOR_KEY` | Key of a connector that runs on the version 4 engine (e.g. `uipath-salesforce-slack`) | (required for the version 4 Execute tests) |
+| `INTEGRATION_SERVICE_TEST_V4_CONNECTION_ID` | Pre-existing connection id on that connector | (required for the version 4 Execute tests) |
+| `INTEGRATION_SERVICE_TEST_V4_SCRIPT_REF` | Script reference of a read-only activity on that connector (e.g. `ListChannels`) | (required for the version 4 Execute tests) |
 
 ## Test Data Management
 
@@ -622,8 +625,8 @@ npm run test:integration -- --reporter=verbose --reporter=json --outputFile=test
 ## CI/CD Integration
 
 In this repository, `.github/workflows/coverage.yml` runs the suites on every pull
-request (scoped to the changed files, see below) and `weekly-coverage.yml` runs the
-full set against `main` every Monday. To run them in another CI/CD pipeline:
+request (scoped to the changed files, see below) and `daily-coverage.yml` runs the
+full set against `main` every day. To run them in another CI/CD pipeline:
 
 1. Store secrets securely (GitHub Secrets, etc.)
 2. Configure environment variables in CI pipeline
@@ -655,20 +658,20 @@ vitest path filters. The rule is name-based:
 | The same paths where the service folder `src/services/<name>/` exists but `tests/integration/shared/<name>/` does not (for example `integration-service`) | Nothing: there is no suite for it |
 | One of the always-on suites: `shared/smoke.integration.test.ts`, `shared/http/`, `auth-errors.integration.test.ts` | The always-on suites only |
 | A file beside the service folders, `src/services/<file>.ts` (`folder-scoped.ts`, `base.ts`) | The suites of the domains whose code imports it, following imports through the barrel; everything when `src/core/` or `src/utils/` imports it (so `base.ts` runs everything, `folder-scoped.ts` runs action-center and orchestrator) |
-| `docs/`, `samples/`, `packages/`, `scripts/` (CI and release tooling), `tests/unit/`, `tests/utils/` (unit-test fixtures and helpers), `*.md`, lint/build/docs config, `package.json`, `.github/workflows/coverage.yml`, `tests/integration/config/` (the shared harness), the shared `endpoints/base.ts` and the barrel `endpoints/index.ts` | Nothing: the `integration` job is skipped |
+| `docs/`, `samples/`, `packages/`, `scripts/` (CI and release tooling), `tests/unit/`, `tests/utils/` (unit-test fixtures and helpers), `*.md`, lint/build/docs config, `package.json`, `.github/workflows/coverage.yml` and `daily-coverage.yml`, `tests/integration/config/` (the shared harness), the shared `endpoints/base.ts` and the barrel `endpoints/index.ts` | Nothing: the `integration` job is skipped |
 | Anything else: `src/core/`, the rest of `src/utils/`, `src/models/common/`, `tests/integration/utils/`, other workflows, `package-lock.json` | Everything |
 
 The only shared files deliberately ignored are `package.json`, `endpoints/base.ts` and
 `endpoints/index.ts`: every new service adds lines to each and is covered by its own
 folders and suite, so editing an existing base path or npm script there is not covered
 by a pull-request run. Likewise `tests/integration/config/` is ignored, so a harness-only
-change is not covered until the weekly run, and
+change is not covered until the daily run, and
 `tests/utils/` is ignored as a whole although a few fixture values under
 `tests/utils/constants/` are read by the agents, http and observability suites, so a
-fixture-only edit is not covered until the weekly run or the next change to that suite.
+fixture-only edit is not covered until the daily run or the next change to that suite.
 Otherwise no suite is ever excluded. A path the script does not recognise runs the full suite, a
 version bump or dependency change runs the full suite through `package-lock.json`, and
-the weekly run always does. To force the full run on a pull request, add the
+the daily run always does. To force the full run on a pull request, add the
 `ci:full-integration` label and push a commit: the labels are read from the event that
 starts the run, and `labeled` is not one of the `pull_request` triggers in
 `pr-checks.yml`.

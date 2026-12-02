@@ -13,6 +13,7 @@ This page covers:
 - [Standalone Coded App](#standalone-coded-app)
 - [Coded App inside Solution](#coded-app-inside-solution)
     - [Reference an existing Coded Action App](#reference-an-existing-coded-action-app)
+    - [Use a PAT instead](#use-a-pat-instead)
 
 !!! note "Requirements"
     - `@uipath/cli` **1.205.0** or later, with the `codedapp` tool (and the `solution` tool for apps inside a solution).
@@ -24,17 +25,44 @@ A pipeline cannot sign in through a browser, so it authenticates with credential
 
 ### Confidential External Application
 
-Used by the [standalone workflow](#standalone-coded-app).
+Used by both workflows. The application signs in on its own, with no user, so the pipeline does not depend on anyone's account.
 
-1. **Create a Confidential External Application** in the UiPath Admin portal with the application scopes `Apps`, `OR.Folders.Read`, and `OR.Execution`.
-2. **Assign the external app** to the Orchestrator folder you deploy to (Settings → Manage Access → Assign external app).
-3. **Store** `UIPATH_CLIENT_ID` and `UIPATH_CLIENT_SECRET` as secrets. In GitHub, use the repository settings (Settings → Secrets and variables → Actions).
+1. **Create a [Confidential External Application](https://docs.uipath.com/automation-cloud/automation-cloud/latest/admin-guide/managing-external-applications#adding-an-external-application)** in the UiPath Admin portal (Admin → External Applications) with the application scopes of your workflow.
+    - Standalone workflow: `Apps`, `OR.Folders.Read`, and `OR.Execution`.
+    - Solution workflow:
 
-The workflow signs in with `uip login --client-id env.UIPATH_CLIENT_ID --client-secret env.UIPATH_CLIENT_SECRET`, which reads both values from the step's environment and keeps the secret out of the command line.
+        | Scope | Needed for |
+        |-------|------------|
+        | `Apps.Read` | Exporting the apps the solution references |
+        | `OR.Folders`, `OR.Execution` | Folder lookups, package upload and download |
+        | `OR.AutomationSolutions.Access` | Adding a deployed app to a solution (`uip solution resources add`) |
+        | `RCS.FolderAuthorization` | Finding deployed apps by name (`uip solution resources add`) |
+        | `Solutions.Packages`, `Solutions.Deployments` | Publishing and deploying the solution |
+
+    Alternatively, you can create the app and its secret with [`uip admin external-apps`](https://docs.uipath.com/uipath-cli/standalone/latest/user-guide/uip-admin-external-apps), signed in as an organization administrator (shown with the solution workflow's scopes):
+
+    ```bash
+    uip admin external-apps create "GitHub Actions deploy" \
+      --app-scope "Apps.Read,OR.Folders,OR.Execution,OR.AutomationSolutions.Access,RCS.FolderAuthorization,Solutions.Packages,Solutions.Deployments" \
+      --no-secret
+    uip admin external-apps generate-secret <client-id> --expiration 2027-03-31T00:00:00Z
+    ```
+
+    `generate-secret` shows the secret only once, so store it right away.
+
+2. **Assign the external app to its folders** in Orchestrator with the **Automation User** role, as described in [Assigning external apps to a folder](https://docs.uipath.com/automation-cloud/automation-cloud/latest/admin-guide/configuring-access-for-external-apps#assigning-external-apps-to-a-folder):
+    - Standalone workflow: the folder you deploy to.
+    - Solution workflow: the parent folder you deploy the solution into, and every folder that holds an app the solution [references](#reference-an-existing-coded-action-app).
+
+3. **Store** `UIPATH_CLIENT_ID` and `UIPATH_CLIENT_SECRET` as secrets. For the solution workflow, also store the tenant name as the variable `UIPATH_TENANT`, and keep the two secrets in the `production` [environment](https://docs.github.com/en/actions/managing-workflow-runs-and-deployments/managing-deployments/managing-environments-for-deployment) (Settings → Environments) so that only an approved `deploy` job can read them. For the standalone workflow, use the repository settings (Settings → Secrets and variables → Actions).
+
+The workflows sign in with `uip login --client-id env.UIPATH_CLIENT_ID --client-secret env.UIPATH_CLIENT_SECRET`, which reads both values from the step's environment and keeps the secret out of the command line. Before the secret expires, create a new one with `generate-secret`, update `UIPATH_CLIENT_SECRET`, and remove the old one with `delete-secret`.
+
+This app is separate from the non-confidential external app that a deployed Coded App signs its users in with (`UIPATH_APP_CLIENT_ID` in the solution workflow).
 
 ### Personal Access Token
 
-Used by the [solution workflow](#coded-app-inside-solution). A Personal Access Token (PAT) is created once and passed to every `uip` command through environment variables, so no login step runs in the pipeline.
+An alternative for the [solution workflow](#coded-app-inside-solution) when you cannot create an external app. A [Personal Access Token](https://docs.uipath.com/uipath-cli/standalone/latest/user-guide/authentication#using-a-personal-access-token-instead-of-a-jwt) (PAT) is created once and passed to every `uip` command through environment variables, so no login step runs in the pipeline.
 
 1. **Create the token** on your machine, signed in with `uip login`:
 
@@ -42,16 +70,16 @@ Used by the [solution workflow](#coded-app-inside-solution). A Personal Access T
     uip admin pat create \
       --description "GitHub Actions deploy" \
       --expiration 2027-03-31 \
-      --scope "Apps,OR.Folders,OR.Execution,OR.AutomationSolutions.Access,OR.Users.Read,Solutions.Packages,Solutions.Deployments,RCS.FolderAuthorization"
+      --scope "Apps.Read,OR.Folders,OR.Execution,OR.AutomationSolutions.Access,OR.Users.Read,Solutions.Packages,Solutions.Deployments,RCS.FolderAuthorization"
     ```
 
     The token is printed once, in `Data.Token`. Manage it later with `uip admin pat list`, `uip admin pat regenerate`, and `uip admin pat revoke`.
 
     | Scope | Needed for |
     |-------|------------|
-    | `Apps` | Publishing, deploying, and exporting apps |
+    | `Apps.Read` | Exporting the apps the solution references |
     | `OR.Folders`, `OR.Execution` | Folder lookups, package upload and download |
-    | `OR.AutomationSolutions.Access` | Adding a deployed Coded App to a solution (`uip solution resources add`) |
+    | `OR.AutomationSolutions.Access` | Adding a deployed app to a solution (`uip solution resources add`) |
     | `OR.Users.Read` | Checking your permissions when the solution is published and deployed |
     | `Solutions.Packages`, `Solutions.Deployments` | Publishing and deploying the solution |
     | `RCS.FolderAuthorization` | Finding deployed apps by name (`uip solution resources add`) |
@@ -62,18 +90,7 @@ Used by the [solution workflow](#coded-app-inside-solution). A Personal Access T
     - Secret `UIPATH_PAT`: the token.
     - Variables `UIPATH_ORG`, `UIPATH_ORG_ID`, `UIPATH_TENANT`, `UIPATH_TENANT_ID`.
 
-4. **Expose them as environment variables** to the deploy step. `UIPATH_URL` is required because a PAT carries no server information. In GitHub Actions:
-
-    ```yaml
-    env:
-      UIPATH_CLI_ENABLE_ENV_AUTH: "true"
-      UIPATH_CLI_AUTH_TOKEN: ${{ secrets.UIPATH_PAT }}
-      UIPATH_URL: "https://cloud.uipath.com"
-      UIPATH_CLI_ORGANIZATION_NAME: ${{ vars.UIPATH_ORG }}
-      UIPATH_CLI_ORGANIZATION_ID: ${{ vars.UIPATH_ORG_ID }}
-      UIPATH_CLI_TENANT_NAME: ${{ vars.UIPATH_TENANT }}
-      UIPATH_CLI_TENANT_ID: ${{ vars.UIPATH_TENANT_ID }}
-    ```
+4. **Expose them as environment variables** to the deploy job, as shown in [Use a PAT instead](#use-a-pat-instead).
 
 !!! warning "A PAT acts as you"
     Commands run with your user's folder permissions. A PAT is never refreshed: create a new one before it expires, because an expired or revoked token fails with `401` without any earlier warning. If a command reports missing credentials, `uip login which` names the variables that are not set.
@@ -172,7 +189,7 @@ To deploy a new version, run the workflow again: each run packs `1.0.<run number
 
 ## Coded App inside Solution
 
-Build the app inside a solution with `uip codedapp init` and deploy it with `uip solution`, authenticated with a [Personal Access Token](#personal-access-token).
+Build the app inside a solution with `uip codedapp init` and deploy it with `uip solution`, authenticated with a [Confidential External Application](#confidential-external-application). To use a [Personal Access Token](#personal-access-token) instead, see [Use a PAT instead](#use-a-pat-instead).
 
 ### One-time setup
 
@@ -215,7 +232,7 @@ Run these on your machine and commit the result.
 
 ### .github/workflows/deploy-solution.yml
 
-The `build` job has no access to UiPath credentials. The `deploy` job holds the PAT; give it a [GitHub environment](https://docs.github.com/en/actions/managing-workflow-runs-and-deployments/managing-deployments/managing-environments-for-deployment) with required reviewers to approve each deployment before it runs.
+The `build` job has no access to UiPath credentials. The `deploy` job holds the pipeline's client secret (`UIPATH_CLIENT_SECRET`); give it a [GitHub environment](https://docs.github.com/en/actions/managing-workflow-runs-and-deployments/managing-deployments/managing-environments-for-deployment) with required reviewers to approve each deployment before it runs.
 
 ```yaml
 name: Deploy solution
@@ -270,13 +287,6 @@ jobs:
     runs-on: ubuntu-latest
     environment: production
     env:
-      UIPATH_CLI_ENABLE_ENV_AUTH: "true"
-      UIPATH_CLI_AUTH_TOKEN: ${{ secrets.UIPATH_PAT }}
-      UIPATH_URL: "https://cloud.uipath.com"
-      UIPATH_CLI_ORGANIZATION_NAME: ${{ vars.UIPATH_ORG }}
-      UIPATH_CLI_ORGANIZATION_ID: ${{ vars.UIPATH_ORG_ID }}
-      UIPATH_CLI_TENANT_NAME: ${{ vars.UIPATH_TENANT }}
-      UIPATH_CLI_TENANT_ID: ${{ vars.UIPATH_TENANT_ID }}
       # Non-confidential external app the deployed app signs users in with
       APP_CLIENT_ID: ${{ vars.UIPATH_APP_CLIENT_ID }}
       # This deployment's UIPATH_APPS_* values, one NAME=value per line; public to anyone who opens the app, so never a secret
@@ -304,6 +314,17 @@ jobs:
           npm install -g "@uipath/cli@${UIP_CLI_VERSION}"
           uip tools install solution
           uip tools install codedapp
+
+      - name: Login to UiPath
+        env:
+          UIPATH_CLIENT_ID: ${{ secrets.UIPATH_CLIENT_ID }}
+          UIPATH_CLIENT_SECRET: ${{ secrets.UIPATH_CLIENT_SECRET }}
+          UIPATH_TENANT: ${{ vars.UIPATH_TENANT }}
+        run: |
+          uip login \
+            --client-id env.UIPATH_CLIENT_ID \
+            --client-secret env.UIPATH_CLIENT_SECRET \
+            --tenant "$UIPATH_TENANT"
 
       - name: Pack
         run: uip solution pack . ./out --version "$VERSION"
@@ -348,7 +369,7 @@ A solution can use a Coded Action App that is already deployed outside it.
     uip solution resources add --source remote --kind App --name my-action-app --folder-path Shared
     ```
 
-    It is safe to run again: an app that is already in the solution is reported as `Unchanged`. To run it in the pipeline instead, allow for a short delay when the app was deployed moments earlier, for example by the same pipeline. A newly deployed app takes up to a couple of minutes to become findable, and until then the command fails with `No remote resource found`. An app deployed earlier is found on the first attempt.
+    It is safe to run again: an app that is already in the solution is reported as `Unchanged`. It can also run in the pipeline, where the external app finds only apps in the folders it is [assigned to](#confidential-external-application). An app deployed moments earlier, for example by the same pipeline, takes up to a couple of minutes to become findable and fails with `No remote resource found` until then, so retry:
 
     ```yaml
     - name: Add the Coded Action App
@@ -369,6 +390,22 @@ A solution can use a Coded Action App that is already deployed outside it.
 
     - **Install the solution's own copy.** Skip the link. The copy lives in the solution's folder and follows the solution's version; the original deployment is not changed.
 
+### Use a PAT instead
+
+To authenticate the `deploy` job with a [Personal Access Token](#personal-access-token), delete the **Login to UiPath** step and add these variables to the job's `env`. `UIPATH_URL` is required because a PAT carries no server information:
+
+```yaml
+  deploy:
+    env:
+      UIPATH_CLI_ENABLE_ENV_AUTH: "true"
+      UIPATH_CLI_AUTH_TOKEN: ${{ secrets.UIPATH_PAT }}
+      UIPATH_URL: "https://cloud.uipath.com"
+      UIPATH_CLI_ORGANIZATION_NAME: ${{ vars.UIPATH_ORG }}
+      UIPATH_CLI_ORGANIZATION_ID: ${{ vars.UIPATH_ORG_ID }}
+      UIPATH_CLI_TENANT_NAME: ${{ vars.UIPATH_TENANT }}
+      UIPATH_CLI_TENANT_ID: ${{ vars.UIPATH_TENANT_ID }}
+```
+
 ## Deploy on push to main
 
 Either workflow can run on every push instead of on demand. Replace the trigger:
@@ -381,7 +418,7 @@ on:
 
 ## Other CI/CD systems
 
-The build and deploy steps above are plain shell commands, so they run unchanged in Azure DevOps, Jenkins, or any other CI/CD system. Store the credentials in that system's secret store and map them to the same environment variables for the deploy steps. Use its approval mechanism for the gate: environment approvals in Azure DevOps, an `input` step in Jenkins. The examples below pass a PAT to the solution workflow.
+The build and deploy steps above are plain shell commands, so they run unchanged in Azure DevOps, Jenkins, or any other CI/CD system. Store the credentials in that system's secret store and map them to the same environment variables for the deploy steps. Use its approval mechanism for the gate: environment approvals in Azure DevOps, an `input` step in Jenkins. The examples below sign the solution workflow in with the external app. `uip login` stores the session on the agent: on an agent that persists between jobs, end the job with `uip logout`.
 
 === "Azure DevOps"
 
@@ -389,37 +426,31 @@ The build and deploy steps above are plain shell commands, so they run unchanged
 
     ```yaml
     - script: |
+        uip login --client-id env.UIPATH_CLIENT_ID --client-secret env.UIPATH_CLIENT_SECRET --tenant "$UIPATH_TENANT"
         uip solution pack . ./out --version "$VERSION"
         uip solution publish "./out/${SOLUTION}_${VERSION}.zip" --wait
         # ... deploy config and deploy run, as in the GitHub Actions workflow
       workingDirectory: my-solution
       env:
-        UIPATH_CLI_ENABLE_ENV_AUTH: "true"
-        UIPATH_CLI_AUTH_TOKEN: $(UIPATH_PAT)
-        UIPATH_URL: "https://cloud.uipath.com"
-        UIPATH_CLI_ORGANIZATION_NAME: $(UIPATH_ORG)
-        UIPATH_CLI_ORGANIZATION_ID: $(UIPATH_ORG_ID)
-        UIPATH_CLI_TENANT_NAME: $(UIPATH_TENANT)
-        UIPATH_CLI_TENANT_ID: $(UIPATH_TENANT_ID)
+        UIPATH_CLIENT_ID: $(UIPATH_CLIENT_ID)
+        UIPATH_CLIENT_SECRET: $(UIPATH_CLIENT_SECRET)
+        UIPATH_TENANT: $(UIPATH_TENANT)
     ```
 
 === "Jenkins"
 
-    Store the PAT as a *Secret text* credential and bind it with `credentials()`:
+    Store the client ID and secret as *Secret text* credentials and bind them with `credentials()`:
 
     ```groovy
     stage('Deploy') {
       environment {
-        UIPATH_CLI_ENABLE_ENV_AUTH = 'true'
-        UIPATH_CLI_AUTH_TOKEN = credentials('uipath-pat')
-        UIPATH_URL = 'https://cloud.uipath.com'
-        UIPATH_CLI_ORGANIZATION_NAME = 'my-org'
-        UIPATH_CLI_ORGANIZATION_ID = '<organization-id>'
-        UIPATH_CLI_TENANT_NAME = 'my-tenant'
-        UIPATH_CLI_TENANT_ID = '<tenant-id>'
+        UIPATH_CLIENT_ID = credentials('uipath-client-id')
+        UIPATH_CLIENT_SECRET = credentials('uipath-client-secret')
+        UIPATH_TENANT = 'my-tenant'
       }
       steps {
         dir('my-solution') {
+          sh 'uip login --client-id env.UIPATH_CLIENT_ID --client-secret env.UIPATH_CLIENT_SECRET --tenant "$UIPATH_TENANT"'
           sh 'uip solution pack . ./out --version "$VERSION"'
           sh 'uip solution publish "./out/${SOLUTION}_${VERSION}.zip" --wait'
           // ... deploy config and deploy run, as in the GitHub Actions workflow
@@ -434,9 +465,9 @@ The build and deploy steps above are plain shell commands, so they run unchanged
 |-------|---------------|
 | `Property 'externalClientId' is required` | The deploy config has no client ID for the app. Set it with `uip solution deploy config set deploy-config.json <app> externalClientId <id>`. |
 | The routing name is already in use | Another app owns the URL path. Choose a different `ROUTING_NAME`. |
-| `No remote resource found` from `uip solution resources add` | The app is not findable yet, or the token's user cannot see its folder. Retry after a couple of minutes, and check the folder path. |
+| `No remote resource found` from `uip solution resources add` | The app was deployed moments ago, the folder path is wrong, or the signed-in identity cannot see the folder. Retry after a couple of minutes and check `--folder-path`. With an external app, check that it is [assigned to that folder](#confidential-external-application) in Orchestrator. |
 | `deploy run` stops because the package is already deployed | Pass `--yes`. With the same `--name`, the existing deployment is upgraded in place. |
+| `uip login` fails in a pipeline that used to work | The external app's secret expired or was deleted. Generate a new one with `uip admin external-apps generate-secret` and update `UIPATH_CLIENT_SECRET`. |
 | `A Coded App named '<app>' is already deployed in this folder` from `deploy run` | An app with the same name was deployed into the solution's folder outside the solution, for example with `uip codedapp deploy`. [Link](#reference-an-existing-coded-action-app) the solution's app to that deployment, or remove the other deployment. |
-| `401` on every command | The PAT expired or was revoked. Create a new one and update the `UIPATH_PAT` secret. |
+| `401` on every command with a PAT | The PAT expired or was revoked. Create a new one and update the `UIPATH_PAT` secret. |
 | `Forbidden (403)` from `uip solution publish` or `deploy run` with a PAT | The PAT has no `OR.Users.Read` scope, which is needed to check your permissions. Create a PAT that includes it. |
-| `Download failed … apps.uipath.com/v1 … Unauthorized` from `uip solution pack` with a PAT | The solution references a low-code app, and the Apps service in your region does not yet accept a PAT for downloading the app's package. Sign in with `uip login` for these runs until the update reaches your region. |

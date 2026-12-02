@@ -24,6 +24,7 @@ import {
     UNKNOWN,
     VERSION,
 } from './constants';
+import { INGESTION_ENDPOINT_RE, isGovernmentCloud, isTelemetryDisabled, platformConnectionString } from './opt-out';
 import {
     TelemetryAttributes,
     TelemetryClientInitOptions,
@@ -34,7 +35,6 @@ import {
 type ExportResultCallback = Parameters<LogRecordExporter['export']>[1];
 
 const INSTRUMENTATION_KEY_RE = /InstrumentationKey=([^;]+)/;
-const INGESTION_ENDPOINT_RE = /IngestionEndpoint=([^;]+)/;
 
 /**
  * Application Insights ingestion payload shape (subset).
@@ -212,12 +212,22 @@ export class TelemetryClient {
         this.telemetryContext = options.context;
 
         try {
-            // A consumer pointing at its own Application Insights resource
-            // supplies its own string; the shared one is the default.
-            const connectionString =
-                options.connectionString ?? CONNECTION_STRING;
+            // Checked before anything is built, so an opted-out host never
+            // creates the exporter and `track` stays a no-op.
+            if (isTelemetryDisabled()) {
+                return;
+            }
 
-            if (!this.isValidConnectionString(connectionString)) {
+            // A consumer's own string first, then the one the platform assigned
+            // the deployment. The shared string reports to commercial Azure, so
+            // a government cloud never falls back to it.
+            const government = isGovernmentCloud(options.context?.baseUrl);
+            const connectionString =
+                options.connectionString ??
+                platformConnectionString(government) ??
+                (government ? undefined : CONNECTION_STRING);
+
+            if (!connectionString || !this.isValidConnectionString(connectionString)) {
                 return;
             }
 

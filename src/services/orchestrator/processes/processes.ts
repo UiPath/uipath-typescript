@@ -32,6 +32,8 @@ import { SDKInternalsRegistry } from '../../../core/internals';
 import type { SessionLicense } from '../../../core/licensing/session-license';
 import { DEBUG_CONTEXT_KEY, ExecutionContext } from '../../../core/context/execution';
 import type { DebugContext } from '../../../models/common/types';
+import { PUBLIC_APP_ENDPOINTS, publicBindingKey } from '../../../core/http/public-app-client';
+import { currentTraceContext, type TraceContext } from '@/core/context/trace';
 
 /**
  * Service for interacting with UiPath Orchestrator Processes API
@@ -140,6 +142,22 @@ export class ProcessService extends FolderScopedService implements ProcessServic
       queryOptions = rest;
     }
 
+    const toStartResponses = (data?: CollectionResponse<ProcessStartResponse>) =>
+      (data?.value ?? []).map(process => transformData(pascalToCamelCaseKeys(process) as ProcessStartResponse, ProcessMap));
+
+    if (this.publicApp) {
+      const name = looksLikeRef ? (firstArg as ProcessRef).name : (firstArg as ProcessStartRequest).processName;
+      if (!name) {
+        throw new ValidationError({
+          message: 'Processes.start: a public app starts a process by its binding name (`{ name }`), not by key.',
+        });
+      }
+      const inputArguments = looksLikeRef ? startInfoExtras.inputArguments : (firstArg as ProcessStartRequest).inputArguments;
+      const bindingKey = publicBindingKey(name, (firstArg as { folderPath?: string }).folderPath ?? folderPath);
+      const response = await this.post<CollectionResponse<ProcessStartResponse>>(PUBLIC_APP_ENDPOINTS.START_JOB(bindingKey), { inputArguments });
+      return toStartResponses(response.data);
+    }
+
     // Resolve the effective identity + folderPath. Overrides apply to name/key on both the
     // new ref form and the legacy processName/processKey path — matching Assets and Queues.
     const identity = looksLikeRef
@@ -156,6 +174,8 @@ export class ProcessService extends FolderScopedService implements ProcessServic
 
     // Orchestrator reads the parent job key on StartJobs alone, and not every backend's CORS allows
     // the header, so it travels only on this request (JIT debug sub-jobs of the parent run).
+    // Action Center delivers the key with a token, so an app's first call must fetch one before the read.
+    await this.getValidAuthToken();
     const debugContext = this.executionContext.get<DebugContext>(DEBUG_CONTEXT_KEY);
     if (debugContext?.jobKey) {
       headers[JOB_KEY] = debugContext.jobKey;
@@ -172,6 +192,11 @@ export class ProcessService extends FolderScopedService implements ProcessServic
     // the override) AND an unrelated `ReleaseKey`, and its precedence rules pick one silently.
     if (!looksLikeRef && (identity as { dropProcessKey?: boolean }).dropProcessKey) {
       delete startInfoSdk.processKey;
+    }
+
+    const trace = currentTraceContext(this.executionContext);
+    if (trace) {
+      addTraceContext(startInfoSdk, trace);
     }
 
     const apiRequest = transformRequest(startInfoSdk, ProcessMap);
@@ -192,11 +217,7 @@ export class ProcessService extends FolderScopedService implements ProcessServic
       }
     );
 
-    const transformedProcess = response.data?.value.map(process =>
-      transformData(pascalToCamelCaseKeys(process) as ProcessStartResponse, ProcessMap)
-    );
-
-    return transformedProcess;
+    return toStartResponses(response.data);
   }
 
   @track('Processes.GetById')
@@ -234,6 +255,22 @@ export class ProcessService extends FolderScopedService implements ProcessServic
     );
     return result;
   }
+}
+
+/**
+ * Links the started job to the session trace. Robots, agents and Trace View read `traceId` and
+ * `parentSpanId`; App Insights correlation and the jobs-by-session filter read `parentOperationId`.
+ * `traceId` and `parentSpanId` always come from the session, so the job never names a parent span
+ * from another trace. Only `parentOperationId`, a typed start field, keeps the caller's value.
+ */
+function addTraceContext(startInfo: Record<string, unknown>, trace: TraceContext): void {
+  startInfo.traceId = trace.traceId;
+  if (trace.spanId) {
+    startInfo.parentSpanId = trace.spanId;
+  } else {
+    delete startInfo.parentSpanId;
+  }
+  startInfo.parentOperationId ??= trace.traceId;
 }
 
 /**

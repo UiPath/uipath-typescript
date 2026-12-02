@@ -5,7 +5,7 @@ import { NO_OP_STORE } from '../../utils/storage/no-op-store';
 import type { KeyValueStore } from '../../utils/storage/key-value-store';
 import { IDENTITY_ENDPOINTS } from '@/utils/constants/endpoints';
 import { AuthToken, TokenInfo } from './types';
-import { AUTH_STORAGE_KEYS, TOKEN_EXPIRY_BUFFER_MS } from './constants';
+import { AUTH_STORAGE_KEYS, NO_TOKEN_MESSAGE, TOKEN_EXPIRY_BUFFER_MS } from './constants';
 import { getExpiryMs } from './token-expiry';
 import { hasOAuthConfig } from '../config/sdk-config';
 import { Config } from '../config/config';
@@ -83,7 +83,7 @@ export class TokenManager {
 
     if (!tokenInfo) {
       throw new AuthenticationError({
-        message: 'No authentication token available. Make sure to initialize the SDK first.'
+        message: NO_TOKEN_MESSAGE
       });
     }
 
@@ -130,26 +130,28 @@ export class TokenManager {
   }
   
   /**
-   * Loads token from session storage if available
-   * @returns true if a valid token was loaded, false otherwise
+   * Loads token from session storage if available.
+   * An expired access token is still loaded while it has a refresh token, so it can be renewed instead of signing in again.
+   * @returns true if a token that has not expired was loaded, false otherwise
    */
   public loadFromStorage(): boolean {
     // Only OAuth tokens are stored in session storage
     if (!this.isOAuth) {
       return false;
     }
-    
+
     const tokenInfo = this._parseTokenInfo(this.store.read(this._getStorageKey()));
-    if (!tokenInfo || this.isTokenExpired(tokenInfo)) {
+    const isExpired = this.isTokenExpired(tokenInfo);
+    if (!tokenInfo || (isExpired && !tokenInfo.refreshToken)) {
       this.store.remove(this._getStorageKey());
       return false;
     }
-    
+
     this.currentToken = tokenInfo;
     this._updateExecutionContext(tokenInfo);
-    return true;
+    return !isExpired;
   }
-  
+
   /**
    * Parse and validate token info from storage
    * @param stored Value read from storage

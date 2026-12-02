@@ -10,6 +10,7 @@ import { AuthService } from '../../../src/core/auth/service';
 import { ApiClient } from '../../../src/core/http/api-client';
 import { MemoryStore } from '../../../src/utils/storage/memory-store';
 import type { TokenInfo } from '../../../src/core/auth/types';
+import { AuthenticationError } from '@/core/errors';
 import { getConfig, getContext, getTokenManager, getPrivateSDK } from '../../utils/setup';
 import { TEST_CONSTANTS } from '../../utils/constants/common';
 import { JOB_TEST_CONSTANTS } from '../../utils/constants/jobs';
@@ -18,8 +19,10 @@ import { functionContext } from '../../utils/function-context';
 
 // ===== MOCKING =====
 const mockTokenManagerDestroy = vi.fn();
+const mockGetValidToken = vi.fn();
 const mockTokenManager = {
   getToken: () => 'mock-access-token',
+  getValidToken: mockGetValidToken,
   hasValidToken: () => true,
   destroy: mockTokenManagerDestroy,
   onTokenChange: vi.fn(),
@@ -126,6 +129,54 @@ describe('UiPath Core', () => {
 
       const config = getConfig(sdk);
       expect(config.baseUrl).toBe('https://cloud.uipath.com');
+    });
+  });
+
+  describe('Public mode', () => {
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    const publicPage = {
+      baseUrl: TEST_CONSTANTS.BASE_URL,
+      orgName: TEST_CONSTANTS.ORGANIZATION_ID,
+      tenantName: TEST_CONSTANTS.TENANT_ID,
+      clientId: TEST_CONSTANTS.CLIENT_ID,
+      redirectUri: 'http://localhost:3000/callback',
+      scope: 'OR.Jobs',
+      appKey: 'uapp_key',
+    };
+
+    it('drops the OAuth credentials when an app key is present', () => {
+      const config = getConfig(new UiPath(publicPage));
+
+      expect(config.appKey).toBe('uapp_key');
+      expect(config.clientId).toBeUndefined();
+      expect(config.scope).toBeUndefined();
+    });
+
+    it('initializes without starting a sign-in', async () => {
+      mockAuthenticate.mockClear();
+      const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 204 }));
+      vi.stubGlobal('fetch', fetchMock);
+
+      const sdk = new UiPath(publicPage);
+      await sdk.initialize();
+
+      expect(mockAuthenticate).not.toHaveBeenCalled();
+      expect(sdk.isInitialized()).toBe(true);
+      expect(fetchMock).toHaveBeenCalledOnce();
+      expect(fetchMock.mock.calls[0][0]).toMatch(/\/integrations\/codedapp\/session$/);
+      expect(fetchMock.mock.calls[0][1]).toMatchObject({ method: 'POST', credentials: 'include' });
+    });
+
+    it('still initializes when opening the session fails, leaving it to the first call', async () => {
+      vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 503 })));
+
+      const sdk = new UiPath(publicPage);
+      await expect(sdk.initialize()).resolves.toBeUndefined();
+
+      expect(sdk.isInitialized()).toBe(true);
     });
   });
 
@@ -364,6 +415,42 @@ describe('UiPath Core', () => {
 
       expect(secretSdk.isInitialized()).toBe(true);
       expect(oauthSdk.isInitialized()).toBe(false);
+    });
+  });
+
+  describe('getValidToken()', () => {
+    beforeEach(() => {
+      mockGetValidToken.mockReset();
+    });
+
+    it('should resolve with the token the token manager returns', async () => {
+      mockGetValidToken.mockResolvedValue(TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN);
+      const sdk = new UiPath({
+        baseUrl: TEST_CONSTANTS.BASE_URL,
+        orgName: TEST_CONSTANTS.ORGANIZATION_ID,
+        tenantName: TEST_CONSTANTS.TENANT_ID,
+        clientId: TEST_CONSTANTS.CLIENT_ID,
+        redirectUri: TEST_CONSTANTS.REDIRECT_URI,
+        scope: TEST_CONSTANTS.OAUTH_SCOPE
+      });
+
+      await expect(sdk.getValidToken()).resolves.toBe(TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN);
+      expect(mockGetValidToken).toHaveBeenCalledTimes(1);
+    });
+
+    it('should reject with the error the token manager raises', async () => {
+      const refreshRejected = new AuthenticationError({ message: TEST_CONSTANTS.ERROR_MESSAGE });
+      mockGetValidToken.mockRejectedValue(refreshRejected);
+      const sdk = new UiPath({
+        baseUrl: TEST_CONSTANTS.BASE_URL,
+        orgName: TEST_CONSTANTS.ORGANIZATION_ID,
+        tenantName: TEST_CONSTANTS.TENANT_ID,
+        clientId: TEST_CONSTANTS.CLIENT_ID,
+        redirectUri: TEST_CONSTANTS.REDIRECT_URI,
+        scope: TEST_CONSTANTS.OAUTH_SCOPE
+      });
+
+      await expect(sdk.getValidToken()).rejects.toBe(refreshRejected);
     });
   });
 
@@ -789,6 +876,14 @@ describe('UiPath Core', () => {
         tenantName: TEST_CONSTANTS.TENANT_ID,
         secret: TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN,
       });
+
+      expect(SessionLicense).not.toHaveBeenCalled();
+      expect(mockTokenManager.onTokenChange).not.toHaveBeenCalled();
+      expect(getPrivateSDK(sdk).sessionLicense).toBeUndefined();
+    });
+
+    it('should not subscribe a session license for a public app', () => {
+      const sdk = new UiPath({ ...oauthConfig, appKey: 'uapp_key' });
 
       expect(SessionLicense).not.toHaveBeenCalled();
       expect(mockTokenManager.onTokenChange).not.toHaveBeenCalled();
