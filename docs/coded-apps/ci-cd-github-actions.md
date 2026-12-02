@@ -53,8 +53,6 @@ Used by both workflows. The application signs in on its own, with no user, so th
     - Standalone workflow: the folder you deploy to.
     - Solution workflow: the parent folder you deploy the solution into, and every folder that holds an app the solution [references](#reference-an-existing-app).
 
-    Assign it in Orchestrator: `uip or users import` fails for external apps.
-
 3. **Store** `UIPATH_CLIENT_ID` and `UIPATH_CLIENT_SECRET` as secrets. For the solution workflow, also store the tenant name as the variable `UIPATH_TENANT`, and keep the two secrets in the `production` [environment](https://docs.github.com/en/actions/managing-workflow-runs-and-deployments/managing-deployments/managing-environments-for-deployment) (Settings → Environments) so that only an approved `deploy` job can read them. For the standalone workflow, use the repository settings (Settings → Secrets and variables → Actions).
 
 The workflows sign in with `uip login --client-id env.UIPATH_CLIENT_ID --client-secret env.UIPATH_CLIENT_SECRET`, which reads both values from the step's environment and keeps the secret out of the command line. The secret stops working on its expiration date: before then, run `generate-secret` again, update `UIPATH_CLIENT_SECRET`, and remove the old secret with `uip admin external-apps delete-secret`.
