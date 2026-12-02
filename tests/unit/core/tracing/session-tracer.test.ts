@@ -240,18 +240,34 @@ describe('BrowserSessionTracer', () => {
       expect(recordsOfType(SPAN_TYPES.HTTP_CALL)[0].parentId).toBe(rootRecord().id);
     });
 
-    it('marks a failed request with the error type, not its message', async () => {
+    it('marks a failed request with an error object of its type and HTTP status, never the error message', async () => {
       await startTraced();
 
       tracer
         .startHttpCall('POST', C.REQUEST_PATH)
-        ?.end({ statusCode: 401, error: new AuthenticationError({ message: 'token for jane@example.com expired' }) });
+        ?.end({ statusCode: 401, error: new AuthenticationError({ message: C.PRIVATE_ERROR_MESSAGE }) });
       await sendInterval();
 
       const [call] = recordsOfType(SPAN_TYPES.HTTP_CALL);
       expect(call.status).toBe('Error');
-      expect(call.attributes[TRACE_ATTRIBUTES.ERROR_TYPE]).toBe('AuthenticationError');
-      expect(JSON.stringify(call)).not.toContain('jane@example.com');
+      expect(call.attributes).toEqual({
+        [TRACE_ATTRIBUTES.HTTP_METHOD]: 'POST',
+        [TRACE_ATTRIBUTES.HTTP_ROUTE]: C.REQUEST_ROUTE,
+        [TRACE_ATTRIBUTES.HTTP_STATUS_CODE]: 401,
+        error: { type: 'AuthenticationError', message: 'HTTP 401' },
+      });
+      expect(JSON.stringify(call)).not.toContain(C.PRIVATE_ERROR_MESSAGE);
+    });
+
+    it('names the error class as the message when the request got no HTTP status', async () => {
+      await startTraced();
+
+      tracer.startHttpCall('GET', C.REQUEST_PATH)?.end({ error: new TypeError(C.PRIVATE_ERROR_MESSAGE) });
+      await sendInterval();
+
+      const [call] = recordsOfType(SPAN_TYPES.HTTP_CALL);
+      expect(call.attributes.error).toEqual({ type: 'TypeError', message: 'TypeError' });
+      expect(JSON.stringify(call)).not.toContain(C.PRIVATE_ERROR_MESSAGE);
     });
 
     it('records a request once when it is ended twice', async () => {
@@ -325,7 +341,108 @@ describe('BrowserSessionTracer', () => {
 
       const [job] = recordsOfType(SPAN_TYPES.JOB_START);
       expect(job.status).toBe('Error');
-      expect(job.attributes[TRACE_ATTRIBUTES.ERROR_TYPE]).toBe('TypeError');
+      expect(job.attributes.error).toEqual({ type: 'TypeError', message: 'TypeError' });
+      // The flat span attribute is nested into the object, not sent alongside it.
+      expect(Object.keys(job.attributes)).not.toContain(TRACE_ATTRIBUTES.ERROR_TYPE);
+    });
+  });
+
+  describe('the click window across awaited calls', () => {
+    const clickId = () => recordsOfType(SPAN_TYPES.CODED_EVENT)[0].id;
+
+    it('keeps a call made after an awaited SDK call under the click', async () => {
+      await startTraced();
+
+      click();
+      const insert = tracer.startHttpCall('POST', C.REQUEST_PATH);
+      await settle();
+      insert?.end({ statusCode: 200 });
+      // The handler's code after `await insert` runs now, before the next task.
+      const jobStart = tracer.startJobStart({ processName: C.PROCESS_NAME });
+      const post = tracer.startHttpCall('POST', C.REQUEST_PATH);
+      await settle();
+      post?.end({ statusCode: 200 });
+      jobStart?.end({ jobKey: C.JOB_KEY });
+      await sendInterval();
+
+      expect(recordsOfType(SPAN_TYPES.HTTP_CALL).map((call) => call.parentId)).toEqual([clickId(), clickId()]);
+      expect(recordsOfType(SPAN_TYPES.JOB_START)[0].parentId).toBe(clickId());
+    });
+
+    it('keeps the call that follows a parallel batch of SDK calls under the click', async () => {
+      await startTraced();
+
+      click();
+      const first = tracer.startHttpCall('GET', C.REQUEST_PATH);
+      const second = tracer.startHttpCall('GET', C.REQUEST_PATH);
+      await settle();
+      first?.end({ statusCode: 200 });
+      await settle();
+      second?.end({ statusCode: 200 });
+      // Promise.all resolves once both have: its continuation runs now.
+      tracer.startHttpCall('POST', C.REQUEST_PATH)?.end({ statusCode: 200 });
+      await sendInterval();
+
+      expect(recordsOfType(SPAN_TYPES.HTTP_CALL).map((call) => call.parentId)).toEqual([clickId(), clickId(), clickId()]);
+    });
+
+    it('puts a call made after a wait the SDK did not make under the session root', async () => {
+      await startTraced();
+
+      click();
+      const insert = tracer.startHttpCall('POST', C.REQUEST_PATH);
+      await settle();
+      insert?.end({ statusCode: 200 });
+      // A timer, a dialog or the app's own fetch: the code runs a task later.
+      await settle();
+      tracer.startHttpCall('POST', C.REQUEST_PATH)?.end({ statusCode: 200 });
+      await sendInterval();
+
+      expect(recordsOfType(SPAN_TYPES.HTTP_CALL).map((call) => call.parentId)).toEqual([clickId(), rootRecord().id]);
+    });
+
+    it('ends the click record once its last call has settled, so it spans the whole chain', async () => {
+      await startTraced();
+
+      click();
+      const insert = tracer.startHttpCall('POST', C.REQUEST_PATH);
+      await vi.advanceTimersByTimeAsync(2_000);
+      insert?.end({ statusCode: 200 });
+      await sendInterval();
+
+      const [clicked] = recordsOfType(SPAN_TYPES.CODED_EVENT);
+      expect(Date.parse(clicked.endTime) - Date.parse(clicked.startTime)).toBeGreaterThanOrEqual(2_000);
+    });
+
+    it('closes a click after the cap, however long its call takes', async () => {
+      await startTraced();
+
+      click();
+      const slow = tracer.startHttpCall('POST', C.REQUEST_PATH);
+      await vi.advanceTimersByTimeAsync(TRACE_LIMITS.CLICK_MAX_ACTIVE_MS);
+      const during = tracer.traceContext();
+      slow?.end({ statusCode: 200 });
+      tracer.startHttpCall('POST', C.REQUEST_PATH)?.end({ statusCode: 200 });
+      await sendInterval();
+
+      expect(during).toEqual({ traceId: C.SERVER_TRACE_ID, spanId: rootRecord().id });
+      expect(recordsOfType(SPAN_TYPES.CODED_EVENT)).toHaveLength(1);
+      expect(recordsOfType(SPAN_TYPES.HTTP_CALL)[1].parentId).toBe(rootRecord().id);
+    });
+
+    it('reports the session root while the click waits on a call, and the click again when the call settles', async () => {
+      await startTraced();
+
+      click();
+      const insert = tracer.startHttpCall('POST', C.REQUEST_PATH);
+      await settle();
+      const waiting = tracer.traceContext();
+      insert?.end({ statusCode: 200 });
+      const continuing = tracer.traceContext();
+      await sendInterval();
+
+      expect(waiting).toEqual({ traceId: C.SERVER_TRACE_ID, spanId: rootRecord().id });
+      expect(continuing).toEqual({ traceId: C.SERVER_TRACE_ID, spanId: clickId() });
     });
   });
 
@@ -350,6 +467,36 @@ describe('BrowserSessionTracer', () => {
 
       const events = recordsOfType(SPAN_TYPES.APP_LIFECYCLE).map((span) => span.attributes[TRACE_ATTRIBUTES.LIFECYCLE_EVENT]);
       expect(events).toContain(LIFECYCLE_EVENTS.RESUMED);
+    });
+
+    it('records nothing once the page has gone away, not even the hidden state the browser reports next', async () => {
+      await startTraced();
+
+      windowTarget.dispatchEvent(new Event('pagehide'));
+      const requests = fetchMock.mock.calls.length;
+      page.visibilityState = 'hidden';
+      page.dispatchEvent(new Event('visibilitychange'));
+      const call = tracer.startHttpCall('GET', C.REQUEST_PATH);
+      const job = tracer.startJobStart({});
+      click();
+      await sendInterval();
+
+      const events = recordsOfType(SPAN_TYPES.APP_LIFECYCLE).map((span) => span.attributes[TRACE_ATTRIBUTES.LIFECYCLE_EVENT]);
+      expect(events).not.toContain(LIFECYCLE_EVENTS.HIDDEN);
+      expect(call).toBeUndefined();
+      expect(job).toBeUndefined();
+      expect(fetchMock.mock.calls.length).toBe(requests);
+    });
+
+    it('closes the session once, however often the page reports going away', async () => {
+      await startTraced();
+
+      windowTarget.dispatchEvent(new Event('pagehide'));
+      const requests = fetchMock.mock.calls.length;
+      windowTarget.dispatchEvent(new Event('pagehide'));
+
+      expect(fetchMock.mock.calls.length).toBe(requests);
+      expect(recordsOfType(SPAN_TYPES.APP_SESSION).filter((root) => root.attributes[TRACE_ATTRIBUTES.SESSION_STATUS] === SESSION_STATUS.CLOSED)).toHaveLength(1);
     });
 
     it('closes the session with the root end time and "App closed" when the page goes away', async () => {

@@ -1,8 +1,18 @@
-import { ROOT_CONTEXT, SpanKind, SpanStatusCode, TraceFlags, trace, type Context, type HrTime, type Tracer } from '@opentelemetry/api';
+import {
+  ROOT_CONTEXT,
+  SpanKind,
+  SpanStatusCode,
+  TraceFlags,
+  trace,
+  type Context,
+  type HrTime,
+  type Span,
+  type Tracer,
+} from '@opentelemetry/api';
 import type { ReadableSpan, SpanExporter, TracerProvider } from '@opentelemetry/sdk-trace';
 import type { SessionTrace } from '../context/session-trace';
 import { randomHex, type TraceContext, type TraceContextProvider } from '../context/trace';
-import { describeTarget, watchClicks } from './click-window';
+import { ClickWindow, describeTarget, watchClicks } from './click-window';
 import {
   LIFECYCLE_EVENTS,
   SESSION_STATUS,
@@ -54,11 +64,12 @@ export class BrowserSessionTracer implements SessionTracer {
   private readonly provider: TracerProvider;
   private readonly tracer: Tracer;
   private readonly stopWatching: Array<() => void> = [];
+  private readonly clicks: ClickWindow<Span>;
   /** Trace id the server issued; records are filed under it, so calls name it once it exists. */
   private serverTraceId?: string;
-  private clickSpanId?: string;
-  private endClick?: () => void;
   private started = false;
+  /** Set once the page is going away; nothing is recorded after that. */
+  private closed = false;
 
   constructor(options: SessionTracerOptions) {
     this.session = options.session;
@@ -82,6 +93,14 @@ export class BrowserSessionTracer implements SessionTracer {
     });
     this.provider = new options.sdk.TracerProvider({ spanProcessors: [batch] });
     this.tracer = this.provider.getTracer(TRACER_NAME, this.sdkVersion);
+    this.clicks = new ClickWindow<Span>(
+      {
+        onOpen: (event) => this.clickSpan(event),
+        onClose: (span) => span.end(),
+        onActiveChange: () => this.reportActiveSpan(),
+      },
+      { maxActiveMs: TRACE_LIMITS.CLICK_MAX_ACTIVE_MS },
+    );
   }
 
   /**
@@ -92,7 +111,7 @@ export class BrowserSessionTracer implements SessionTracer {
    */
   readonly traceContext: TraceContextProvider = (): TraceContext | undefined => {
     if (!this.serverTraceId) return this.session.provider();
-    return { traceId: this.serverTraceId, spanId: this.clickSpanId ?? this.rootSpanId };
+    return { traceId: this.serverTraceId, spanId: this.activeSpanId() };
   };
 
   /** Starts listening to the page. Calling it again does nothing. */
@@ -101,7 +120,7 @@ export class BrowserSessionTracer implements SessionTracer {
     this.started = true;
     this.guard(() => {
       this.stopWatching.push(
-        watchClicks(document, { onOpen: (event) => this.openClick(event), onClose: () => this.closeClick() }),
+        watchClicks(document, this.clicks),
         listen(document, 'visibilitychange', () => this.onVisibilityChange()),
         listen(window, 'pagehide', () => this.close()),
       );
@@ -115,7 +134,9 @@ export class BrowserSessionTracer implements SessionTracer {
   }
 
   startHttpCall(method: string, path: string): TracedCall | undefined {
+    if (this.closed) return undefined;
     try {
+      const settle = this.clicks.beginCall();
       const span = this.tracer.startSpan(
         `${method} ${templateRoute(path)}`.slice(0, TRACE_LIMITS.MAX_NAME_LENGTH),
         {
@@ -136,12 +157,11 @@ export class BrowserSessionTracer implements SessionTracer {
           ended = true;
           this.guard(() => {
             if (outcome.statusCode !== undefined) span.setAttribute(TRACE_ATTRIBUTES.HTTP_STATUS_CODE, outcome.statusCode);
-            if (outcome.error !== undefined) {
-              span.setAttribute(TRACE_ATTRIBUTES.ERROR_TYPE, errorType(outcome.error));
-              span.setStatus({ code: SpanStatusCode.ERROR });
-            }
+            if (outcome.error !== undefined) markFailed(span, outcome.error, outcome.statusCode);
             span.end();
           });
+          // After the record, so the code that waited on this call finds its click open again.
+          this.guard(() => settle?.());
         },
       };
     } catch {
@@ -150,7 +170,9 @@ export class BrowserSessionTracer implements SessionTracer {
   }
 
   startJobStart(info: JobStartInfo): TracedJobStart | undefined {
+    if (this.closed) return undefined;
     try {
+      const settle = this.clicks.beginCall();
       const span = this.tracer.startSpan(
         `Start job${info.processName ? ` ${info.processName}` : ''}`.slice(0, TRACE_LIMITS.MAX_NAME_LENGTH),
         {
@@ -169,12 +191,10 @@ export class BrowserSessionTracer implements SessionTracer {
           ended = true;
           this.guard(() => {
             if (outcome.jobKey) span.setAttribute(TRACE_ATTRIBUTES.JOB_KEY, outcome.jobKey);
-            if (outcome.error !== undefined) {
-              span.setAttribute(TRACE_ATTRIBUTES.ERROR_TYPE, errorType(outcome.error));
-              span.setStatus({ code: SpanStatusCode.ERROR });
-            }
+            if (outcome.error !== undefined) markFailed(span, outcome.error);
             span.end();
           });
+          this.guard(() => settle?.());
         },
       };
     } catch {
@@ -185,6 +205,7 @@ export class BrowserSessionTracer implements SessionTracer {
   /** Stops listening and sending. For tests and for an instance that is thrown away. */
   async shutdown(): Promise<void> {
     for (const stop of this.stopWatching.splice(0)) stop();
+    this.clicks.stop();
     this.sender.shutdown();
     await this.provider.shutdown().catch(() => undefined);
   }
@@ -196,11 +217,16 @@ export class BrowserSessionTracer implements SessionTracer {
 
   /** Keeps the session trace in step: it names a span only while records are filed under a server trace. */
   private reportActiveSpan(): void {
-    this.session.setActiveSpan(this.serverTraceId ? this.clickSpanId ?? this.rootSpanId : undefined);
+    this.session.setActiveSpan(this.serverTraceId ? this.activeSpanId() : undefined);
+  }
+
+  /** The span a call made now sits under: the running click, or the session root between clicks. */
+  private activeSpanId(): string {
+    return this.clicks.active()?.spanContext().spanId ?? this.rootSpanId;
   }
 
   /** Parent of a record made now: the running click, or the session root. */
-  private parentContext(parentSpanId: string = this.clickSpanId ?? this.rootSpanId): Context {
+  private parentContext(parentSpanId: string = this.activeSpanId()): Context {
     return trace.setSpanContext(ROOT_CONTEXT, {
       traceId: this.session.traceId,
       spanId: parentSpanId,
@@ -208,9 +234,10 @@ export class BrowserSessionTracer implements SessionTracer {
     });
   }
 
-  private openClick(event: Event): void {
+  /** The record of a click or submit; it ends when the click window closes. */
+  private clickSpan(event: Event): Span {
     const target = describeTarget(event);
-    const span = this.tracer.startSpan(
+    return this.tracer.startSpan(
       `${event.type} ${target}`.slice(0, TRACE_LIMITS.MAX_NAME_LENGTH),
       {
         attributes: {
@@ -222,19 +249,10 @@ export class BrowserSessionTracer implements SessionTracer {
       },
       this.parentContext(this.rootSpanId),
     );
-    this.clickSpanId = span.spanContext().spanId;
-    this.endClick = () => span.end();
-    this.reportActiveSpan();
-  }
-
-  private closeClick(): void {
-    this.endClick?.();
-    this.endClick = undefined;
-    this.clickSpanId = undefined;
-    this.reportActiveSpan();
   }
 
   private lifecycle(event: string): void {
+    if (this.closed) return;
     this.guard(() => {
       this.tracer
         .startSpan(
@@ -253,6 +271,8 @@ export class BrowserSessionTracer implements SessionTracer {
   }
 
   private onVisibilityChange(): void {
+    // The browser reports the page hidden right after it reports it going away; the session is over by then.
+    if (this.closed) return;
     if (document.visibilityState !== 'hidden') {
       this.lifecycle(LIFECYCLE_EVENTS.RESUMED);
       return;
@@ -262,8 +282,10 @@ export class BrowserSessionTracer implements SessionTracer {
     void this.provider.forceFlush().catch(() => undefined);
   }
 
-  /** The page is going away: write "App closed" and the root record with its end time. */
+  /** The page is going away: write "App closed" and the root record with its end time, and record nothing more. */
   private close(): void {
+    if (this.closed) return;
+    this.closed = true;
     this.guard(() => {
       const now = new Date().toISOString();
       this.sender.close([
@@ -335,7 +357,8 @@ class SenderExporter implements SpanExporter {
 }
 
 function toRecord(span: ReadableSpan): PendingRecord {
-  const { [SPAN_TYPE_ATTRIBUTE]: spanType, ...attributes } = span.attributes;
+  const { [SPAN_TYPE_ATTRIBUTE]: spanType, ...flat } = span.attributes;
+  const attributes = nestError(flat);
   const parentId = span.parentSpanContext?.spanId;
   return {
     id: span.spanContext().spanId,
@@ -353,11 +376,40 @@ function toIso([seconds, nanos]: HrTime): string {
   return new Date(seconds * 1000 + nanos / 1e6).toISOString();
 }
 
-/** The error's class, never its message, which can quote what the user sent. */
+/**
+ * Marks a span failed with the platform's error shape, `error: { type, message }`. The message is
+ * the HTTP status or the error's class, never the error's own message, which can quote the server's
+ * reply or what the user sent.
+ */
+function markFailed(span: Span, error: unknown, statusCode?: number): void {
+  const type = errorType(error);
+  span.setAttribute(TRACE_ATTRIBUTES.ERROR_TYPE, type);
+  span.setAttribute(TRACE_ATTRIBUTES.ERROR_MESSAGE, statusCode !== undefined ? `HTTP ${statusCode}` : type);
+  span.setStatus({ code: SpanStatusCode.ERROR });
+}
+
+/** The error's class. */
 function errorType(error: unknown): string {
   const type = (error as { type?: unknown } | null)?.type;
   if (typeof type === 'string') return type;
   return error instanceof Error ? error.name : typeof error;
+}
+
+const ERROR_PREFIX = 'error.';
+
+/** Nests the flat `error.*` span attributes into one `error` object, the shape the platform's spans use. */
+function nestError(attributes: Record<string, unknown>): Record<string, unknown> {
+  const result: Record<string, unknown> = {};
+  let error: Record<string, unknown> | undefined;
+  for (const [key, value] of Object.entries(attributes)) {
+    if (key.startsWith(ERROR_PREFIX)) {
+      error ??= {};
+      error[key.slice(ERROR_PREFIX.length)] = value;
+    } else {
+      result[key] = value;
+    }
+  }
+  return error ? { ...result, error } : result;
 }
 
 /** The page's path with ids masked, like a request route. */

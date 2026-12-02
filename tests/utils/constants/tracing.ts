@@ -69,6 +69,8 @@ export const SESSION_TRACER_TEST_CONSTANTS = {
   BUTTON_ID: 'approve',
   RETRY_AFTER_SECONDS: 120,
   RECORD_TIME: '2026-12-01T10:00:00.000Z',
+  /** An error message that quotes what a user sent; it must never reach a record. */
+  PRIVATE_ERROR_MESSAGE: 'token for jane@example.com expired',
 } as const;
 
 /** W3C span id: 16 lowercase hex characters */

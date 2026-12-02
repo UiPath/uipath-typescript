@@ -22,7 +22,11 @@ export const SPAN_TYPES = {
 /** Attribute that carries the span type from where a span is made to the exporter; not sent as an attribute. */
 export const SPAN_TYPE_ATTRIBUTE = 'uipath.span_type';
 
-/** Attribute keys the tracer writes. The server owns the `app.`, `apps.`, `user.` and `visitor.` prefixes. */
+/**
+ * Attribute keys the tracer writes. The server owns the `app.`, `apps.`, `user.` and `visitor.`
+ * prefixes. Keys are flat on the OpenTelemetry span; the `error.` pair is nested into one `error`
+ * object in the record, which is the shape the platform's spans use.
+ */
 export const TRACE_ATTRIBUTES = {
   SESSION_STATUS: 'session.status',
   SESSION_END_REASON: 'session.end_reason',
@@ -35,7 +39,9 @@ export const TRACE_ATTRIBUTES = {
   HTTP_METHOD: 'http.method',
   HTTP_ROUTE: 'http.route',
   HTTP_STATUS_CODE: 'http.status_code',
+  /** Sent nested, as the platform's spans carry it: `error: { type, message }`. */
   ERROR_TYPE: 'error.type',
+  ERROR_MESSAGE: 'error.message',
   JOB_KEY: 'job.key',
   JOB_PROCESS_NAME: 'job.process_name',
   JOB_FOLDER_KEY: 'job.folder_key',
@@ -58,6 +64,8 @@ export const TRACE_LIMITS = {
   MAX_PENDING_BYTES: 1024 * 1024,
   MAX_ATTRIBUTES_BYTES: 32 * 1024,
   MAX_NAME_LENGTH: 256,
+  /** A click stays active while its SDK calls run, at most this long. */
+  CLICK_MAX_ACTIVE_MS: 30_000,
 } as const;
 
 /** Retry of a failed send: a random wait that doubles per failure. */
