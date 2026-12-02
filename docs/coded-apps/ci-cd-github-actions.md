@@ -48,6 +48,8 @@ Used by both workflows. The application signs in on its own, with no user, so th
     uip admin external-apps generate-secret <client-id> --expiration 2027-03-31T00:00:00Z
     ```
 
+    `generate-secret` shows the secret only once, so store it right away.
+
 2. **Assign the external app to its folders** in Orchestrator with the **Automation User** role, as described in [Assigning external apps to a folder](https://docs.uipath.com/automation-cloud/automation-cloud/latest/admin-guide/configuring-access-for-external-apps#assigning-external-apps-to-a-folder):
     - Standalone workflow: the folder you deploy to.
     - Solution workflow: the parent folder you deploy the solution into, and every folder that holds an app the solution [references](#reference-an-existing-coded-action-app).
