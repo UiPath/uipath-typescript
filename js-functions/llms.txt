@@ -109,7 +109,7 @@ UiPath supports two Functions runtimes. Both **run as jobs** and are invoked the
 
 ## Prerequisites
 
-- Node.js v20+
+- Node.js v24.12+
 - UiPath CLI with the functions tool installed:
 
 ```
@@ -765,6 +765,27 @@ The runtime injects `baseUrl`, `orgId`, and `tenantId` as `ctx.platform` — cal
 
 Forwarding them as `_baseUrl`/`_orgId`/`_tenantId` input fields is **deprecated**: those values are caller-controlled and can redirect the function's Orchestrator calls.
 
+## Taking a connection as input
+
+Type an input as `Connection<'connector-key'>` from the TypeScript SDK and Maestro Flow shows a picker that lists the connections of that connector. At run time the input holds the connection id, never the secret, and you pass it to `executeHttp` from `@uipath/uipath-typescript/connections`.
+
+```
+import type { Connection } from "@uipath/uipath-typescript/connections";
+
+interface Input {
+  repo: string;
+  chat: Connection<"uipath-salesforce-slack">;
+  tracker?: Connection<"uipath-uipath-http">;
+}
+```
+
+- Name exactly one connector key. A bare `Connection` and a union of keys both fail extraction with an `exactly one connector key` message.
+- Type an optional connection with `?`. A `Connection<'key'> | null` input shows no picker.
+- Flow shows the picker for top-level input properties only. A connection inside an array or a nested object renders as a plain text field.
+- The caller chooses the connection id, and the id can name any connection the robot can reach. A function that sends requests through it checks the id against an allowlist first, as in the [Security boundary](#security-boundary).
+
+In `entry-points.json` each such input becomes a `$ref` to a shared definition stamped with `x-uipath-resource-kind`, plus an `x-uipath-connector-key` that keeps the connector key. A job attachment uses the same `$ref` contract.
+
 # Production Rules
 
 Rules that apply when deploying JS Functions. Violations typically cause silent failures or 15-minute hangs at cold start with no logs.
@@ -1370,7 +1391,7 @@ Called automatically by `new` as a prerequisite. Run explicitly to set up Deno:
 uip functions setup --runtime deno
 ```
 
-Requires Node.js v20+.
+Requires Node.js v24.12+.
 
 ______________________________________________________________________
 
@@ -1960,6 +1981,8 @@ interface RobotContext {
 #### `accessToken`
 
 A platform-issued RS256 JWT (`sub_type: robot.user`, ~24h TTL) for the function's service account. Use for Secret Vault pattern — reads assets without requiring the caller to have folder access.
+
+In a long job, read `ctx.robot.accessToken` right before each outbound call. The runtime renews the token before it expires and puts the new one in the property. A value your code assigns to the property stays there for the rest of the run.
 
 **Availability:**
 
