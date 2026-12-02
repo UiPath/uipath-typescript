@@ -124,10 +124,14 @@ export class TraceSender {
   /**
    * Last send as the page goes away: the given records first, then as many waiting ones as fit.
    * Uses keepalive so the browser finishes the request after the page is gone. Synchronous, and
-   * skipped when no trace session exists yet.
+   * skipped when no trace session exists yet. Nothing is sent after it.
    */
   close(finalRecords: PendingRecord[]): void {
-    if (this.isStopped || !this.session || !this.bearer) return;
+    if (this.isStopped) return;
+    if (!this.session || !this.bearer) {
+      this.stop();
+      return;
+    }
     const records: Sized[] = finalRecords.map((record) => ({ record, bytes: sizeOf(record) + PER_RECORD_OVERHEAD }));
     let bytes = records.reduce((total, item) => total + item.bytes, 0);
     while (
@@ -150,6 +154,7 @@ export class TraceSender {
     } catch {
       // The page is closing; there is nothing left to do with a failure.
     }
+    this.stop();
   }
 
   /** Stops timers and forgets what waits. */

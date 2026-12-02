@@ -133,40 +133,11 @@ export class ApiClient {
         tracedCall?.end({ statusCode: response.status, error: httpError });
         throw httpError;
       }
+      // Ended once the body is read, so the code that awaited this call runs while the call's
+      // click is still open and its own calls sit under that click.
+      const result = await this.readBody<T>(response, headers, options);
       tracedCall?.end({ statusCode: response.status });
-
-      if (response.status === 204) {
-        return undefined as T;
-      }
-
-      // Handle blob response type for binary data (e.g., file downloads)
-      if (options.responseType === RESPONSE_TYPES.BLOB) {
-        const blob = await response.blob();
-        return blob as T;
-      }
-
-      // Check if we're expecting XML
-      const acceptHeader = headers['Accept'] || headers['accept'];
-      if (acceptHeader === CONTENT_TYPES.XML) {
-        const text = await response.text();
-        return text as T;
-      }
-
-      const text = await response.text();
-      if (!text) {
-        return undefined as T;
-      }
-      try {
-        return JSON.parse(text);
-      } catch (error) {
-        if (error instanceof SyntaxError) {
-          throw new ServerError({
-            message: `Server returned non-JSON response (${response.status} ${response.url}): ${error.message}`,
-            statusCode: response.status,
-          });
-        }
-        throw error;
-      }
+      return result;
     } catch (error: any) {
       // Does nothing when the call was already ended above.
       tracedCall?.end({ error });
@@ -179,6 +150,42 @@ export class ApiClient {
       throw ErrorFactory.createNetworkError(error);
     }
 
+  }
+
+  /** Turns the response body into the result the caller asked for: nothing, a blob, XML text or parsed JSON. */
+  private async readBody<T>(response: Response, headers: Record<string, string>, options: RequestSpec): Promise<T> {
+    if (response.status === 204) {
+      return undefined as T;
+    }
+
+    // Handle blob response type for binary data (e.g., file downloads)
+    if (options.responseType === RESPONSE_TYPES.BLOB) {
+      const blob = await response.blob();
+      return blob as T;
+    }
+
+    // Check if we're expecting XML
+    const acceptHeader = headers['Accept'] || headers['accept'];
+    if (acceptHeader === CONTENT_TYPES.XML) {
+      const text = await response.text();
+      return text as T;
+    }
+
+    const text = await response.text();
+    if (!text) {
+      return undefined as T;
+    }
+    try {
+      return JSON.parse(text);
+    } catch (error) {
+      if (error instanceof SyntaxError) {
+        throw new ServerError({
+          message: `Server returned non-JSON response (${response.status} ${response.url}): ${error.message}`,
+          statusCode: response.status,
+        });
+      }
+      throw error;
+    }
   }
 
   async get<T>(path: string, options: RequestSpec = {}): Promise<T> {
