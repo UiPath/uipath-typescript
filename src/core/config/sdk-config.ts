@@ -36,8 +36,13 @@ export interface TracingFields {
    * Gives the page one session trace: every SDK request carries its trace id, and every job the
    * app starts is linked to it. Off by default, and ignored outside a browser.
    *
-   * @experimental Session tracing is in preview — what a job start carries will change once the
-   * SDK writes trace records.
+   * In an app whose users sign in, the session is also recorded: page open and close, clicks and
+   * form submits (the element's tag and id, never its text), the SDK's requests (method, route
+   * and status, never ids or bodies) and job starts. The records go to UiPath under the
+   * signed-in user.
+   *
+   * @experimental Session tracing is in preview — what is recorded and what a job start carries
+   * may still change.
    */
   sessionTracing?: boolean;
 }
