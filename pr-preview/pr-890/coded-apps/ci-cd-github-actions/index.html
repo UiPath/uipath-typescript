@@ -2711,21 +2711,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#reference-an-existing-app" class="md-nav__link">
+  <a href="#reference-an-existing-coded-action-app" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Reference an existing app
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#activate-low-code-apps" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Activate low-code apps
+        Reference an existing Coded Action App
       
     </span>
   </a>
@@ -4511,21 +4500,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#reference-an-existing-app" class="md-nav__link">
+  <a href="#reference-an-existing-coded-action-app" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Reference an existing app
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#activate-low-code-apps" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Activate low-code apps
+        Reference an existing Coded Action App
       
     </span>
   </a>
@@ -4613,8 +4591,7 @@
 <ul>
 <li><a href="#standalone-coded-app">Standalone Coded App</a></li>
 <li><a href="#coded-app-inside-solution">Coded App inside Solution</a><ul>
-<li><a href="#reference-an-existing-app">Reference an existing app</a></li>
-<li><a href="#activate-low-code-apps">Activate low-code apps</a></li>
+<li><a href="#reference-an-existing-coded-action-app">Reference an existing Coded Action App</a></li>
 <li><a href="#use-a-pat-instead">Use a PAT instead</a></li>
 </ul>
 </li>
@@ -4647,7 +4624,7 @@
 <tbody>
 <tr>
 <td><code>Apps.Read</code></td>
-<td>Exporting the apps the solution references, and downloading their packages</td>
+<td>Exporting the apps the solution references</td>
 </tr>
 <tr>
 <td><code>OR.Folders</code>, <code>OR.Execution</code></td>
@@ -4680,7 +4657,7 @@
 <p><strong>Assign the external app to its folders</strong> in Orchestrator with the <strong>Automation User</strong> role, as described in <a href="https://docs.uipath.com/automation-cloud/automation-cloud/latest/admin-guide/configuring-access-for-external-apps#assigning-external-apps-to-a-folder">Assigning external apps to a folder</a>:</p>
 <ul>
 <li>Standalone workflow: the folder you deploy to.</li>
-<li>Solution workflow: the parent folder you deploy the solution into, and every folder that holds an app the solution <a href="#reference-an-existing-app">references</a>.</li>
+<li>Solution workflow: the parent folder you deploy the solution into, and every folder that holds an app the solution <a href="#reference-an-existing-coded-action-app">references</a>.</li>
 </ul>
 </li>
 <li>
@@ -4998,20 +4975,20 @@
 <a id="__codelineno-6-116" name="__codelineno-6-116" href="#__codelineno-6-116"></a><span class="w">            </span><span class="no">--config-file deploy-config.json \</span>
 <a id="__codelineno-6-117" name="__codelineno-6-117" href="#__codelineno-6-117"></a><span class="w">            </span><span class="no">--yes</span>
 </code></pre></div>
-<p><code>deploy run</code> also activates the solution, unless it contains a low-code app (see <a href="#activate-low-code-apps">Activate low-code apps</a>). After the job succeeds, the app is live at <code>https://&lt;org&gt;.uipath.host/&lt;routing-name&gt;</code>. The <code>environmentVariables</code> line sets this deployment's <code>UIPATH_APPS_*</code> values, which the app reads with <code>env</code>; it replaces the package defaults as a whole, so list every variable the deployment needs. Leave the repository variable unset to keep the defaults: the step skips the call when it is empty, because an empty text would clear them. To deploy a new version, run the workflow again: each run packs <code>1.0.&lt;run number&gt;</code> unless you pass <code>version</code>, and <code>deploy run</code> upgrades the existing deployment in place.</p>
+<p><code>deploy run</code> also activates the solution. After the job succeeds, the app is live at <code>https://&lt;org&gt;.uipath.host/&lt;routing-name&gt;</code>. The <code>environmentVariables</code> line sets this deployment's <code>UIPATH_APPS_*</code> values, which the app reads with <code>env</code>; it replaces the package defaults as a whole, so list every variable the deployment needs. Leave the repository variable unset to keep the defaults: the step skips the call when it is empty, because an empty text would clear them. To deploy a new version, run the workflow again: each run packs <code>1.0.&lt;run number&gt;</code> unless you pass <code>version</code>, and <code>deploy run</code> upgrades the existing deployment in place.</p>
 <div class="admonition tip">
 <p class="admonition-title">Approval gates</p>
 <p>Gate the <code>deploy</code> job, as above, rather than activation. <code>deploy run --skip-activate</code> followed by <code>uip solution deploy activate &lt;name&gt;</code> holds back only the first install; on an upgrade the new version goes live during <code>deploy run</code>.</p>
 </div>
-<h3 id="reference-an-existing-app">Reference an existing app<a class="headerlink" href="#reference-an-existing-app" title="Permanent link">&para;</a></h3>
-<p>A solution can use an app that is already deployed outside it, such as a Coded Action App or a low-code app built in the Apps designer.</p>
+<h3 id="reference-an-existing-coded-action-app">Reference an existing Coded Action App<a class="headerlink" href="#reference-an-existing-coded-action-app" title="Permanent link">&para;</a></h3>
+<p>A solution can use a Coded Action App that is already deployed outside it.</p>
 <ol type="1">
 <li>
 <p><strong>Add the app to the solution.</strong> Run this once on your machine, signed in with <code>uip login</code>, and commit the files it writes under <code>resources/</code>:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>uip<span class="w"> </span>solution<span class="w"> </span>resources<span class="w"> </span>add<span class="w"> </span>--source<span class="w"> </span>remote<span class="w"> </span>--kind<span class="w"> </span>App<span class="w"> </span>--name<span class="w"> </span>my-action-app<span class="w"> </span>--folder-path<span class="w"> </span>Shared
 </code></pre></div>
 <p>It is safe to run again: an app that is already in the solution is reported as <code>Unchanged</code>. It can also run in the pipeline, where the external app finds only apps in the folders it is <a href="#confidential-external-application">assigned to</a>. An app deployed moments earlier, for example by the same pipeline, takes up to a couple of minutes to become findable and fails with <code>No remote resource found</code> until then, so retry:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Add the app</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Add the Coded Action App</span>
 <a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a><span class="w">  </span><span class="nt">run</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">|</span>
 <a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a><span class="w">    </span><span class="no">for attempt in 1 2 3 4 5; do</span>
 <a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a><span class="w">      </span><span class="no">uip solution resources add --source remote --kind App --name my-action-app --folder-path Shared &amp;&amp; exit 0</span>
@@ -5027,17 +5004,13 @@
 <p><strong>Link it</strong> to the deployed app. The solution uses the existing deployment and installs no copy. Add this to the <strong>Prepare the deploy config</strong> step:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a>uip<span class="w"> </span>solution<span class="w"> </span>deploy<span class="w"> </span>config<span class="w"> </span>link<span class="w"> </span>deploy-config.json<span class="w"> </span>my-action-app<span class="w"> </span>--name<span class="w"> </span>my-action-app<span class="w"> </span>--folder-path<span class="w"> </span>Shared
 </code></pre></div>
-<p>Coded Apps and Coded Action Apps can be linked; a low-code app cannot.</p>
 </li>
 <li>
-<p><strong>Install the solution's own copy.</strong> Skip the link. The copy lives in the solution's folder and follows the solution's version; the original deployment is not changed. A low-code app is always installed this way, and then <a href="#activate-low-code-apps">activated in the browser</a>.</p>
+<p><strong>Install the solution's own copy.</strong> Skip the link. The copy lives in the solution's folder and follows the solution's version; the original deployment is not changed.</p>
 </li>
 </ul>
 </li>
 </ol>
-<h3 id="activate-low-code-apps">Activate low-code apps<a class="headerlink" href="#activate-low-code-apps" title="Permanent link">&para;</a></h3>
-<p>A low-code app built in the Apps designer is activated in the browser. When the solution contains one, <code>deploy run</code> installs the new version and exits <code>0</code>, but reports <code>"Status": "ValidationFailed"</code> and <code>"ActivationStatus": "NeedsSetupToActivate"</code>, with the app under <code>PendingResources</code>.</p>
-<p>To activate the solution, open the deployment in Orchestrator and select <strong>Setup activation</strong>. To check the state from a pipeline, read <code>Data.ActivationStatus</code> from <a href="https://docs.uipath.com/uipath-cli/standalone/latest/user-guide/uip-solution-deploy#uip-solution-deploy-status"><code>uip solution deploy status</code></a> <code>"$SOLUTION" --output json</code>; it is <code>Active</code> once activated. Coded Apps and Coded Action Apps need no browser step.</p>
 <h3 id="use-a-pat-instead">Use a PAT instead<a class="headerlink" href="#use-a-pat-instead" title="Permanent link">&para;</a></h3>
 <p>To authenticate the <code>deploy</code> job with a <a href="#personal-access-token">Personal Access Token</a>, delete the <strong>Login to UiPath</strong> step and add these variables to the job's <code>env</code>. <code>UIPATH_URL</code> is required because a PAT carries no server information:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a><span class="w">  </span><span class="nt">deploy</span><span class="p">:</span>
@@ -5121,16 +5094,12 @@
 <td>Pass <code>--yes</code>. With the same <code>--name</code>, the existing deployment is upgraded in place.</td>
 </tr>
 <tr>
-<td><code>deploy run</code> exits <code>0</code>, but the solution is not active (<code>"ActivationStatus": "NeedsSetupToActivate"</code>)</td>
-<td>The solution contains a low-code app, which is <a href="#activate-low-code-apps">activated in the browser</a>.</td>
-</tr>
-<tr>
 <td><code>uip login</code> fails in a pipeline that used to work</td>
 <td>The external app's secret expired or was deleted. Generate a new one with <code>uip admin external-apps generate-secret</code> and update <code>UIPATH_CLIENT_SECRET</code>.</td>
 </tr>
 <tr>
 <td><code>A Coded App named '&lt;app&gt;' is already deployed in this folder</code> from <code>deploy run</code></td>
-<td>An app with the same name was deployed into the solution's folder outside the solution, for example with <code>uip codedapp deploy</code>. <a href="#reference-an-existing-app">Link</a> the solution's app to that deployment, or remove the other deployment.</td>
+<td>An app with the same name was deployed into the solution's folder outside the solution, for example with <code>uip codedapp deploy</code>. <a href="#reference-an-existing-coded-action-app">Link</a> the solution's app to that deployment, or remove the other deployment.</td>
 </tr>
 <tr>
 <td><code>401</code> on every command with a PAT</td>
