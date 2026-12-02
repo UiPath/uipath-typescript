@@ -8,7 +8,7 @@ import { NO_TOKEN_MESSAGE } from './auth/constants';
 import { AuthenticationError, ValidationError } from './errors';
 import type { DebugContext } from '../models/common/types';
 import { PartialUiPathConfig, BaseConfig, TracingFields, hasOAuthConfig, hasSecretConfig, isPublicMode } from './config/sdk-config';
-import { normalizeBaseUrl, isCompleteConfig, compactConfig, missingConfigMessage, conflictingAuthMessage, hasRequiredBaseFields, CONFLICTING_TENANT_MESSAGE, type ResolvedConfig } from './config/config-utils';
+import { normalizeBaseUrl, isCompleteConfig, compactConfig, missingConfigMessage, conflictingAuthMessage, hasRequiredBaseFields, nonBlank, EMPTY_TENANT_MESSAGE, type ResolvedConfig } from './config/config-utils';
 import { PublicAppClient } from './http/public-app-client';
 import { telemetryClient, trackEvent } from './telemetry';
 import { SDKInternalsRegistry } from './internals';
@@ -156,7 +156,7 @@ export class UiPath implements IUiPath {
     this.#metaFolderKey = configFromMetaTags?.folderKey;
     this.#metaDebugSource = configFromMetaTags?.debugSource;
     this.#metaOrgId = configFromMetaTags?.organizationId ?? configFromMetaTags?.orgName;
-    this.#metaTenantId = resolved?.skipTenant ? undefined : configFromMetaTags?.tenantName;
+    this.#metaTenantId = configFromMetaTags?.tenantName;
 
     // Merge configuration: constructor config overrides meta tags, which
     // override the ambient execution-context environment contract.
@@ -183,7 +183,7 @@ export class UiPath implements IUiPath {
     const internalConfig = new UiPathConfig({
       baseUrl: normalizeBaseUrl(config.baseUrl!),
       orgName: config.orgName!,
-      tenantName: config.tenantName!,
+      tenantName: config.tenantName,
       organizationId: config.organizationId,
       secret: hasSecretAuth ? config.secret : undefined,
       clientId: hasOAuthAuth ? config.clientId : undefined,
@@ -276,9 +276,10 @@ export class UiPath implements IUiPath {
     metaConfig?: PartialUiPathConfig | null,
     config?: PartialUiPathConfig | null,
   ): PartialUiPathConfig | undefined {
-    // Only the caller can start without a tenant. Naming a tenant as well is its own contradiction.
-    const skipTenant = Boolean(config?.skipTenant);
-    if (skipTenant && config?.tenantName) throw new ValidationError({ message: CONFLICTING_TENANT_MESSAGE });
+    // Passed but blank or null: the merge would let it override an injected tenant.
+    if (config?.tenantName !== undefined && !nonBlank(config.tenantName)) {
+      throw new ValidationError({ message: EMPTY_TENANT_MESSAGE });
+    }
 
     const environment = loadFromEnvironment();
     const layers = [environment, metaConfig, config]
@@ -288,10 +289,6 @@ export class UiPath implements IUiPath {
     if (layers.length === 0) return undefined;
 
     const merged = layers.reduce<PartialUiPathConfig>((acc, layer) => ({ ...acc, ...layer }), {});
-
-    // Starting without a tenant drops any tenant from meta tags or the environment.
-    if (skipTenant) delete merged.tenantName;
-    else delete merged.skipTenant;
 
     // Auth is `secret` or OAuth, never both, and merging can end up with both.
     // Whichever the caller named here wins; the other's fields are dropped.
@@ -333,7 +330,7 @@ export class UiPath implements IUiPath {
     this.#metaFolderKey = metaConfig?.folderKey;
     this.#metaDebugSource = metaConfig?.debugSource;
     this.#metaOrgId = metaConfig?.organizationId ?? metaConfig?.orgName;
-    this.#metaTenantId = this.#partialConfig?.skipTenant ? undefined : metaConfig?.tenantName;
+    this.#metaTenantId = metaConfig?.tenantName;
 
     // Constructor config overrides meta tags, which override the environment.
     const merged = UiPath.#mergeConfigSources(metaConfig, this.#partialConfig);

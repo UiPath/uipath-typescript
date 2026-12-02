@@ -194,45 +194,28 @@ The access token is consumed internally and is never exposed on `sdk.config`.
 
 ## Using the SDK without a tenant
 
-Sign-in is always per organization. The tenant only decides where tenant-scoped requests go. For an app that only calls organization-level services, or picks a tenant later, set `skipTenant: true` to create the SDK without one. It works with both OAuth and secret-based authentication, and sign-in works the same. Then:
+Sign-in is per organization. The tenant only decides where tenant-scoped requests go. If your app only calls organization-level services, you can leave out `tenantName`, with OAuth or a secret. When no source provides a tenant:
 
 - Platform services, such as Directory or Settings, work as usual.
 - Tenant-scoped services, such as Jobs, Assets or Conversational Agent, throw a `ValidationError` before sending the request or opening a connection.
 - `sdk.config.tenantName` is an empty string.
-- A tenant from meta tags or the environment, such as the one a deployed coded app receives, is ignored.
 
-=== "OAuth"
+```typescript
+import { UiPath } from '@uipath/uipath-typescript/core';
 
-    ```typescript
-    import { UiPath } from '@uipath/uipath-typescript/core';
+const sdk = new UiPath({
+  baseUrl: 'https://cloud.uipath.com',
+  orgName: 'your-organization',
+  clientId: 'your-client-id',
+  redirectUri: 'http://localhost:3000',
+  scope: 'PM.Directory.Read PM.Setting.Read'
+});
+await sdk.initialize();
+```
 
-    const sdk = new UiPath({
-      baseUrl: 'https://cloud.uipath.com',
-      orgName: 'your-organization',
-      clientId: 'your-client-id',
-      redirectUri: 'http://localhost:3000',
-      scope: 'PM.Directory.Read PM.Setting.Read',
-      skipTenant: true
-    });
-    await sdk.initialize();
-    ```
+A deployed coded app always receives its deployment's tenant through meta tags, so leaving out `tenantName` there uses that tenant, as before.
 
-=== "Secret"
-
-    ```typescript
-    import { UiPath } from '@uipath/uipath-typescript/core';
-
-    const sdk = new UiPath({
-      baseUrl: 'https://cloud.uipath.com',
-      orgName: 'your-organization',
-      secret: 'your-secret',
-      skipTenant: true
-    });
-    ```
-
-Passing `skipTenant` together with `tenantName` is an error. To work in a tenant after signing in, create the instance again with `tenantName`, for example after a reload.
-
-Without `skipTenant`, a tenant is required as before.
+Tenant-scoped services need a tenant: create the `UiPath` instance with a `tenantName` to call them.
 
 ## SDK Initialization - The initialize() Method
 

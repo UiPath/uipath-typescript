@@ -136,24 +136,16 @@ describe('conflictingAuthMessage', () => {
 });
 
 describe('isCompleteConfig', () => {
-  it('rejects an OAuth config without a tenant', () => {
-    expect(isCompleteConfig({ baseUrl: BASE_URL, orgName: ORG_NAME, ...OAUTH })).toBe(false);
-  });
-
-  it('accepts an OAuth config with skipTenant', () => {
-    expect(isCompleteConfig({ baseUrl: BASE_URL, orgName: ORG_NAME, ...OAUTH, skipTenant: true })).toBe(true);
-  });
-
-  it('accepts a secret-based config with skipTenant', () => {
-    expect(isCompleteConfig({ baseUrl: BASE_URL, orgName: ORG_NAME, secret: TOKEN, skipTenant: true })).toBe(true);
+  it('accepts an OAuth config without a tenant', () => {
+    expect(isCompleteConfig({ baseUrl: BASE_URL, orgName: ORG_NAME, ...OAUTH })).toBe(true);
   });
 
   it('accepts an OAuth config with a tenant', () => {
     expect(isCompleteConfig({ baseUrl: BASE_URL, orgName: ORG_NAME, tenantName: TENANT_NAME, ...OAUTH })).toBe(true);
   });
 
-  it('rejects a secret-based config without a tenant', () => {
-    expect(isCompleteConfig({ baseUrl: BASE_URL, orgName: ORG_NAME, secret: TOKEN })).toBe(false);
+  it('accepts a secret-based config without a tenant', () => {
+    expect(isCompleteConfig({ baseUrl: BASE_URL, orgName: ORG_NAME, secret: TOKEN })).toBe(true);
   });
 
   it('rejects an OAuth config without an organization', () => {
@@ -211,23 +203,25 @@ describe('missingConfigMessage', () => {
     expect(message).not.toMatch(/\bset,\s{2,}missing\b/);
   });
 
-  it('does not report a missing tenant with skipTenant', () => {
-    const message = missingConfigMessage({ baseUrl: BASE_URL, clientId: OAUTH.clientId, skipTenant: true });
+  it('does not report a missing tenant for an OAuth config', () => {
+    const message = missingConfigMessage({ baseUrl: BASE_URL, clientId: OAUTH.clientId });
 
     expect(message).toContain('missing orgName;');
     expect(message).not.toContain('missing orgName, tenantName');
   });
 
-  it('reports a missing tenant for a secret-based config', () => {
-    const message = missingConfigMessage({ baseUrl: BASE_URL, orgName: ORG_NAME, secret: TOKEN });
+  it('does not report a missing tenant for a secret-based config', () => {
+    const message = missingConfigMessage({ baseUrl: BASE_URL, secret: TOKEN });
 
-    expect(message).toContain('UiPath SDK configuration is incomplete: missing tenantName.');
+    expect(message).toContain('UiPath SDK configuration is incomplete: missing orgName.');
+    expect(message).not.toMatch(/missing [^.]*tenantName/);
   });
 
   it('reports missing base fields and the absent auth method together', () => {
     const message = missingConfigMessage({ baseUrl: '', orgName: '', tenantName: '', secret: '' });
 
-    expect(message).toContain('missing baseUrl, orgName, tenantName');
+    // No secret is set, so the tenant is not a required field.
+    expect(message).toContain('missing baseUrl, orgName;');
     expect(message).toContain('no authentication method set');
   });
 });
@@ -240,7 +234,7 @@ describe('missingConfigMessage with a handler context', () => {
     expect(message).toMatch(/^UiPath SDK configuration is incomplete: /);
     expect(message).not.toContain('not found');
     expect(message).toContain(
-      `ctx.platform is null (or set ${UiPathEnvVars.BASE_URL}, ${UiPathEnvVars.ORG_NAME} and ${UiPathEnvVars.TENANT_NAME})`,
+      `ctx.platform is null (or set ${UiPathEnvVars.BASE_URL} and ${UiPathEnvVars.ORG_NAME})`,
     );
     expect(message).toContain(`ctx.robot.accessToken is null (or set ${UiPathEnvVars.ACCESS_TOKEN})`);
     expect(message).not.toContain('pass the handler context');
@@ -249,15 +243,15 @@ describe('missingConfigMessage with a handler context', () => {
   it('names only the variables the environment left unset when the platform is null', () => {
     const merged: PartialUiPathConfig = {
       baseUrl: TEST_CONSTANTS.BASE_URL,
-      orgName: TEST_CONSTANTS.ORGANIZATION_ID,
       secret: TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN,
     };
 
     const message = missingConfigMessage(merged, functionContext({ platform: null }));
 
-    expect(message).toContain(`ctx.platform is null (or set ${UiPathEnvVars.TENANT_NAME})`);
+    expect(message).toContain(`ctx.platform is null (or set ${UiPathEnvVars.ORG_NAME})`);
     expect(message).not.toContain(UiPathEnvVars.BASE_URL);
-    expect(message).not.toContain(UiPathEnvVars.ORG_NAME);
+    // The tenant is optional, so it is never reported missing.
+    expect(message).not.toContain(UiPathEnvVars.TENANT_NAME);
   });
 
   it('names only the platform when the context handed over a token without coordinates', () => {
@@ -280,7 +274,7 @@ describe('missingConfigMessage with a handler context', () => {
     const message = missingConfigMessage(merged, context);
 
     expect(message).toContain(`ctx.platform.baseUrl is empty (or set ${UiPathEnvVars.BASE_URL})`);
-    expect(message).toContain(`ctx.platform.tenantId is empty (or set ${UiPathEnvVars.TENANT_NAME})`);
+    expect(message).not.toContain('ctx.platform.tenantId');
     expect(message).not.toContain('ctx.platform.orgId');
     expect(message).not.toContain('ctx.robot.accessToken');
   });

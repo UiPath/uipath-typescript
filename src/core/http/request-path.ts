@@ -4,13 +4,13 @@ import { ValidationError } from '@/core/errors/validation';
 const ORG_LEVEL_PATH_PREFIX = '../';
 
 const NO_TENANT_MESSAGE =
-  'This request needs a tenant, but the SDK was started without one (skipTenant: true). ' +
-  'Create the UiPath instance with a tenantName to call tenant-scoped services.';
+  'This request needs a tenant, but the UiPath instance has none. ' +
+  'Create the UiPath instance with a tenantName, or set UIPATH_TENANT_NAME, to call tenant-scoped services.';
 
 const noTenantError = (): ValidationError => new ValidationError({ message: NO_TENANT_MESSAGE });
 
 /**
- * Throws a `ValidationError` when the SDK started without a tenant.
+ * Throws a `ValidationError` when the SDK has no tenant.
  */
 export function assertTenant<T extends { tenantName?: string }>(
   scope: T

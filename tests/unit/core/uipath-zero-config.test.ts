@@ -321,78 +321,62 @@ describe('UiPath missing configuration', () => {
     const sdk = new UiPath({ baseUrl: BASE_URL, clientId: TEST_CONSTANTS.CLIENT_ID });
 
     await expect(sdk.initialize()).rejects.toThrow(/configuration is incomplete/);
-    await expect(sdk.initialize()).rejects.toThrow(/missing orgName, tenantName/);
+    await expect(sdk.initialize()).rejects.toThrow(/missing orgName;/);
     await expect(sdk.initialize()).rejects.toThrow(/redirectUri, scope missing/);
   });
 
-  it('reports a missing tenant for a secret-based config', async () => {
+  it('starts a secret-based config without a tenant', () => {
     const sdk = new UiPath({ baseUrl: BASE_URL, orgName: ORG_ID, secret: TOKEN });
 
-    expect(sdk.isInitialized()).toBe(false);
-    await expect(sdk.initialize()).rejects.toThrow(/missing tenantName/);
+    expect(sdk.isInitialized()).toBe(true);
+    expect(sdk.config.tenantName).toBe('');
+  });
+
+  it('starts from an environment contract without a tenant', () => {
+    setContract({ UIPATH_BASE_URL: BASE_URL, UIPATH_ORG_NAME: ORG_ID, UIPATH_ACCESS_TOKEN: TOKEN });
+
+    const sdk = new UiPath();
+
+    expect(sdk.isInitialized()).toBe(true);
+    expect(sdk.config.tenantName).toBe('');
   });
 });
 
-describe('UiPath started without a tenant', () => {
+describe('UiPath without a tenant', () => {
   const OAUTH = {
     clientId: TEST_CONSTANTS.CLIENT_ID,
     redirectUri: TEST_CONSTANTS.REDIRECT_URI,
     scope: TEST_CONSTANTS.OAUTH_SCOPE,
   };
 
-  it('configures an OAuth instance with skipTenant', () => {
-    const sdk = new UiPath({ baseUrl: BASE_URL, orgName: ORG_ID, ...OAUTH, skipTenant: true });
+  it('configures an OAuth instance when no source provides a tenant', () => {
+    const sdk = new UiPath({ baseUrl: BASE_URL, orgName: ORG_ID, ...OAUTH });
 
     expect(getPrivateSDK(sdk).config.tenantName).toBeUndefined();
     expect(sdk.config.orgName).toBe(ORG_ID);
   });
 
   it('reports the missing tenant as an empty string on the public config', () => {
-    const sdk = new UiPath({ baseUrl: BASE_URL, orgName: ORG_ID, ...OAUTH, skipTenant: true });
+    const sdk = new UiPath({ baseUrl: BASE_URL, orgName: ORG_ID, ...OAUTH });
 
     expect(sdk.config.tenantName).toBe('');
   });
 
-  it('configures a secret-based instance with skipTenant', () => {
-    const sdk = new UiPath({ baseUrl: BASE_URL, orgName: ORG_ID, secret: TOKEN, skipTenant: true });
-
-    expect(getPrivateSDK(sdk).config.tenantName).toBeUndefined();
-    expect(sdk.config.tenantName).toBe('');
-  });
-
-  it('ignores a tenant from meta tags with skipTenant', () => {
-    vi.mocked(loadFromMetaTags).mockReturnValue({ baseUrl: BASE_URL, orgName: ORG_ID, tenantName: TENANT_ID, ...OAUTH });
-    const sdk = new UiPath({ skipTenant: true });
-
-    expect(getPrivateSDK(sdk).config.tenantName).toBeUndefined();
-    expect(sdk.config.tenantName).toBe('');
-  });
-
-  it('ignores a tenant from the environment with skipTenant', () => {
-    setContract({
-      UIPATH_BASE_URL: BASE_URL,
-      UIPATH_ORG_NAME: ORG_ID,
-      UIPATH_TENANT_NAME: TENANT_ID,
-      UIPATH_ACCESS_TOKEN: TOKEN,
-    });
-    const sdk = new UiPath({ skipTenant: true });
-
-    expect(sdk.isInitialized()).toBe(true);
-    expect(getPrivateSDK(sdk).config.tenantName).toBeUndefined();
-  });
-
-  it('still requires a tenant for an OAuth config without skipTenant', async () => {
+  it('initializes an OAuth config from meta tags that carry no tenant', async () => {
     vi.mocked(loadFromMetaTags).mockReturnValue({ baseUrl: BASE_URL, orgName: ORG_ID, ...OAUTH });
     const sdk = new UiPath();
 
-    await expect(sdk.initialize()).rejects.toThrow(/missing tenantName/);
+    await sdk.initialize();
+
+    expect(sdk.isInitialized()).toBe(true);
+    expect(sdk.config.tenantName).toBe('');
   });
 
-  it('rejects skipTenant together with a tenantName', () => {
-    const create = () => new UiPath({ baseUrl: BASE_URL, orgName: ORG_ID, tenantName: TENANT_ID, ...OAUTH, skipTenant: true });
+  it('uses the tenant from meta tags when the constructor leaves it out', () => {
+    vi.mocked(loadFromMetaTags).mockReturnValue({ baseUrl: BASE_URL, orgName: ORG_ID, tenantName: TENANT_ID, ...OAUTH });
+    const sdk = new UiPath({ clientId: TEST_CONSTANTS.CLIENT_ID });
 
-    expect(create).toThrow(ValidationError);
-    expect(create).toThrow(/skipTenant is set together with tenantName/);
+    expect(sdk.config.tenantName).toBe(TENANT_ID);
   });
 
   it('keeps the tenant when the OAuth config carries one', () => {
@@ -400,6 +384,19 @@ describe('UiPath started without a tenant', () => {
 
     expect(sdk.config.tenantName).toBe(TENANT_ID);
     expect(getPrivateSDK(sdk).config.tenantName).toBe(TENANT_ID);
+  });
+
+  it.each([
+    ['an empty', ''],
+    ['a blank', '   '],
+    ['a null', null],
+  ])('rejects %s tenantName instead of letting it hide an injected tenant', (_label, tenantName) => {
+    vi.mocked(loadFromMetaTags).mockReturnValue({ baseUrl: BASE_URL, orgName: ORG_ID, tenantName: TENANT_ID, ...OAUTH });
+    // @ts-expect-error -- deliberately malformed: null is not a valid tenantName
+    const create = () => new UiPath({ tenantName });
+
+    expect(create).toThrow(ValidationError);
+    expect(create).toThrow(/empty tenantName/);
   });
 });
 
