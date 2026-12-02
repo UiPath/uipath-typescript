@@ -28,7 +28,7 @@ A pipeline cannot sign in through a browser, so it authenticates with credential
 
 Used by both workflows. The application signs in on its own, with no user, so the pipeline does not depend on anyone's account.
 
-1. **Create a Confidential External Application** in the UiPath Admin portal (Admin → External Applications) with the application scopes of your workflow.
+1. **Create a [Confidential External Application](https://docs.uipath.com/automation-cloud/automation-cloud/latest/admin-guide/managing-external-applications#adding-an-external-application)** in the UiPath Admin portal (Admin → External Applications) with the application scopes of your workflow.
     - Standalone workflow: `Apps`, `OR.Folders.Read`, and `OR.Execution`.
     - Solution workflow:
 
