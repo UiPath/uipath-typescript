@@ -4675,7 +4675,7 @@
 <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>uip<span class="w"> </span>admin<span class="w"> </span>pat<span class="w"> </span>create<span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">  </span>--description<span class="w"> </span><span class="s2">&quot;GitHub Actions deploy&quot;</span><span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">  </span>--expiration<span class="w"> </span><span class="m">2027</span>-03-31<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="w">  </span>--scope<span class="w"> </span><span class="s2">&quot;Apps,OR.Folders,OR.Execution,OR.AutomationSolutions.Access,OR.Users.Read,Solutions.Packages,Solutions.Deployments,RCS.FolderAuthorization&quot;</span>
+<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="w">  </span>--scope<span class="w"> </span><span class="s2">&quot;Apps.Read,OR.Folders,OR.Execution,OR.AutomationSolutions.Access,OR.Users.Read,Solutions.Packages,Solutions.Deployments,RCS.FolderAuthorization&quot;</span>
 </code></pre></div>
 <p>The token is printed once, in <code>Data.Token</code>. Manage it later with <code>uip admin pat list</code>, <code>uip admin pat regenerate</code>, and <code>uip admin pat revoke</code>.</p>
 <table>
@@ -4687,8 +4687,8 @@
 </thead>
 <tbody>
 <tr>
-<td><code>Apps</code></td>
-<td>Publishing, deploying, and exporting apps</td>
+<td><code>Apps.Read</code></td>
+<td>Exporting the apps the solution references</td>
 </tr>
 <tr>
 <td><code>OR.Folders</code>, <code>OR.Execution</code></td>
