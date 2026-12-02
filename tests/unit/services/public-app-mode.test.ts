@@ -54,16 +54,16 @@ describe('public coded app mode', () => {
 
   it('starts by the name alone when the app only published an unscoped binding, though a folder was passed', async () => {
     const slot = Symbol.for('uipath.resourceOverwrites.v1');
-    Reflect.set(globalThis, slot, () => ({ 'process.VigiAccess_Flow': { name: 'VigiAccess_Flow', folderPath: 'Ludwig/App' } }));
+    Reflect.set(globalThis, slot, () => ({ 'process.Flow': { name: 'Flow', folderPath: 'Shared/App' } }));
     fetchMock.mockResolvedValueOnce(json({ value: [] }));
 
     try {
-      await new ProcessService(sdk).start({ name: 'VigiAccess_Flow' }, { folderPath: 'Ludwig/App' });
+      await new ProcessService(sdk).start({ name: 'Flow' }, { folderPath: 'Shared/App' });
     } finally {
       Reflect.deleteProperty(globalThis, slot);
     }
 
-    expect(fetchMock.mock.calls[0][0]).toBe(`${routes}/orchestrator/processes/VigiAccess_Flow/jobs`);
+    expect(fetchMock.mock.calls[0][0]).toBe(`${routes}/orchestrator/processes/Flow/jobs`);
   });
 
   it('starts a process from the legacy processName form too', async () => {
