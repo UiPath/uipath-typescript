@@ -32,34 +32,44 @@ A public app can add records but not change them, and a `session` entity can't b
 such as triaging the feedback, opening a ticket, emailing the team or updating the record, runs in the
 `TriageFeedback` process.
 
-## Set up the resources
+## Deploy as a public app
 
-The app needs two Data Fabric entities, a storage bucket and a process. A solution carries all of them, so
-each deployment gets its own copies in its own folder, and nothing is shared with other apps.
+[`FeedbackPortal.uis`](./FeedbackPortal.uis) is the whole solution, ready to import: this app with its build,
+the `TriageFeedback` function, the `Feedback` and `Announcements` entities and the `FeedbackScreenshots`
+bucket. Each deployment creates its own copies in its own folder, so nothing is shared with other apps. The
+function runs on serverless robots, so the tenant needs Robot Units.
 
-1. Create the entities and the bucket once, in any folder. They are templates: the solution copies their
-   definitions, not their data.
-   - Entity `Feedback`, folder-scoped, with text fields `title`, `message`, `screenshotPath`, `reference`.
-   - Entity `Announcements`, folder-scoped, with text fields `title` and `body`.
-   - Storage bucket `FeedbackScreenshots`.
-
-   Tenant-level entities are not supported.
-2. Create a **confidential external application** in UiPath Admin with the application scopes
+1. Create a **confidential external application** in UiPath Admin with the application scopes
    `OR.Execution OR.Jobs OR.Buckets DataFabric.Data.Read DataFabric.Data.Write`, and note its client secret.
+2. Import `FeedbackPortal.uis` in **Studio Web**, or upload it with UiPath CLI `1.206.0` or later:
+   `uip solution upload FeedbackPortal.uis`.
+3. Deploy it from Studio Web: open the solution, select **Deploy**, then the arrow on **Deploy** >
+   **Customize**, and in the app's settings set:
+   - **Routing name**: the end of the app's URL, for example `feedback`.
+   - **Authentication**: **Public**.
+   - **External application**: the confidential external application.
+   - **Client secret**: its secret.
+4. In Orchestrator, open the deployment folder, select **Assign accounts/group/external app**, and give the
+   external application a role that covers the app's resources, such as **Automation User** (for the
+   entities, Entity Records **View** and **Create**). The deployment does not do this.
+5. Add a record or two to the `Announcements` entity in that folder. The deployment's copy starts empty.
+
+Open `https://<org>.uipath.host/feedback` in a private window: it works without signing in.
+
+## Change the app
 
 The process is [`triage-function`](./triage-function), a coded function that returns a reference number.
 Replace it with any process that takes `recordId`, `title` and `message` and returns a `reference` string:
 an RPA workflow, an API workflow or an agent. That process is where the app does what a public app can't,
 such as updating the record or opening a ticket. Validate the input there: anything a visitor sends is
-untrusted. A coded function runs on serverless robots, so the tenant needs Robot Units.
+untrusted.
 
 The app declares all four resources in [`bindings_v2.json`](./bindings_v2.json). A resource that isn't
 listed there is refused with `403`.
 
-## Deploy as a public app
-
-A public app deploys only through a solution, with UiPath CLI `1.206.0` or later and its `codedapp`,
-`solution` and `function` tools.
+`FeedbackPortal.uis` holds a build of this app, so a change to the source reaches a deployment only after you
+rebuild the app and the solution. To build the solution from this folder, with the `codedapp`, `solution`
+and `function` tools of UiPath CLI `1.206.0` or later:
 
 ```bash
 uip solution init FeedbackPortal && cd FeedbackPortal
@@ -80,17 +90,10 @@ uip solution publish ./output/FeedbackPortal_1.0.0.zip
 ```
 
 `public/uipath.json` goes into the build output, where the deployed app reads its `scope` and `access`
-modes.
+modes. `uip solution resources refresh` copies the entity and bucket definitions from the tenant, so they
+must exist there first, for example from an earlier deployment of `FeedbackPortal.uis`.
 
-Then deploy it from Studio Web: open the solution, select **Deploy**, then the arrow on **Deploy** >
-**Customize**, and in the app's settings set:
-
-- **Routing name**: the end of the app's URL, for example `feedback`.
-- **Authentication**: **Public**.
-- **External application**: the confidential external application.
-- **Client secret**: its secret.
-
-Or with the CLI (keep `config.json` out of source control, it holds the secret):
+Then deploy it as above, or with the CLI (keep `config.json` out of source control, it holds the secret):
 
 ```bash
 uip solution deploy config get FeedbackPortal -d config.json
@@ -101,16 +104,6 @@ uip solution deploy config set config.json feedback-portal clientSecret "$APP_CL
 uip solution deploy run -n FeedbackPortal --package-name FeedbackPortal --package-version 1.0.0 \
   --folder-name FeedbackPortal --parent-folder-path Shared --config-file config.json
 ```
-
-After the first deployment:
-
-1. In Orchestrator, open the deployment folder (here `Shared/FeedbackPortal`), select **Assign
-   accounts/group/external app**, and give the external application a role that covers the app's
-   resources, such as **Automation User** (for the entities, Entity Records **View** and **Create**). The
-   deployment does not do this.
-2. Add a record or two to the `Announcements` entity in that folder. The deployment's copy starts empty.
-
-Open `https://<org>.uipath.host/feedback` in a private window: it works without signing in.
 
 ## Run it locally
 
