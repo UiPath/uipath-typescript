@@ -1,0 +1,371 @@
+import { ROOT_CONTEXT, SpanKind, SpanStatusCode, TraceFlags, trace, type Context, type HrTime, type Tracer } from '@opentelemetry/api';
+import type { ReadableSpan, SpanExporter, TracerProvider } from '@opentelemetry/sdk-trace';
+import type { SessionTrace } from '../context/session-trace';
+import { randomHex, type TraceContext, type TraceContextProvider } from '../context/trace';
+import { describeTarget, watchClicks } from './click-window';
+import {
+  LIFECYCLE_EVENTS,
+  SESSION_STATUS,
+  SPAN_TYPES,
+  SPAN_TYPE_ATTRIBUTE,
+  TRACE_ATTRIBUTES,
+  TRACE_LIMITS,
+} from './constants';
+import { templateRoute } from './route-template';
+import { TraceSender, type PendingRecord } from './trace-sender';
+import type { JobStartInfo, SessionTracer, TracedCall, TracedCallOutcome, TracedJobStart } from './types';
+
+const TRACER_NAME = 'uipath-ts-sdk-session';
+const ROOT_SPAN_NAME = 'App session';
+
+/**
+ * The span SDK the tracer builds its records with. Handed in rather than imported, so the module is
+ * loaded only on a page that records its session; the CLI and coded functions never load it.
+ */
+export type SpanSdk = Pick<typeof import('@opentelemetry/sdk-trace'), 'BatchSpanProcessor' | 'TracerProvider'>;
+
+export interface SessionTracerOptions {
+  /** The page's session trace; the tracer reports the span calls sit under through it. */
+  session: SessionTrace;
+  sdk: SpanSdk;
+  /** Apps API base of the organization, without a trailing slash. */
+  appsBaseUrl: string;
+  /** The signed-in user's token. Rejects while nobody is signed in. */
+  getToken: () => Promise<string>;
+  folderKey?: string;
+  sdkVersion: string;
+}
+
+/**
+ * Records one app session in a browser: the session itself, the page's lifecycle, clicks and form
+ * submits, the HTTP requests the SDK makes and the jobs the app starts. OpenTelemetry builds the
+ * records and batches them by time and count; {@link TraceSender} sends them.
+ *
+ * The session's root record is written by hand, not as an OpenTelemetry span: a span is exported
+ * only once it ends, and the root has to exist while the session is still open.
+ */
+export class BrowserSessionTracer implements SessionTracer {
+  private readonly session: SessionTrace;
+  private readonly sdkVersion: string;
+  private readonly rootSpanId = randomHex(16);
+  private readonly startedAt = new Date();
+  private readonly entryPath = pagePath();
+  private readonly sender: TraceSender;
+  private readonly provider: TracerProvider;
+  private readonly tracer: Tracer;
+  private readonly stopWatching: Array<() => void> = [];
+  /** Trace id the server issued; records are filed under it, so calls name it once it exists. */
+  private serverTraceId?: string;
+  private clickSpanId?: string;
+  private endClick?: () => void;
+  private started = false;
+
+  constructor(options: SessionTracerOptions) {
+    this.session = options.session;
+    this.sdkVersion = options.sdkVersion;
+    this.sender = new TraceSender({
+      appsBaseUrl: options.appsBaseUrl,
+      getToken: options.getToken,
+      folderKey: options.folderKey,
+      rootRecord: () => this.rootRecord(),
+      onTraceId: (traceId) => this.onServerTraceId(traceId),
+      isHidden: () => typeof document !== 'undefined' && document.visibilityState === 'hidden',
+    });
+
+    // The batch goes out on the interval, or at once when it is full. A record is under 1 KB, so a
+    // full batch is far below the size the server accepts and needs no size trigger of its own.
+    const batch = new options.sdk.BatchSpanProcessor({
+      exporter: new SenderExporter(this.sender),
+      // Spread over the interval, so pages opened together do not send together.
+      scheduledDelayMillis: Math.round(TRACE_LIMITS.SEND_INTERVAL_MS * (0.8 + Math.random() * 0.2)),
+      maxExportBatchSize: TRACE_LIMITS.MAX_RECORDS_PER_BATCH - 1,
+    });
+    this.provider = new options.sdk.TracerProvider({ spanProcessors: [batch] });
+    this.tracer = this.provider.getTracer(TRACER_NAME, this.sdkVersion);
+  }
+
+  /**
+   * The trace context of a call made now. Once the server has issued the trace, it names that trace
+   * and the running click, or the session root between clicks, so a call or a job always sits under
+   * a record that exists. Before that, and when the app cannot be traced, it is the session's own
+   * id with no span.
+   */
+  readonly traceContext: TraceContextProvider = (): TraceContext | undefined => {
+    if (!this.serverTraceId) return this.session.provider();
+    return { traceId: this.serverTraceId, spanId: this.clickSpanId ?? this.rootSpanId };
+  };
+
+  /** Starts listening to the page. Calling it again does nothing. */
+  start(): void {
+    if (this.started || typeof document === 'undefined') return;
+    this.started = true;
+    this.guard(() => {
+      this.stopWatching.push(
+        watchClicks(document, { onOpen: (event) => this.openClick(event), onClose: () => this.closeClick() }),
+        listen(document, 'visibilitychange', () => this.onVisibilityChange()),
+        listen(window, 'pagehide', () => this.close()),
+      );
+      this.lifecycle(LIFECYCLE_EVENTS.OPENED);
+    });
+  }
+
+  /** A user token became available: start the trace session now, so the wait before calls are linked is short. */
+  onTokenAvailable(): void {
+    void this.sender.flush();
+  }
+
+  startHttpCall(method: string, path: string): TracedCall | undefined {
+    try {
+      const span = this.tracer.startSpan(
+        `${method} ${templateRoute(path)}`.slice(0, TRACE_LIMITS.MAX_NAME_LENGTH),
+        {
+          kind: SpanKind.CLIENT,
+          attributes: {
+            [SPAN_TYPE_ATTRIBUTE]: SPAN_TYPES.HTTP_CALL,
+            [TRACE_ATTRIBUTES.HTTP_METHOD]: method,
+            [TRACE_ATTRIBUTES.HTTP_ROUTE]: templateRoute(path),
+          },
+        },
+        this.parentContext(),
+      );
+      let ended = false;
+      return {
+        trace: { traceId: this.serverTraceId ?? this.session.traceId, spanId: span.spanContext().spanId },
+        end: (outcome: TracedCallOutcome = {}): void => {
+          if (ended) return;
+          ended = true;
+          this.guard(() => {
+            if (outcome.statusCode !== undefined) span.setAttribute(TRACE_ATTRIBUTES.HTTP_STATUS_CODE, outcome.statusCode);
+            if (outcome.error !== undefined) {
+              span.setAttribute(TRACE_ATTRIBUTES.ERROR_TYPE, errorType(outcome.error));
+              span.setStatus({ code: SpanStatusCode.ERROR });
+            }
+            span.end();
+          });
+        },
+      };
+    } catch {
+      return undefined;
+    }
+  }
+
+  startJobStart(info: JobStartInfo): TracedJobStart | undefined {
+    try {
+      const span = this.tracer.startSpan(
+        `Start job${info.processName ? ` ${info.processName}` : ''}`.slice(0, TRACE_LIMITS.MAX_NAME_LENGTH),
+        {
+          attributes: {
+            [SPAN_TYPE_ATTRIBUTE]: SPAN_TYPES.JOB_START,
+            ...(info.processName ? { [TRACE_ATTRIBUTES.JOB_PROCESS_NAME]: info.processName } : {}),
+            ...(info.folderKey ? { [TRACE_ATTRIBUTES.JOB_FOLDER_KEY]: info.folderKey } : {}),
+          },
+        },
+        this.parentContext(),
+      );
+      let ended = false;
+      return {
+        end: (outcome = {}): void => {
+          if (ended) return;
+          ended = true;
+          this.guard(() => {
+            if (outcome.jobKey) span.setAttribute(TRACE_ATTRIBUTES.JOB_KEY, outcome.jobKey);
+            if (outcome.error !== undefined) {
+              span.setAttribute(TRACE_ATTRIBUTES.ERROR_TYPE, errorType(outcome.error));
+              span.setStatus({ code: SpanStatusCode.ERROR });
+            }
+            span.end();
+          });
+        },
+      };
+    } catch {
+      return undefined;
+    }
+  }
+
+  /** Stops listening and sending. For tests and for an instance that is thrown away. */
+  async shutdown(): Promise<void> {
+    for (const stop of this.stopWatching.splice(0)) stop();
+    this.sender.shutdown();
+    await this.provider.shutdown().catch(() => undefined);
+  }
+
+  private onServerTraceId(traceId: string | undefined): void {
+    this.serverTraceId = traceId;
+    this.reportActiveSpan();
+  }
+
+  /** Keeps the session trace in step: it names a span only while records are filed under a server trace. */
+  private reportActiveSpan(): void {
+    this.session.setActiveSpan(this.serverTraceId ? this.clickSpanId ?? this.rootSpanId : undefined);
+  }
+
+  /** Parent of a record made now: the running click, or the session root. */
+  private parentContext(parentSpanId: string = this.clickSpanId ?? this.rootSpanId): Context {
+    return trace.setSpanContext(ROOT_CONTEXT, {
+      traceId: this.session.traceId,
+      spanId: parentSpanId,
+      traceFlags: TraceFlags.SAMPLED,
+    });
+  }
+
+  private openClick(event: Event): void {
+    const target = describeTarget(event);
+    const span = this.tracer.startSpan(
+      `${event.type} ${target}`.slice(0, TRACE_LIMITS.MAX_NAME_LENGTH),
+      {
+        attributes: {
+          [SPAN_TYPE_ATTRIBUTE]: SPAN_TYPES.CODED_EVENT,
+          [TRACE_ATTRIBUTES.EVENT_NAME]: event.type,
+          [TRACE_ATTRIBUTES.EVENT_TARGET]: target,
+          [TRACE_ATTRIBUTES.PAGE_PATH]: pagePath(),
+        },
+      },
+      this.parentContext(this.rootSpanId),
+    );
+    this.clickSpanId = span.spanContext().spanId;
+    this.endClick = () => span.end();
+    this.reportActiveSpan();
+  }
+
+  private closeClick(): void {
+    this.endClick?.();
+    this.endClick = undefined;
+    this.clickSpanId = undefined;
+    this.reportActiveSpan();
+  }
+
+  private lifecycle(event: string): void {
+    this.guard(() => {
+      this.tracer
+        .startSpan(
+          `App ${event}`,
+          {
+            attributes: {
+              [SPAN_TYPE_ATTRIBUTE]: SPAN_TYPES.APP_LIFECYCLE,
+              [TRACE_ATTRIBUTES.LIFECYCLE_EVENT]: event,
+              [TRACE_ATTRIBUTES.PAGE_PATH]: pagePath(),
+            },
+          },
+          this.parentContext(this.rootSpanId),
+        )
+        .end();
+    });
+  }
+
+  private onVisibilityChange(): void {
+    if (document.visibilityState !== 'hidden') {
+      this.lifecycle(LIFECYCLE_EVENTS.RESUMED);
+      return;
+    }
+    this.lifecycle(LIFECYCLE_EVENTS.HIDDEN);
+    // A hidden page may never run again, so what waits in the batch goes to the sender now.
+    void this.provider.forceFlush().catch(() => undefined);
+  }
+
+  /** The page is going away: write "App closed" and the root record with its end time. */
+  private close(): void {
+    this.guard(() => {
+      const now = new Date().toISOString();
+      this.sender.close([
+        this.rootRecord(now),
+        {
+          id: randomHex(16),
+          parentId: this.rootSpanId,
+          name: `App ${LIFECYCLE_EVENTS.CLOSED}`,
+          startTime: now,
+          endTime: now,
+          spanType: SPAN_TYPES.APP_LIFECYCLE,
+          status: 'Ok',
+          attributes: { [TRACE_ATTRIBUTES.LIFECYCLE_EVENT]: LIFECYCLE_EVENTS.CLOSED, [TRACE_ATTRIBUTES.PAGE_PATH]: pagePath() },
+        },
+      ]);
+    });
+  }
+
+  /** The session's root record: open (no duration) until `endedAt` is given. */
+  private rootRecord(endedAt?: string): PendingRecord {
+    const startTime = this.startedAt.toISOString();
+    return {
+      id: this.rootSpanId,
+      name: ROOT_SPAN_NAME,
+      startTime,
+      endTime: endedAt ?? startTime,
+      spanType: SPAN_TYPES.APP_SESSION,
+      status: 'Ok',
+      attributes: {
+        [TRACE_ATTRIBUTES.SESSION_STATUS]: endedAt ? SESSION_STATUS.CLOSED : SESSION_STATUS.RUNNING,
+        [TRACE_ATTRIBUTES.SESSION_ENTRY_PATH]: this.entryPath,
+        [TRACE_ATTRIBUTES.SDK_VERSION]: this.sdkVersion,
+        ...(endedAt ? { [TRACE_ATTRIBUTES.SESSION_END_REASON]: 'page closed' } : {}),
+        ...(this.sender.dropped > 0 ? { [TRACE_ATTRIBUTES.RECORDS_DROPPED]: this.sender.dropped } : {}),
+      },
+    };
+  }
+
+  /** Runs tracing work so that a failure in it never reaches the app. */
+  private guard(work: () => void): void {
+    try {
+      work();
+    } catch {
+      // Tracing never fails the app.
+    }
+  }
+}
+
+/** Hands the spans OpenTelemetry batched to the sender, which owns retries. */
+class SenderExporter implements SpanExporter {
+  private readonly sender: TraceSender;
+
+  constructor(sender: TraceSender) {
+    this.sender = sender;
+  }
+
+  export(spans: ReadableSpan[], resultCallback: (result: { code: number }) => void): void {
+    try {
+      this.sender.enqueue(spans.map(toRecord));
+    } catch {
+      // A span that cannot be turned into a record is lost; the batch still counts as handed over.
+    }
+    resultCallback({ code: 0 });
+  }
+
+  shutdown(): Promise<void> {
+    return Promise.resolve();
+  }
+}
+
+function toRecord(span: ReadableSpan): PendingRecord {
+  const { [SPAN_TYPE_ATTRIBUTE]: spanType, ...attributes } = span.attributes;
+  const parentId = span.parentSpanContext?.spanId;
+  return {
+    id: span.spanContext().spanId,
+    ...(parentId ? { parentId } : {}),
+    name: span.name,
+    startTime: toIso(span.startTime),
+    endTime: toIso(span.endTime),
+    spanType: typeof spanType === 'string' ? spanType : SPAN_TYPES.CODED_EVENT,
+    status: span.status.code === SpanStatusCode.ERROR ? 'Error' : 'Ok',
+    attributes: JSON.stringify(attributes).length <= TRACE_LIMITS.MAX_ATTRIBUTES_BYTES ? attributes : {},
+  };
+}
+
+function toIso([seconds, nanos]: HrTime): string {
+  return new Date(seconds * 1000 + nanos / 1e6).toISOString();
+}
+
+/** The error's class, never its message, which can quote what the user sent. */
+function errorType(error: unknown): string {
+  const type = (error as { type?: unknown } | null)?.type;
+  if (typeof type === 'string') return type;
+  return error instanceof Error ? error.name : typeof error;
+}
+
+/** The page's path with ids masked, like a request route. */
+function pagePath(): string {
+  return typeof location === 'undefined' ? '' : templateRoute(location.pathname);
+}
+
+function listen(target: EventTarget, type: string, listener: () => void): () => void {
+  target.addEventListener(type, listener);
+  return () => target.removeEventListener(type, listener);
+}

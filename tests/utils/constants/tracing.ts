@@ -46,3 +46,30 @@ export const TRACEPARENT_REGEX = /^00-[0-9a-f]{32}-[0-9a-f]{16}-01$/;
 
 /** W3C trace id: 32 lowercase hex characters */
 export const TRACE_ID_REGEX = /^[0-9a-f]{32}$/;
+
+/**
+ * Test constants for the session tracer and the trace routes it sends to
+ */
+export const SESSION_TRACER_TEST_CONSTANTS = {
+  APPS_BASE_URL: 'https://cloud.example.com/test-org/apps_/default/api/v1/default',
+  SESSIONS_URL: 'https://cloud.example.com/test-org/apps_/default/api/v1/default/coded-apps/traces/sessions',
+  SPANS_URL: 'https://cloud.example.com/test-org/apps_/default/api/v1/default/coded-apps/traces/spans',
+  USER_TOKEN: 'user-token',
+  SESSION_TOKEN: 'payload.signature',
+  SERVER_TRACE_ID: '7d3c1a9e5b2f4c6e8a0b1c2d3e4f5a6b',
+  OTHER_SERVER_TRACE_ID: '1f2e3d4c5b6a79880123456789abcdef',
+  FOLDER_KEY: '5b9c7a1e-2f4d-4c8b-9a6e-3d1f0b2c4e6a',
+  SDK_VERSION: '9.9.9',
+  PROCESS_NAME: 'Invoice approval',
+  JOB_KEY: 'c2f1e8a4-7b3d-4e9a-8c5f-6d0b1a2e3f4c',
+  REQUEST_PATH: 'orchestrator_/odata/Jobs(12345)',
+  REQUEST_ROUTE: 'orchestrator_/odata/Jobs({id})',
+  PAGE_PATH: '/test-org/apps_/orders/48213',
+  PAGE_ROUTE: '/test-org/apps_/orders/{id}',
+  BUTTON_ID: 'approve',
+  RETRY_AFTER_SECONDS: 120,
+  RECORD_TIME: '2026-12-01T10:00:00.000Z',
+} as const;
+
+/** W3C span id: 16 lowercase hex characters */
+export const SPAN_ID_REGEX = /^[0-9a-f]{16}$/;
