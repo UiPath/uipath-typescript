@@ -4632,7 +4632,7 @@
 <p>Used by both workflows. The application signs in on its own, with no user, so the pipeline does not depend on anyone's account.</p>
 <ol type="1">
 <li>
-<p><strong>Create a Confidential External Application</strong> in the UiPath Admin portal (Admin → External Applications) with the application scopes of your workflow.</p>
+<p><strong>Create a <a href="https://docs.uipath.com/automation-cloud/automation-cloud/latest/admin-guide/managing-external-applications#adding-an-external-application">Confidential External Application</a></strong> in the UiPath Admin portal (Admin → External Applications) with the application scopes of your workflow.</p>
 <ul>
 <li>Standalone workflow: <code>Apps</code>, <code>OR.Folders.Read</code>, and <code>OR.Execution</code>.</li>
 <li>
@@ -4669,7 +4669,7 @@
 </table>
 </li>
 </ul>
-<p>You can also create it from your machine, signed in with <code>uip login</code> as an organization administrator. This example uses the solution workflow's scopes. <code>create</code> has no option for a secret's expiration date, so <code>--no-secret</code> creates the app without a secret and <code>generate-secret</code> adds one that expires. <code>create</code> prints the client ID in <code>Data.Id</code>, and <code>generate-secret</code> prints the secret once, in <code>Data.Secret</code>:</p>
+<p>Alternatively, you can create the app and its secret with <code>uip</code> CLI commands, signed in as an organization administrator (shown with the solution workflow's scopes):</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>uip<span class="w"> </span>admin<span class="w"> </span>external-apps<span class="w"> </span>create<span class="w"> </span><span class="s2">&quot;GitHub Actions deploy&quot;</span><span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">  </span>--app-scope<span class="w"> </span><span class="s2">&quot;Apps.Read,OR.Folders,OR.Execution,OR.AutomationSolutions.Access,RCS.FolderAuthorization,Solutions.Packages,Solutions.Deployments&quot;</span><span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">  </span>--no-secret
