@@ -12,3 +12,6 @@ export const TOKEN_EXPIRY_BUFFER_MS = 60 * 1000;
 
 /** Message of the error raised when a token is asked for and the SDK holds none. */
 export const NO_TOKEN_MESSAGE = 'No authentication token available. Make sure to initialize the SDK first.';
+
+/** OAuth identifier of a refresh token: the grant type of a renewal and the token type hint of a revocation. */
+export const OAUTH_REFRESH_TOKEN = 'refresh_token';

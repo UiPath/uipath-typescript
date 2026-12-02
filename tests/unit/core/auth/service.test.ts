@@ -101,6 +101,7 @@ describe('AuthService', () => {
 
   describe('logout', () => {
     afterEach(() => {
+      vi.restoreAllMocks();
       vi.unstubAllGlobals();
     });
 
@@ -135,7 +136,6 @@ describe('AuthService', () => {
       const [url, init] = fetchSpy.mock.calls[0];
       expect(String(url)).toContain(IDENTITY_ENDPOINTS.REVOCATION);
       expect(new URLSearchParams(String(init?.body)).get('token')).toBe('injected-refresh-token');
-      fetchSpy.mockRestore();
     });
   });
 

@@ -207,6 +207,34 @@ describe('AuthService logout refresh token revocation (browser)', () => {
     expect(revokedTokens(fetchSpy)).toEqual([REFRESH_TOKEN, RENEWED_REFRESH_TOKEN]);
   });
 
+  it('should finish revoking the renewed token before the renewal reports that the session ended', async () => {
+    let finishRenewal!: (response: Response) => void;
+    let finishRevocation: ((response: Response) => void) | undefined;
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, init) => {
+      if (url !== REVOCATION_URL) return new Promise<Response>((resolve) => { finishRenewal = resolve; });
+      // Only the revocation of the renewed token is held back; the one logout sends is answered at once.
+      if (new URLSearchParams(String(init?.body)).get('token') !== RENEWED_REFRESH_TOKEN) return new Response(null, { status: 200 });
+      return new Promise<Response>((resolve) => { finishRevocation = resolve; });
+    });
+    const service = createSignedInService(oauthConfig, { expiresAt: new Date(Date.now() - 1000) });
+    const renewalSettled = vi.fn();
+    const renewal = service.getTokenManager().getValidToken();
+    renewal.catch(renewalSettled);
+
+    service.logout();
+    finishRenewal(new Response(JSON.stringify({
+      access_token: TEST_CONSTANTS.REFRESHED_ACCESS_TOKEN, token_type: 'Bearer', expires_in: 3600, refresh_token: RENEWED_REFRESH_TOKEN,
+    })));
+    await vi.waitFor(() => expect(finishRevocation).toBeDefined());
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(renewalSettled).not.toHaveBeenCalled();
+
+    finishRevocation!(new Response(null, { status: 200 }));
+
+    await expect(renewal).rejects.toBeInstanceOf(AuthenticationError);
+  });
+
   it('should keep a new session that started while an earlier renewal was still in flight', async () => {
     let finishRenewal!: (response: Response) => void;
     const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {

@@ -5,7 +5,7 @@ import { NO_OP_STORE } from '../../utils/storage/no-op-store';
 import type { KeyValueStore } from '../../utils/storage/key-value-store';
 import { IDENTITY_ENDPOINTS } from '@/utils/constants/endpoints';
 import { AuthToken, TokenInfo } from './types';
-import { AUTH_STORAGE_KEYS, NO_TOKEN_MESSAGE, TOKEN_EXPIRY_BUFFER_MS } from './constants';
+import { AUTH_STORAGE_KEYS, NO_TOKEN_MESSAGE, OAUTH_REFRESH_TOKEN, TOKEN_EXPIRY_BUFFER_MS } from './constants';
 import { getExpiryMs } from './token-expiry';
 import { hasOAuthConfig } from '../config/sdk-config';
 import { Config } from '../config/config';
@@ -317,7 +317,7 @@ export class TokenManager {
 
     const body = new URLSearchParams({
       token: refreshToken,
-      token_type_hint: 'refresh_token',
+      token_type_hint: OAUTH_REFRESH_TOKEN,
       client_id: this.config.clientId
     });
 
@@ -361,7 +361,7 @@ export class TokenManager {
     }
 
     const body = new URLSearchParams({
-      grant_type: 'refresh_token',
+      grant_type: OAUTH_REFRESH_TOKEN,
       client_id: this.config.clientId,
       refresh_token: tokenInfo.refreshToken
     });
@@ -389,7 +389,7 @@ export class TokenManager {
     // Identity issues a new one on every refresh, logout revoked only the one before it.
     if (this.currentToken?.refreshToken !== tokenInfo.refreshToken) {
       if (token.refresh_token) {
-        void this.revokeRefreshToken(token.refresh_token);
+        await this.revokeRefreshToken(token.refresh_token);
       }
       throw new AuthenticationError({ message: 'The session ended while its token was being renewed' });
     }
