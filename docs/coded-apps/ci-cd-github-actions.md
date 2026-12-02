@@ -40,7 +40,7 @@ Used by both workflows. The application signs in on its own, with no user, so th
         | `RCS.FolderAuthorization` | Finding deployed apps by name (`uip solution resources add`) |
         | `Solutions.Packages`, `Solutions.Deployments` | Publishing and deploying the solution |
 
-    You can also create it from your machine, signed in with `uip login` as an organization administrator. This example uses the solution workflow's scopes. `create` has no option for a secret's expiration date, so `--no-secret` creates the app without a secret and `generate-secret` adds one that expires. `create` prints the client ID in `Data.Id`, and `generate-secret` prints the secret once, in `Data.Secret`:
+    Alternatively, you can create the app and its secret with `uip` CLI commands, signed in as an organization administrator (shown with the solution workflow's scopes):
 
     ```bash
     uip admin external-apps create "GitHub Actions deploy" \
