@@ -70,14 +70,14 @@ An alternative for the [solution workflow](#coded-app-inside-solution) when you 
     uip admin pat create \
       --description "GitHub Actions deploy" \
       --expiration 2027-03-31 \
-      --scope "Apps,OR.Folders,OR.Execution,OR.AutomationSolutions.Access,OR.Users.Read,Solutions.Packages,Solutions.Deployments,RCS.FolderAuthorization"
+      --scope "Apps.Read,OR.Folders,OR.Execution,OR.AutomationSolutions.Access,OR.Users.Read,Solutions.Packages,Solutions.Deployments,RCS.FolderAuthorization"
     ```
 
     The token is printed once, in `Data.Token`. Manage it later with `uip admin pat list`, `uip admin pat regenerate`, and `uip admin pat revoke`.
 
     | Scope | Needed for |
     |-------|------------|
-    | `Apps` | Publishing, deploying, and exporting apps |
+    | `Apps.Read` | Exporting the apps the solution references |
     | `OR.Folders`, `OR.Execution` | Folder lookups, package upload and download |
     | `OR.AutomationSolutions.Access` | Adding a deployed app to a solution (`uip solution resources add`) |
     | `OR.Users.Read` | Checking your permissions when the solution is published and deployed |
