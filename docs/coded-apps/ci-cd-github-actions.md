@@ -12,8 +12,7 @@ This page covers:
 
 - [Standalone Coded App](#standalone-coded-app)
 - [Coded App inside Solution](#coded-app-inside-solution)
-    - [Reference an existing app](#reference-an-existing-app)
-    - [Activate low-code apps](#activate-low-code-apps)
+    - [Reference an existing Coded Action App](#reference-an-existing-coded-action-app)
     - [Use a PAT instead](#use-a-pat-instead)
 
 !!! note "Requirements"
@@ -34,7 +33,7 @@ Used by both workflows. The application signs in on its own, with no user, so th
 
         | Scope | Needed for |
         |-------|------------|
-        | `Apps.Read` | Exporting the apps the solution references, and downloading their packages |
+        | `Apps.Read` | Exporting the apps the solution references |
         | `OR.Folders`, `OR.Execution` | Folder lookups, package upload and download |
         | `OR.AutomationSolutions.Access` | Adding a deployed app to a solution (`uip solution resources add`) |
         | `RCS.FolderAuthorization` | Finding deployed apps by name (`uip solution resources add`) |
@@ -51,7 +50,7 @@ Used by both workflows. The application signs in on its own, with no user, so th
 
 2. **Assign the external app to its folders** in Orchestrator with the **Automation User** role, as described in [Assigning external apps to a folder](https://docs.uipath.com/automation-cloud/automation-cloud/latest/admin-guide/configuring-access-for-external-apps#assigning-external-apps-to-a-folder):
     - Standalone workflow: the folder you deploy to.
-    - Solution workflow: the parent folder you deploy the solution into, and every folder that holds an app the solution [references](#reference-an-existing-app).
+    - Solution workflow: the parent folder you deploy the solution into, and every folder that holds an app the solution [references](#reference-an-existing-coded-action-app).
 
 3. **Store** `UIPATH_CLIENT_ID` and `UIPATH_CLIENT_SECRET` as secrets. For the solution workflow, also store the tenant name as the variable `UIPATH_TENANT`, and keep the two secrets in the `production` [environment](https://docs.github.com/en/actions/managing-workflow-runs-and-deployments/managing-deployments/managing-environments-for-deployment) (Settings → Environments) so that only an approved `deploy` job can read them. For the standalone workflow, use the repository settings (Settings → Secrets and variables → Actions).
 
@@ -353,14 +352,14 @@ jobs:
             --yes
 ```
 
-`deploy run` also activates the solution, unless it contains a low-code app (see [Activate low-code apps](#activate-low-code-apps)). After the job succeeds, the app is live at `https://<org>.uipath.host/<routing-name>`. The `environmentVariables` line sets this deployment's `UIPATH_APPS_*` values, which the app reads with `env`; it replaces the package defaults as a whole, so list every variable the deployment needs. Leave the repository variable unset to keep the defaults: the step skips the call when it is empty, because an empty text would clear them. To deploy a new version, run the workflow again: each run packs `1.0.<run number>` unless you pass `version`, and `deploy run` upgrades the existing deployment in place.
+`deploy run` also activates the solution. After the job succeeds, the app is live at `https://<org>.uipath.host/<routing-name>`. The `environmentVariables` line sets this deployment's `UIPATH_APPS_*` values, which the app reads with `env`; it replaces the package defaults as a whole, so list every variable the deployment needs. Leave the repository variable unset to keep the defaults: the step skips the call when it is empty, because an empty text would clear them. To deploy a new version, run the workflow again: each run packs `1.0.<run number>` unless you pass `version`, and `deploy run` upgrades the existing deployment in place.
 
 !!! tip "Approval gates"
     Gate the `deploy` job, as above, rather than activation. `deploy run --skip-activate` followed by `uip solution deploy activate <name>` holds back only the first install; on an upgrade the new version goes live during `deploy run`.
 
-### Reference an existing app
+### Reference an existing Coded Action App
 
-A solution can use an app that is already deployed outside it, such as a Coded Action App or a low-code app built in the Apps designer.
+A solution can use a Coded Action App that is already deployed outside it.
 
 1. **Add the app to the solution.** Run this once on your machine, signed in with `uip login`, and commit the files it writes under `resources/`:
 
@@ -371,7 +370,7 @@ A solution can use an app that is already deployed outside it, such as a Coded A
     It is safe to run again: an app that is already in the solution is reported as `Unchanged`. It can also run in the pipeline, where the external app finds only apps in the folders it is [assigned to](#confidential-external-application). An app deployed moments earlier, for example by the same pipeline, takes up to a couple of minutes to become findable and fails with `No remote resource found` until then, so retry:
 
     ```yaml
-    - name: Add the app
+    - name: Add the Coded Action App
       run: |
         for attempt in 1 2 3 4 5; do
           uip solution resources add --source remote --kind App --name my-action-app --folder-path Shared && exit 0
@@ -387,15 +386,7 @@ A solution can use an app that is already deployed outside it, such as a Coded A
         uip solution deploy config link deploy-config.json my-action-app --name my-action-app --folder-path Shared
         ```
 
-        Coded Apps and Coded Action Apps can be linked; a low-code app cannot.
-
-    - **Install the solution's own copy.** Skip the link. The copy lives in the solution's folder and follows the solution's version; the original deployment is not changed. A low-code app is always installed this way, and then [activated in the browser](#activate-low-code-apps).
-
-### Activate low-code apps
-
-A low-code app built in the Apps designer is activated in the browser. When the solution contains one, `deploy run` installs the new version and exits `0`, but reports `"Status": "ValidationFailed"` and `"ActivationStatus": "NeedsSetupToActivate"`, with the app under `PendingResources`.
-
-To activate the solution, open the deployment in Orchestrator and select **Setup activation**. To check the state from a pipeline, read `Data.ActivationStatus` from [`uip solution deploy status`](https://docs.uipath.com/uipath-cli/standalone/latest/user-guide/uip-solution-deploy#uip-solution-deploy-status) `"$SOLUTION" --output json`; it is `Active` once activated. Coded Apps and Coded Action Apps need no browser step.
+    - **Install the solution's own copy.** Skip the link. The copy lives in the solution's folder and follows the solution's version; the original deployment is not changed.
 
 ### Use a PAT instead
 
@@ -474,8 +465,7 @@ The build and deploy steps above are plain shell commands, so they run unchanged
 | The routing name is already in use | Another app owns the URL path. Choose a different `ROUTING_NAME`. |
 | `No remote resource found` from `uip solution resources add` | The app was deployed moments ago, the folder path is wrong, or the signed-in identity cannot see the folder. Retry after a couple of minutes and check `--folder-path`. With an external app, check that it is [assigned to that folder](#confidential-external-application) in Orchestrator. |
 | `deploy run` stops because the package is already deployed | Pass `--yes`. With the same `--name`, the existing deployment is upgraded in place. |
-| `deploy run` exits `0`, but the solution is not active (`"ActivationStatus": "NeedsSetupToActivate"`) | The solution contains a low-code app, which is [activated in the browser](#activate-low-code-apps). |
 | `uip login` fails in a pipeline that used to work | The external app's secret expired or was deleted. Generate a new one with `uip admin external-apps generate-secret` and update `UIPATH_CLIENT_SECRET`. |
-| `A Coded App named '<app>' is already deployed in this folder` from `deploy run` | An app with the same name was deployed into the solution's folder outside the solution, for example with `uip codedapp deploy`. [Link](#reference-an-existing-app) the solution's app to that deployment, or remove the other deployment. |
+| `A Coded App named '<app>' is already deployed in this folder` from `deploy run` | An app with the same name was deployed into the solution's folder outside the solution, for example with `uip codedapp deploy`. [Link](#reference-an-existing-coded-action-app) the solution's app to that deployment, or remove the other deployment. |
 | `401` on every command with a PAT | The PAT expired or was revoked. Create a new one and update the `UIPATH_PAT` secret. |
 | `Forbidden (403)` from `uip solution publish` or `deploy run` with a PAT | The PAT has no `OR.Users.Read` scope, which is needed to check your permissions. Create a PAT that includes it. |
