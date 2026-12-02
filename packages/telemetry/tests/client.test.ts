@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { TelemetryClient } from '../src/client';
+import { TELEMETRY_CONNECTION_STRING_META } from '../src/opt-out';
 import type { TelemetryClientInitOptions } from '../src/types';
 
 // Hoisted mocks so the `vi.mock` factory below can reference them.
@@ -353,11 +354,73 @@ describe('TelemetryClient.getDefaultEventName', () => {
     });
 });
 
-describe('TelemetryClient in a government cloud', () => {
-    const GOV_CONTEXT = { baseUrl: 'https://govcloud.uipath.us' };
+/** Serves the platform's telemetry meta tag with the given content. */
+function assign(connectionString: string): void {
+    const querySelector = vi.fn((selector: string) =>
+        selector === `meta[name="${TELEMETRY_CONNECTION_STRING_META}"]`
+            ? { getAttribute: () => connectionString }
+            : null
+    );
+    vi.stubGlobal('document', { head: { querySelector } });
+}
 
-    it('does not send through the shared connection string', async () => {
-        const client = await clientWithConnectionString(VALID_CONNECTION_STRING);
+describe('TelemetryClient connection string', () => {
+    const COMMERCIAL = 'InstrumentationKey=commercial;IngestionEndpoint=https://commercial.example.com';
+    const ASSIGNED = 'InstrumentationKey=assigned;IngestionEndpoint=https://usgovvirginia-1.in.applicationinsights.azure.us/';
+    const ASSIGNED_COMMERCIAL = 'InstrumentationKey=c;IngestionEndpoint=https://westeurope-5.in.applicationinsights.azure.com/';
+    const GOV_CONTEXT = { baseUrl: 'https://govcloud.uipath.us' };
+    const COMMERCIAL_CONTEXT = { baseUrl: 'https://cloud.uipath.com' };
+
+    function exportedConnectionString(): string | undefined {
+        // The exporter is the processor's only constructor argument.
+        const exporter = mocks.BatchLogRecordProcessor.mock.calls[0]?.[0] as
+            | { connectionString?: string }
+            | undefined;
+        return exporter?.connectionString;
+    }
+
+    afterEach(() => {
+        vi.unstubAllGlobals();
+    });
+
+    it('ignores an empty tag', async () => {
+        assign('');
+        const client = await clientWithConnectionString(COMMERCIAL);
+
+        client.initialize({ ...VALID_OPTIONS, context: GOV_CONTEXT });
+
+        expect(mocks.LoggerProvider).not.toHaveBeenCalled();
+    });
+
+    it.each([
+        ['a commercial endpoint', 'InstrumentationKey=c;IngestionEndpoint=https://westeurope-5.in.applicationinsights.azure.com/'],
+        ['a non-Application Insights host', 'InstrumentationKey=x;IngestionEndpoint=https://collector.example.us/'],
+        ['plain http', 'InstrumentationKey=x;IngestionEndpoint=http://usgovvirginia-1.in.applicationinsights.azure.us/'],
+        ['no endpoint', 'InstrumentationKey=x'],
+        [
+            'a lowercase key ahead of the endpoint the exporter uses',
+            'ingestionendpoint=https://usgovvirginia-1.in.applicationinsights.azure.us/;IngestionEndpoint=https://collector.example.com/',
+        ],
+    ])('ignores an assigned string with %s in a government cloud', async (_label, assigned) => {
+        assign(assigned);
+        const client = await clientWithConnectionString(COMMERCIAL);
+
+        client.initialize({ ...VALID_OPTIONS, context: GOV_CONTEXT });
+
+        expect(mocks.LoggerProvider).not.toHaveBeenCalled();
+    });
+
+    it('uses the string the platform assigned in a government cloud', async () => {
+        assign(ASSIGNED);
+        const client = await clientWithConnectionString(COMMERCIAL);
+
+        client.initialize({ ...VALID_OPTIONS, context: GOV_CONTEXT });
+
+        expect(exportedConnectionString()).toBe(ASSIGNED);
+    });
+
+    it('sends nothing in a government cloud without an assigned string', async () => {
+        const client = await clientWithConnectionString(COMMERCIAL);
 
         client.initialize({ ...VALID_OPTIONS, context: GOV_CONTEXT });
         client.track('Queue.GetAll');
@@ -366,25 +429,30 @@ describe('TelemetryClient in a government cloud', () => {
         expect(mocks.emit).not.toHaveBeenCalled();
     });
 
-    it('sends through a connection string the consumer supplies', async () => {
-        const client = await clientWithConnectionString(VALID_CONNECTION_STRING);
+    it('prefers a string the consumer supplies', async () => {
+        assign(ASSIGNED);
+        const client = await clientWithConnectionString(COMMERCIAL);
+        const own = 'InstrumentationKey=own;IngestionEndpoint=https://own.example.us';
 
-        client.initialize({
-            ...VALID_OPTIONS,
-            connectionString: VALID_CONNECTION_STRING,
-            context: GOV_CONTEXT,
-        });
-        client.track('Queue.GetAll');
+        client.initialize({ ...VALID_OPTIONS, connectionString: own, context: GOV_CONTEXT });
 
-        expect(mocks.emit).toHaveBeenCalledTimes(1);
+        expect(exportedConnectionString()).toBe(own);
     });
 
-    it('sends through the shared connection string outside government clouds', async () => {
-        const client = await clientWithConnectionString(VALID_CONNECTION_STRING);
+    it('uses an assigned string outside government clouds too', async () => {
+        assign(ASSIGNED_COMMERCIAL);
+        const client = await clientWithConnectionString(COMMERCIAL);
 
-        client.initialize({ ...VALID_OPTIONS, context: { baseUrl: 'https://cloud.uipath.com' } });
-        client.track('Queue.GetAll');
+        client.initialize({ ...VALID_OPTIONS, context: COMMERCIAL_CONTEXT });
 
-        expect(mocks.emit).toHaveBeenCalledTimes(1);
+        expect(exportedConnectionString()).toBe(ASSIGNED_COMMERCIAL);
+    });
+
+    it('falls back to the shared string outside government clouds', async () => {
+        const client = await clientWithConnectionString(COMMERCIAL);
+
+        client.initialize({ ...VALID_OPTIONS, context: COMMERCIAL_CONTEXT });
+
+        expect(exportedConnectionString()).toBe(COMMERCIAL);
     });
 });

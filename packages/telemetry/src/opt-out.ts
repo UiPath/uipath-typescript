@@ -1,5 +1,5 @@
 /**
- * Telemetry opt-out.
+ * Telemetry opt-out, and the destination the host supplies.
  *
  * Resolved once per client in `TelemetryClient.initialize`, so every consumer
  * of this package honours the same switches without wiring anything itself.
@@ -17,6 +17,12 @@ export const TELEMETRY_DISABLED_ENV = 'UIPATH_TELEMETRY_DISABLED';
  * Carries the `UIPATH_APPS_` prefix a deployment's variables require.
  */
 export const APPS_TELEMETRY_DISABLED_ENV = 'UIPATH_APPS_TELEMETRY_DISABLED';
+
+/**
+ * Meta tag carrying the Application Insights connection string the platform
+ * assigns a coded app deployment. Written into index.html on deploy.
+ */
+export const TELEMETRY_CONNECTION_STRING_META = 'uipath:telemetry-connection-string';
 
 /**
  * Global a coded app deployment's `env.js` assigns before the app bundle
@@ -87,6 +93,49 @@ export function isTelemetryDisabled(): boolean {
         isOptOutValue(readProcessEnv(TELEMETRY_DISABLED_ENV)) ||
         isOptOutValue(readAppsEnv(APPS_TELEMETRY_DISABLED_ENV))
     );
+}
+
+interface DocumentGlobal {
+    document?: {
+        head?: { querySelector?(selector: string): { getAttribute(name: string): string | null } | null } | null;
+    };
+}
+
+/** The exporter sends to the endpoint this matches, so validation must match the same one. */
+export const INGESTION_ENDPOINT_RE = /IngestionEndpoint=([^;]+)/;
+
+const COMMERCIAL_INGESTION_SUFFIX = '.applicationinsights.azure.com';
+const GOVERNMENT_INGESTION_SUFFIX = '.applicationinsights.azure.us';
+
+// A misconfigured key must not carry government telemetry out of Azure Government.
+function isAllowedIngestionEndpoint(connectionString: string, government: boolean): boolean {
+    const endpoint = INGESTION_ENDPOINT_RE.exec(connectionString)?.[1];
+    if (!endpoint) {
+        return false;
+    }
+    try {
+        const url = new URL(endpoint);
+        const host = url.hostname.toLowerCase();
+        const allowed = government
+            ? [GOVERNMENT_INGESTION_SUFFIX]
+            : [COMMERCIAL_INGESTION_SUFFIX, GOVERNMENT_INGESTION_SUFFIX];
+        return url.protocol === 'https:' && allowed.some(suffix => host.endsWith(suffix));
+    } catch {
+        return false;
+    }
+}
+
+/**
+ * The connection string the platform assigned the page's deployment, if any. Ignored
+ * unless it reports over https to Application Insights, in Azure Government when
+ * `government` is set.
+ */
+export function platformConnectionString(government: boolean): string | undefined {
+    const tag = (globalThis as DocumentGlobal).document?.head?.querySelector?.(
+        `meta[name="${TELEMETRY_CONNECTION_STRING_META}"]`
+    );
+    const value = tag?.getAttribute('content');
+    return value && isAllowedIngestionEndpoint(value, government) ? value : undefined;
 }
 
 /**
