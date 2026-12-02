@@ -15,7 +15,8 @@ export interface SessionTrace {
 
 /**
  * Creates a new session. While no span is active the provider reports the trace id alone, so a
- * request or a job never names a parent span that no record carries.
+ * job start sends no parent span. The W3C `traceparent` header still needs a parent id, so
+ * `createTraceparent` fills a random one; until a span is active that header names no record.
  */
 export function createSessionTrace(): SessionTrace {
   const traceId = randomHex(32);

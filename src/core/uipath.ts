@@ -110,8 +110,6 @@ export class UiPath implements IUiPath {
   // Set before initialize() configured the instance; applied once the execution context exists.
   #pendingDebugContext?: DebugContext | null;
   #debugContextSetByApp = false;
-  /** Made once per instance, so initializing again keeps the same session. */
-  #sessionTrace?: SessionTrace;
   // Folder key off a coded function's `ctx.platform`; its own field because
   // #loadConfig rewrites the meta one from a re-read. Beats the meta tag, as
   // constructor input beats meta tags everywhere else — except as Integration
@@ -512,9 +510,9 @@ export class UiPath implements IUiPath {
   /** Registers the session trace as the trace context of every call, when the app opted in. */
   #sessionTraceFor(config: TracingFields, executionContext: ExecutionContext): SessionTrace | undefined {
     if (!config.sessionTracing || !isBrowser) return undefined;
-    this.#sessionTrace ??= createSessionTrace();
-    executionContext.set(TRACE_CONTEXT_KEY, this.#sessionTrace.provider);
-    return this.#sessionTrace;
+    const sessionTrace = createSessionTrace();
+    executionContext.set(TRACE_CONTEXT_KEY, sessionTrace.provider);
+    return sessionTrace;
   }
 
   #markInitialized(): void {
