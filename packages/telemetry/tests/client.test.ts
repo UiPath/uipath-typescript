@@ -69,6 +69,7 @@ describe('TelemetryClient.initialize', () => {
 
         expect(mocks.LoggerProvider).toHaveBeenCalledTimes(1);
         expect(mocks.BatchLogRecordProcessor).toHaveBeenCalledTimes(1);
+        expect(mocks.BatchLogRecordProcessor).toHaveBeenCalledWith({ exporter: expect.any(Object) });
         expect(mocks.getLogger).toHaveBeenCalledWith('test-logger');
     });
 
