@@ -40,7 +40,7 @@ Used by both workflows. The application signs in on its own, with no user, so th
         | `RCS.FolderAuthorization` | Finding deployed apps by name (`uip solution resources add`) |
         | `Solutions.Packages`, `Solutions.Deployments` | Publishing and deploying the solution |
 
-    Alternatively, you can create the app and its secret with `uip` CLI commands, signed in as an organization administrator (shown with the solution workflow's scopes):
+    Alternatively, you can create the app and its secret with [`uip admin external-apps`](https://docs.uipath.com/uipath-cli/standalone/latest/user-guide/uip-admin-external-apps), signed in as an organization administrator (shown with the solution workflow's scopes):
 
     ```bash
     uip admin external-apps create "GitHub Actions deploy" \
@@ -55,13 +55,13 @@ Used by both workflows. The application signs in on its own, with no user, so th
 
 3. **Store** `UIPATH_CLIENT_ID` and `UIPATH_CLIENT_SECRET` as secrets. For the solution workflow, also store the tenant name as the variable `UIPATH_TENANT`, and keep the two secrets in the `production` [environment](https://docs.github.com/en/actions/managing-workflow-runs-and-deployments/managing-deployments/managing-environments-for-deployment) (Settings → Environments) so that only an approved `deploy` job can read them. For the standalone workflow, use the repository settings (Settings → Secrets and variables → Actions).
 
-The workflows sign in with `uip login --client-id env.UIPATH_CLIENT_ID --client-secret env.UIPATH_CLIENT_SECRET`, which reads both values from the step's environment and keeps the secret out of the command line. The secret stops working on its expiration date: before then, run `generate-secret` again, update `UIPATH_CLIENT_SECRET`, and remove the old secret with `uip admin external-apps delete-secret`.
+The workflows sign in with `uip login --client-id env.UIPATH_CLIENT_ID --client-secret env.UIPATH_CLIENT_SECRET`, which reads both values from the step's environment and keeps the secret out of the command line. Before the secret expires, create a new one with `generate-secret`, update `UIPATH_CLIENT_SECRET`, and remove the old one with `delete-secret`.
 
 This app is separate from the non-confidential external app that a deployed Coded App signs its users in with (`UIPATH_APP_CLIENT_ID` in the solution workflow).
 
 ### Personal Access Token
 
-An alternative for the [solution workflow](#coded-app-inside-solution) when you cannot create an external app. A Personal Access Token (PAT) is created once and passed to every `uip` command through environment variables, so no login step runs in the pipeline.
+An alternative for the [solution workflow](#coded-app-inside-solution) when you cannot create an external app. A [Personal Access Token](https://docs.uipath.com/uipath-cli/standalone/latest/user-guide/authentication#using-a-personal-access-token-instead-of-a-jwt) (PAT) is created once and passed to every `uip` command through environment variables, so no login step runs in the pipeline.
 
 1. **Create the token** on your machine, signed in with `uip login`:
 
@@ -368,7 +368,7 @@ A solution can use an app that is already deployed outside it, such as a Coded A
     uip solution resources add --source remote --kind App --name my-action-app --folder-path Shared
     ```
 
-    It is safe to run again: an app that is already in the solution is reported as `Unchanged`. It can also run in the pipeline, where the external app finds only apps in the folders it is [assigned to](#confidential-external-application). Allow for a short delay when the app was deployed moments earlier, for example by the same pipeline. A newly deployed app takes up to a couple of minutes to become findable, and until then the command fails with `No remote resource found`. An app deployed earlier is found on the first attempt.
+    It is safe to run again: an app that is already in the solution is reported as `Unchanged`. It can also run in the pipeline, where the external app finds only apps in the folders it is [assigned to](#confidential-external-application). An app deployed moments earlier, for example by the same pipeline, takes up to a couple of minutes to become findable and fails with `No remote resource found` until then, so retry:
 
     ```yaml
     - name: Add the app
@@ -393,9 +393,9 @@ A solution can use an app that is already deployed outside it, such as a Coded A
 
 ### Activate low-code apps
 
-A low-code app built in the Apps designer is activated in the browser. When the solution contains one, `deploy run` installs the new version but does not activate the solution, and still exits `0`. Its output reads `"Status": "ValidationFailed"` and `"ActivationStatus": "NeedsSetupToActivate"`, and lists the app under `PendingResources`.
+A low-code app built in the Apps designer is activated in the browser. When the solution contains one, `deploy run` installs the new version and exits `0`, but reports `"Status": "ValidationFailed"` and `"ActivationStatus": "NeedsSetupToActivate"`, with the app under `PendingResources`.
 
-To activate the solution, open the deployment in Orchestrator and select **Setup activation**. To check the state from a later pipeline step, read `Data.ActivationStatus` from `uip solution deploy status "$SOLUTION" --output json`; it is `Active` once the solution is activated. Coded Apps and Coded Action Apps need no browser step.
+To activate the solution, open the deployment in Orchestrator and select **Setup activation**. To check the state from a pipeline, read `Data.ActivationStatus` from [`uip solution deploy status`](https://docs.uipath.com/uipath-cli/standalone/latest/user-guide/uip-solution-deploy#uip-solution-deploy-status) `"$SOLUTION" --output json`; it is `Active` once activated. Coded Apps and Coded Action Apps need no browser step.
 
 ### Use a PAT instead
 
