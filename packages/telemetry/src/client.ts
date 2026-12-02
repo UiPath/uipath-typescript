@@ -20,12 +20,11 @@ import {
     CLOUD_URL,
     CLOUD_USER_ID,
     CONNECTION_STRING,
-    GOV_CONNECTION_STRING,
     SERVICE,
     UNKNOWN,
     VERSION,
 } from './constants';
-import { isGovernmentCloud, isTelemetryDisabled } from './opt-out';
+import { INGESTION_ENDPOINT_RE, isGovernmentCloud, isTelemetryDisabled, platformConnectionString } from './opt-out';
 import {
     TelemetryAttributes,
     TelemetryClientInitOptions,
@@ -36,7 +35,6 @@ import {
 type ExportResultCallback = Parameters<LogRecordExporter['export']>[1];
 
 const INSTRUMENTATION_KEY_RE = /InstrumentationKey=([^;]+)/;
-const INGESTION_ENDPOINT_RE = /IngestionEndpoint=([^;]+)/;
 
 /**
  * Application Insights ingestion payload shape (subset).
@@ -220,14 +218,16 @@ export class TelemetryClient {
                 return;
             }
 
-            // A consumer pointing at its own Application Insights resource
-            // supplies its own string. Otherwise a government cloud reports
-            // to the government resource, never the commercial one.
+            // A consumer's own string first, then the one the platform assigned
+            // the deployment. The shared string reports to commercial Azure, so
+            // a government cloud never falls back to it.
+            const government = isGovernmentCloud(options.context?.baseUrl);
             const connectionString =
                 options.connectionString ??
-                (isGovernmentCloud(options.context?.baseUrl) ? GOV_CONNECTION_STRING : CONNECTION_STRING);
+                platformConnectionString(government) ??
+                (government ? undefined : CONNECTION_STRING);
 
-            if (!this.isValidConnectionString(connectionString)) {
+            if (!connectionString || !this.isValidConnectionString(connectionString)) {
                 return;
             }
 
