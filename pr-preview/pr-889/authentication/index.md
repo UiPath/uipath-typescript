@@ -188,7 +188,7 @@ const sdk = new UiPath({
   orgName: 'your-organization',
   clientId: 'your-client-id',
   redirectUri: 'http://localhost:3000',
-  scope: 'PM.Directory.Read PM.Setting.Read'
+  scope: 'PM.Directory PM.Setting.Read'
 });
 await sdk.initialize();
 ```
