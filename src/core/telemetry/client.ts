@@ -1,7 +1,6 @@
 import { LoggerProvider, BatchLogRecordProcessor, LogRecordExporter } from '@opentelemetry/sdk-logs';
 
 import {
-    CONNECTION_STRING,
     CLOUD_TENANT_NAME,
     CLOUD_ORGANIZATION_NAME,
     CLOUD_URL,
@@ -160,15 +159,10 @@ class TelemetryClient {
         }
     }
 
+    // This build sends no telemetry: the shared connection string reports to commercial Azure,
+    // and this build serves a government cloud.
     private getConnectionString(): string | null {
-        const connectionString = CONNECTION_STRING;
-        
-        // Skip initialization if no connection string available
-        if (!connectionString || connectionString === ("$CONNECTION_STRING" as string)) {
-            return null;
-        }
-        
-        return connectionString;
+        return null;
     }
 
     private setupTelemetryProvider(connectionString: string): void {
