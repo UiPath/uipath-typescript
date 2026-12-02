@@ -370,6 +370,19 @@ describe('TraceSender', () => {
       expect(last.init.headers).toMatchObject({ [TRACE_SESSION_HEADER]: C.SESSION_TOKEN });
     });
 
+    it('sends nothing after the closing send', async () => {
+      const sender = createSender();
+      await sender.flush();
+      sender.close([record('closed')]);
+      const sent = spanRequests().length;
+
+      sender.enqueue([record('late')]);
+      await sender.flush();
+
+      expect(spanRequests()).toHaveLength(sent);
+      expect(sender.stopped).toBe(true);
+    });
+
     it('adds waiting records to the closing send only while they fit under the keepalive limit', async () => {
       fetchMock.mockImplementationOnce(() => Promise.resolve(sessionResponse()));
       fetchMock.mockImplementationOnce(() => Promise.resolve(accepted()));

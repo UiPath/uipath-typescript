@@ -202,6 +202,29 @@ describe('ApiClient session tracer', () => {
     expect(end).toHaveBeenCalledWith({ statusCode: 200 });
   });
 
+  it('ends the record only once the body is read, so the code awaiting the call runs inside its click', async () => {
+    let bodyReadBeforeEnd = false;
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      get bodyUsed() {
+        return bodyReadBeforeEnd;
+      },
+      text: () => {
+        bodyReadBeforeEnd = true;
+        return Promise.resolve(JSON.stringify({ result: 'ok' }));
+      },
+    });
+    let endedAfterBody: boolean | undefined;
+    end.mockImplementation(() => {
+      endedAfterBody = bodyReadBeforeEnd;
+    });
+
+    await createClient({}, recordedContext()).get('/test');
+
+    expect(endedAfterBody).toBe(true);
+  });
+
   it('ends the record with the status and the error of a refused request', async () => {
     global.fetch = vi.fn().mockResolvedValue(
       new Response(JSON.stringify({ message: 'nope' }), { status: 404, headers: { 'Content-Type': 'application/json' } })
