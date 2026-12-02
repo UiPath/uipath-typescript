@@ -1,6 +1,7 @@
 import { Config } from '../config/config';
 import { ExecutionContext } from '../context/execution';
 import { createTraceparent, currentTraceContext } from '@/core/context/trace';
+import { sessionTracerOf } from '@/core/tracing/types';
 import { RequestSpec } from '../../models/common/request-spec';
 import { TokenManager } from '../auth/token-manager';
 import { errorResponseParser } from '../errors/parser';
@@ -83,7 +84,9 @@ export class ApiClient {
     const defaultHeaders = await this.getDefaultHeaders(!isBodyless);
 
     // Inside a traced session every call joins the session's trace; otherwise each call gets its own.
-    const traceparentValue = createTraceparent(currentTraceContext(this.executionContext));
+    // A recorded call names its own record, so what the server records sits under it.
+    const tracedCall = sessionTracerOf(this.executionContext)?.startHttpCall(method, normalizedPath);
+    const traceparentValue = createTraceparent(tracedCall?.trace ?? currentTraceContext(this.executionContext));
 
     const headers: Record<string, string> = {
       ...defaultHeaders,
@@ -126,8 +129,11 @@ export class ApiClient {
 
       if (!response.ok) {
         const errorInfo = await errorResponseParser.parse(response);
-        throw ErrorFactory.createFromHttpStatus(response.status, errorInfo);
+        const httpError = ErrorFactory.createFromHttpStatus(response.status, errorInfo);
+        tracedCall?.end({ statusCode: response.status, error: httpError });
+        throw httpError;
       }
+      tracedCall?.end({ statusCode: response.status });
 
       if (response.status === 204) {
         return undefined as T;
@@ -162,6 +168,8 @@ export class ApiClient {
         throw error;
       }
     } catch (error: any) {
+      // Does nothing when the call was already ended above.
+      tracedCall?.end({ error });
       // If it's already one of our errors, re-throw it
       if (error.type && error.type.includes('Error')) {
         throw error;
