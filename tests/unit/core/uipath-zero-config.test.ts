@@ -378,6 +378,19 @@ describe('UiPath without a tenant', () => {
     expect(sdk.config.tenantName).toBe(TENANT_ID);
   });
 
+  it('uses the tenant from meta tags when the constructor passes an empty tenantName', () => {
+    vi.mocked(loadFromMetaTags).mockReturnValue({ baseUrl: BASE_URL, orgName: ORG_ID, tenantName: TENANT_ID, ...OAUTH });
+    const sdk = new UiPath({ tenantName: '' });
+
+    expect(sdk.config.tenantName).toBe(TENANT_ID);
+  });
+
+  it('starts without a tenant when the constructor passes an empty tenantName and no source provides one', () => {
+    const sdk = new UiPath({ baseUrl: BASE_URL, orgName: ORG_ID, tenantName: '', ...OAUTH });
+
+    expect(sdk.config.tenantName).toBe('');
+  });
+
   it('keeps the tenant when the OAuth config carries one', () => {
     const sdk = new UiPath({ baseUrl: BASE_URL, orgName: ORG_ID, tenantName: TENANT_ID, ...OAUTH });
 

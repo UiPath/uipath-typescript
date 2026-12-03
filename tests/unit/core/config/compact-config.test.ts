@@ -8,6 +8,11 @@ describe('compactConfig', () => {
     expect(result).not.toHaveProperty('orgName');
   });
 
+  it('drops an empty tenantName', () => {
+    const result = compactConfig({ baseUrl: 'https://cloud.uipath.com', tenantName: '' });
+    expect(result).not.toHaveProperty('tenantName');
+  });
+
   it('keeps a sparse layer from blanking out the layer beneath it on merge', () => {
     const lower = { baseUrl: 'https://cloud.uipath.com', orgName: 'from-env' };
     const upper = compactConfig({ orgName: undefined, tenantName: 'from-ctor' });

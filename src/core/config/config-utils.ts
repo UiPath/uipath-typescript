@@ -84,12 +84,13 @@ export function isCompleteConfig(config: PartialUiPathConfig): config is Resolve
 /**
  * Drop keys whose value is undefined so a sparse higher-precedence layer never
  * blanks out a value supplied by a lower-precedence one during a merge.
+ * An empty tenantName is dropped too, so `tenantName: ''` falls back to the injected tenant.
  */
 export function compactConfig(config: PartialUiPathConfig): PartialUiPathConfig {
   // Cast: Object.fromEntries resolves to its any-returning overload for a
   // mutable [string, string | undefined][] input.
   return Object.fromEntries(
-    Object.entries(config).filter(([, value]) => value !== undefined),
+    Object.entries(config).filter(([key, value]) => value !== undefined && !(key === 'tenantName' && !value)),
   ) as PartialUiPathConfig;
 }
 
