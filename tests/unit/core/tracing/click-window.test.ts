@@ -251,9 +251,12 @@ describe('watchClicks', () => {
     watcher.onOpen.mockImplementation(() => {
       throw new Error('hook failed');
     });
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     watchClicks(page, window);
 
     expect(() => page.dispatchEvent(new Event('click'))).not.toThrow();
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('could not record a click'), expect.any(Error));
+    warn.mockRestore();
   });
 
   it('stops watching when asked', () => {

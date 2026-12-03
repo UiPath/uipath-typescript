@@ -24,6 +24,7 @@ import {
 import { templateRoute } from './route-template';
 import { TraceSender, type PendingRecord } from './trace-sender';
 import type { JobStartInfo, SessionTracer, TracedCall, TracedCallOutcome, TracedJobStart } from './types';
+import { warnTracing } from './warn';
 
 const TRACER_NAME = 'uipath-ts-sdk-session';
 const ROOT_SPAN_NAME = 'App session';
@@ -164,7 +165,8 @@ export class BrowserSessionTracer implements SessionTracer {
           this.guard(() => settle?.());
         },
       };
-    } catch {
+    } catch (error) {
+      warnTracing('could not start the call record', error);
       return undefined;
     }
   }
@@ -197,7 +199,8 @@ export class BrowserSessionTracer implements SessionTracer {
           this.guard(() => settle?.());
         },
       };
-    } catch {
+    } catch (error) {
+      warnTracing('could not start the job start record', error);
       return undefined;
     }
   }
@@ -207,7 +210,7 @@ export class BrowserSessionTracer implements SessionTracer {
     for (const stop of this.stopWatching.splice(0)) stop();
     this.clicks.stop();
     this.sender.shutdown();
-    await this.provider.shutdown().catch(() => undefined);
+    await this.provider.shutdown().catch((error: unknown) => warnTracing('could not shut down the tracer', error));
   }
 
   private onServerTraceId(traceId: string | undefined): void {
@@ -279,7 +282,7 @@ export class BrowserSessionTracer implements SessionTracer {
     }
     this.lifecycle(LIFECYCLE_EVENTS.HIDDEN);
     // A hidden page may never run again, so what waits in the batch goes to the sender now.
-    void this.provider.forceFlush().catch(() => undefined);
+    void this.provider.forceFlush().catch((error: unknown) => warnTracing('could not flush records as the page was hidden', error));
   }
 
   /** The page is going away: write "App closed" and the root record with its end time, and record nothing more. */
@@ -328,8 +331,8 @@ export class BrowserSessionTracer implements SessionTracer {
   private guard(work: () => void): void {
     try {
       work();
-    } catch {
-      // Tracing never fails the app.
+    } catch (error) {
+      warnTracing('a tracing step failed', error);
     }
   }
 }
@@ -345,8 +348,9 @@ class SenderExporter implements SpanExporter {
   export(spans: ReadableSpan[], resultCallback: (result: { code: number }) => void): void {
     try {
       this.sender.enqueue(spans.map(toRecord));
-    } catch {
-      // A span that cannot be turned into a record is lost; the batch still counts as handed over.
+    } catch (error) {
+      // The batch still counts as handed over, so OpenTelemetry does not retry it.
+      warnTracing('records could not be prepared and were dropped', error);
     }
     resultCallback({ code: 0 });
   }

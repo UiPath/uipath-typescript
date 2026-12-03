@@ -1,6 +1,7 @@
 import { CONTENT_TYPES, FOLDER_KEY } from '../../utils/constants/headers';
 import { TRACE_ENDPOINTS, TRACE_LIMITS, TRACE_RETRY, TRACE_SESSION_HEADER } from './constants';
 import type { SpanRecord } from './types';
+import { warnTracing } from './warn';
 
 /** A record before it is filed under the server's trace id. */
 export type PendingRecord = Omit<SpanRecord, 'traceId'>;
@@ -114,8 +115,8 @@ export class TraceSender {
         }
         if (!this.settle(result, batch)) return;
       }
-    } catch {
-      // Tracing never surfaces a failure to the app.
+    } catch (error) {
+      warnTracing('sending records failed', error);
     } finally {
       this.sending = false;
     }
@@ -150,9 +151,9 @@ export class TraceSender {
         keepalive: true,
         headers: this.headers(this.bearer, this.session),
         body: this.body(records, this.session),
-      }).catch(() => undefined);
-    } catch {
-      // The page is closing; there is nothing left to do with a failure.
+      }).catch((error: unknown) => warnTracing('the last send as the page closed failed', error));
+    } catch (error) {
+      warnTracing('the last send as the page closed failed', error);
     }
     this.stop();
   }
@@ -261,6 +262,7 @@ export class TraceSender {
         this.options.onTraceId(session.traceId);
         return session;
       }
+      warnTracing('the server sent no usable trace session, so recording stopped', result.body);
       this.stop();
       return undefined;
     }
