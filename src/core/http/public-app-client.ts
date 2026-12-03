@@ -16,7 +16,8 @@ export const PUBLIC_APP_ENDPOINTS = {
   BUCKET_FILES: (bucketKey: string) => `${PUBLIC_ROUTE_PREFIX}orchestrator/buckets/${encodeURIComponent(bucketKey)}/files`,
 };
 
-const APP_KEY_HEADER = 'X-UiPath-App-Key';
+// The gateway rate limits public coded apps per value of this header, and the Apps service reads the app key from it.
+const APP_KEY_HEADER = 'x-uipath-internal-id';
 
 export function publicBindingKey(name: string, folderPath?: string): string {
   return folderPath ? `${name}.${folderPath}` : name;

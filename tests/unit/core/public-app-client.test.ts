@@ -31,7 +31,8 @@ describe('PublicAppClient', () => {
     expect(url).toBe(`${routes}/orchestrator/processes/Invoices.Shared/jobs`);
     expect(init.method).toBe('POST');
     expect(init.credentials).toBe('include');
-    expect(init.headers['X-UiPath-App-Key']).toBe('uapp_key');
+    expect(init.headers['x-uipath-internal-id']).toBe('uapp_key');
+    expect(init.headers['X-UiPath-App-Key']).toBeUndefined();
     expect(JSON.parse(init.body)).toEqual({ inputArguments: '{"a":1}' });
   });
 
@@ -94,7 +95,7 @@ describe('PublicAppClient', () => {
     expect(fetchMock).toHaveBeenCalledTimes(3);
     expect(fetchMock.mock.calls[1][0]).toBe(`${routes}/session`);
     expect(fetchMock.mock.calls[1][1].method).toBe('POST');
-    expect(fetchMock.mock.calls[1][1].headers['X-UiPath-App-Key']).toBe('uapp_key');
+    expect(fetchMock.mock.calls[1][1].headers['x-uipath-internal-id']).toBe('uapp_key');
   });
 
   it('throws if session bootstrap fails (app not public / feature off)', async () => {
