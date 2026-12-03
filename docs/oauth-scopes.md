@@ -37,6 +37,7 @@ This page lists the specific OAuth scopes required in external app for each SDK 
 | `getById()` | `OR.Assets` or `OR.Assets.Read` |
 | `getByName()` | `OR.Assets` or `OR.Assets.Read` |
 | `getByKey()` | `OR.Assets` or `OR.Assets.Read` |
+| `getSecretValue()` | `OR.Assets` or `OR.Assets.Read` |
 | `updateValue()` | `OR.Assets` or `OR.Assets.Read`, `OR.Assets` or `OR.Assets.Write` |
 | `updateValueById()` | `OR.Assets` or `OR.Assets.Read`, `OR.Assets` or `OR.Assets.Write` |
 

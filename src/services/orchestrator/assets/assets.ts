@@ -1,5 +1,5 @@
 import { FolderScopedService } from '../../folder-scoped';
-import { AssetGetResponse, AssetGetAllOptions, AssetGetByIdOptions, AssetGetByKeyOptions, AssetGetByNameOptions, AssetNewValue, AssetRef, AssetUpdateValueByIdOptions, AssetUpdateValueOptions, AssetValueScope, AssetValueType } from '../../../models/orchestrator/assets.types';
+import { AssetGetResponse, AssetGetAllOptions, AssetGetByIdOptions, AssetGetByKeyOptions, AssetGetByNameOptions, AssetGetSecretValueOptions, AssetNewValue, AssetRef, AssetUpdateValueByIdOptions, AssetUpdateValueOptions, AssetValueScope, AssetValueType } from '../../../models/orchestrator/assets.types';
 import { AssetServiceModel } from '../../../models/orchestrator/assets.models';
 import { resolveRefToId } from '../../../utils/validation/resolve-ref';
 import type { AssetResource } from '@/resources';
@@ -106,6 +106,37 @@ export class AssetService extends FolderScopedService implements AssetServiceMod
       AssetMap,
     );
     return result;
+  }
+
+  getSecretValue(name: string, options?: AssetGetSecretValueOptions): Promise<string>;
+  getSecretValue(asset: AssetResource, options?: AssetGetSecretValueOptions): Promise<string>;
+  @track('Assets.GetSecretValue')
+  async getSecretValue(nameOrHandle: string | AssetResource, options: AssetGetSecretValueOptions = {}): Promise<string> {
+    const { name, options: effectiveOptions, overrideScope } = unpackFolderScopedHandle(nameOrHandle, options);
+
+    // Orchestrator returns the value only to the robot that asks for it.
+    const robotKey = this.config.robotKey;
+    if (!robotKey) {
+      throw new ValidationError({
+        message: 'Assets.getSecretValue needs the robot identity of a running job. Build the SDK from a coded function\'s ctx in a deployed run.',
+      });
+    }
+
+    const lookup = this.resolveNameLookup('Asset', name, effectiveOptions, undefined, 'Assets.getSecretValue', overrideScope);
+
+    const response = await this.post<{ SecretValue?: string | null }>(
+      ASSET_ENDPOINTS.GET_ROBOT_ASSET_BY_NAME,
+      { robotKey, assetName: lookup.name },
+      { headers: lookup.headers },
+    );
+
+    const value = response.data?.SecretValue;
+    if (typeof value !== 'string' || value === '') {
+      throw new ValidationError({
+        message: `Asset '${lookup.name}' returned no secret value. Check that it is a Secret asset and has a value.`,
+      });
+    }
+    return value;
   }
 
   @track('Assets.UpdateValue')
