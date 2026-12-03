@@ -288,7 +288,7 @@ export class TelemetryClient {
             cloudRoleName: opts.cloudRoleName,
             cloudRoleInstance: opts.sdkVersion,
         });
-        const processor = new BatchLogRecordProcessor(exporter);
+        const processor = new BatchLogRecordProcessor({ exporter });
 
         this.logProvider = new LoggerProvider({
             processors: [processor],
