@@ -16,7 +16,30 @@ import { PaginatedResponse, NonPaginatedResponse, HasPaginationOptions } from '.
 import { PaginationHelpers } from '../../../utils/pagination/helpers';
 import { PaginationType } from '../../../utils/pagination/internal-types';
 import { track } from '../../../core/telemetry';
-import { ValidationError } from '../../../core/errors';
+import { HttpStatus, NetworkError, ServerError, ValidationError, isUiPathError } from '../../../core/errors';
+import { ErrorFactory } from '../../../core/errors/error-factory';
+
+/**
+ * Rebuilds a failed secret read without the text of the response. A parser message or a server
+ * message can hold part of the response, so only the error type, the HTTP status and the request
+ * ID are kept.
+ */
+function withoutResponseContent(error: unknown, assetName: string): Error {
+  // No response was read
+  if (error instanceof NetworkError) return error;
+
+  const { statusCode, requestId } = isUiPathError(error) ? error : ({} as { statusCode?: number; requestId?: string });
+  const failed = `Reading the secret value of asset '${assetName}' failed`;
+  if (statusCode !== undefined && statusCode >= HttpStatus.BAD_REQUEST) {
+    return ErrorFactory.createFromHttpStatus(statusCode, {
+      message: `${failed} with HTTP ${statusCode}.`,
+      code: String(statusCode),
+      details: {},
+      requestId,
+    });
+  }
+  return new ServerError({ message: `${failed}.`, statusCode, requestId });
+}
 
 /**
  * Service for interacting with UiPath Orchestrator Assets API
@@ -128,7 +151,9 @@ export class AssetService extends FolderScopedService implements AssetServiceMod
       ASSET_ENDPOINTS.GET_ROBOT_ASSET_BY_NAME,
       { robotKey, assetName: lookup.name },
       { headers: lookup.headers },
-    );
+    ).catch((error: unknown) => {
+      throw withoutResponseContent(error, lookup.name);
+    });
 
     const value = response.data?.SecretValue;
     if (typeof value !== 'string' || value === '') {

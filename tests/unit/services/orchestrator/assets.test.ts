@@ -23,7 +23,7 @@ import { TEST_CONSTANTS } from '../../../utils/constants/common';
 import { OVERRIDE_TEST_CONSTANTS } from '../../../utils/constants/overrides';
 import { ASSET_ENDPOINTS } from '../../../../src/utils/constants/endpoints';
 import { FOLDER_ID, FOLDER_KEY, FOLDER_PATH_ENCODED } from '../../../../src/utils/constants/headers';
-import { NotFoundError, ValidationError } from '../../../../src/core/errors';
+import { NotFoundError, ServerError, ValidationError } from '../../../../src/core/errors';
 
 // ===== MOCKING =====
 // Mock the dependencies
@@ -677,9 +677,12 @@ describe('AssetService Unit Tests', () => {
     });
 
     it('should report the missing robot key before the missing folder', async () => {
-      await expect(
-        assetService.getSecretValue(ASSET_TEST_CONSTANTS.ASSET_NAME),
-      ).rejects.toThrow(/running job/);
+      const error = await assetService
+        .getSecretValue(ASSET_TEST_CONSTANTS.ASSET_NAME)
+        .catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(ValidationError);
+      expect((error as ValidationError).message).toMatch(/running job/);
     });
 
     it('should throw ValidationError for an empty name', async () => {
@@ -711,9 +714,13 @@ describe('AssetService Unit Tests', () => {
     it('should handle API errors', async () => {
       mockApiClient.post.mockRejectedValue(createMockError(ASSET_TEST_CONSTANTS.ERROR_ASSET_NOT_FOUND));
 
-      await expect(
-        robotAssetService.getSecretValue(ASSET_TEST_CONSTANTS.MISSING_ASSET_NAME, { folderId: TEST_CONSTANTS.FOLDER_ID }),
-      ).rejects.toThrow(ASSET_TEST_CONSTANTS.ERROR_ASSET_NOT_FOUND);
+      const error = await robotAssetService
+        .getSecretValue(ASSET_TEST_CONSTANTS.MISSING_ASSET_NAME, { folderId: TEST_CONSTANTS.FOLDER_ID })
+        .catch((e: unknown) => e);
+
+      // The text of the failure is not passed on, see assets-secret-transport.test.ts
+      expect(error).toBeInstanceOf(ServerError);
+      expect((error as ServerError).message).not.toContain(ASSET_TEST_CONSTANTS.ERROR_ASSET_NOT_FOUND);
     });
   });
 

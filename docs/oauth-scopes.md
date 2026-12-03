@@ -37,7 +37,7 @@ This page lists the specific OAuth scopes required in external app for each SDK 
 | `getById()` | `OR.Assets` or `OR.Assets.Read` |
 | `getByName()` | `OR.Assets` or `OR.Assets.Read` |
 | `getByKey()` | `OR.Assets` or `OR.Assets.Read` |
-| `getSecretValue()` | `OR.Assets` or `OR.Assets.Read` |
+| `getSecretValue()` | Robot job only. It reads with the robot identity of a running job, so no scope of an external app makes it usable. |
 | `updateValue()` | `OR.Assets` or `OR.Assets.Read`, `OR.Assets` or `OR.Assets.Write` |
 | `updateValueById()` | `OR.Assets` or `OR.Assets.Read`, `OR.Assets` or `OR.Assets.Write` |
 
