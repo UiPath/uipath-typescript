@@ -135,7 +135,8 @@ describe('TraceSender', () => {
 
       expect(sender.stopped).toBe(true);
       expect(onTraceId).not.toHaveBeenCalled();
-      expect(warn).toHaveBeenCalledWith(expect.stringContaining('no usable trace session'), expect.anything());
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('no usable trace session'), { traceIdIsString: true, hasSessionToken: true });
+      expect(JSON.stringify(warn.mock.calls)).not.toContain(C.SESSION_TOKEN);
       warn.mockRestore();
     });
   });
