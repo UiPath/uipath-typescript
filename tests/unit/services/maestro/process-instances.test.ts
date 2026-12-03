@@ -14,7 +14,7 @@ import {
   createMockTraceSpan,
   createMockProcessVariables,
   createMockMaestroApiOperationResponse,
-  createMockProcessInstanceResponse,
+  createMockProcessInstanceGetResponseResponse,
   createMockError
 } from '../../../utils/mocks';
 import { createServiceTestDependencies, createMockApiClient } from '../../../utils/setup';
@@ -696,9 +696,9 @@ describe('ProcessInstancesService', () => {
   });
 
   describe('getResponse', () => {
-    it('should return the instance status and response without a folder key', async () => {
+    it('should return the instance status and the author-defined response unchanged', async () => {
       const instanceId = MAESTRO_TEST_CONSTANTS.INSTANCE_ID;
-      const mockApiResponse = createMockProcessInstanceResponse();
+      const mockApiResponse = createMockProcessInstanceGetResponseResponse();
       mockApiClient.get.mockResolvedValue(mockApiResponse);
 
       const result = await service.getResponse(instanceId);
@@ -712,24 +712,12 @@ describe('ProcessInstancesService', () => {
     });
 
     it('should return a null response when the instance has not responded', async () => {
-      mockApiClient.get.mockResolvedValue(createMockProcessInstanceResponse({ response: null }));
+      mockApiClient.get.mockResolvedValue(createMockProcessInstanceGetResponseResponse({ response: null }));
 
       const result = await service.getResponse(MAESTRO_TEST_CONSTANTS.INSTANCE_ID);
 
       expect(result.instanceStatus).toBe(InstanceStatus.RUNNING);
       expect(result.response).toBeNull();
-    });
-
-    it('should return the response fields exactly as the process author defined them', async () => {
-      const authorResponse = { OrderId: 42, Nested: { CustomerName: 'Test' } };
-      mockApiClient.get.mockResolvedValue(
-        createMockProcessInstanceResponse({ instanceStatus: InstanceStatus.COMPLETED, response: authorResponse })
-      );
-
-      const result = await service.getResponse(MAESTRO_TEST_CONSTANTS.INSTANCE_ID);
-
-      expect(result.instanceStatus).toBe(InstanceStatus.COMPLETED);
-      expect(result.response).toEqual(authorResponse);
     });
 
     it('should propagate a not-found failure', async () => {

@@ -101,7 +101,7 @@ export interface ProcessInstanceGetVariablesOptions extends InstanceGetVariables
 /**
  * Response a process instance returns to the user who started it
  */
-export interface ProcessInstanceResponseGetResponse {
+export interface ProcessInstanceGetResponseResponse {
   /** Current status of the process instance */
   instanceStatus: InstanceStatus;
   /**

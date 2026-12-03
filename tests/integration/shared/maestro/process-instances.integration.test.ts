@@ -7,7 +7,11 @@ import {
 } from '../../config/unified-setup';
 import { InstanceStatus } from '../../../../src/models/maestro';
 import { isNotFoundError } from '@/core/errors';
-import type { ProcessInstanceExecutionHistoryResponse } from '../../../../src/models/maestro/process-instances.types';
+import { wait } from '../../utils/helpers';
+import type {
+  ProcessInstanceExecutionHistoryResponse,
+  ProcessInstanceGetResponseResponse,
+} from '../../../../src/models/maestro/process-instances.types';
 
 const modes: InitMode[] = ['v0', 'v1'];
 
@@ -18,7 +22,7 @@ const SETTLED_STATUSES: ReadonlySet<string> = new Set([
   InstanceStatus.CANCELLED,
 ]);
 
-describeIntegration('Maestro Process Instances - Integration Tests', 'both', modes, () => {
+describeIntegration('Maestro Process Instances - Integration Tests', 'both', modes, (_mode, authMode) => {
   let testInstanceId: string | null = null;
   let testFolderKey: string | null = null;
 
@@ -163,7 +167,8 @@ describeIntegration('Maestro Process Instances - Integration Tests', 'both', mod
     });
   });
 
-  describe('getResponse', () => {
+  // The route accepts only a signed-in user's token, so a PAT is rejected.
+  describe.skipIf(authMode !== 'user')('getResponse', () => {
     it('should return the status and a null response for an instance the caller started', async () => {
       const { processes, processInstances } = getServices();
       const config = getTestConfig();
@@ -181,7 +186,7 @@ describeIntegration('Maestro Process Instances - Integration Tests', 'both', mod
         { folderId: Number(config.folderId) }
       );
 
-      let result: Awaited<ReturnType<typeof processInstances.getResponse>> | undefined;
+      let result: ProcessInstanceGetResponseResponse | undefined;
       for (let attempt = 0; attempt < 12 && !result; attempt++) {
         try {
           result = await processInstances.getResponse(job.key);
@@ -189,8 +194,8 @@ describeIntegration('Maestro Process Instances - Integration Tests', 'both', mod
           if (!isNotFoundError(error)) {
             throw error;
           }
-          // not yet visible in PIMS
-          await new Promise((resolve) => setTimeout(resolve, 5000));
+          console.warn('getResponse: instance not yet visible in PIMS, retrying...', error);
+          await wait(5000);
         }
       }
       if (!result) {

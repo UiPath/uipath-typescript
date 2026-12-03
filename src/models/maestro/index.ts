@@ -35,4 +35,6 @@ export * from './insights.types';
 
 // Instance variables types (shared across process instance and case instance services)
 export * from './instance-variables.types';
+
+// Instance status (shared across process instance and case instance services)
 export * from './instance-status.types';

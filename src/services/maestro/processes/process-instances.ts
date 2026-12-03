@@ -10,7 +10,7 @@ import {
   createProcessInstanceWithMethods,
   ProcessInstanceGetVariablesResponse,
   ProcessInstanceGetVariablesOptions,
-  ProcessInstanceResponseGetResponse,
+  ProcessInstanceGetResponseResponse,
   ProcessIncidentGetResponse
 } from '../../../models/maestro';
 import { BpmnHelpers } from './helpers';
@@ -212,8 +212,9 @@ export class ProcessInstancesService extends BaseService implements ProcessInsta
   }
 
   @track('ProcessInstances.GetResponse')
-  async getResponse(instanceId: string): Promise<ProcessInstanceResponseGetResponse> {
-    const response = await this.get<ProcessInstanceResponseGetResponse>(MAESTRO_ENDPOINTS.INSTANCES.GET_RESPONSE(instanceId));
+  async getResponse(instanceId: string): Promise<ProcessInstanceGetResponseResponse> {
+    const response = await this.get<ProcessInstanceGetResponseResponse>(MAESTRO_ENDPOINTS.INSTANCES.GET_RESPONSE(instanceId));
+    // PIMS serializes camelCase; no key transform, so the author-defined `response` stays verbatim.
     return response.data;
   }
 

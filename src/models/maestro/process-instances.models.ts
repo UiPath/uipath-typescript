@@ -7,7 +7,7 @@ import type {
   BpmnXmlString,
   ProcessInstanceGetVariablesResponse,
   ProcessInstanceGetVariablesOptions,
-  ProcessInstanceResponseGetResponse
+  ProcessInstanceGetResponseResponse
 } from './process-instances.types';
 import type { ProcessIncidentGetResponse } from './process-incidents.types';
 import { OperationResponse } from '../common/types';
@@ -298,7 +298,7 @@ export interface ProcessInstancesServiceModel {
    * The response is null until the instance produces one, so call again while the instance is still running.
    *
    * @param instanceId The ID of the instance to get the response for
-   * @returns Promise resolving to a {@link ProcessInstanceResponseGetResponse} with the instance status and its response
+   * @returns Promise resolving to a {@link ProcessInstanceGetResponseResponse} with the instance status and its response
    * @example
    * ```typescript
    * // Get the response of an instance the signed-in user started
@@ -311,7 +311,7 @@ export interface ProcessInstancesServiceModel {
    * }
    * ```
    */
-  getResponse(instanceId: string): Promise<ProcessInstanceResponseGetResponse>;
+  getResponse(instanceId: string): Promise<ProcessInstanceGetResponseResponse>;
 }
 
 // Method interface that will be added to process instance objects
