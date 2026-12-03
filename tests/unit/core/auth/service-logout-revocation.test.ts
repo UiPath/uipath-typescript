@@ -16,6 +16,7 @@ vi.mock('@/utils/platform', () => ({
   isInActionCenter: false,
   isHostEmbedded: false,
   embeddingOrigin: null,
+  isTemplatePage: false,
 }));
 
 const REFRESH_TOKEN = 'refresh-token-to-revoke';

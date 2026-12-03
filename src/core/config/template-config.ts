@@ -1,11 +1,8 @@
 import { PartialUiPathConfig } from './sdk-config';
+import { parseTemplateLocation } from './template-location';
 import { ValidationError } from '@/core/errors';
 import { AuthService } from '@/core/auth/service';
-import { isTemplatePage } from '@/utils/platform';
 import { TEMPLATE } from '@/utils/runtime/constants';
-
-/** Template id, per the manifest schema. */
-const TEMPLATE_ID_REGEX = /^[a-z][a-z0-9-]*$/;
 
 /**
  * Config a hosted template page derives from its address: org, redirect URI and `?tenant=`.
@@ -18,11 +15,10 @@ const TEMPLATE_ID_REGEX = /^[a-z][a-z0-9-]*$/;
  * @internal
  */
 export function loadFromTemplateLocation(): PartialUiPathConfig | null {
-  if (!isTemplatePage) return null;
+  const templateLocation = parseTemplateLocation();
+  if (!templateLocation) return null;
 
-  const host = window.location.host.toLowerCase();
-  const rootPath = templateRootPath(window.location.pathname);
-
+  const { host, rootPath } = templateLocation;
   const orgName = host.slice(0, -TEMPLATE.HOST_SUFFIX.length).split('.')[0];
   if (!orgName) {
     throw new ValidationError({ message: `Template page host "${host}" does not name an organization.` });
@@ -45,15 +41,3 @@ export function loadFromTemplateLocation(): PartialUiPathConfig | null {
   return config;
 }
 
-/** Template root (`/` or `/templates/{id}/`) of a template page path. */
-function templateRootPath(pathname: string): string {
-  if (pathname === '/') return '/';
-
-  const templatesPrefix = `/${TEMPLATE.PATH_SEGMENT}/`;
-
-  const templateId = pathname.slice(templatesPrefix.length).split('/')[0];
-  if (!TEMPLATE_ID_REGEX.test(templateId)) {
-    throw new ValidationError({ message: `Template page path "${pathname}" does not name a valid template.` });
-  }
-  return `${templatesPrefix}${templateId}/`;
-}

@@ -10,6 +10,7 @@ vi.mock('@/utils/platform', () => ({
   isInActionCenter: false,
   isHostEmbedded: false,
   embeddingOrigin: null,
+  isTemplatePage: false,
 }));
 
 function makeOAuthManager() {
