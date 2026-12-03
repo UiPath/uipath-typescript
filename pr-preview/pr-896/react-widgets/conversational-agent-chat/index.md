@@ -142,6 +142,33 @@ Responses stream in real time, so the conversation stays fluid while the agent g
 
 Users can attach files to their messages via drag and drop or the file picker.
 
+The `allowedAttachments` prop sets which file types users can attach and the max size in bytes. It replaces the default as a whole, so spread the exported `DEFAULT_ALLOWED_ATTACHMENTS` to extend it:
+
+```
+import {
+  ConversationalAgentChat,
+  DEFAULT_ALLOWED_ATTACHMENTS,
+} from "@uipath/ui-widgets-conversational-agent-chat";
+
+const WITH_VIDEO = {
+  ...DEFAULT_ALLOWED_ATTACHMENTS,
+  types: {
+    ...DEFAULT_ALLOWED_ATTACHMENTS.types,
+    "video/mp4": [".mp4"],
+    "video/quicktime": [".mov"],
+  },
+  maxSize: 100 * 1024 * 1024,
+};
+
+<ConversationalAgentChat
+  sdk={sdk}
+  agentId={123}
+  allowedAttachments={supportsVideo ? WITH_VIDEO : undefined}
+/>;
+```
+
+The config is read when the chat initializes for an agent or conversation.
+
 ### Tool call tracking
 
 When the agent uses tools, the widget displays:

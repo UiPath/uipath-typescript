@@ -5094,7 +5094,7 @@
 </div>
 <p>The request payloads are exported too — <code>IVsSaveValidatedDataRequest</code>, <code>IVsSaveValidatedDataAsDraftRequest</code> and <code>IVsSaveExceptionReportRequest</code> — so handlers declared outside JSX can name their parameter.</p>
 <h3 id="ixp-processeddocument">IXP (<code>ProcessedDocument</code>)<a class="headerlink" href="#ixp-processeddocument" title="Permanent link">&para;</a></h3>
-<p>A Flow IDP node emits a <code>ProcessedDocument</code> rather than a <code>ContentValidationData</code>. It carries the taxonomy (an <code>IXPTaxonomy</code>) and the result (an <code>IXPExtraction</code>) inline, plus <code>metadata</code> naming the run that produced it — <code>traceId</code>, <code>spanId</code> and <code>folderKey</code>. The document, its DOM and its OCR text are read through that run's trace.</p>
+<p>A Flow IDP node emits a <code>ProcessedDocument</code> rather than a <code>ContentValidationData</code>. It carries the taxonomy (an <code>IXPTaxonomy</code>) and the result (an <code>IXPExtraction</code>) inline, plus <code>metadata</code> naming the run that produced it — <code>traceId</code>, <code>spanId</code>, <code>folderKey</code> and <code>pipelineRunId</code>, all required. The document, its DOM and its OCR text are read through that run's trace, from the <code>idpDigitization</code> span whose <code>pipelineRunId</code> matches; a Flow run that extracts several documents shares one trace, so each document is told apart by its pipeline run.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="p">&lt;</span><span class="nt">ValidationStation</span>
 <a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="w">  </span><span class="na">sdk</span><span class="o">=</span><span class="p">{</span><span class="nx">sdk</span><span class="p">}</span>
 <a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="w">  </span><span class="na">processedDocument</span><span class="o">=</span><span class="p">{</span><span class="nx">task</span><span class="p">.</span><span class="nx">data</span><span class="p">}</span>
@@ -5102,7 +5102,7 @@
 <a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a><span class="p">/&gt;</span>
 </code></pre></div>
 <ul>
-<li><strong>Loading.</strong> The document opens on the result last saved against the producing span (a draft), else on the payload's <code>result</code>. A draft reopens with the values the reviewer had confirmed. <code>documentId</code> defaults to <code>metadata.traceId</code>.</li>
+<li><strong>Loading.</strong> The document opens on the result last saved against the producing span (a draft), else on the payload's <code>result</code>. A draft reopens with the values the reviewer had confirmed. <code>documentId</code> defaults to <code>metadata.pipelineRunId</code> (it was <code>metadata.traceId</code> before, which every extraction of a Flow run shares — hosts keying state on <code>request.documentId</code> will see a different id).</li>
 <li><strong>Saving.</strong> Submit and draft record the review against the producing span; report-as-exception records a rejection with the reason. <code>onSubmit</code>, <code>onSaveAsDraft</code> and <code>onReportException</code> receive the outcome as their second argument. <code>request.validatedData</code> is an <code>IXPExtraction</code> on submit, and an <code>IXPReviewedExtraction</code> — the same plus the reviewer's <code>confirmations</code> — on a draft.</li>
 <li><strong>Record format.</strong> A review is stored as the <code>ProcessedDocument</code> the widget was given, with its <code>result</code> replaced by the validated one and <code>metadata.hitl.draft</code> set — <code>true</code> for a draft, <code>false</code> for a submit. This is the shape the Angular Validation Station uses, so either reopens a review the other saved. A record in any other shape — including the <code>{ draft, extraction }</code> envelope both used before — is ignored on load, and the document opens on the payload's <code>result</code>.</li>
 <li><strong>Completing the task is yours.</strong> The downstream Flow node reads the validated document from the task completion. A submit's <code>result.processedDocument</code> is that document — the same one the record holds, a <code>ValidatedProcessedDocument</code> — so complete the task with it, verbatim, whatever <code>result.success</code> says: a failed record write must not block the review. <code>toValidatedProcessedDocument(processedDocument, validatedData, draft)</code> builds it when you persist yourself.</li>
@@ -5205,7 +5205,7 @@
 <td><code>string</code></td>
 <td>No</td>
 <td>—</td>
-<td>Document ID forwarded to the web component. Falls back to <code>data.DocumentId</code>, else <code>processedDocument.metadata.traceId</code> — pass it in pre-fetched mode</td>
+<td>Document ID forwarded to the web component. Falls back to <code>data.DocumentId</code>, else <code>processedDocument.metadata.pipelineRunId</code> — pass it in pre-fetched mode</td>
 </tr>
 <tr>
 <td><code>theme</code></td>
