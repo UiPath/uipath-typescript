@@ -262,7 +262,8 @@ export class TraceSender {
         this.options.onTraceId(session.traceId);
         return session;
       }
-      warnTracing('the server sent no usable trace session, so recording stopped', result.body);
+      // The answer can hold the session token, so only its shape is reported.
+      warnTracing('the server sent no usable trace session, so recording stopped', describeSessionAnswer(result.body));
       this.stop();
       return undefined;
     }
@@ -334,4 +335,10 @@ function retryAfterMs(value: string | null): number | undefined {
   if (Number.isFinite(seconds)) return Math.max(0, seconds * 1000);
   const date = Date.parse(value);
   return Number.isNaN(date) ? undefined : Math.max(0, date - Date.now());
+}
+
+/** Shape of a session answer for a warning: never its values, which include the session token. */
+function describeSessionAnswer(body: unknown): { traceIdIsString: boolean; hasSessionToken: boolean } {
+  const fields = typeof body === 'object' && body !== null ? (body as Record<string, unknown>) : {};
+  return { traceIdIsString: typeof fields.traceId === 'string', hasSessionToken: fields.sessionToken !== undefined };
 }
