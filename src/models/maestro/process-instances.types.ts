@@ -106,7 +106,7 @@ export interface ProcessInstanceGetResponseResponse {
   instanceStatus: InstanceStatus;
   /**
    * Response the process author chose to return, with the fields the author defined.
-   * null when the instance has not produced a response.
+   * null when the instance has not produced a response, which can be permanent.
    */
   response: Record<string, unknown> | null;
 }

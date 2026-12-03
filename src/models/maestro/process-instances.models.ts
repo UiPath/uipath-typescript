@@ -295,7 +295,17 @@ export interface ProcessInstancesServiceModel {
    * Returns the current status of the instance and the response the process author chose to return.
    * Only the user who started the instance can read it, and no folder key is needed. For any other
    * user the call fails with a not found error, the same as for an instance that does not exist.
-   * The response is null until the instance produces one, so call again while the instance is still running.
+   * A not found error shortly after the instance is started can be temporary, so retry it for a short time.
+   *
+   * The call needs the access token of a signed-in user. Personal access tokens and
+   * client-credentials tokens are rejected.
+   *
+   * The response is null until the instance produces one. It can also stay null for good: when the
+   * process defines no response, or when the response is not a JSON object or is too large to be
+   * returned. Poll with your own timeout instead of waiting for the instance to end.
+   *
+   * @experimental The endpoint is being rolled out and is not available in every environment yet —
+   * the contract may change.
    *
    * @param instanceId The ID of the instance to get the response for
    * @returns Promise resolving to a {@link ProcessInstanceGetResponseResponse} with the instance status and its response
@@ -307,7 +317,8 @@ export interface ProcessInstancesServiceModel {
    * if (result.response) {
    *   console.log(result.response);
    * } else {
-   *   console.log(`No response yet, instance is ${result.instanceStatus}`);
+   *   // May stay null: poll with a timeout of your own
+   *   console.log(`No response, instance is ${result.instanceStatus}`);
    * }
    * ```
    */

@@ -211,6 +211,7 @@ export class ProcessInstancesService extends BaseService implements ProcessInsta
     return BpmnHelpers.enrichIncidentsWithBpmnData(rawResponse.data || [], folderKey, this);
   }
 
+  /** @experimental */
   @track('ProcessInstances.GetResponse')
   async getResponse(instanceId: string): Promise<ProcessInstanceGetResponseResponse> {
     const response = await this.get<ProcessInstanceGetResponseResponse>(MAESTRO_ENDPOINTS.INSTANCES.GET_RESPONSE(instanceId));
