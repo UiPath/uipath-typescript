@@ -127,6 +127,7 @@ describe('TraceSender', () => {
 
     it('stops tracing when the session answer carries no usable trace id', async () => {
       fetchMock.mockResolvedValue(new Response(JSON.stringify({ traceId: 'nope', sessionToken: C.SESSION_TOKEN })));
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
       const sender = createSender();
 
       sender.enqueue([record('a')]);
@@ -134,6 +135,8 @@ describe('TraceSender', () => {
 
       expect(sender.stopped).toBe(true);
       expect(onTraceId).not.toHaveBeenCalled();
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('no usable trace session'), expect.anything());
+      warn.mockRestore();
     });
   });
 
@@ -413,8 +416,11 @@ describe('TraceSender', () => {
       fetchMock.mockImplementation(() => {
         throw new TypeError('keepalive body too large');
       });
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
 
       expect(() => sender.close([record('closed')])).not.toThrow();
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('last send as the page closed failed'), expect.any(TypeError));
+      warn.mockRestore();
     });
   });
 

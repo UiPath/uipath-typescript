@@ -559,7 +559,7 @@ export class UiPath implements IUiPath {
         tracer.start();
       })
       // Tracing never fails the app: without the span SDK, calls keep the session trace id alone.
-      .catch(() => undefined);
+      .catch((error: unknown) => console.warn('[UiPath SDK] Session tracing could not start; calls still carry the session trace id:', error));
   }
 
   #markInitialized(): void {
