@@ -43,3 +43,6 @@ export const TRACE_CONTEXT_TEST_CONSTANTS = {
 
 /** W3C traceparent the SDK sends: version 00, trace id, span id, sampled flag */
 export const TRACEPARENT_REGEX = /^00-[0-9a-f]{32}-[0-9a-f]{16}-01$/;
+
+/** W3C trace id: 32 lowercase hex characters */
+export const TRACE_ID_REGEX = /^[0-9a-f]{32}$/;

@@ -8,6 +8,8 @@ import { resolveRetryOptions, DEFAULT_API_CLIENT_RETRY } from '@/utils/http/retr
 import type { ConnectionResource, ResolvedConnection } from '@/resources';
 import type { IUiPath } from '@/core/types';
 import type { UiPathConfig } from '@/core/config/config';
+import type { ExecutionContext } from '@/core/context/execution';
+import { createTraceparent, currentTraceContext } from '@/core/context/trace';
 import type { ResolvedRetryOptions } from '@/models/common/http.internal-types';
 import type { IntegrationServiceFolderContextOptions } from '@/models/integration-service/integration-service.types';
 import type { ExecuteMethod, ExecuteOptions, ExecuteResult } from '@/models/integration-service/execution.types';
@@ -87,6 +89,7 @@ export interface ConnectionRequest extends IntegrationServiceFolderContextOption
  */
 export abstract class ConnectionRequestService extends BaseService {
   private readonly requestConfig: Pick<UiPathConfig, 'baseUrl' | 'orgName' | 'tenantName'>;
+  private readonly executionContext: ExecutionContext;
 
   /**
    * Creates an instance of the service.
@@ -95,8 +98,9 @@ export abstract class ConnectionRequestService extends BaseService {
    */
   constructor(instance: IUiPath) {
     super(instance);
-    const { config } = SDKInternalsRegistry.get(instance);
+    const { config, context } = SDKInternalsRegistry.get(instance);
     this.requestConfig = config;
+    this.executionContext = context;
   }
 
   /**
@@ -124,9 +128,8 @@ export abstract class ConnectionRequestService extends BaseService {
       fullUrl = `${url}${sep}${qs}`;
     }
 
-    const traceId = crypto.randomUUID().replace(/-/g, '');
-    const spanId = crypto.randomUUID().replace(/-/g, '').slice(0, 16);
-    const traceparentValue = `00-${traceId}-${spanId}-01`;
+    // Inside a traced session the call joins the session's trace; otherwise it gets its own.
+    const traceparentValue = createTraceparent(currentTraceContext(this.executionContext));
 
     const { folderId, folderKey, folderPath } = request;
     const { headers: folderHeaders } = resolveFolderScope(

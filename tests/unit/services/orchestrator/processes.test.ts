@@ -370,11 +370,12 @@ describe('ProcessService Unit Tests', () => {
       }));
     });
 
-    it('omits parentSpanId when no span is active', async () => {
+    it('links the job by parentOperationId alone when no span is active', async () => {
       await tracedService().start(startRequest, TEST_CONSTANTS.FOLDER_ID);
 
       const [, body] = mockApiClient.post.mock.calls[0];
-      expect(body.startInfo.traceId).toBe(TRACE_CONTEXT_TEST_CONSTANTS.TRACE_ID);
+      expect(body.startInfo.parentOperationId).toBe(TRACE_CONTEXT_TEST_CONSTANTS.TRACE_ID);
+      expect(body.startInfo).not.toHaveProperty('traceId');
       expect(body.startInfo).not.toHaveProperty('parentSpanId');
     });
 
@@ -392,10 +393,7 @@ describe('ProcessService Unit Tests', () => {
       }));
     });
 
-    it.each([
-      ['an active span', TRACE_CONTEXT_TEST_CONSTANTS.SPAN_ID],
-      ['no active span', undefined],
-    ])('replaces untyped trace fields with the session trace under %s', async (_label, spanId) => {
+    it('replaces untyped trace fields with the session trace under an active span', async () => {
       // traceId and parentSpanId are not typed start fields; the ref form forwards extra fields as they are.
       const options = {
         folderId: TEST_CONSTANTS.FOLDER_ID,
@@ -403,15 +401,28 @@ describe('ProcessService Unit Tests', () => {
         parentSpanId: TRACE_CONTEXT_TEST_CONSTANTS.OTHER_SPAN_ID,
       } as ProcessStartRefOptions;
 
-      await tracedService(spanId).start({ name: PROCESS_TEST_CONSTANTS.PROCESS_NAME }, options);
+      await tracedService(TRACE_CONTEXT_TEST_CONSTANTS.SPAN_ID).start({ name: PROCESS_TEST_CONSTANTS.PROCESS_NAME }, options);
 
       const [, body] = mockApiClient.post.mock.calls[0];
       expect(body.startInfo.traceId).toBe(TRACE_CONTEXT_TEST_CONSTANTS.TRACE_ID);
-      if (spanId) {
-        expect(body.startInfo.parentSpanId).toBe(spanId);
-      } else {
-        expect(body.startInfo).not.toHaveProperty('parentSpanId');
-      }
+      expect(body.startInfo.parentSpanId).toBe(TRACE_CONTEXT_TEST_CONSTANTS.SPAN_ID);
+    });
+
+    it('leaves untyped trace fields as the caller set them when no span is active', async () => {
+      const options = {
+        folderId: TEST_CONSTANTS.FOLDER_ID,
+        traceId: TRACE_CONTEXT_TEST_CONSTANTS.CALLER_TRACE_ID,
+        parentSpanId: TRACE_CONTEXT_TEST_CONSTANTS.OTHER_SPAN_ID,
+      } as ProcessStartRefOptions;
+
+      await tracedService().start({ name: PROCESS_TEST_CONSTANTS.PROCESS_NAME }, options);
+
+      const [, body] = mockApiClient.post.mock.calls[0];
+      expect(body.startInfo).toEqual(expect.objectContaining({
+        traceId: TRACE_CONTEXT_TEST_CONSTANTS.CALLER_TRACE_ID,
+        parentSpanId: TRACE_CONTEXT_TEST_CONSTANTS.OTHER_SPAN_ID,
+        parentOperationId: TRACE_CONTEXT_TEST_CONSTANTS.TRACE_ID,
+      }));
     });
 
     it('adds no trace fields without a session trace', async () => {

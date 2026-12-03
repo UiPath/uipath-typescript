@@ -1,11 +1,13 @@
 import { UiPathConfig } from './config/config';
 import { DEBUG_CONTEXT_KEY, ExecutionContext } from './context/execution';
+import { TRACE_CONTEXT_KEY } from './context/trace';
+import { createSessionTrace, type SessionTrace } from './context/session-trace';
 import { AuthService } from './auth/service';
 import { TokenInfo, LogoutOptions } from './auth/types';
 import { NO_TOKEN_MESSAGE } from './auth/constants';
 import { AuthenticationError } from './errors';
 import type { DebugContext } from '../models/common/types';
-import { UiPathSDKConfig, PartialUiPathConfig, BaseConfig, hasOAuthConfig, hasSecretConfig, isPublicMode } from './config/sdk-config';
+import { UiPathSDKConfig, PartialUiPathConfig, BaseConfig, TracingFields, hasOAuthConfig, hasSecretConfig, isPublicMode } from './config/sdk-config';
 import { normalizeBaseUrl, isCompleteConfig, compactConfig, missingConfigMessage, conflictingAuthMessage, hasRequiredBaseFields } from './config/config-utils';
 import { PublicAppClient } from './http/public-app-client';
 import { telemetryClient, trackEvent } from './telemetry';
@@ -223,6 +225,7 @@ export class UiPath implements IUiPath {
       robotKey: this.#functionContext && robotKeyFromFunctionContext(this.#functionContext),
       sessionLicense,
       publicAppClient,
+      sessionTrace: this.#sessionTraceFor(config, executionContext),
     });
 
     if (this.#pendingDebugContext !== undefined) {
@@ -508,6 +511,14 @@ export class UiPath implements IUiPath {
       return;
     }
     SDKInternalsRegistry.get(this).context.set(DEBUG_CONTEXT_KEY, context ?? undefined);
+  }
+
+  /** Registers the session trace as the trace context of every call, when the app opted in. */
+  #sessionTraceFor(config: TracingFields, executionContext: ExecutionContext): SessionTrace | undefined {
+    if (!config.sessionTracing || !isBrowser) return undefined;
+    const sessionTrace = createSessionTrace();
+    executionContext.set(TRACE_CONTEXT_KEY, sessionTrace.provider);
+    return sessionTrace;
   }
 
   #markInitialized(): void {

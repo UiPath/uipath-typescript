@@ -58,6 +58,7 @@ export function createTraceparent(trace?: TraceContext): string {
   return `00-${traceId}-${spanId}-01`;
 }
 
-function randomHex(length: number): string {
+/** Random lowercase hex of the given length, at most 32 characters. */
+export function randomHex(length: number): string {
   return crypto.randomUUID().replace(/-/g, '').slice(0, length);
 }
