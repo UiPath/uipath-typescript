@@ -4879,11 +4879,19 @@
 <blockquote>
 <p><strong>getResponse</strong>(<code>instanceId</code>: <code>string</code>): <code>Promise</code>&lt;<a href="../ProcessInstanceGetResponseResponse/"><code>ProcessInstanceGetResponseResponse</code></a>&gt;</p>
 </blockquote>
+<p><strong><code>Experimental</code></strong></p>
 <p>Get the response a process instance returns to the user who started it</p>
 <p>Returns the current status of the instance and the response the process author chose to return.
 Only the user who started the instance can read it, and no folder key is needed. For any other
 user the call fails with a not found error, the same as for an instance that does not exist.
-The response is null until the instance produces one, so call again while the instance is still running.</p>
+A not found error shortly after the instance is started can be temporary, so retry it for a short time.</p>
+<p>The call needs the access token of a signed-in user. Personal access tokens and
+client-credentials tokens are rejected.</p>
+<p>The response is null until the instance produces one. It can also stay null for good: when the
+process defines no response, or when the response is not a JSON object or is too large to be
+returned. Poll with your own timeout instead of waiting for the instance to end.</p>
+<p>The endpoint is being rolled out and is not available in every environment yet —
+the contract may change.</p>
 <h4 id="parameters_6">Parameters<a class="headerlink" href="#parameters_6" title="Permanent link">&para;</a></h4>
 <table>
 <thead>
@@ -4911,8 +4919,9 @@ The response is null until the instance produces one, so call again while the in
 <a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">result</span><span class="p">.</span><span class="nx">response</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
 <a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a><span class="w">  </span><span class="nx">console</span><span class="p">.</span><span class="nx">log</span><span class="p">(</span><span class="nx">result</span><span class="p">.</span><span class="nx">response</span><span class="p">);</span>
 <a id="__codelineno-7-6" name="__codelineno-7-6" href="#__codelineno-7-6"></a><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span>
-<a id="__codelineno-7-7" name="__codelineno-7-7" href="#__codelineno-7-7"></a><span class="w">  </span><span class="nx">console</span><span class="p">.</span><span class="nx">log</span><span class="p">(</span><span class="sb">`No response yet, instance is </span><span class="si">${</span><span class="nx">result</span><span class="p">.</span><span class="nx">instanceStatus</span><span class="si">}</span><span class="sb">`</span><span class="p">);</span>
-<a id="__codelineno-7-8" name="__codelineno-7-8" href="#__codelineno-7-8"></a><span class="p">}</span>
+<a id="__codelineno-7-7" name="__codelineno-7-7" href="#__codelineno-7-7"></a><span class="w">  </span><span class="c1">// May stay null: poll with a timeout of your own</span>
+<a id="__codelineno-7-8" name="__codelineno-7-8" href="#__codelineno-7-8"></a><span class="w">  </span><span class="nx">console</span><span class="p">.</span><span class="nx">log</span><span class="p">(</span><span class="sb">`No response, instance is </span><span class="si">${</span><span class="nx">result</span><span class="p">.</span><span class="nx">instanceStatus</span><span class="si">}</span><span class="sb">`</span><span class="p">);</span>
+<a id="__codelineno-7-9" name="__codelineno-7-9" href="#__codelineno-7-9"></a><span class="p">}</span>
 </code></pre></div>
 <hr />
 <h3 id="getvariables">getVariables()<a class="headerlink" href="#getvariables" title="Permanent link">&para;</a></h3>
