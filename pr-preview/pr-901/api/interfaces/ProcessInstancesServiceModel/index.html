@@ -4877,7 +4877,7 @@
 <hr />
 <h3 id="getresponse">getResponse()<a class="headerlink" href="#getresponse" title="Permanent link">&para;</a></h3>
 <blockquote>
-<p><strong>getResponse</strong>(<code>instanceId</code>: <code>string</code>): <code>Promise</code>&lt;<a href="../ProcessInstanceResponseGetResponse/"><code>ProcessInstanceResponseGetResponse</code></a>&gt;</p>
+<p><strong>getResponse</strong>(<code>instanceId</code>: <code>string</code>): <code>Promise</code>&lt;<a href="../ProcessInstanceGetResponseResponse/"><code>ProcessInstanceGetResponseResponse</code></a>&gt;</p>
 </blockquote>
 <p>Get the response a process instance returns to the user who started it</p>
 <p>Returns the current status of the instance and the response the process author chose to return.
@@ -4902,8 +4902,8 @@ The response is null until the instance produces one, so call again while the in
 </tbody>
 </table>
 <h4 id="returns_6">Returns<a class="headerlink" href="#returns_6" title="Permanent link">&para;</a></h4>
-<p><code>Promise</code>&lt;<a href="../ProcessInstanceResponseGetResponse/"><code>ProcessInstanceResponseGetResponse</code></a>&gt;</p>
-<p>Promise resolving to a <a href="../ProcessInstanceResponseGetResponse/">ProcessInstanceResponseGetResponse</a> with the instance status and its response</p>
+<p><code>Promise</code>&lt;<a href="../ProcessInstanceGetResponseResponse/"><code>ProcessInstanceGetResponseResponse</code></a>&gt;</p>
+<p>Promise resolving to a <a href="../ProcessInstanceGetResponseResponse/">ProcessInstanceGetResponseResponse</a> with the instance status and its response</p>
 <h4 id="example_6">Example<a class="headerlink" href="#example_6" title="Permanent link">&para;</a></h4>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="c1">// Get the response of an instance the signed-in user started</span>
 <a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="kd">const</span><span class="w"> </span><span class="nx">result</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">await</span><span class="w"> </span><span class="nx">processInstances</span><span class="p">.</span><span class="nx">getResponse</span><span class="p">(</span><span class="s1">&#39;&lt;instanceId&gt;&#39;</span><span class="p">);</span>

@@ -3244,10 +3244,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#web-component-100-rc6" class="md-nav__link">
+  <a href="#web-component-100-rc7" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Web component 1.0.0-rc.6
+        Web component 1.0.0-rc.7
       
     </span>
   </a>
@@ -4824,10 +4824,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#web-component-100-rc6" class="md-nav__link">
+  <a href="#web-component-100-rc7" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Web component 1.0.0-rc.6
+        Web component 1.0.0-rc.7
       
     </span>
   </a>
@@ -5003,7 +5003,7 @@
 <p>The two modes can be mixed: pass <code>artifacts</code> <strong>and</strong> <code>sdk</code> + <code>data</code> to skip the fetch while keeping the built-in write-back — <code>onSubmit</code> then receives the outcome as well.</p>
 <div class="admonition info">
 <p class="admonition-title"><code>DuDocumentArtifacts</code></p>
-<p><code>{ taxonomy, extractionResult, predictedExtractionResult?, dom, text, customizationInfo, original }</code> — <code>original</code> is the base64-encoded document the viewer renders. In <code>DuDocumentArtifacts</code>, <code>taxonomy</code> and <code>extractionResult</code> are UiPath DU contracts. <code>ValidationStation</code> also takes <code>IxpDocumentArtifacts</code>, the same shape with all three in the IXP representation (an <code>IXPTaxonomy</code> JSON Schema, an <code>IXPReviewedExtraction</code> — an <code>IXPExtraction</code> plus optional <code>confirmations</code> — and an optional <code>IXPExtraction</code> prediction). So do the <code>CompactFieldsForm</code>, <code>CompactTableEditor</code> and <code>DocumentViewer</code> subcomponents; <code>CompactBusinessRules</code> and <code>CompactDocTypeField</code> take <code>DuDocumentArtifacts</code> only.</p>
+<p><code>{ taxonomy, extractionResult, predictedExtractionResult?, dom, text, customizationInfo, original }</code> — <code>original</code> is the base64-encoded document the viewer renders. In <code>DuDocumentArtifacts</code>, <code>taxonomy</code> and <code>extractionResult</code> are UiPath DU contracts. <code>ValidationStation</code> also takes <code>IxpDocumentArtifacts</code>, the same shape with all three in the IXP representation (an <code>IXPTaxonomy</code> JSON Schema, an <code>IXPReviewedExtraction</code> — an <code>IXPExtraction</code> plus optional <code>confirmations</code> — and an optional <code>IXPExtraction</code> prediction). So do the <code>FieldsForm</code>, <code>TableEditor</code> and <code>DocumentViewer</code> subcomponents; <code>BusinessRulesPanel</code> and <code>DocumentTypeField</code> take <code>DuDocumentArtifacts</code> only.</p>
 </div>
 <h3 id="comparing-against-the-prediction">Comparing against the prediction<a class="headerlink" href="#comparing-against-the-prediction" title="Permanent link">&para;</a></h3>
 <p><code>predictedExtractionResult</code> is the model's prediction — the extraction output nobody edited — as opposed to <code>extractionResult</code>, the result the user reviews. Self-fetching fills it from <code>AutomaticExtractionResultsPath</code>; in pre-fetched mode it is optional, and a hand-built <code>DuDocumentArtifacts</code> without it is still valid. Supply it in the same representation as <code>extractionResult</code>: an <code>IXPExtraction</code> on <code>IxpDocumentArtifacts</code>. A Flow <code>ProcessedDocument</code> carries no prediction, so self-fetching one leaves it unset.</p>
@@ -5011,7 +5011,7 @@
 <p class="admonition-title">Change it together with <code>extractionResult</code></p>
 <p>Once the element has paired a prediction with the loaded values, assigning a different <code>predictedExtractionResult</code> (or <code>null</code>) on its own reloads the last <code>extractionResult</code> it was fed and drops unsaved edits. With <code>EnablePredictionDiff</code> on, the element also inserts predicted rows and values the result lacks, as unconfirmed values the user confirms or deletes.</p>
 </div>
-<p>By itself it changes nothing visible. It drives the <code>EnablePredictionDiff</code> customization flag (compact mode, on <code>ValidationStation</code>, <code>CompactFieldsForm</code> and <code>CompactTableEditor</code>): where the prediction differs from the current values, the element shows the predicted value with a button that takes it over. Like every customization flag, it lives under <code>FeatureCustomization</code> in <code>customizationInfo</code> — typed by the exported <code>ICustomizationInfoDTO</code> / <code>IFeatureCustomization</code>:</p>
+<p>By itself it changes nothing visible. It drives the <code>EnablePredictionDiff</code> customization flag (compact mode, on <code>ValidationStation</code>, <code>FieldsForm</code> and <code>TableEditor</code>): where the prediction differs from the current values, the element shows the predicted value with a button that takes it over. Like every customization flag, it lives under <code>FeatureCustomization</code> in <code>customizationInfo</code> — typed by the exported <code>ICustomizationInfoDTO</code> / <code>IFeatureCustomization</code>:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="k">import</span><span class="w"> </span><span class="kr">type</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">ICustomizationInfoDTO</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">&quot;@uipath/ui-widgets-validation-station&quot;</span><span class="p">;</span>
 <a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>
 <a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="c1">// Merge over what the bucket supplied rather than replacing it.</span>
@@ -5094,7 +5094,7 @@
 </div>
 <p>The request payloads are exported too — <code>IVsSaveValidatedDataRequest</code>, <code>IVsSaveValidatedDataAsDraftRequest</code> and <code>IVsSaveExceptionReportRequest</code> — so handlers declared outside JSX can name their parameter.</p>
 <h3 id="ixp-processeddocument">IXP (<code>ProcessedDocument</code>)<a class="headerlink" href="#ixp-processeddocument" title="Permanent link">&para;</a></h3>
-<p>A Flow IDP node emits a <code>ProcessedDocument</code> rather than a <code>ContentValidationData</code>. It carries the taxonomy (an <code>IXPTaxonomy</code>) and the result (an <code>IXPExtraction</code>) inline, plus <code>metadata</code> naming the run that produced it — <code>traceId</code>, <code>spanId</code> and <code>folderKey</code>. The document, its DOM and its OCR text are read through that run's trace.</p>
+<p>A Flow IDP node emits a <code>ProcessedDocument</code> rather than a <code>ContentValidationData</code>. It carries the taxonomy (an <code>IXPTaxonomy</code>) and the result (an <code>IXPExtraction</code>) inline, plus <code>metadata</code> naming the run that produced it — <code>traceId</code>, <code>spanId</code>, <code>folderKey</code> and <code>pipelineRunId</code>, all required. The document, its DOM and its OCR text are read through that run's trace, from the <code>idpDigitization</code> span whose <code>pipelineRunId</code> matches; a Flow run that extracts several documents shares one trace, so each document is told apart by its pipeline run.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="p">&lt;</span><span class="nt">ValidationStation</span>
 <a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="w">  </span><span class="na">sdk</span><span class="o">=</span><span class="p">{</span><span class="nx">sdk</span><span class="p">}</span>
 <a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="w">  </span><span class="na">processedDocument</span><span class="o">=</span><span class="p">{</span><span class="nx">task</span><span class="p">.</span><span class="nx">data</span><span class="p">}</span>
@@ -5102,11 +5102,11 @@
 <a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a><span class="p">/&gt;</span>
 </code></pre></div>
 <ul>
-<li><strong>Loading.</strong> The document opens on the result last saved against the producing span (a draft), else on the payload's <code>result</code>. A draft reopens with the values the reviewer had confirmed. <code>documentId</code> defaults to <code>metadata.traceId</code>.</li>
+<li><strong>Loading.</strong> The document opens on the result last saved against the producing span (a draft), else on the payload's <code>result</code>. A draft reopens with the values the reviewer had confirmed. <code>documentId</code> defaults to <code>metadata.pipelineRunId</code> (it was <code>metadata.traceId</code> before, which every extraction of a Flow run shares — hosts keying state on <code>request.documentId</code> will see a different id).</li>
 <li><strong>Saving.</strong> Submit and draft record the review against the producing span; report-as-exception records a rejection with the reason. <code>onSubmit</code>, <code>onSaveAsDraft</code> and <code>onReportException</code> receive the outcome as their second argument. <code>request.validatedData</code> is an <code>IXPExtraction</code> on submit, and an <code>IXPReviewedExtraction</code> — the same plus the reviewer's <code>confirmations</code> — on a draft.</li>
 <li><strong>Record format.</strong> A review is stored as the <code>ProcessedDocument</code> the widget was given, with its <code>result</code> replaced by the validated one and <code>metadata.hitl.draft</code> set — <code>true</code> for a draft, <code>false</code> for a submit. This is the shape the Angular Validation Station uses, so either reopens a review the other saved. A record in any other shape — including the <code>{ draft, extraction }</code> envelope both used before — is ignored on load, and the document opens on the payload's <code>result</code>.</li>
 <li><strong>Completing the task is yours.</strong> The downstream Flow node reads the validated document from the task completion. A submit's <code>result.processedDocument</code> is that document — the same one the record holds, a <code>ValidatedProcessedDocument</code> — so complete the task with it, verbatim, whatever <code>result.success</code> says: a failed record write must not block the review. <code>toValidatedProcessedDocument(processedDocument, validatedData, draft)</code> builds it when you persist yourself.</li>
-<li><strong>Subcomponents.</strong> <code>CompactFieldsForm</code>, <code>CompactTableEditor</code> and <code>DocumentViewer</code> take <code>processedDocument</code> or <code>IxpDocumentArtifacts</code> too, and <code>CompactFieldsForm</code> saves a Flow document as <code>ValidationStation</code> does. <code>CompactBusinessRules</code> and <code>CompactDocTypeField</code> are Document Understanding-only. See the <a href="https://github.com/UiPath/uipath-ui-widgets/blob/develop/packages/validation-station/docs/validation-station-subcomponents.md#ixp-documents">subcomponents guide</a>.</li>
+<li><strong>Subcomponents.</strong> <code>FieldsForm</code>, <code>TableEditor</code> and <code>DocumentViewer</code> take <code>processedDocument</code> or <code>IxpDocumentArtifacts</code> too, and <code>FieldsForm</code> saves a Flow document as <code>ValidationStation</code> does. <code>BusinessRulesPanel</code> and <code>DocumentTypeField</code> are Document Understanding-only. See the <a href="https://github.com/UiPath/uipath-ui-widgets/blob/develop/packages/validation-station/docs/validation-station-subcomponents.md#ixp-documents">subcomponents guide</a>.</li>
 <li><strong>OAuth scopes.</strong> The <code>sdk</code>'s token needs <code>Traces.Api</code> (the run's spans, and the review record) and <code>OR.Buckets.Read</code> (the document, DOM and OCR text, via ECS). A coded action app completing the task also needs <code>OR.Tasks</code>. A missing scope surfaces as a 401/403 in the load or save error.</li>
 <li><strong>Hosting.</strong> The artifacts are downloaded in the browser from pre-signed ECS storage URLs, so the host's origin must be in the ECS storage account's CORS rules. Coded apps (<code>https://{org}.{env}.uipath.host</code>) are.</li>
 </ul>
@@ -5205,7 +5205,7 @@
 <td><code>string</code></td>
 <td>No</td>
 <td>—</td>
-<td>Document ID forwarded to the web component. Falls back to <code>data.DocumentId</code>, else <code>processedDocument.metadata.traceId</code> — pass it in pre-fetched mode</td>
+<td>Document ID forwarded to the web component. Falls back to <code>data.DocumentId</code>, else <code>processedDocument.metadata.pipelineRunId</code> — pass it in pre-fetched mode</td>
 </tr>
 <tr>
 <td><code>theme</code></td>
@@ -5469,19 +5469,19 @@
 <a id="__codelineno-10-7" name="__codelineno-10-7" href="#__codelineno-10-7"></a><span class="w">  </span><span class="p">}}</span>
 <a id="__codelineno-10-8" name="__codelineno-10-8" href="#__codelineno-10-8"></a><span class="p">/&gt;</span>
 </code></pre></div>
-<p><code>message.instanceId</code> tells elements apart when several report to one handler. <code>CompactFieldsForm</code>, <code>CompactTableEditor</code> and <code>CompactBusinessRules</code> take <code>onWcMessage</code> too.</p>
+<p><code>message.instanceId</code> tells elements apart when several report to one handler. <code>FieldsForm</code>, <code>TableEditor</code> and <code>BusinessRulesPanel</code> take <code>onWcMessage</code> too.</p>
 <h3 id="opening-a-field-in-your-taxonomy-editor">Opening a field in your taxonomy editor<a class="headerlink" href="#opening-a-field-in-your-taxonomy-editor" title="Permanent link">&para;</a></h3>
-<p>An annotation host — one that sets <code>options={{ intendedUse: "document-annotation" }}</code> — gets an <em>Edit instructions</em> link on each prediction-diff warning. Clicking it publishes <code>taxonomy-field-focus-request</code> on the same bus, naming the field group or table (<code>fieldId</code>) and its <code>documentTypeId</code>:</p>
+<p>An annotation host — one that sets <code>options={{ intendedUse: "document-annotation" }}</code> — gets an <em>Edit instructions</em> link on a field's warning. Clicking it publishes <code>taxonomy-field-focus-request</code> on the same bus, with the field's <code>documentTypeId</code> and <code>fieldIds</code>: the taxonomy ids from the outermost field group or table down to the field, so the field itself is the last one:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a><span class="p">&lt;</span><span class="nt">ValidationStation</span>
 <a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a><span class="w">  </span><span class="na">artifacts</span><span class="o">=</span><span class="p">{</span><span class="nx">artifacts</span><span class="p">}</span>
 <a id="__codelineno-11-3" name="__codelineno-11-3" href="#__codelineno-11-3"></a><span class="w">  </span><span class="na">options</span><span class="o">=</span><span class="p">{{</span><span class="w"> </span><span class="nx">intendedUse</span><span class="o">:</span><span class="w"> </span><span class="s2">&quot;document-annotation&quot;</span><span class="w"> </span><span class="p">}}</span>
 <a id="__codelineno-11-4" name="__codelineno-11-4" href="#__codelineno-11-4"></a><span class="w">  </span><span class="na">onWcMessage</span><span class="o">=</span><span class="p">{(</span><span class="nx">message</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
 <a id="__codelineno-11-5" name="__codelineno-11-5" href="#__codelineno-11-5"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">message</span><span class="p">.</span><span class="kr">type</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s2">&quot;taxonomy-field-focus-request&quot;</span><span class="p">)</span>
-<a id="__codelineno-11-6" name="__codelineno-11-6" href="#__codelineno-11-6"></a><span class="w">      </span><span class="nx">openTaxonomyField</span><span class="p">(</span><span class="nx">message</span><span class="p">.</span><span class="nx">documentTypeId</span><span class="p">,</span><span class="w"> </span><span class="nx">message</span><span class="p">.</span><span class="nx">fieldId</span><span class="p">);</span>
+<a id="__codelineno-11-6" name="__codelineno-11-6" href="#__codelineno-11-6"></a><span class="w">      </span><span class="nx">openTaxonomyField</span><span class="p">(</span><span class="nx">message</span><span class="p">.</span><span class="nx">documentTypeId</span><span class="p">,</span><span class="w"> </span><span class="nx">message</span><span class="p">.</span><span class="nx">fieldIds</span><span class="p">.</span><span class="nx">at</span><span class="p">(</span><span class="o">-</span><span class="mf">1</span><span class="p">)</span><span class="o">!</span><span class="p">);</span>
 <a id="__codelineno-11-7" name="__codelineno-11-7" href="#__codelineno-11-7"></a><span class="w">  </span><span class="p">}}</span>
 <a id="__codelineno-11-8" name="__codelineno-11-8" href="#__codelineno-11-8"></a><span class="p">/&gt;</span>
 </code></pre></div>
-<p><code>ValidationStation</code> and <code>CompactFieldsForm</code> publish it; the table editor does not. Since <code>IVsWcMessage</code> gained this member, an exhaustive <code>switch</code> over <code>message.type</code> needs a new case.</p>
+<p><code>ValidationStation</code>, <code>FieldsForm</code> and <code>TableEditor</code> publish it — the table editor from a table cell's marker. Since <code>IVsWcMessage</code> gained this member, an exhaustive <code>switch</code> over <code>message.type</code> needs a new case.</p>
 <h2 id="language-enum">Language enum<a class="headerlink" href="#language-enum" title="Permanent link">&para;</a></h2>
 <p><code>ValidationStationLanguage</code> provides all supported locales:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">ValidationStationLanguage</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">&quot;@uipath/ui-widgets-validation-station&quot;</span><span class="p">;</span>
@@ -5693,7 +5693,7 @@
 <a id="__codelineno-20-5" name="__codelineno-20-5" href="#__codelineno-20-5"></a><span class="w">    </span><span class="nt">&quot;prebuild&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;npm run stage-du-wc&quot;</span>
 <a id="__codelineno-20-6" name="__codelineno-20-6" href="#__codelineno-20-6"></a><span class="w">  </span><span class="p">},</span>
 <a id="__codelineno-20-7" name="__codelineno-20-7" href="#__codelineno-20-7"></a><span class="w">  </span><span class="nt">&quot;devDependencies&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
-<a id="__codelineno-20-8" name="__codelineno-20-8" href="#__codelineno-20-8"></a><span class="w">    </span><span class="nt">&quot;@uipath/du-validation-station-wc&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;1.0.0-rc.6&quot;</span>
+<a id="__codelineno-20-8" name="__codelineno-20-8" href="#__codelineno-20-8"></a><span class="w">    </span><span class="nt">&quot;@uipath/du-validation-station-wc&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;1.0.0-rc.7&quot;</span>
 <a id="__codelineno-20-9" name="__codelineno-20-9" href="#__codelineno-20-9"></a><span class="w">  </span><span class="p">}</span>
 <a id="__codelineno-20-10" name="__codelineno-20-10" href="#__codelineno-20-10"></a><span class="p">}</span>
 </code></pre></div>
@@ -5723,17 +5723,90 @@ so <code>includeFonts: true</code> against one of those links the Apollo fonts t
 <li><strong>CSP.</strong> Serving from your own origin needs no more than <code>script-src 'self'</code>. A separate origin must be added to <code>script-src</code> and <code>style-src</code>, and note that the loader offers no Subresource Integrity hook — self-hosting avoids that exposure entirely.</li>
 <li><strong>Version skew.</strong> The URL decides which web component version actually runs, and it is not checked against the installed <code>@uipath/du-validation-station-wc</code>. Keep the hosted copy in step with the version this package's types are built against.</li>
 </ul>
-<h2 id="web-component-100-rc6">Web component 1.0.0-rc.6<a class="headerlink" href="#web-component-100-rc6" title="Permanent link">&para;</a></h2>
-<p>The widgets now render <code>@uipath/du-validation-station-wc</code> <code>1.0.0-rc.6</code>. Keep the
-hosted copy in step (see <em>Version skew</em> above). No prop of this package was
-removed or renamed, but the web component changes a few things you will see.</p>
-<p>From rc.6 — read the behaviour changes before upgrading:</p>
+<h2 id="web-component-100-rc7">Web component 1.0.0-rc.7<a class="headerlink" href="#web-component-100-rc7" title="Permanent link">&para;</a></h2>
+<p>The widgets now render <code>@uipath/du-validation-station-wc</code> <code>1.0.0-rc.7</code>. Keep the
+hosted copy in step (see <em>Version skew</em> above). rc.7 renames four
+subcomponents and changes one message; read <strong>From rc.7</strong> before upgrading.</p>
+<p>From rc.7:</p>
+<blockquote>
+<p><strong>Breaking: the subcomponents drop "Compact" from their names.</strong> The web
+component's piece elements render the compact and the new modern display
+mode, so they no longer carry "compact", and neither do their wrappers. No
+alias is kept; rename every import and type reference.</p>
+<table>
+<thead>
+<tr>
+<th>Before</th>
+<th>After</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>CompactFieldsForm</code></td>
+<td><code>FieldsForm</code></td>
+</tr>
+<tr>
+<td><code>CompactTableEditor</code></td>
+<td><code>TableEditor</code></td>
+</tr>
+<tr>
+<td><code>CompactBusinessRules</code></td>
+<td><code>BusinessRulesPanel</code></td>
+</tr>
+<tr>
+<td><code>CompactDocTypeField</code></td>
+<td><code>DocumentTypeField</code></td>
+</tr>
+<tr>
+<td><code>Compact…Props</code></td>
+<td><code>FieldsFormProps</code>, …</td>
+</tr>
+<tr>
+<td><code>DU_WC_TAGS.compact…</code></td>
+<td><code>DU_WC_TAGS.fieldsForm</code>, …</td>
+</tr>
+</tbody>
+</table>
+<p>The element tags follow: <code>ui-du-fields-form-standalone-wc-element</code>,
+<code>ui-du-table-editor-…</code>, <code>ui-du-business-rules-panel-…</code> and
+<code>ui-du-document-type-field-…</code>. Update any CSS that selects the old tags.</p>
+</blockquote>
 <ul>
-<li><strong>IXP documents in the subcomponents.</strong> <code>CompactFieldsForm</code>,
-  <code>CompactTableEditor</code> and <code>DocumentViewer</code> take <code>processedDocument</code> or
+<li><strong>Breaking: <code>taxonomy-field-focus-request</code> sends <code>fieldIds</code></strong> (the path from
+  the outermost field group or table down to the field) instead of <code>fieldId</code>.
+  Read the last id — see
+  <a href="#opening-a-field-in-your-taxonomy-editor">Opening a field in your taxonomy editor</a>.
+  The table editor publishes it too now.</li>
+<li><strong><code>DocumentViewer</code> is no longer deprecated.</strong> The web component keeps its
+  document-viewer element. Use it for a viewer linked to the other
+  subcomponents through <code>instanceId</code>, or one that highlights fields from the
+  taxonomy and extraction result;
+  <a href="https://github.com/UiPath/uipath-ui-widgets/tree/develop/packages/document-viewer"><code>@uipath/ui-widgets-document-viewer</code></a>
+  stays the viewer on its own, linked by the host through content references.</li>
+<li><strong><code>DisplayMode: 'modern'</code></strong> in <code>customizationInfo</code> renders the modern display
+  mode on <code>FieldsForm</code>, <code>TableEditor</code> and <code>DocumentTypeField</code>. Subcomponents
+  linked by <code>instanceId</code> share one display mode, so give them all the same one.</li>
+<li><strong>IXP currencies:</strong> <code>x-uipath-currency</code> at the root of an IXP taxonomy
+  (<code>{ "options": [...], "restrictToOptions": true }</code>) applies to every monetary
+  field. <code>x-uipath-suggested-currencies</code> is no longer read — move its list to
+  <code>x-uipath-currency.options</code>.</li>
+<li><strong>New options:</strong> <code>documentViewerOptions.floatingButtonsOptions.hideZoom</code>,
+  <code>hideRotate</code> and <code>hidePageNavigation</code>.</li>
+<li><strong>UI changes by default:</strong> a field's corner marker opens its warning on hover
+  and focus; a click anywhere in a field's name area selects it; the viewer's
+  floating controls are 32 px tall instead of 48 px; with <code>EnablePredictionDiff</code>,
+  hovering the predicted value highlights its reference.</li>
+<li><strong>pdf.js is no longer bundled into <code>main.js</code>.</strong> The element loads it from
+  <code>du-assets/</code> at run time, so a partial copy of the bundle now shows the
+  viewer's load error, with a <em>Retry</em> button, instead of loading forever.</li>
+</ul>
+<p>From rc.6:</p>
+<ul>
+<li><strong>IXP documents in the subcomponents.</strong> <code>FieldsForm</code>,
+  <code>TableEditor</code> and <code>DocumentViewer</code> take <code>processedDocument</code> or
   <code>IxpDocumentArtifacts</code> — see the
   <a href="https://github.com/UiPath/uipath-ui-widgets/blob/develop/packages/validation-station/docs/validation-station-subcomponents.md#ixp-documents">subcomponents guide</a>.
-  <code>onExtractionResultChanged</code> on <code>CompactFieldsForm</code> and <code>CompactTableEditor</code> is
+  <code>onExtractionResultChanged</code> on <code>FieldsForm</code> and <code>TableEditor</code> is
   typed for either representation, so a handler typed for <code>ExtractionResult</code>
   alone no longer compiles on either one.</li>
 <li><strong>The compact fields form and table editor reject <code>boundingBoxes</code>-only IXP
@@ -5786,9 +5859,8 @@ removed or renamed, but the web component changes a few things you will see.</p>
   <a href="#opening-a-field-in-your-taxonomy-editor">Opening a field in your taxonomy editor</a>.</li>
 <li><strong>New themes:</strong> <code>theme</code> accepts the Apollo Modern <code>'future-light'</code> and
   <code>'future-dark'</code>.</li>
-<li><strong><code>DocumentViewer</code> is deprecated</strong>, following the web component's own
-  document-viewer element. For a viewer that does not need <code>instanceId</code>
-  linking, use <a href="https://github.com/UiPath/uipath-ui-widgets/tree/develop/packages/document-viewer"><code>@uipath/ui-widgets-document-viewer</code></a>.</li>
+<li><strong><code>DocumentViewer</code> was deprecated</strong>, following the web component's own
+  document-viewer element. rc.7 withdrew the deprecation.</li>
 </ul>
 <p>From rc.4:</p>
 <ul>

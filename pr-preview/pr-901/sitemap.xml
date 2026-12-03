@@ -3149,6 +3149,10 @@
          <lastmod>2026-12-03</lastmod>
     </url>
     <url>
+         <loc>https://uipath.github.io/uipath-typescript/api/interfaces/ProcessInstanceGetResponseResponse/</loc>
+         <lastmod>2026-12-03</lastmod>
+    </url>
+    <url>
          <loc>https://uipath.github.io/uipath-typescript/api/interfaces/ProcessInstanceGetVariablesOptions/</loc>
          <lastmod>2026-12-03</lastmod>
     </url>
@@ -3166,10 +3170,6 @@
     </url>
     <url>
          <loc>https://uipath.github.io/uipath-typescript/api/interfaces/ProcessInstanceOperationResponse/</loc>
-         <lastmod>2026-12-03</lastmod>
-    </url>
-    <url>
-         <loc>https://uipath.github.io/uipath-typescript/api/interfaces/ProcessInstanceResponseGetResponse/</loc>
          <lastmod>2026-12-03</lastmod>
     </url>
     <url>

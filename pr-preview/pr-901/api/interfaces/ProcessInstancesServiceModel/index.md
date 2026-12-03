@@ -247,7 +247,7 @@ for (const incident of incidents) {
 
 ### getResponse()
 
-> **getResponse**(`instanceId`: `string`): `Promise`\<`ProcessInstanceResponseGetResponse`>
+> **getResponse**(`instanceId`: `string`): `Promise`\<`ProcessInstanceGetResponseResponse`>
 
 Get the response a process instance returns to the user who started it
 
@@ -259,9 +259,9 @@ Returns the current status of the instance and the response the process author c
 
 #### Returns
 
-`Promise`\<`ProcessInstanceResponseGetResponse`>
+`Promise`\<`ProcessInstanceGetResponseResponse`>
 
-Promise resolving to a [ProcessInstanceResponseGetResponse](../ProcessInstanceResponseGetResponse/) with the instance status and its response
+Promise resolving to a [ProcessInstanceGetResponseResponse](../ProcessInstanceGetResponseResponse/) with the instance status and its response
 
 #### Example
 
