@@ -30,6 +30,15 @@ export enum UiPathMetaTags {
 /** Query parameter a Studio Web debug page carries with the job key of its debug session. */
 export const DEBUG_JOB_KEY_QUERY_PARAM = 'jobKey';
 
+export const TEMPLATE = {
+  /** Template host domain; the org is the first label. This scopes the template mode. */
+  HOST_SUFFIX: '.uipath.host',
+  /** Path segment before the template id. */
+  PATH_SEGMENT: 'templates',
+  /** Query parameter carrying the tenant. */
+  TENANT_QUERY_PARAM: 'tenant',
+} as const;
+
 /**
  * Ids of page elements carrying runtime configuration
  *

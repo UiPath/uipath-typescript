@@ -12,7 +12,7 @@ import { normalizeBaseUrl, isCompleteConfig, compactConfig, missingConfigMessage
 import { PublicAppClient } from './http/public-app-client';
 import { telemetryClient, trackEvent } from './telemetry';
 import { SDKInternalsRegistry } from './internals';
-import { loadFromMetaTags } from './config/runtime';
+import { loadFromPage } from './config/runtime';
 import { loadFromEnvironment } from './config/environment';
 import {
   configFromFunctionContext,
@@ -151,8 +151,8 @@ export class UiPath implements IUiPath {
       resolved = config;
     }
 
-    // Load configuration from meta tags
-    const configFromMetaTags = loadFromMetaTags();
+    // Meta tags, plus a template page's address
+    const configFromMetaTags = loadFromPage();
     this.#metaFolderKey = configFromMetaTags?.folderKey;
     this.#metaDebugSource = configFromMetaTags?.debugSource;
     this.#metaOrgId = configFromMetaTags?.organizationId ?? configFromMetaTags?.orgName;
@@ -321,7 +321,7 @@ export class UiPath implements IUiPath {
     // Re-reads every source rather than reusing the constructor's merge: meta
     // tags can be injected after construction, and recovering that is why this
     // runs at all.
-    const metaConfig = loadFromMetaTags();
+    const metaConfig = loadFromPage();
     this.#metaFolderKey = metaConfig?.folderKey;
     this.#metaDebugSource = metaConfig?.debugSource;
     this.#metaOrgId = metaConfig?.organizationId ?? metaConfig?.orgName;
