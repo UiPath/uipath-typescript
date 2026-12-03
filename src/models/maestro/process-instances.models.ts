@@ -6,7 +6,8 @@ import type {
   ProcessInstanceExecutionHistoryResponse,
   BpmnXmlString,
   ProcessInstanceGetVariablesResponse,
-  ProcessInstanceGetVariablesOptions
+  ProcessInstanceGetVariablesOptions,
+  ProcessInstanceResponseGetResponse
 } from './process-instances.types';
 import type { ProcessIncidentGetResponse } from './process-incidents.types';
 import { OperationResponse } from '../common/types';
@@ -287,6 +288,30 @@ export interface ProcessInstancesServiceModel {
    * ```
    */
   getIncidents(instanceId: string, folderKey: string): Promise<ProcessIncidentGetResponse[]>;
+
+  /**
+   * Get the response a process instance returns to the user who started it
+   *
+   * Returns the current status of the instance and the response the process author chose to return.
+   * Only the user who started the instance can read it, and no folder key is needed. For any other
+   * user the call fails with a not found error, the same as for an instance that does not exist.
+   * The response is null until the instance produces one, so call again while the instance is still running.
+   *
+   * @param instanceId The ID of the instance to get the response for
+   * @returns Promise resolving to a {@link ProcessInstanceResponseGetResponse} with the instance status and its response
+   * @example
+   * ```typescript
+   * // Get the response of an instance the signed-in user started
+   * const result = await processInstances.getResponse('<instanceId>');
+   *
+   * if (result.response) {
+   *   console.log(result.response);
+   * } else {
+   *   console.log(`No response yet, instance is ${result.instanceStatus}`);
+   * }
+   * ```
+   */
+  getResponse(instanceId: string): Promise<ProcessInstanceResponseGetResponse>;
 }
 
 // Method interface that will be added to process instance objects

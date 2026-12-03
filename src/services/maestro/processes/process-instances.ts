@@ -10,6 +10,7 @@ import {
   createProcessInstanceWithMethods,
   ProcessInstanceGetVariablesResponse,
   ProcessInstanceGetVariablesOptions,
+  ProcessInstanceResponseGetResponse,
   ProcessIncidentGetResponse
 } from '../../../models/maestro';
 import { BpmnHelpers } from './helpers';
@@ -208,6 +209,12 @@ export class ProcessInstancesService extends BaseService implements ProcessInsta
 
     // Filter out excluded fields and transform response, then enrich with BPMN data
     return BpmnHelpers.enrichIncidentsWithBpmnData(rawResponse.data || [], folderKey, this);
+  }
+
+  @track('ProcessInstances.GetResponse')
+  async getResponse(instanceId: string): Promise<ProcessInstanceResponseGetResponse> {
+    const response = await this.get<ProcessInstanceResponseGetResponse>(MAESTRO_ENDPOINTS.INSTANCES.GET_RESPONSE(instanceId));
+    return response.data;
   }
 
 }

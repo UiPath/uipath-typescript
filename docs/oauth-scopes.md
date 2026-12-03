@@ -312,6 +312,7 @@ Creating a validation action and polling its result both go through the [Documen
 | `getBpmn()` | `OR.Execution.Read` |
 | `getVariables()` | `PIMS OR.Execution.Read` |
 | `getIncidents()` | `PIMS` |
+| `getResponse()` | `PIMS` |
 | `cancel()` | `PIMS` |
 | `pause()` | `PIMS` |
 | `resume()` | `PIMS` |

@@ -13,9 +13,12 @@ import {
   createMockElementExecutionsResponse,
   createMockTraceSpan,
   createMockProcessVariables,
-  createMockMaestroApiOperationResponse
+  createMockMaestroApiOperationResponse,
+  createMockProcessInstanceResponse,
+  createMockError
 } from '../../../utils/mocks';
 import { createServiceTestDependencies, createMockApiClient } from '../../../utils/setup';
+import { InstanceStatus } from '@/models/maestro/instance-status.types';
 import type {
   ProcessInstanceGetAllWithPaginationOptions,
   ProcessInstanceOperationOptions,
@@ -692,4 +695,49 @@ describe('ProcessInstancesService', () => {
     });
   });
 
+  describe('getResponse', () => {
+    it('should return the instance status and response without a folder key', async () => {
+      const instanceId = MAESTRO_TEST_CONSTANTS.INSTANCE_ID;
+      const mockApiResponse = createMockProcessInstanceResponse();
+      mockApiClient.get.mockResolvedValue(mockApiResponse);
+
+      const result = await service.getResponse(instanceId);
+
+      expect(mockApiClient.get).toHaveBeenCalledWith(
+        MAESTRO_ENDPOINTS.INSTANCES.GET_RESPONSE(instanceId),
+        {}
+      );
+      expect(result.instanceStatus).toBe(InstanceStatus.RUNNING);
+      expect(result.response).toEqual(MAESTRO_TEST_CONSTANTS.INSTANCE_RESPONSE);
+    });
+
+    it('should return a null response when the instance has not responded', async () => {
+      mockApiClient.get.mockResolvedValue(createMockProcessInstanceResponse({ response: null }));
+
+      const result = await service.getResponse(MAESTRO_TEST_CONSTANTS.INSTANCE_ID);
+
+      expect(result.instanceStatus).toBe(InstanceStatus.RUNNING);
+      expect(result.response).toBeNull();
+    });
+
+    it('should return the response fields exactly as the process author defined them', async () => {
+      const authorResponse = { OrderId: 42, Nested: { CustomerName: 'Test' } };
+      mockApiClient.get.mockResolvedValue(
+        createMockProcessInstanceResponse({ instanceStatus: InstanceStatus.COMPLETED, response: authorResponse })
+      );
+
+      const result = await service.getResponse(MAESTRO_TEST_CONSTANTS.INSTANCE_ID);
+
+      expect(result.instanceStatus).toBe(InstanceStatus.COMPLETED);
+      expect(result.response).toEqual(authorResponse);
+    });
+
+    it('should propagate a not-found failure', async () => {
+      mockApiClient.get.mockRejectedValue(createMockError(MAESTRO_TEST_CONSTANTS.ERROR_INSTANCE_NOT_FOUND));
+
+      await expect(service.getResponse(MAESTRO_TEST_CONSTANTS.INSTANCE_ID)).rejects.toThrow(
+        MAESTRO_TEST_CONSTANTS.ERROR_INSTANCE_NOT_FOUND
+      );
+    });
+  });
 });

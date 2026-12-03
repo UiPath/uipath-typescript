@@ -3,7 +3,7 @@
  */
 
 import { CASE_APP_TEST_CONSTANTS as C } from '../constants/case-app';
-import { InstanceStatus } from '../../../src/models/maestro/case-instances.types';
+import { InstanceStatus } from '@/models/maestro/instance-status.types';
 import { ProcessIncidentStatus } from '../../../src/models/maestro/incidents.types';
 import { ProcessType } from '../../../src/models/maestro/cases.internal-types';
 

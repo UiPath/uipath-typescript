@@ -6,6 +6,7 @@ import {
   InitMode,
 } from '../../config/unified-setup';
 import { InstanceStatus } from '../../../../src/models/maestro';
+import { isNotFoundError } from '@/core/errors';
 import type { ProcessInstanceExecutionHistoryResponse } from '../../../../src/models/maestro/process-instances.types';
 
 const modes: InitMode[] = ['v0', 'v1'];
@@ -159,6 +160,52 @@ describeIntegration('Maestro Process Instances - Integration Tests', 'both', mod
 
       expect(result).toBeDefined();
       expect(result.instanceId).toBe(testInstanceId);
+    });
+  });
+
+  describe('getResponse', () => {
+    it('should return the status and a null response for an instance the caller started', async () => {
+      const { processes, processInstances } = getServices();
+      const config = getTestConfig();
+
+      if (!config.maestroTestProcessKey || !config.folderId) {
+        throw new Error(
+          'MAESTRO_TEST_PROCESS_KEY / folder config not set — cannot start an instance for getResponse'
+        );
+      }
+
+      // Only the user who started an instance can read its response, so start one here
+      // instead of reusing an instance another identity may have started.
+      const [job] = await processes.start(
+        { processKey: config.maestroTestProcessKey },
+        { folderId: Number(config.folderId) }
+      );
+
+      let result: Awaited<ReturnType<typeof processInstances.getResponse>> | undefined;
+      for (let attempt = 0; attempt < 12 && !result; attempt++) {
+        try {
+          result = await processInstances.getResponse(job.key);
+        } catch (error) {
+          if (!isNotFoundError(error)) {
+            throw error;
+          }
+          // not yet visible in PIMS
+          await new Promise((resolve) => setTimeout(resolve, 5000));
+        }
+      }
+      if (!result) {
+        throw new Error('Started instance did not become readable through getResponse within 60s');
+      }
+
+      expect(Object.values(InstanceStatus)).toContain(result.instanceStatus);
+      // The test process designates no response element.
+      expect(result.response).toBeNull();
+    }, 90_000);
+
+    it('should fail with a not found error for an unknown instance', async () => {
+      const { processInstances } = getServices();
+
+      await expect(processInstances.getResponse(crypto.randomUUID())).rejects.toSatisfy(isNotFoundError);
     });
   });
 
