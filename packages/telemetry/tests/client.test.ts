@@ -373,11 +373,11 @@ describe('TelemetryClient connection string', () => {
     const COMMERCIAL_CONTEXT = { baseUrl: 'https://cloud.uipath.com' };
 
     function exportedConnectionString(): string | undefined {
-        // The exporter is the processor's only constructor argument.
-        const exporter = mocks.BatchLogRecordProcessor.mock.calls[0]?.[0] as
-            | { connectionString?: string }
+        // The processor takes its exporter in an options object.
+        const options = mocks.BatchLogRecordProcessor.mock.calls[0]?.[0] as
+            | { exporter?: { connectionString?: string } }
             | undefined;
-        return exporter?.connectionString;
+        return options?.exporter?.connectionString;
     }
 
     afterEach(() => {
