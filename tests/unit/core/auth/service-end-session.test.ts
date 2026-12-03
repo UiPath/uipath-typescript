@@ -26,11 +26,11 @@ describe('AuthService logout end-session (browser)', () => {
     scope: TEST_CONSTANTS.OAUTH_SCOPE
   };
 
-  let windowStub: { location: { href: string }; document: object };
+  let windowStub: { location: { href: string; host: string; pathname: string }; document: object };
 
   beforeEach(() => {
     memorySessionStorage.reset();
-    windowStub = { location: { href: '' }, document: {} };
+    windowStub = { location: { href: '', host: TEST_CONSTANTS.PAGE_HOST, pathname: TEST_CONSTANTS.PAGE_PATH }, document: {} };
     vi.stubGlobal('window', windowStub);
   });
 

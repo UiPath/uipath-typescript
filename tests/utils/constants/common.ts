@@ -57,6 +57,9 @@ export const TEST_CONSTANTS = {
   GUID_ORG_ID: '550e8400-e29b-41d4-a716-446655440000',
   INVALID_GUID_ORG_ID: '550e840-e29b-41d4-a716-446655440000',
   REDIRECT_URI: 'http://localhost:3000/callback',
+  /** Host and path of `REDIRECT_URI`, for `window.location` stubs. */
+  PAGE_HOST: 'localhost:3000',
+  PAGE_PATH: '/callback',
   CODE_CHALLENGE: 'test-code-challenge',
   OAUTH_SCOPE: 'OR.Processes',
   TENANT_ID: 'test-tenant-id',
