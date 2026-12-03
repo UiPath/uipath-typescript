@@ -1,3 +1,5 @@
+import { warnTracing } from './warn';
+
 /** What the click window tells its owner. */
 export interface ClickWindowHooks<T> {
   /** A click or form submit began: calls made from now on belong to it. Returns the owner's record of it. */
@@ -126,8 +128,8 @@ export function watchClicks<T>(target: EventTarget, window: ClickWindow<T>): () 
   const listener = (event: Event): void => {
     try {
       window.open(event);
-    } catch {
-      // Tracing never fails the app.
+    } catch (error) {
+      warnTracing('could not record a click', error);
     }
   };
 

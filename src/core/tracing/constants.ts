@@ -70,7 +70,7 @@ export const TRACE_LIMITS = {
 
 /** Retry of a failed send: a random wait that doubles per failure. */
 export const TRACE_RETRY = {
-  STATUS_CODES: [401, 408, 429, 500, 502, 503, 504] as readonly number[],
+  STATUS_CODES: [408, 429, 500, 502, 503, 504] as readonly number[],
   MIN_DELAY_MS: 10_000,
   MAX_DELAY_MS: 60 * 60 * 1000,
   MAX_ATTEMPTS: 10,
