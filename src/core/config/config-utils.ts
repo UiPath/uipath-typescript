@@ -1,11 +1,11 @@
-import { UiPathSDKConfig, PartialUiPathConfig, hasOAuthConfig, hasSecretConfig } from './sdk-config';
+import { PartialUiPathConfig, BaseConfig, hasOAuthConfig, hasSecretConfig } from './sdk-config';
 import type { CodedFunctionContext } from './function-context';
 import { isBrowser } from '../../utils/platform';
 import { UiPathMetaTags } from '../../utils/runtime/constants';
 import { UiPathEnvVars } from './environment';
 
-/** The base fields every configuration needs, whichever authentication method it carries. */
-const BASE_FIELDS = ['baseUrl', 'orgName', 'tenantName'] as const;
+/** Base fields every configuration needs. Without a tenant, only organization-level calls work. */
+const BASE_FIELDS = ['baseUrl', 'orgName'] as const;
 
 /** The three fields that together make one complete OAuth configuration. */
 const OAUTH_FIELDS = ['clientId', 'redirectUri', 'scope'] as const;
@@ -17,11 +17,14 @@ type AuthField = typeof AUTH_FIELDS[number];
 
 const HTTP_PROTOCOLS = new Set(['http:', 'https:']);
 
+/** A merged config the SDK can start from. Wider than `UiPathSDKConfig`: the tenant may be missing. */
+export type ResolvedConfig = PartialUiPathConfig & Pick<BaseConfig, typeof BASE_FIELDS[number]>;
+
 /**
  * Check if config has all required base fields
  */
-export function hasRequiredBaseFields(config: PartialUiPathConfig): boolean {
-  return Boolean(config.baseUrl && config.orgName && config.tenantName);
+export function hasRequiredBaseFields(config: PartialUiPathConfig): config is ResolvedConfig {
+  return BASE_FIELDS.every((field) => Boolean(config[field]));
 }
 
 /**
@@ -74,19 +77,20 @@ function joinNames(names: string[]): string {
  * Check if partial config has all required fields for a complete SDK config
  * Requires base fields and exactly one authentication method (secret XOR oauth)
  */
-export function isCompleteConfig(config: PartialUiPathConfig): config is UiPathSDKConfig {
+export function isCompleteConfig(config: PartialUiPathConfig): config is ResolvedConfig {
   return hasRequiredBaseFields(config) && hasValidAuthConfig(config);
 }
 
 /**
  * Drop keys whose value is undefined so a sparse higher-precedence layer never
  * blanks out a value supplied by a lower-precedence one during a merge.
+ * An empty tenantName is dropped too, so `tenantName: ''` falls back to the injected tenant.
  */
 export function compactConfig(config: PartialUiPathConfig): PartialUiPathConfig {
   // Cast: Object.fromEntries resolves to its any-returning overload for a
   // mutable [string, string | undefined][] input.
   return Object.fromEntries(
-    Object.entries(config).filter(([, value]) => value !== undefined),
+    Object.entries(config).filter(([key, value]) => value !== undefined && !(key === 'tenantName' && !value)),
   ) as PartialUiPathConfig;
 }
 
@@ -181,7 +185,6 @@ function missingContextMessage(config: PartialUiPathConfig, context: CodedFuncti
       const variables: string[] = [];
       if (!config.baseUrl) variables.push(UiPathEnvVars.BASE_URL);
       if (!config.orgName) variables.push(UiPathEnvVars.ORG_NAME);
-      if (!config.tenantName) variables.push(UiPathEnvVars.TENANT_NAME);
       missing.push(`ctx.platform is null (or set ${joinNames(variables)})`);
     } else {
       if (!config.baseUrl) {
@@ -190,7 +193,6 @@ function missingContextMessage(config: PartialUiPathConfig, context: CodedFuncti
         missing.push(`ctx.platform.baseUrl ${problem} (or set ${UiPathEnvVars.BASE_URL})`);
       }
       if (!config.orgName) missing.push(`ctx.platform.orgId is empty (or set ${UiPathEnvVars.ORG_NAME})`);
-      if (!config.tenantName) missing.push(`ctx.platform.tenantId is empty (or set ${UiPathEnvVars.TENANT_NAME})`);
     }
   }
   if (!hasSecretConfig(config) && !hasOAuthConfig(config)) {

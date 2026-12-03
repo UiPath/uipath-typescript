@@ -57,6 +57,13 @@ describe('executeHttp', () => {
     expect(sentBody()).toEqual({ method: 'GET', url: IS_TEST_CONSTANTS.VENDOR_PATH });
   });
 
+  it('rejects with a ValidationError when the SDK started without a tenant', async () => {
+    const { instance } = createServiceTestDependencies({ tenantName: undefined });
+
+    await expect(executeHttp(instance, IS_TEST_CONSTANTS.CONNECTION_ID, IS_TEST_CONSTANTS.VENDOR_PATH)).rejects.toBeInstanceOf(ValidationError);
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
   it('returns the vendor response, not the Integration Service one', async () => {
     const { instance } = createServiceTestDependencies();
     fetchSpy.mockResolvedValue(carrierResponse(vendorSuccess([{ id: 7 }])));

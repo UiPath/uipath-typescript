@@ -70,6 +70,13 @@ describe('executeActivity', () => {
     expect(result.body).toEqual([{ id: 1 }]);
   });
 
+  it('rejects with a ValidationError when the SDK started without a tenant', async () => {
+    const { instance } = createServiceTestDependencies({ tenantName: undefined });
+
+    await expect(executeActivity(instance, IS_TEST_CONSTANTS.CONNECTION_ID, OBJECT_NAME)).rejects.toBeInstanceOf(ValidationError);
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
   it('serializes JSON body for POST', async () => {
     const { instance } = createServiceTestDependencies();
     fetchSpy.mockResolvedValue(buildResponse({ body: JSON.stringify({ id: 42 }) }));

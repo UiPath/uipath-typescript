@@ -38,6 +38,11 @@ function createLicense(tenantName?: string): SessionLicense {
   return new SessionLicense(makeConfig(tenantName), mockApiClient, claims);
 }
 
+function createTenantlessLicense(): SessionLicense {
+  const config = new UiPathConfig({ baseUrl: TEST_CONSTANTS.BASE_URL, orgName: TEST_CONSTANTS.ORGANIZATION_ID });
+  return new SessionLicense(config, mockApiClient, claims);
+}
+
 function signedIn(userId: string, tenantName?: string): SessionLicense {
   const license = createLicense(tenantName);
   license.onTokenChange(tokenFor(userId));
@@ -141,6 +146,24 @@ describe('SessionLicense', () => {
     await signedIn(LICENSE_TEST_CONSTANTS.USER_ID).ensure();
 
     expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('should not acquire when the SDK started without a tenant', async () => {
+    const license = createTenantlessLicense();
+    license.onTokenChange(tokenFor(LICENSE_TEST_CONSTANTS.USER_ID));
+
+    await expect(license.ensure()).resolves.toBeUndefined();
+    expect(post).not.toHaveBeenCalled();
+  });
+
+  it('should not touch the claim store when the SDK started without a tenant', async () => {
+    const read = vi.spyOn(claims, 'read');
+    const license = createTenantlessLicense();
+    license.onTokenChange(tokenFor(LICENSE_TEST_CONSTANTS.USER_ID));
+    await license.ensure();
+    license.onTokenChange(undefined);
+
+    expect(read).not.toHaveBeenCalled();
   });
 
   it('should resolve at once when no user is signed in', async () => {

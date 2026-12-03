@@ -7,8 +7,8 @@ import { TokenInfo, LogoutOptions } from './auth/types';
 import { NO_TOKEN_MESSAGE } from './auth/constants';
 import { AuthenticationError } from './errors';
 import type { DebugContext } from '../models/common/types';
-import { UiPathSDKConfig, PartialUiPathConfig, BaseConfig, TracingFields, hasOAuthConfig, hasSecretConfig, isPublicMode } from './config/sdk-config';
-import { normalizeBaseUrl, isCompleteConfig, compactConfig, missingConfigMessage, conflictingAuthMessage, hasRequiredBaseFields } from './config/config-utils';
+import { PartialUiPathConfig, BaseConfig, TracingFields, hasOAuthConfig, hasSecretConfig, isPublicMode } from './config/sdk-config';
+import { normalizeBaseUrl, isCompleteConfig, compactConfig, missingConfigMessage, conflictingAuthMessage, hasRequiredBaseFields, type ResolvedConfig } from './config/config-utils';
 import { PublicAppClient } from './http/public-app-client';
 import { telemetryClient, trackEvent } from './telemetry';
 import { SDKInternalsRegistry } from './internals';
@@ -174,16 +174,16 @@ export class UiPath implements IUiPath {
     }
   }
 
-  #initializeWithConfig(config: PartialUiPathConfig): void {
+  #initializeWithConfig(config: ResolvedConfig): void {
     const publicMode = isPublicMode(config);
     const hasSecretAuth = hasSecretConfig(config);
     const hasOAuthAuth = !publicMode && hasOAuthConfig(config);
 
     // Initialize core components
     const internalConfig = new UiPathConfig({
-      baseUrl: normalizeBaseUrl(config.baseUrl!),
-      orgName: config.orgName!,
-      tenantName: config.tenantName!,
+      baseUrl: normalizeBaseUrl(config.baseUrl),
+      orgName: config.orgName,
+      tenantName: config.tenantName,
       organizationId: config.organizationId,
       secret: hasSecretAuth ? config.secret : undefined,
       clientId: hasOAuthAuth ? config.clientId : undefined,
@@ -233,11 +233,11 @@ export class UiPath implements IUiPath {
       this.#pendingDebugContext = undefined;
     }
 
-    // Expose read-only config for user convenience
+    // Expose read-only config for user convenience. Empty tenant, not undefined: the released type is `string`.
     (this as any).config = {
       baseUrl: internalConfig.baseUrl,
       orgName: internalConfig.orgName,
-      tenantName: internalConfig.tenantName
+      tenantName: internalConfig.tenantName ?? ''
     };
 
     // Initialize telemetry with SDK configuration.
@@ -317,7 +317,7 @@ export class UiPath implements IUiPath {
     return merged;
   }
 
-  #loadConfig(): UiPathSDKConfig {
+  #loadConfig(): ResolvedConfig {
     // Re-reads every source rather than reusing the constructor's merge: meta
     // tags can be injected after construction, and recovering that is why this
     // runs at all.

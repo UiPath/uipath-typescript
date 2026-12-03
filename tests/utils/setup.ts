@@ -118,7 +118,7 @@ export const createMockUiPath = (
     config: {
       baseUrl: config.baseUrl,
       orgName: config.orgName,
-      tenantName: config.tenantName
+      tenantName: config.tenantName ?? ''
     },
     isAuthenticated: () => true,
     isInitialized: () => true,
@@ -170,7 +170,7 @@ export const createServiceTestDependencies = (
     config: {
       baseUrl: config.baseUrl,
       orgName: config.orgName,
-      tenantName: config.tenantName
+      tenantName: config.tenantName ?? ''
     },
     isAuthenticated: () => true,
     isInitialized: () => true,

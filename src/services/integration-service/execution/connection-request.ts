@@ -13,6 +13,7 @@ import { createTraceparent, currentTraceContext } from '@/core/context/trace';
 import type { ResolvedRetryOptions } from '@/models/common/http.internal-types';
 import type { IntegrationServiceFolderContextOptions } from '@/models/integration-service/integration-service.types';
 import type { ExecuteMethod, ExecuteOptions, ExecuteResult } from '@/models/integration-service/execution.types';
+import { buildRequestPath } from '@/core/http/request-path';
 import { readResponseBody, readTextBody } from './response-content';
 
 /** HTTP methods that carry a request body. */
@@ -116,10 +117,9 @@ export abstract class ConnectionRequestService extends BaseService {
     request: ConnectionRequest,
     resourceType: string,
   ): Promise<ExecuteResult> {
+    // Before the token: a tenant-scoped call without a tenant fails without a needless refresh.
+    const url = new URL(buildRequestPath(this.requestConfig, request.path), this.requestConfig.baseUrl).toString();
     const token = await this.getValidAuthToken();
-
-    const baseSegment = `${this.requestConfig.orgName}/${this.requestConfig.tenantName}/`;
-    const url = new URL(baseSegment + request.path, this.requestConfig.baseUrl).toString();
 
     let fullUrl = url;
     if (request.queryParams && Object.keys(request.queryParams).length > 0) {
