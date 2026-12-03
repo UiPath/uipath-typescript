@@ -7,12 +7,12 @@ import {
 } from '../../config/unified-setup';
 import { InstanceStatus } from '../../../../src/models/maestro';
 import { isNotFoundError } from '@/core/errors';
-import { wait } from '../../utils/helpers';
-import { registerResource } from '../../utils/cleanup';
+import { wait } from '@tests/integration/utils/helpers';
+import { registerResource } from '@tests/integration/utils/cleanup';
 import type {
   ProcessInstanceExecutionHistoryResponse,
   ProcessInstanceGetResponseResponse,
-} from '../../../../src/models/maestro/process-instances.types';
+} from '@/models/maestro/process-instances.types';
 
 const modes: InitMode[] = ['v0', 'v1'];
 
