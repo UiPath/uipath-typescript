@@ -14,13 +14,7 @@ import {
 } from '@uipath/core-telemetry';
 import type { TelemetryContext } from '@uipath/core-telemetry';
 
-import {
-    CLOUD_ROLE_NAME,
-    SDK_LOGGER_NAME,
-    SDK_RUN_EVENT,
-    SDK_SERVICE_NAME,
-    SDK_VERSION,
-} from './constants';
+import { CLOUD_ROLE_NAME } from './constants';
 
 // Keyed by `CLOUD_ROLE_NAME` so every SDK subpath bundle resolves to the
 // same `TelemetryClient` instance at runtime. A single `initialize(...)`
@@ -32,14 +26,7 @@ export const track = createTrack(sdkClient);
 export const trackEvent = createTrackEvent(sdkClient);
 
 export const telemetryClient = {
-    initialize(context?: TelemetryContext): void {
-        sdkClient.initialize({
-            sdkVersion: SDK_VERSION,
-            serviceName: SDK_SERVICE_NAME,
-            cloudRoleName: CLOUD_ROLE_NAME,
-            loggerName: SDK_LOGGER_NAME,
-            defaultEventName: SDK_RUN_EVENT,
-            context,
-        });
-    },
+    // This build sends no telemetry: the shared connection string reports to commercial Azure,
+    // and this build serves a government cloud. An uninitialized client drops every event.
+    initialize(_context?: TelemetryContext): void {},
 };
