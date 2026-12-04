@@ -5,6 +5,7 @@ import { UiPath } from '../../../src/core/uipath';
 import { UiPathConfig } from '../../../src/core/config/config';
 import { DEBUG_CONTEXT_KEY, ExecutionContext } from '../../../src/core/context/execution';
 import { TRACE_CONTEXT_KEY, currentTraceContext } from '@/core/context/trace';
+import { BrowserSessionTracer, SESSION_TRACER_KEY } from '@/core/tracing';
 import { telemetryClient } from '../../../src/core/telemetry';
 import { SessionLicense } from '../../../src/core/licensing/session-license';
 import { AuthService } from '../../../src/core/auth/service';
@@ -17,6 +18,9 @@ import { TEST_CONSTANTS } from '../../utils/constants/common';
 import { JOB_TEST_CONSTANTS } from '../../utils/constants/jobs';
 import { DEBUG_JOB_KEY_QUERY_PARAM } from '../../../src/utils/runtime/constants';
 import { functionContext } from '../../utils/function-context';
+
+/** Lets a span SDK load that may have started settle, so a missing tracer is a decision, not a race. */
+const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 20));
 
 // ===== MOCKING =====
 const mockTokenManagerDestroy = vi.fn();
@@ -281,6 +285,88 @@ describe('UiPath Core', () => {
       const second = new UiPath({ ...oauthConfig, sessionTracing: true });
 
       expect(getPrivateSDK(second).sessionTrace?.traceId).not.toBe(getPrivateSDK(first).sessionTrace?.traceId);
+    });
+  });
+
+  describe('Session tracer', () => {
+    const oauthConfig = {
+      baseUrl: TEST_CONSTANTS.BASE_URL,
+      orgName: TEST_CONSTANTS.ORGANIZATION_ID,
+      tenantName: TEST_CONSTANTS.TENANT_ID,
+      clientId: TEST_CONSTANTS.CLIENT_ID,
+      redirectUri: TEST_CONSTANTS.REDIRECT_URI,
+      scope: 'offline_access',
+    };
+
+    beforeEach(() => {
+      mockPlatform.isBrowser = true;
+      vi.stubGlobal('window', { location: { search: '' } });
+      mockTokenManager.onTokenChange.mockClear();
+    });
+
+    afterEach(() => {
+      mockPlatform.isBrowser = false;
+      vi.unstubAllGlobals();
+      vi.restoreAllMocks();
+    });
+
+    /** The tracer appears once the span SDK, loaded on demand, has arrived. */
+    const tracerOf = (sdk: UiPath): Promise<BrowserSessionTracer> =>
+      vi.waitFor(() => {
+        const tracer = getContext(sdk).get<BrowserSessionTracer>(SESSION_TRACER_KEY);
+        expect(tracer).toBeDefined();
+        return tracer!;
+      });
+
+    it('records the session of an app whose users sign in, once the span SDK has loaded', async () => {
+      const sdk = new UiPath({ ...oauthConfig, sessionTracing: true });
+      expect(getContext(sdk).get(SESSION_TRACER_KEY)).toBeUndefined();
+
+      const tracer = await tracerOf(sdk);
+      expect(tracer).toBeInstanceOf(BrowserSessionTracer);
+      expect(getContext(sdk).get(TRACE_CONTEXT_KEY)).toBe(tracer.traceContext);
+    });
+
+    it('records nothing unless the app turns session tracing on', async () => {
+      const sdk = new UiPath(oauthConfig);
+
+      await settle();
+      expect(getContext(sdk).get(SESSION_TRACER_KEY)).toBeUndefined();
+    });
+
+    it('records nothing for an app that authenticates with a secret', async () => {
+      const sdk = new UiPath({
+        baseUrl: TEST_CONSTANTS.BASE_URL,
+        orgName: TEST_CONSTANTS.ORGANIZATION_ID,
+        tenantName: TEST_CONSTANTS.TENANT_ID,
+        secret: TEST_CONSTANTS.CLIENT_SECRET,
+        sessionTracing: true,
+      });
+
+      await settle();
+      expect(getContext(sdk).get(SESSION_TRACER_KEY)).toBeUndefined();
+    });
+
+    it('keeps the same tracer when the SDK initializes again', async () => {
+      const sdk = new UiPath({ ...oauthConfig, sessionTracing: true });
+      const before = await tracerOf(sdk);
+
+      await sdk.initialize();
+
+      expect(await tracerOf(sdk)).toBe(before);
+    });
+
+    it('tells the tracer when a user token arrives, and not when it is cleared', async () => {
+      const onTokenAvailable = vi.spyOn(BrowserSessionTracer.prototype, 'onTokenAvailable').mockImplementation(() => undefined);
+      const sdk = new UiPath({ ...oauthConfig, sessionTracing: true });
+      await tracerOf(sdk);
+      const [listener] = mockTokenManager.onTokenChange.mock.calls.at(-1) as [(tokenInfo?: { token: string }) => void];
+
+      listener(undefined);
+      expect(onTokenAvailable).not.toHaveBeenCalled();
+
+      listener({ token: TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN });
+      expect(onTokenAvailable).toHaveBeenCalledTimes(1);
     });
   });
 
