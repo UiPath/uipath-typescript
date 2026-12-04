@@ -340,9 +340,6 @@ describe('AttachmentService Unit Tests', () => {
     });
 
     it('should throw when the content upload fails', async () => {
-      // Real Response — the parser reads the body via clone(), which a plain
-      // object literal cannot model, so a stub would route to the fallback path
-      // and never exercise parsing.
       fetchMock.mockResolvedValue(
         new Response(ATTACHMENT_TEST_CONSTANTS.XML_UPLOAD_ERROR_BODY, {
           status: 403,
@@ -356,9 +353,27 @@ describe('AttachmentService Unit Tests', () => {
         .catch((e: unknown) => e);
 
       expect(error).toBeInstanceOf(AuthorizationError);
-      // Storage's own body reaches the caller, so a failed upload is diagnosable
       expect((error as AuthorizationError).message).toBe(
         ATTACHMENT_TEST_CONSTANTS.ERROR_UPLOAD_FAILED
+      );
+    });
+
+    it('should keep the storage body out of the upload error', async () => {
+      const body = JSON.stringify({
+        message: `Signature mismatch for ${ATTACHMENT_TEST_CONSTANTS.BLOB_URI}`,
+      });
+      fetchMock.mockResolvedValue(
+        new Response(body, { status: 403, headers: { 'content-type': 'application/json' } })
+      );
+
+      const error = await attachmentService
+        .create(ATTACHMENT_TEST_CONSTANTS.ATTACHMENT_NAME, uploadBody)
+        .catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(AuthorizationError);
+      expect(error).toHaveProperty(
+        'message',
+        `Upload of attachment ${ATTACHMENT_TEST_CONSTANTS.ATTACHMENT_ID} failed`
       );
     });
 
@@ -537,6 +552,27 @@ describe('AttachmentService Unit Tests', () => {
 
       expect(error).toBeInstanceOf(ServerError);
       expect(error).toHaveProperty('message', `Download of attachment ${ATTACHMENT_ID} failed`);
+    });
+
+    it('should discard a storage error body without reading it', async () => {
+      const pull = vi.fn();
+      const cancel = vi.fn();
+      const unread = new ReadableStream<Uint8Array>({ pull, cancel }, { highWaterMark: 0 });
+      fetchMock.mockResolvedValue(
+        new Response(unread, {
+          status: 500,
+          headers: { 'x-request-id': ATTACHMENT_TEST_CONSTANTS.STORAGE_REQUEST_ID },
+        })
+      );
+
+      const error = await attachmentService
+        .downloadById(ATTACHMENT_ID, { maxBytes: 10 })
+        .catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(ServerError);
+      expect(error).toHaveProperty('requestId', ATTACHMENT_TEST_CONSTANTS.STORAGE_REQUEST_ID);
+      expect(pull).not.toHaveBeenCalled();
+      expect(cancel).toHaveBeenCalled();
     });
 
     it.each([

@@ -48,5 +48,6 @@ export const ATTACHMENT_TEST_CONSTANTS = {
   ERROR_MAX_BYTES: 'maxBytes must be a positive integer for downloadById',
   ERROR_DOWNLOAD_URI_MISSING: 'Attachment download URI missing from the response',
   ERROR_DOWNLOAD_FORBIDDEN: 'Server failed to authenticate the request.',
+  STORAGE_REQUEST_ID: 'storage-request-id',
   DEFAULT_MAX_BYTES: 104857600,
 } as const;

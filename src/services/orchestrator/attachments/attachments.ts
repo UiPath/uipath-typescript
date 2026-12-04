@@ -1,6 +1,6 @@
-import { ValidationError, ServerError, PayloadTooLargeError } from '../../../core/errors';
-import { ErrorFactory } from '../../../core/errors/error-factory';
-import { errorResponseParser } from '../../../core/errors/parser';
+import { ValidationError, ServerError, PayloadTooLargeError } from '@/core/errors';
+import { HttpHeaders } from '@/core/errors/constants';
+import { ErrorFactory } from '@/core/errors/error-factory';
 import {
   AttachmentResponse,
   AttachmentGetByIdOptions,
@@ -66,12 +66,7 @@ export class AttachmentService extends BaseService implements AttachmentServiceM
     );
 
     if (!response.ok) {
-      const errorInfo = await errorResponseParser.parse(response);
-      // The body message is dropped because storage can echo the URI in it
-      throw ErrorFactory.createFromHttpStatus(response.status, {
-        ...errorInfo,
-        message: response.statusText || `Download of attachment ${id} failed`,
-      });
+      throw await this.blobStatusError(id, 'download', response);
     }
 
     const parts = await this.readWithinLimit(id, response, maxBytes);
@@ -111,7 +106,7 @@ export class AttachmentService extends BaseService implements AttachmentServiceM
     camelCased.blobFileAccess = transformData(camelCased.blobFileAccess, BucketMap);
     const attachment = transformData(camelCased, AttachmentsMap);
 
-    await this.uploadContent(attachment.blobFileAccess, content);
+    await this.uploadContent(attachment.id, attachment.blobFileAccess, content);
 
     // The write URI is a short-lived credential and is spent by this point;
     // the OData context is transport metadata that callers never need.
@@ -129,6 +124,7 @@ export class AttachmentService extends BaseService implements AttachmentServiceM
    * the response explicitly asks for one.
    */
   private async uploadContent(
+    id: string,
     blobFileAccess: BucketGetUriResponse,
     content: Blob | Uint8Array<ArrayBuffer> | File
   ): Promise<void> {
@@ -145,10 +141,23 @@ export class AttachmentService extends BaseService implements AttachmentServiceM
     });
 
     if (!response.ok) {
-      // Reported from the response body — the URI itself is a credential and is never echoed.
-      const errorInfo = await errorResponseParser.parse(response);
-      throw ErrorFactory.createFromHttpStatus(response.status, errorInfo);
+      throw await this.blobStatusError(id, 'upload', response);
     }
+  }
+
+  /**
+   * Builds the error for a storage error status. The body is discarded unread
+   * because it has no size limit and can echo the URI, which is a credential.
+   */
+  private async blobStatusError(id: string, transfer: 'download' | 'upload', response: Response) {
+    await this.cancelBody(id, transfer, response.body);
+    const label = transfer === 'download' ? 'Download' : 'Upload';
+    return ErrorFactory.createFromHttpStatus(response.status, {
+      message: response.statusText || `${label} of attachment ${id} failed`,
+      code: String(response.status),
+      details: {},
+      requestId: response.headers.get(HttpHeaders.X_REQUEST_ID) || undefined,
+    });
   }
 
   private async fetchById(
@@ -209,15 +218,16 @@ export class AttachmentService extends BaseService implements AttachmentServiceM
     }
   }
 
-  private async cancelDownload(
+  private async cancelBody(
     id: string,
+    transfer: 'download' | 'upload',
     source: { cancel(): Promise<void> } | null
   ): Promise<void> {
     try {
       await source?.cancel();
     } catch {
       // The caught error is not logged because its message can contain the URI
-      console.warn(`Could not cancel the download of attachment ${id}`);
+      console.warn(`Could not cancel the ${transfer} of attachment ${id}`);
     }
   }
 
@@ -232,7 +242,7 @@ export class AttachmentService extends BaseService implements AttachmentServiceM
       });
 
     if (Number(response.headers.get('content-length')) > maxBytes) {
-      await this.cancelDownload(id, response.body);
+      await this.cancelBody(id, 'download', response.body);
       throw tooLarge();
     }
 
@@ -255,7 +265,7 @@ export class AttachmentService extends BaseService implements AttachmentServiceM
       }
       total += value.byteLength;
       if (total > maxBytes) {
-        await this.cancelDownload(id, reader);
+        await this.cancelBody(id, 'download', reader);
         throw tooLarge();
       }
       chunks.push(value);
