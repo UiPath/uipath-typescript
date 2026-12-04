@@ -131,7 +131,9 @@ export class AssetService extends FolderScopedService implements AssetServiceMod
     return result;
   }
 
+  /** @internal */
   getSecretValue(name: string, options?: AssetGetSecretValueOptions): Promise<string>;
+  /** @internal */
   getSecretValue(asset: AssetResource, options?: AssetGetSecretValueOptions): Promise<string>;
   @track('Assets.GetSecretValue')
   async getSecretValue(nameOrHandle: string | AssetResource, options: AssetGetSecretValueOptions = {}): Promise<string> {

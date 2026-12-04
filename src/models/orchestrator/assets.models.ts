@@ -150,6 +150,7 @@ export interface AssetServiceModel {
    * The robot needs access to the folder that holds the asset. An asset that is not a Secret
    * asset, or that has no value, fails with a `ValidationError`.
    *
+   * @internal
    * @param name - Name of the Secret asset
    * @param options - Folder scoping (`folderId` / `folderKey` / `folderPath`). Defaults to the folder the job runs in
    * @returns Promise resolving to the secret value
@@ -183,6 +184,7 @@ export interface AssetServiceModel {
    * (`folderId` / `folderKey` / `folderPath`) takes precedence over the handle. Like the
    * name form, it works only inside a running job.
    *
+   * @internal
    * @param asset - Handle created with `resource.asset()` from `@uipath/uipath-typescript/resources`
    * @param options - Optional folder override
    * @returns Promise resolving to the secret value
