@@ -88,3 +88,6 @@ docs/react-widgets/*
 # Python bytecode cache (created by the mkdocs-llmstxt preprocess hook)
 __pycache__/
 .apihist/
+
+# Scratch folder of npm run check:dts
+.dts-check/
