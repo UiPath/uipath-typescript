@@ -67,7 +67,11 @@ export class AttachmentService extends BaseService implements AttachmentServiceM
 
     if (!response.ok) {
       const errorInfo = await errorResponseParser.parse(response);
-      throw ErrorFactory.createFromHttpStatus(response.status, errorInfo);
+      // The body message is dropped because storage can echo the URI in it
+      throw ErrorFactory.createFromHttpStatus(response.status, {
+        ...errorInfo,
+        message: response.statusText || `Download of attachment ${id} failed`,
+      });
     }
 
     const parts = await this.readWithinLimit(id, response, maxBytes);
@@ -205,6 +209,18 @@ export class AttachmentService extends BaseService implements AttachmentServiceM
     }
   }
 
+  private async cancelDownload(
+    id: string,
+    source: { cancel(): Promise<void> } | null
+  ): Promise<void> {
+    try {
+      await source?.cancel();
+    } catch {
+      // The caught error is not logged because its message can contain the URI
+      console.warn(`Could not cancel the download of attachment ${id}`);
+    }
+  }
+
   private async readWithinLimit(
     id: string,
     response: Response,
@@ -217,7 +233,7 @@ export class AttachmentService extends BaseService implements AttachmentServiceM
       });
 
     if (Number(response.headers.get('content-length')) > maxBytes) {
-      await response.body?.cancel();
+      await this.cancelDownload(id, response.body);
       throw tooLarge();
     }
 
@@ -240,7 +256,7 @@ export class AttachmentService extends BaseService implements AttachmentServiceM
       }
       total += value.byteLength;
       if (total > maxBytes) {
-        await reader.cancel();
+        await this.cancelDownload(id, reader);
         throw tooLarge();
       }
       chunks.push(value);

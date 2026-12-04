@@ -396,6 +396,7 @@ describe('AttachmentService Unit Tests', () => {
     });
 
     afterEach(() => {
+      vi.restoreAllMocks();
       vi.unstubAllGlobals();
     });
 
@@ -506,20 +507,54 @@ describe('AttachmentService Unit Tests', () => {
       );
     });
 
-    it('should map a storage 403 to a typed error without the URI', async () => {
+    it.each([
+      ['application/xml', ATTACHMENT_TEST_CONSTANTS.XML_UPLOAD_ERROR_BODY],
+      ['application/json', JSON.stringify({ message: `Signature mismatch for ${DOWNLOAD_URI}` })],
+    ])('should map a storage 403 with an %s body to a typed error without the URI', async (contentType, body) => {
       fetchMock.mockResolvedValue(
-        new Response(ATTACHMENT_TEST_CONSTANTS.XML_UPLOAD_ERROR_BODY, {
+        new Response(body, {
           status: 403,
           statusText: ATTACHMENT_TEST_CONSTANTS.ERROR_DOWNLOAD_FORBIDDEN,
-          headers: { 'content-type': 'application/xml' },
+          headers: { 'content-type': contentType },
         })
       );
 
       const error = await attachmentService.downloadById(ATTACHMENT_ID).catch((e: unknown) => e);
 
       expect(error).toBeInstanceOf(AuthorizationError);
-      expect(error).toHaveProperty('message', ATTACHMENT_TEST_CONSTANTS.ERROR_DOWNLOAD_FORBIDDEN);
       expect((error as AuthorizationError).message).not.toContain(DOWNLOAD_URI);
+      expect(error).toHaveProperty('message', ATTACHMENT_TEST_CONSTANTS.ERROR_DOWNLOAD_FORBIDDEN);
+    });
+
+    it('should name the attachment when storage sends no status text', async () => {
+      fetchMock.mockResolvedValue(new Response(null, { status: 500 }));
+
+      const error = await attachmentService.downloadById(ATTACHMENT_ID).catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(ServerError);
+      expect(error).toHaveProperty('message', `Download of attachment ${ATTACHMENT_ID} failed`);
+    });
+
+    it.each([
+      ['content-length is above maxBytes', { 'content-length': '11' }],
+      ['the streamed body is above maxBytes', {}],
+    ])('should still report the size limit when cancelling fails and %s', async (_case, headers) => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const uncancellable = new ReadableStream<Uint8Array>({
+        pull: (controller) => controller.enqueue(new Uint8Array(11)),
+        cancel: () => Promise.reject(new Error(`cannot cancel ${DOWNLOAD_URI}`)),
+      });
+      fetchMock.mockResolvedValue(new Response(uncancellable, { headers }));
+
+      const error = await attachmentService
+        .downloadById(ATTACHMENT_ID, { maxBytes: 10 })
+        .catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(ServerError);
+      expect(error).toHaveProperty('message', `Attachment ${ATTACHMENT_ID} is larger than 10 bytes`);
+      expect(warn.mock.calls).toEqual([
+        [`Could not cancel the download of attachment ${ATTACHMENT_ID}`],
+      ]);
     });
 
     it('should throw ServerError when the download URI is missing', async () => {
