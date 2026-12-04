@@ -1,10 +1,10 @@
 // ===== IMPORTS =====
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { AssetService } from '../../../../src/services/orchestrator/assets';
-import { createServiceTestDependencies } from '../../../utils/setup';
-import { ASSET_TEST_CONSTANTS } from '../../../utils/constants/assets';
-import { TEST_CONSTANTS } from '../../../utils/constants/common';
-import { NotFoundError, ServerError, UiPathError } from '../../../../src/core/errors';
+import { AssetService } from '@/services/orchestrator/assets';
+import { createServiceTestDependencies } from '@tests/utils/setup';
+import { ASSET_TEST_CONSTANTS } from '@tests/utils/constants/assets';
+import { TEST_CONSTANTS } from '@tests/utils/constants/common';
+import { NotFoundError, ServerError, UiPathError } from '@/core/errors';
 
 // The ApiClient is real here, so the errors come from the transport and not from a mock.
 

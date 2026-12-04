@@ -23,7 +23,7 @@ import { TEST_CONSTANTS } from '../../../utils/constants/common';
 import { OVERRIDE_TEST_CONSTANTS } from '../../../utils/constants/overrides';
 import { ASSET_ENDPOINTS } from '../../../../src/utils/constants/endpoints';
 import { FOLDER_ID, FOLDER_KEY, FOLDER_PATH_ENCODED } from '../../../../src/utils/constants/headers';
-import { NotFoundError, ServerError, ValidationError } from '../../../../src/core/errors';
+import { NotFoundError, ServerError, ValidationError } from '@/core/errors';
 
 // ===== MOCKING =====
 // Mock the dependencies
