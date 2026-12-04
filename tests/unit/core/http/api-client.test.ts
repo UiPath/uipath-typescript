@@ -8,6 +8,8 @@ import { HTTP_TEST_CONSTANTS } from '../../../utils/constants/http';
 import { JOB_TEST_CONSTANTS } from '../../../utils/constants/jobs';
 import { JOB_KEY } from '../../../../src/utils/constants/headers';
 import { TRACE_CONTEXT_KEY } from '@/core/context/trace';
+import { SESSION_TRACER_KEY } from '@/core/tracing/constants';
+import type { SessionTracer } from '@/core/tracing/types';
 import { TRACE_CONTEXT_TEST_CONSTANTS, TRACEPARENT_REGEX } from '@tests/utils/constants/tracing';
 import { ValidationError } from '@/core/errors/validation';
 import { IDENTITY_API_BASE, IDENTITY_BASE, ORCHESTRATOR_BASE } from '@/utils/constants/endpoints';
@@ -153,6 +155,113 @@ describe('ApiClient session trace context', () => {
     await createClient({}, context).get('/test');
 
     expect(capturedHeaders['x-uipath-traceparent-id']).toMatch(TRACEPARENT_REGEX);
+  });
+});
+
+describe('ApiClient session tracer', () => {
+  const callTrace = { traceId: TRACE_CONTEXT_TEST_CONSTANTS.TRACE_ID, spanId: TRACE_CONTEXT_TEST_CONSTANTS.OTHER_SPAN_ID };
+  let end: ReturnType<typeof vi.fn>;
+  let tracer: SessionTracer & { startHttpCall: ReturnType<typeof vi.fn> };
+
+  function recordedContext(): ExecutionContext {
+    const context = new ExecutionContext();
+    context.set(TRACE_CONTEXT_KEY, () => ({
+      traceId: TRACE_CONTEXT_TEST_CONSTANTS.TRACE_ID,
+      spanId: TRACE_CONTEXT_TEST_CONSTANTS.SPAN_ID,
+    }));
+    context.set(SESSION_TRACER_KEY, tracer);
+    return context;
+  }
+
+  beforeEach(() => {
+    end = vi.fn();
+    tracer = { startHttpCall: vi.fn().mockReturnValue({ trace: callTrace, end }), startJobStart: vi.fn() };
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it('records the request by its method and path', async () => {
+    await createClient({}, recordedContext()).get('/test');
+
+    expect(tracer.startHttpCall).toHaveBeenCalledWith('GET', 'test');
+  });
+
+  it('sends the trace context of the request record, so server records sit under it', async () => {
+    await createClient({}, recordedContext()).get('/test');
+
+    const expected = `00-${callTrace.traceId}-${callTrace.spanId}-01`;
+    expect(capturedHeaders['traceparent']).toBe(expected);
+    expect(capturedHeaders['x-uipath-traceparent-id']).toBe(expected);
+  });
+
+  it('ends the record with the response status', async () => {
+    await createClient({}, recordedContext()).get('/test');
+
+    expect(end).toHaveBeenCalledWith({ statusCode: 200 });
+  });
+
+  it('ends the record only once the body is read, so the code awaiting the call runs inside its click', async () => {
+    let bodyReadBeforeEnd = false;
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      get bodyUsed() {
+        return bodyReadBeforeEnd;
+      },
+      text: () => {
+        bodyReadBeforeEnd = true;
+        return Promise.resolve(JSON.stringify({ result: 'ok' }));
+      },
+    }));
+    let endedAfterBody: boolean | undefined;
+    end.mockImplementation(() => {
+      endedAfterBody = bodyReadBeforeEnd;
+    });
+
+    await createClient({}, recordedContext()).get('/test');
+
+    expect(endedAfterBody).toBe(true);
+  });
+
+  it('ends the record with the status and the error of a refused request', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ message: 'nope' }), { status: 404, headers: { 'Content-Type': 'application/json' } })
+    ));
+
+    await expect(createClient({}, recordedContext()).get('/test')).rejects.toThrow();
+
+    expect(end).toHaveBeenCalledWith({ statusCode: 404, error: expect.objectContaining({ type: 'NotFoundError' }) });
+  });
+
+  it('ends the record with the error when the request never got an answer', async () => {
+    const failure = new TypeError('Failed to fetch');
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(failure));
+
+    await expect(createClient({}, recordedContext()).get('/test')).rejects.toBeInstanceOf(NetworkError);
+
+    expect(end).toHaveBeenCalledWith({ error: failure });
+  });
+
+  it('falls back to the session trace context when the request cannot be recorded', async () => {
+    tracer.startHttpCall.mockReturnValue(undefined);
+
+    await createClient({}, recordedContext()).get('/test');
+
+    expect(capturedHeaders['traceparent']).toBe(
+      `00-${TRACE_CONTEXT_TEST_CONSTANTS.TRACE_ID}-${TRACE_CONTEXT_TEST_CONSTANTS.SPAN_ID}-01`
+    );
+  });
+
+  it('ignores a stored value that is not a tracer', async () => {
+    const context = new ExecutionContext();
+    context.set(SESSION_TRACER_KEY, { startHttpCall: 'not a function' });
+
+    await createClient({}, context).get('/test');
+
+    expect(capturedHeaders['traceparent']).toMatch(TRACEPARENT_REGEX);
   });
 });
 
