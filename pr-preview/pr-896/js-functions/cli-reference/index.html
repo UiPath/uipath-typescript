@@ -4675,7 +4675,7 @@
 </table>
 <p>Reads <code>name</code> and <code>version</code> from <code>package.json</code>. Writes <code>.uipath/&lt;name&gt;.&lt;version&gt;.nupkg</code>. Re-packing the same version overwrites the file.</p>
 <p>The package's default entry point is the function file <code>project.uiproj</code> names in <code>MainFile</code>, else the first function in <code>functions/</code>. A <code>MainFile</code> that names no function fails the pack.</p>
-<p>The project must be installed: <code>node_modules/</code> present. <code>pack</code> then writes <code>package-lock.json</code> with npm and ships it, as <a href="../deployment/#lockfile">Lockfile</a> sets out. When npm cannot write it, because the registry is unreachable or unauthenticated, <code>pack</code> stops and quotes npm. <code>pack</code> ignores other lock files.</p>
+<p><code>pack</code> writes <code>package-lock.json</code> with npm and ships it, as <a href="../deployment/#lockfile">Lockfile</a> sets out. When npm cannot write it, because the registry is unreachable or unauthenticated, <code>pack</code> stops and quotes npm. <code>pack</code> ignores other lock files.</p>
 <p>Steps performed:
 1. Check the project is installed and write <code>package-lock.json</code>
 2. Sync <code>uipath.json</code> functions map

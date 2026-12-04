@@ -1025,7 +1025,7 @@ The two modes can be mixed: pass `artifacts` **and** `sdk` + `data` to skip the 
 
 `DuDocumentArtifacts`
 
-`{ taxonomy, extractionResult, predictedExtractionResult?, dom, text, customizationInfo, original }` — `original` is the base64-encoded document the viewer renders. In `DuDocumentArtifacts`, `taxonomy` and `extractionResult` are UiPath DU contracts. `ValidationStation` also takes `IxpDocumentArtifacts`, the same shape with all three in the IXP representation (an `IXPTaxonomy` JSON Schema, an `IXPReviewedExtraction` — an `IXPExtraction` plus optional `confirmations` — and an optional `IXPExtraction` prediction). So do the `CompactFieldsForm`, `CompactTableEditor` and `DocumentViewer` subcomponents; `CompactBusinessRules` and `CompactDocTypeField` take `DuDocumentArtifacts` only.
+`{ taxonomy, extractionResult, predictedExtractionResult?, dom, text, customizationInfo, original }` — `original` is the base64-encoded document the viewer renders. In `DuDocumentArtifacts`, `taxonomy` and `extractionResult` are UiPath DU contracts. `ValidationStation` also takes `IxpDocumentArtifacts`, the same shape with all three in the IXP representation (an `IXPTaxonomy` JSON Schema, an `IXPReviewedExtraction` — an `IXPExtraction` plus optional `confirmations` — and an optional `IXPExtraction` prediction). So do the `FieldsForm`, `TableEditor` and `DocumentViewer` subcomponents; `BusinessRulesPanel` and `DocumentTypeField` take `DuDocumentArtifacts` only.
 
 ### Comparing against the prediction
 
@@ -1035,7 +1035,7 @@ Change it together with `extractionResult`
 
 Once the element has paired a prediction with the loaded values, assigning a different `predictedExtractionResult` (or `null`) on its own reloads the last `extractionResult` it was fed and drops unsaved edits. With `EnablePredictionDiff` on, the element also inserts predicted rows and values the result lacks, as unconfirmed values the user confirms or deletes.
 
-By itself it changes nothing visible. It drives the `EnablePredictionDiff` customization flag (compact mode, on `ValidationStation`, `CompactFieldsForm` and `CompactTableEditor`): where the prediction differs from the current values, the element shows the predicted value with a button that takes it over. Like every customization flag, it lives under `FeatureCustomization` in `customizationInfo` — typed by the exported `ICustomizationInfoDTO` / `IFeatureCustomization`:
+By itself it changes nothing visible. It drives the `EnablePredictionDiff` customization flag (compact mode, on `ValidationStation`, `FieldsForm` and `TableEditor`): where the prediction differs from the current values, the element shows the predicted value with a button that takes it over. Like every customization flag, it lives under `FeatureCustomization` in `customizationInfo` — typed by the exported `ICustomizationInfoDTO` / `IFeatureCustomization`:
 
 ```
 import type { ICustomizationInfoDTO } from "@uipath/ui-widgets-validation-station";
@@ -1122,7 +1122,7 @@ A Flow IDP node emits a `ProcessedDocument` rather than a `ContentValidationData
 - **Saving.** Submit and draft record the review against the producing span; report-as-exception records a rejection with the reason. `onSubmit`, `onSaveAsDraft` and `onReportException` receive the outcome as their second argument. `request.validatedData` is an `IXPExtraction` on submit, and an `IXPReviewedExtraction` — the same plus the reviewer's `confirmations` — on a draft.
 - **Record format.** A review is stored as the `ProcessedDocument` the widget was given, with its `result` replaced by the validated one and `metadata.hitl.draft` set — `true` for a draft, `false` for a submit. This is the shape the Angular Validation Station uses, so either reopens a review the other saved. A record in any other shape — including the `{ draft, extraction }` envelope both used before — is ignored on load, and the document opens on the payload's `result`.
 - **Completing the task is yours.** The downstream Flow node reads the validated document from the task completion. A submit's `result.processedDocument` is that document — the same one the record holds, a `ValidatedProcessedDocument` — so complete the task with it, verbatim, whatever `result.success` says: a failed record write must not block the review. `toValidatedProcessedDocument(processedDocument, validatedData, draft)` builds it when you persist yourself.
-- **Subcomponents.** `CompactFieldsForm`, `CompactTableEditor` and `DocumentViewer` take `processedDocument` or `IxpDocumentArtifacts` too, and `CompactFieldsForm` saves a Flow document as `ValidationStation` does. `CompactBusinessRules` and `CompactDocTypeField` are Document Understanding-only. See the [subcomponents guide](https://github.com/UiPath/uipath-ui-widgets/blob/develop/packages/validation-station/docs/validation-station-subcomponents.md#ixp-documents).
+- **Subcomponents.** `FieldsForm`, `TableEditor` and `DocumentViewer` take `processedDocument` or `IxpDocumentArtifacts` too, and `FieldsForm` saves a Flow document as `ValidationStation` does. `BusinessRulesPanel` and `DocumentTypeField` are Document Understanding-only. See the [subcomponents guide](https://github.com/UiPath/uipath-ui-widgets/blob/develop/packages/validation-station/docs/validation-station-subcomponents.md#ixp-documents).
 - **OAuth scopes.** The `sdk`'s token needs `Traces.Api` (the run's spans, and the review record) and `OR.Buckets.Read` (the document, DOM and OCR text, via ECS). A coded action app completing the task also needs `OR.Tasks`. A missing scope surfaces as a 401/403 in the load or save error.
 - **Hosting.** The artifacts are downloaded in the browser from pre-signed ECS storage URLs, so the host's origin must be in the ECS storage account's CORS rules. Coded apps (`https://{org}.{env}.uipath.host`) are.
 
@@ -1298,11 +1298,11 @@ ui-du-validation-station-standalone-wc-element::part(indicator-overlay) {
 />
 ```
 
-`message.instanceId` tells elements apart when several report to one handler. `CompactFieldsForm`, `CompactTableEditor` and `CompactBusinessRules` take `onWcMessage` too.
+`message.instanceId` tells elements apart when several report to one handler. `FieldsForm`, `TableEditor` and `BusinessRulesPanel` take `onWcMessage` too.
 
 ### Opening a field in your taxonomy editor
 
-An annotation host — one that sets `options={{ intendedUse: "document-annotation" }}` — gets an *Edit instructions* link on each prediction-diff warning. Clicking it publishes `taxonomy-field-focus-request` on the same bus, naming the field group or table (`fieldId`) and its `documentTypeId`:
+An annotation host — one that sets `options={{ intendedUse: "document-annotation" }}` — gets an *Edit instructions* link on a field's warning. Clicking it publishes `taxonomy-field-focus-request` on the same bus, with the field's `documentTypeId` and `fieldIds`: the taxonomy ids from the outermost field group or table down to the field, so the field itself is the last one:
 
 ```
 <ValidationStation
@@ -1310,12 +1310,12 @@ An annotation host — one that sets `options={{ intendedUse: "document-annotati
   options={{ intendedUse: "document-annotation" }}
   onWcMessage={(message) => {
     if (message.type === "taxonomy-field-focus-request")
-      openTaxonomyField(message.documentTypeId, message.fieldId);
+      openTaxonomyField(message.documentTypeId, message.fieldIds.at(-1)!);
   }}
 />
 ```
 
-`ValidationStation` and `CompactFieldsForm` publish it; the table editor does not. Since `IVsWcMessage` gained this member, an exhaustive `switch` over `message.type` needs a new case.
+`ValidationStation`, `FieldsForm` and `TableEditor` publish it — the table editor from a table cell's marker. Since `IVsWcMessage` gained this member, an exhaustive `switch` over `message.type` needs a new case.
 
 ## Language enum
 
@@ -1565,7 +1565,7 @@ package.json
     "prebuild": "npm run stage-du-wc"
   },
   "devDependencies": {
-    "@uipath/du-validation-station-wc": "1.0.0-rc.6"
+    "@uipath/du-validation-station-wc": "1.0.0-rc.7"
   }
 }
 ```
@@ -1592,13 +1592,36 @@ A UiPath-hosted deployment of the web component is built with the full font set,
 - **CSP.** Serving from your own origin needs no more than `script-src 'self'`. A separate origin must be added to `script-src` and `style-src`, and note that the loader offers no Subresource Integrity hook — self-hosting avoids that exposure entirely.
 - **Version skew.** The URL decides which web component version actually runs, and it is not checked against the installed `@uipath/du-validation-station-wc`. Keep the hosted copy in step with the version this package's types are built against.
 
-## Web component 1.0.0-rc.6
+## Web component 1.0.0-rc.7
 
-The widgets now render `@uipath/du-validation-station-wc` `1.0.0-rc.6`. Keep the hosted copy in step (see *Version skew* above). No prop of this package was removed or renamed, but the web component changes a few things you will see.
+The widgets now render `@uipath/du-validation-station-wc` `1.0.0-rc.7`. Keep the hosted copy in step (see *Version skew* above). rc.7 renames four subcomponents and changes one message; read **From rc.7** before upgrading.
 
-From rc.6 — read the behaviour changes before upgrading:
+From rc.7:
 
-- **IXP documents in the subcomponents.** `CompactFieldsForm`, `CompactTableEditor` and `DocumentViewer` take `processedDocument` or `IxpDocumentArtifacts` — see the [subcomponents guide](https://github.com/UiPath/uipath-ui-widgets/blob/develop/packages/validation-station/docs/validation-station-subcomponents.md#ixp-documents). `onExtractionResultChanged` on `CompactFieldsForm` and `CompactTableEditor` is typed for either representation, so a handler typed for `ExtractionResult` alone no longer compiles on either one.
+> **Breaking: the subcomponents drop "Compact" from their names.** The web component's piece elements render the compact and the new modern display mode, so they no longer carry "compact", and neither do their wrappers. No alias is kept; rename every import and type reference.
+>
+> | Before                 | After                      |
+> | ---------------------- | -------------------------- |
+> | `CompactFieldsForm`    | `FieldsForm`               |
+> | `CompactTableEditor`   | `TableEditor`              |
+> | `CompactBusinessRules` | `BusinessRulesPanel`       |
+> | `CompactDocTypeField`  | `DocumentTypeField`        |
+> | `Compact…Props`        | `FieldsFormProps`, …       |
+> | `DU_WC_TAGS.compact…`  | `DU_WC_TAGS.fieldsForm`, … |
+>
+> The element tags follow: `ui-du-fields-form-standalone-wc-element`, `ui-du-table-editor-…`, `ui-du-business-rules-panel-…` and `ui-du-document-type-field-…`. Update any CSS that selects the old tags.
+
+- **Breaking: `taxonomy-field-focus-request` sends `fieldIds`** (the path from the outermost field group or table down to the field) instead of `fieldId`. Read the last id — see [Opening a field in your taxonomy editor](#opening-a-field-in-your-taxonomy-editor). The table editor publishes it too now.
+- **`DocumentViewer` is no longer deprecated.** The web component keeps its document-viewer element. Use it for a viewer linked to the other subcomponents through `instanceId`, or one that highlights fields from the taxonomy and extraction result; `@uipath/ui-widgets-document-viewer` stays the viewer on its own, linked by the host through content references.
+- **`DisplayMode: 'modern'`** in `customizationInfo` renders the modern display mode on `FieldsForm`, `TableEditor` and `DocumentTypeField`. Subcomponents linked by `instanceId` share one display mode, so give them all the same one.
+- **IXP currencies:** `x-uipath-currency` at the root of an IXP taxonomy (`{ "options": [...], "restrictToOptions": true }`) applies to every monetary field. `x-uipath-suggested-currencies` is no longer read — move its list to `x-uipath-currency.options`.
+- **New options:** `documentViewerOptions.floatingButtonsOptions.hideZoom`, `hideRotate` and `hidePageNavigation`.
+- **UI changes by default:** a field's corner marker opens its warning on hover and focus; a click anywhere in a field's name area selects it; the viewer's floating controls are 32 px tall instead of 48 px; with `EnablePredictionDiff`, hovering the predicted value highlights its reference.
+- **pdf.js is no longer bundled into `main.js`.** The element loads it from `du-assets/` at run time, so a partial copy of the bundle now shows the viewer's load error, with a *Retry* button, instead of loading forever.
+
+From rc.6:
+
+- **IXP documents in the subcomponents.** `FieldsForm`, `TableEditor` and `DocumentViewer` take `processedDocument` or `IxpDocumentArtifacts` — see the [subcomponents guide](https://github.com/UiPath/uipath-ui-widgets/blob/develop/packages/validation-station/docs/validation-station-subcomponents.md#ixp-documents). `onExtractionResultChanged` on `FieldsForm` and `TableEditor` is typed for either representation, so a handler typed for `ExtractionResult` alone no longer compiles on either one.
 - **The compact fields form and table editor reject `boundingBoxes`-only IXP citations.** An IXP extraction whose sources cite by `boundingBoxes` alone (no `references`) does not load on these elements, and such a prediction shows no predicted values. Either cites fine in `ValidationStation` and `DocumentViewer`, which have the document.
 - **New compact UI, on by default:** the field filter bar counts confirmed fields, and a filled field or table cell shows a *Replace value* button.
 - **New options:** `options.hideDiscardButton`, and `documentViewerOptions.floatingButtonsOptions.showDownloadButton`.
@@ -1619,7 +1642,7 @@ This release follows the Angular Validation Station in how a `ProcessedDocument`
 - **New options:** `options.intendedUse` (`'extraction-validation'` or `'document-annotation'`), `documentViewerOptions.hideReferencedFieldsPopover`, and the `FeatureCustomization` flags `DisableKeyboardShortcuts`, `EnableFieldGroupTableView`, `EnableMarkReferenceAsMissing` and `DistinguishUnconfirmedValues`.
 - **New message:** `taxonomy-field-focus-request` on `onWcMessage` — see [Opening a field in your taxonomy editor](#opening-a-field-in-your-taxonomy-editor).
 - **New themes:** `theme` accepts the Apollo Modern `'future-light'` and `'future-dark'`.
-- **`DocumentViewer` is deprecated**, following the web component's own document-viewer element. For a viewer that does not need `instanceId` linking, use `@uipath/ui-widgets-document-viewer`.
+- **`DocumentViewer` was deprecated**, following the web component's own document-viewer element. rc.7 withdrew the deprecation.
 
 From rc.4:
 

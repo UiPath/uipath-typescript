@@ -125,7 +125,7 @@ Reads `name` and `version` from `package.json`. Writes `.uipath/<name>.<version>
 
 The package's default entry point is the function file `project.uiproj` names in `MainFile`, else the first function in `functions/`. A `MainFile` that names no function fails the pack.
 
-The project must be installed: `node_modules/` present. `pack` then writes `package-lock.json` with npm and ships it, as [Lockfile](../deployment/#lockfile) sets out. When npm cannot write it, because the registry is unreachable or unauthenticated, `pack` stops and quotes npm. `pack` ignores other lock files.
+`pack` writes `package-lock.json` with npm and ships it, as [Lockfile](../deployment/#lockfile) sets out. When npm cannot write it, because the registry is unreachable or unauthenticated, `pack` stops and quotes npm. `pack` ignores other lock files.
 
 Steps performed:
 
