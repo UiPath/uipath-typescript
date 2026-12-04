@@ -3,6 +3,8 @@ import {
   AttachmentGetByIdOptions,
   AttachmentCreateOptions,
   AttachmentCreateResponse,
+  AttachmentDownloadByIdOptions,
+  AttachmentDownloadResponse,
 } from './attachments.types';
 
 /**
@@ -67,4 +69,35 @@ export interface AttachmentServiceModel {
     content: Blob | Uint8Array<ArrayBuffer> | File,
     options?: AttachmentCreateOptions
   ): Promise<AttachmentCreateResponse>;
+
+  /**
+   * Downloads the content of an attachment.
+   *
+   * The call fails when the content is larger than `maxBytes`, which defaults
+   * to 104857600 bytes (100 MiB). The content is held in memory.
+   *
+   * @param id - The UUID of the attachment to download
+   * @param options - Optional size limit and abort signal
+   * @returns Promise resolving to the attachment name and content as an {@link AttachmentDownloadResponse}
+   * @example
+   * ```typescript
+   * import { Attachments } from '@uipath/uipath-typescript/attachments';
+   *
+   * const attachments = new Attachments(sdk);
+   * const { name, content } = await attachments.downloadById(<attachmentId>);
+   * const bytes = new Uint8Array(await content.arrayBuffer());
+   * ```
+   * @example
+   * ```typescript
+   * // Accept at most 5 MiB and give up after 30 seconds
+   * const attachment = await attachments.downloadById(<attachmentId>, {
+   *   maxBytes: 5 * 1024 * 1024,
+   *   signal: AbortSignal.timeout(30_000),
+   * });
+   * ```
+   */
+  downloadById(
+    id: string,
+    options?: AttachmentDownloadByIdOptions
+  ): Promise<AttachmentDownloadResponse>;
 }

@@ -154,6 +154,20 @@ describeIntegration('Orchestrator Attachments - Integration Tests', 'both', mode
         expect(await download.text()).toBe(content);
       });
 
+      it('should download the content of a created attachment', async () => {
+        const { sdk } = getServices();
+        const attachments = new AttachmentService(sdk);
+        const name = `IntegrationTest_Attachment_${generateRandomString()}.txt`;
+        const content = `downloaded at ${new Date().toISOString()}`;
+        const created = await attachments.create(name, new Blob([content]));
+        createdAttachmentIds.push(created.id);
+
+        const result = await attachments.downloadById(created.id);
+
+        expect(result.name).toBe(name);
+        expect(await result.content.text()).toBe(content);
+      });
+
       it('should validate transform: camelCase fields present, PascalCase absent', async () => {
         const { sdk } = getServices();
         const attachments = new AttachmentService(sdk);

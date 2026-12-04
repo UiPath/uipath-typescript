@@ -6,7 +6,9 @@ import {
   AttachmentGetByIdOptions,
   AttachmentCreateOptions,
   AttachmentCreateResponse,
-} from '../../../models/orchestrator/attachments.types';
+  AttachmentDownloadByIdOptions,
+  AttachmentDownloadResponse,
+} from '@/models/orchestrator/attachments.types';
 import { BucketGetUriResponse } from '../../../models/orchestrator/buckets.types';
 import { AttachmentServiceModel } from '../../../models/orchestrator/attachments.models';
 import {
@@ -22,7 +24,10 @@ import { ODATA_PREFIX } from '../../../utils/constants/common';
 import { createHeaders } from '../../../utils/http/headers';
 import { FOLDER_ID } from '../../../utils/constants/headers';
 import { track } from '../../../core/telemetry';
-import { AttachmentsMap } from '../../../models/orchestrator/attachments.constants';
+import {
+  ATTACHMENT_DEFAULT_MAX_BYTES,
+  AttachmentsMap,
+} from '@/models/orchestrator/attachments.constants';
 import { BaseService } from '../../../services/base';
 import { BucketMap } from '../../../models/orchestrator/buckets.constants';
 
@@ -33,22 +38,43 @@ export class AttachmentService extends BaseService implements AttachmentServiceM
       throw new ValidationError({ message: 'id is required for getById' });
     }
 
-    // Response applies both maps (BucketMap on blobFileAccess, AttachmentsMap on top-level);
-    // merge so SDK names from either are rewritten in one pass.
-    const apiFieldOptions = transformOptions(options, { ...AttachmentsMap, ...BucketMap });
-    const apiOptions = addPrefixToKeys(apiFieldOptions, ODATA_PREFIX, Object.keys(apiFieldOptions));
+    return this.fetchById(id, options);
+  }
 
-    const response = await this.get<AttachmentResponse>(
-      ORCHESTRATOR_ATTACHMENT_ENDPOINTS.GET_BY_ID(id),
-      {
-        params: apiOptions,
-      }
+  @track('Attachments.DownloadById')
+  async downloadById(
+    id: string,
+    options: AttachmentDownloadByIdOptions = {}
+  ): Promise<AttachmentDownloadResponse> {
+    if (!id) {
+      throw new ValidationError({ message: 'id is required for downloadById' });
+    }
+    const maxBytes = options.maxBytes ?? ATTACHMENT_DEFAULT_MAX_BYTES;
+    if (!Number.isSafeInteger(maxBytes) || maxBytes <= 0) {
+      throw new ValidationError({ message: 'maxBytes must be a positive integer for downloadById' });
+    }
+
+    const { name, blobFileAccess } = await this.fetchById(id, {}, options.signal);
+    if (!blobFileAccess?.uri) {
+      throw new ServerError({ message: 'Attachment download URI missing from the response' });
+    }
+
+    // No tracing headers: the URI points at blob storage, not a UiPath service
+    const headers = createHeaders(await this.blobRequestHeaders(blobFileAccess));
+    const response = await this.transferBlob(id, () =>
+      fetch(blobFileAccess.uri, { method: 'GET', headers, signal: options.signal })
     );
 
-    // Transform response from PascalCase to camelCase, then apply field maps
-    const camelCased = pascalToCamelCaseKeys(response.data) as AttachmentResponse;
-    camelCased.blobFileAccess = transformData(camelCased.blobFileAccess, BucketMap);
-    return transformData(camelCased, AttachmentsMap);
+    if (!response.ok) {
+      const errorInfo = await errorResponseParser.parse(response);
+      throw ErrorFactory.createFromHttpStatus(response.status, errorInfo);
+    }
+
+    const parts = await this.readWithinLimit(id, response, maxBytes);
+    return {
+      name,
+      content: new Blob(parts, { type: response.headers.get('content-type') ?? '' }),
+    };
   }
 
   @track('Attachments.Create')
@@ -106,6 +132,48 @@ export class AttachmentService extends BaseService implements AttachmentServiceM
       throw new ServerError({ message: 'Attachment upload URI missing from the create response' });
     }
 
+    const requestHeaders = await this.blobRequestHeaders(blobFileAccess);
+
+    const response = await fetch(blobFileAccess.uri, {
+      method: 'PUT',
+      body: content,
+      headers: createHeaders(requestHeaders),
+    });
+
+    if (!response.ok) {
+      // Reported from the response body — the URI itself is a credential and is never echoed.
+      const errorInfo = await errorResponseParser.parse(response);
+      throw ErrorFactory.createFromHttpStatus(response.status, errorInfo);
+    }
+  }
+
+  private async fetchById(
+    id: string,
+    options: AttachmentGetByIdOptions,
+    signal?: AbortSignal
+  ): Promise<AttachmentResponse> {
+    // Response applies both maps (BucketMap on blobFileAccess, AttachmentsMap on top-level);
+    // merge so SDK names from either are rewritten in one pass.
+    const apiFieldOptions = transformOptions(options, { ...AttachmentsMap, ...BucketMap });
+    const apiOptions = addPrefixToKeys(apiFieldOptions, ODATA_PREFIX, Object.keys(apiFieldOptions));
+
+    const response = await this.get<AttachmentResponse>(
+      ORCHESTRATOR_ATTACHMENT_ENDPOINTS.GET_BY_ID(id),
+      {
+        params: apiOptions,
+        signal,
+      }
+    );
+
+    // Transform response from PascalCase to camelCase, then apply field maps
+    const camelCased = pascalToCamelCaseKeys(response.data) as AttachmentResponse;
+    camelCased.blobFileAccess = transformData(camelCased.blobFileAccess, BucketMap);
+    return transformData(camelCased, AttachmentsMap);
+  }
+
+  private async blobRequestHeaders(
+    blobFileAccess: BucketGetUriResponse
+  ): Promise<Record<string, string>> {
     // Storage returns its required headers (e.g. x-ms-blob-type) as parallel
     // key/value arrays; sending them unconverted drops them and the PUT is rejected.
     const rawHeaders = blobFileAccess.headers;
@@ -118,16 +186,64 @@ export class AttachmentService extends BaseService implements AttachmentServiceM
       requestHeaders['Authorization'] = `Bearer ${await this.getValidAuthToken()}`;
     }
 
-    const response = await fetch(blobFileAccess.uri, {
-      method: 'PUT',
-      body: content,
-      headers: createHeaders(requestHeaders),
-    });
+    return requestHeaders;
+  }
 
-    if (!response.ok) {
-      // Reported from the response body — the URI itself is a credential and is never echoed.
-      const errorInfo = await errorResponseParser.parse(response);
-      throw ErrorFactory.createFromHttpStatus(response.status, errorInfo);
+  /**
+   * Runs one step of a blob download. The URI is a credential and a fetch
+   * error message can contain it, so only abort and timeout errors pass through.
+   */
+  private async transferBlob<T>(id: string, step: () => Promise<T>): Promise<T> {
+    try {
+      return await step();
+    } catch (error) {
+      const isCancellation =
+        error instanceof Error && (error.name === 'AbortError' || error.name === 'TimeoutError');
+      throw ErrorFactory.createNetworkError(
+        isCancellation ? error : new Error(`Download of attachment ${id} failed`)
+      );
+    }
+  }
+
+  private async readWithinLimit(
+    id: string,
+    response: Response,
+    maxBytes: number
+  ): Promise<BlobPart[]> {
+    const tooLarge = () =>
+      new ServerError({
+        message: `Attachment ${id} is larger than ${maxBytes} bytes`,
+        statusCode: response.status,
+      });
+
+    if (Number(response.headers.get('content-length')) > maxBytes) {
+      await response.body?.cancel();
+      throw tooLarge();
+    }
+
+    // Runtimes without response streams must not return silently empty content
+    if (!response.body) {
+      const blob = await this.transferBlob(id, () => response.blob());
+      if (blob.size > maxBytes) {
+        throw tooLarge();
+      }
+      return [blob];
+    }
+
+    const reader = response.body.getReader();
+    const chunks: BlobPart[] = [];
+    let total = 0;
+    for (;;) {
+      const { done, value } = await this.transferBlob(id, () => reader.read());
+      if (done) {
+        return chunks;
+      }
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel();
+        throw tooLarge();
+      }
+      chunks.push(value);
     }
   }
 }
