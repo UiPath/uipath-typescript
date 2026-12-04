@@ -103,6 +103,12 @@ export interface AssetUpdateValueByIdOptions extends FolderScopedOptions {}
 export interface AssetUpdateValueOptions extends FolderScopingOnly {}
 
 /**
+ * Options for {@link AssetServiceModel.getSecretValue}. Only folder-scoping fields are accepted,
+ * because the call returns the value alone.
+ */
+export interface AssetGetSecretValueOptions extends FolderScopingOnly {}
+
+/**
  * Selects an asset by exactly one identifier — `{ id }`, `{ name }`, or `{ key }` (GUID).
  * See {@link ResourceRef}.
  */

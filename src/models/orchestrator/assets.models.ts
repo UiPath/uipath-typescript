@@ -1,4 +1,4 @@
-import { AssetGetAllOptions, AssetGetResponse, AssetGetByIdOptions, AssetGetByKeyOptions, AssetGetByNameOptions, AssetNewValue, AssetRef, AssetUpdateValueByIdOptions, AssetUpdateValueOptions } from './assets.types';
+import { AssetGetAllOptions, AssetGetResponse, AssetGetByIdOptions, AssetGetByKeyOptions, AssetGetByNameOptions, AssetGetSecretValueOptions, AssetNewValue, AssetRef, AssetUpdateValueByIdOptions, AssetUpdateValueOptions } from './assets.types';
 import { PaginatedResponse, NonPaginatedResponse, HasPaginationOptions } from '../../utils/pagination';
 import type { AssetResource } from '@/resources';
 
@@ -138,6 +138,70 @@ export interface AssetServiceModel {
    * ```
    */
   getByKey(key: string, options?: AssetGetByKeyOptions): Promise<AssetGetResponse>;
+
+  /**
+   * Reads the value of a Secret asset by name.
+   *
+   * `getByName()` returns a Secret asset without its value. This method returns the value, and it
+   * works only inside a running job: a coded function passes its `ctx` to the SDK, which carries
+   * the identity of the robot that runs it. On a local run, or in an app, it fails with a
+   * `ValidationError` before any request is sent.
+   *
+   * The robot needs access to the folder that holds the asset. An asset that is not a Secret
+   * asset, or that has no value, fails with a `ValidationError`.
+   *
+   * @internal
+   * @param name - Name of the Secret asset
+   * @param options - Folder scoping (`folderId` / `folderKey` / `folderPath`). Defaults to the folder the job runs in
+   * @returns Promise resolving to the secret value
+   * @example
+   * ```typescript
+   * import { defineFunction } from '@uipath/coded-functions-js-sdk';
+   * import { UiPath } from '@uipath/uipath-typescript/core';
+   * import { Assets } from '@uipath/uipath-typescript/assets';
+   *
+   * export default defineFunction({
+   *   name: 'call-vendor',
+   *   handler: async (_input, ctx) => {
+   *     const assets = new Assets(new UiPath(ctx));
+   *
+   *     // From the folder the job runs in
+   *     const apiKey = await assets.getSecretValue('VendorApiKey');
+   *
+   *     // From another folder
+   *     const sharedKey = await assets.getSecretValue('VendorApiKey', { folderPath: 'Shared/Finance' });
+   *     return { ready: Boolean(apiKey && sharedKey) };
+   *   },
+   * });
+   * ```
+   */
+  getSecretValue(name: string, options?: AssetGetSecretValueOptions): Promise<string>;
+
+  /**
+   * Reads the value of a Secret asset declared in `uipath_resources.ts`.
+   *
+   * The handle's `folderPath` scopes the read. A folder option passed explicitly
+   * (`folderId` / `folderKey` / `folderPath`) takes precedence over the handle. Like the
+   * name form, it works only inside a running job.
+   *
+   * @internal
+   * @param asset - Handle created with `resource.asset()` from `@uipath/uipath-typescript/resources`
+   * @param options - Optional folder override
+   * @returns Promise resolving to the secret value
+   * @example
+   * ```typescript
+   * // uipath_resources.ts
+   * import { resource } from '@uipath/uipath-typescript/resources';
+   *
+   * export class ProjectResources {
+   *   static readonly vendorApiKey = resource.asset({ name: 'VendorApiKey', folderPath: 'Shared/Finance', type: 'secret' });
+   * }
+   *
+   * // inside a coded function handler
+   * const apiKey = await assets.getSecretValue(ProjectResources.vendorApiKey);
+   * ```
+   */
+  getSecretValue(asset: AssetResource, options?: AssetGetSecretValueOptions): Promise<string>;
 
   /**
    * Updates the value of an existing asset, identified by `assetRef` (`{ id }`, `{ name }`, or `{ key }` (GUID)).
