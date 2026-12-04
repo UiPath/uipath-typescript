@@ -1,5 +1,5 @@
 import { FolderScopedService } from '../../folder-scoped';
-import { AssetGetResponse, AssetGetAllOptions, AssetGetByIdOptions, AssetGetByKeyOptions, AssetGetByNameOptions, AssetGetSecretValueOptions, AssetNewValue, AssetRef, AssetUpdateValueByIdOptions, AssetUpdateValueOptions, AssetValueScope, AssetValueType } from '../../../models/orchestrator/assets.types';
+import { AssetGetResponse, AssetGetAllOptions, AssetGetByIdOptions, AssetGetByKeyOptions, AssetGetByNameOptions, AssetGetSecretValueOptions, AssetNewValue, AssetRef, AssetUpdateValueByIdOptions, AssetUpdateValueOptions, AssetValueScope, AssetValueType } from '@/models/orchestrator/assets.types';
 import { AssetServiceModel } from '../../../models/orchestrator/assets.models';
 import { resolveRefToId } from '../../../utils/validation/resolve-ref';
 import type { AssetResource } from '@/resources';
@@ -16,8 +16,8 @@ import { PaginatedResponse, NonPaginatedResponse, HasPaginationOptions } from '.
 import { PaginationHelpers } from '../../../utils/pagination/helpers';
 import { PaginationType } from '../../../utils/pagination/internal-types';
 import { track } from '../../../core/telemetry';
-import { HttpStatus, NetworkError, ServerError, ValidationError, isUiPathError } from '../../../core/errors';
-import { ErrorFactory } from '../../../core/errors/error-factory';
+import { HttpStatus, NetworkError, ServerError, ValidationError, isUiPathError } from '@/core/errors';
+import { ErrorFactory } from '@/core/errors/error-factory';
 
 /**
  * Rebuilds a failed secret read without the text of the response. A parser message or a server
@@ -131,9 +131,7 @@ export class AssetService extends FolderScopedService implements AssetServiceMod
     return result;
   }
 
-  /** @internal */
   getSecretValue(name: string, options?: AssetGetSecretValueOptions): Promise<string>;
-  /** @internal */
   getSecretValue(asset: AssetResource, options?: AssetGetSecretValueOptions): Promise<string>;
   @track('Assets.GetSecretValue')
   async getSecretValue(nameOrHandle: string | AssetResource, options: AssetGetSecretValueOptions = {}): Promise<string> {
