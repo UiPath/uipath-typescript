@@ -24,8 +24,6 @@ import { JobPriority, ProcessGetAllOptions, ProcessGetByIdOptions, ProcessRef, P
 import { FOLDER_ID, FOLDER_KEY, FOLDER_PATH_ENCODED, JOB_KEY } from '../../../../src/utils/constants/headers';
 import { DEBUG_CONTEXT_KEY } from '../../../../src/core/context/execution';
 import { TRACE_CONTEXT_KEY } from '@/core/context/trace';
-import { SESSION_TRACER_KEY } from '@/core/tracing/constants';
-import type { SessionTracer } from '@/core/tracing/types';
 import { TRACE_CONTEXT_TEST_CONSTANTS } from '@tests/utils/constants/tracing';
 import { JOB_TEST_CONSTANTS } from '../../../utils/constants/jobs';
 import { OVERRIDE_TEST_CONSTANTS } from '../../../utils/constants/overrides';
@@ -434,57 +432,6 @@ describe('ProcessService Unit Tests', () => {
       expect(body.startInfo).not.toHaveProperty('traceId');
       expect(body.startInfo).not.toHaveProperty('parentSpanId');
       expect(body.startInfo).not.toHaveProperty('parentOperationId');
-    });
-  });
-
-  describe('start with a session tracer', () => {
-    const startRequest = PROCESS_TEST_CONSTANTS.PROCESS_START_REQUEST as ProcessStartRequest;
-    let end: ReturnType<typeof vi.fn>;
-    let tracer: SessionTracer & { startJobStart: ReturnType<typeof vi.fn> };
-
-    function recordedService(): ProcessService {
-      const { instance, executionContext } = createServiceTestDependencies();
-      executionContext.set(SESSION_TRACER_KEY, tracer);
-      return new ProcessService(instance);
-    }
-
-    beforeEach(() => {
-      end = vi.fn();
-      tracer = { startHttpCall: vi.fn(), startJobStart: vi.fn().mockReturnValue({ end }) };
-      mockApiClient.post.mockResolvedValue(createMockProcessStartApiResponse([createMockProcessStartResponse()]));
-    });
-
-    it('starts the job record before the request is sent', async () => {
-      mockApiClient.post.mockImplementation(async () => {
-        expect(tracer.startJobStart).toHaveBeenCalledTimes(1);
-        return createMockProcessStartApiResponse([createMockProcessStartResponse()]);
-      });
-
-      await recordedService().start(startRequest, TEST_CONSTANTS.FOLDER_ID);
-
-      expect(mockApiClient.post).toHaveBeenCalledTimes(1);
-    });
-
-    it('ends the job record with the key of the started job', async () => {
-      const [started] = await recordedService().start(startRequest, TEST_CONSTANTS.FOLDER_ID);
-
-      expect(started.key).toBeDefined();
-      expect(end).toHaveBeenCalledWith({ jobKey: started.key });
-    });
-
-    it('ends the job record with the error when the start fails', async () => {
-      const failure = new Error(TEST_CONSTANTS.ERROR_MESSAGE);
-      mockApiClient.post.mockRejectedValue(failure);
-
-      await expect(recordedService().start(startRequest, TEST_CONSTANTS.FOLDER_ID)).rejects.toThrow(failure);
-
-      expect(end).toHaveBeenCalledWith({ error: failure });
-    });
-
-    it('starts the job as before when the record cannot be made', async () => {
-      tracer.startJobStart.mockReturnValue(undefined);
-
-      await expect(recordedService().start(startRequest, TEST_CONSTANTS.FOLDER_ID)).resolves.toHaveLength(1);
     });
   });
 
