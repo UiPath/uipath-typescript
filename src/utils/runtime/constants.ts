@@ -37,6 +37,8 @@ export const TEMPLATE = {
   PATH_SEGMENT: 'templates',
   /** Query parameter carrying the tenant. */
   TENANT_QUERY_PARAM: 'tenant',
+  /** Reserved template id of the gallery, served at the org root. */
+  GALLERY_ID: 'gallery',
 } as const;
 
 /**

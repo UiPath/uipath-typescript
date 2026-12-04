@@ -7,6 +7,7 @@ import { IDENTITY_ENDPOINTS } from '@/utils/constants/endpoints';
 import { AuthToken, TokenInfo } from './types';
 import { AUTH_STORAGE_KEYS, NO_TOKEN_MESSAGE, OAUTH_REFRESH_TOKEN, TOKEN_EXPIRY_BUFFER_MS } from './constants';
 import { getExpiryMs } from './token-expiry';
+import { getStorageKeyForPage } from './storage-keys';
 import { hasOAuthConfig } from '../config/sdk-config';
 import { Config } from '../config/config';
 import { AuthenticationError, HttpStatus } from '../errors';
@@ -126,7 +127,7 @@ export class TokenManager {
    * Gets the storage key for this TokenManager instance
    */
   private _getStorageKey(): string {
-    return `${AUTH_STORAGE_KEYS.TOKEN_PREFIX}${this.config.clientId}`;
+    return getStorageKeyForPage(`${AUTH_STORAGE_KEYS.TOKEN_PREFIX}${this.config.clientId}`);
   }
   
   /**

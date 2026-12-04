@@ -59,6 +59,7 @@ describe('TokenManager — expiry buffer', () => {
     vi.useFakeTimers();
     vi.setSystemTime(NOW);
     memorySessionStorage.reset();
+    vi.stubGlobal('window', { location: { host: TEST_CONSTANTS.PAGE_HOST, pathname: TEST_CONSTANTS.PAGE_PATH } });
   });
 
   afterEach(() => {

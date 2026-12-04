@@ -5,6 +5,8 @@
 export const TEMPLATE_TEST_CONSTANTS = {
   ORG_NAME: 'testorg',
   TEMPLATE_ID: 'test-template',
+  OTHER_TEMPLATE_ID: 'other-template',
+  GALLERY_ID: 'gallery',
   TENANT_NAME: 'test-tenant',
   TENANT_GUID: '6f1c2d3e-4a5b-4c6d-8e7f-9a0b1c2d3e4f',
   CLIENT_ID: 'template-client-id',

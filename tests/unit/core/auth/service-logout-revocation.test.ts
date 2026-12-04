@@ -33,12 +33,12 @@ describe('AuthService logout refresh token revocation (browser)', () => {
     scope: TEST_CONSTANTS.OAUTH_SCOPE,
   };
 
-  let windowStub: { location: { href: string }; document: object };
+  let windowStub: { location: { href: string; host: string; pathname: string }; document: object };
   let warn: ReturnType<typeof vi.spyOn>;
 
   beforeEach(() => {
     memorySessionStorage.reset();
-    windowStub = { location: { href: '' }, document: {} };
+    windowStub = { location: { href: '', host: TEST_CONSTANTS.PAGE_HOST, pathname: TEST_CONSTANTS.PAGE_PATH }, document: {} };
     vi.stubGlobal('window', windowStub);
     warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
   });

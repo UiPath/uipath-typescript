@@ -5,6 +5,7 @@ import { ExecutionContext } from '../../../../src/core/context/execution';
 import { AUTH_STORAGE_KEYS } from '../../../../src/core/auth/constants';
 import { TEST_CONSTANTS } from '../../../utils/constants/common';
 import { JOB_TEST_CONSTANTS } from '../../../utils/constants/jobs';
+import { TEMPLATE_TEST_CONSTANTS } from '@tests/utils/constants/templates';
 
 vi.mock('../../../../src/utils/platform', () => ({
   isBrowser: true,
@@ -23,11 +24,11 @@ describe('AuthService OAuth sign-in start (browser)', () => {
     scope: TEST_CONSTANTS.OAUTH_SCOPE,
   };
 
-  let windowStub: { location: { href: string; search: string }; document: object };
+  let windowStub: { location: { href: string; search: string; host: string; pathname: string }; document: object };
 
   beforeEach(() => {
     memorySessionStorage.reset();
-    windowStub = { location: { href: '', search: '' }, document: {} };
+    windowStub = { location: { href: '', search: '', host: TEST_CONSTANTS.PAGE_HOST, pathname: TEST_CONSTANTS.PAGE_PATH }, document: {} };
     vi.stubGlobal('window', windowStub);
   });
 
@@ -92,7 +93,7 @@ describe('AuthService OAuth callback (browser)', () => {
   function returnFromIdentity(search: string) {
     const replaceState = vi.fn();
     vi.stubGlobal('window', {
-      location: { href: `${TEST_CONSTANTS.REDIRECT_URI}${search}`, search },
+      location: { href: `${TEST_CONSTANTS.REDIRECT_URI}${search}`, search, host: TEST_CONSTANTS.PAGE_HOST, pathname: TEST_CONSTANTS.PAGE_PATH },
       history: { replaceState },
       document: {},
     });
@@ -254,7 +255,7 @@ describe('AuthService reload with an expired stored token (browser)', () => {
   };
   const tokenKey = `${AUTH_STORAGE_KEYS.TOKEN_PREFIX}${TEST_CONSTANTS.CLIENT_ID}`;
 
-  let windowStub: { location: { href: string; search: string }; document: object };
+  let windowStub: { location: { href: string; search: string; host: string; pathname: string }; document: object };
 
   function storeExpiredToken(refreshToken?: string): void {
     memorySessionStorage.entries.set(tokenKey, JSON.stringify({
@@ -267,7 +268,7 @@ describe('AuthService reload with an expired stored token (browser)', () => {
 
   beforeEach(() => {
     memorySessionStorage.reset();
-    windowStub = { location: { href: '', search: '' }, document: {} };
+    windowStub = { location: { href: '', search: '', host: TEST_CONSTANTS.PAGE_HOST, pathname: TEST_CONSTANTS.PAGE_PATH }, document: {} };
     vi.stubGlobal('window', windowStub);
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -329,5 +330,63 @@ describe('AuthService reload with an expired stored token (browser)', () => {
     expect(fetchSpy).not.toHaveBeenCalled();
     expect(memorySessionStorage.entries.has(tokenKey)).toBe(false);
     expect(windowStub.location.href).toContain(TEST_CONSTANTS.CLIENT_ID);
+  });
+});
+
+describe('AuthService on template pages (browser)', () => {
+  const AUTH_CODE = 'auth-code';
+  const CODE_VERIFIER = 'code-verifier';
+  const { ORG_NAME, PROD_HOST, TEMPLATE_ID, OTHER_TEMPLATE_ID, CLIENT_ID } = TEMPLATE_TEST_CONSTANTS;
+  const oauthConfig = {
+    baseUrl: TEST_CONSTANTS.BASE_URL,
+    orgName: ORG_NAME,
+    tenantName: TEST_CONSTANTS.TENANT_ID,
+    clientId: CLIENT_ID,
+    redirectUri: `https://${PROD_HOST}/templates/${TEMPLATE_ID}/`,
+    scope: TEST_CONSTANTS.OAUTH_SCOPE,
+  };
+
+  /** Same-tab navigation: the address changes, session storage stays. */
+  function navigateToTemplate(templateId: string, search = ''): void {
+    const pathname = `/templates/${templateId}/`;
+    vi.stubGlobal('window', {
+      location: { host: PROD_HOST, pathname, search, href: `https://${PROD_HOST}${pathname}${search}` },
+      document: {},
+    });
+  }
+
+  beforeEach(() => {
+    memorySessionStorage.reset();
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it('should load a stored token only on the template that stored it', () => {
+    memorySessionStorage.entries.set(
+      `${AUTH_STORAGE_KEYS.TOKEN_PREFIX}${CLIENT_ID}-${TEMPLATE_ID}`,
+      JSON.stringify({ token: TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN, type: 'oauth' })
+    );
+
+    navigateToTemplate(OTHER_TEMPLATE_ID);
+    expect(new AuthService(oauthConfig, new ExecutionContext()).hasValidToken()).toBe(false);
+
+    navigateToTemplate(TEMPLATE_ID);
+    expect(new AuthService(oauthConfig, new ExecutionContext()).hasValidToken()).toBe(true);
+  });
+
+  it('should complete a sign-in only on the template that started it', () => {
+    memorySessionStorage.entries.set(
+      `${AUTH_STORAGE_KEYS.OAUTH_CONTEXT}-${TEMPLATE_ID}`,
+      JSON.stringify({ ...oauthConfig, codeVerifier: CODE_VERIFIER })
+    );
+
+    navigateToTemplate(OTHER_TEMPLATE_ID, `?code=${AUTH_CODE}`);
+    expect(AuthService.isInOAuthCallback()).toBe(false);
+
+    navigateToTemplate(TEMPLATE_ID, `?code=${AUTH_CODE}`);
+    expect(AuthService.isInOAuthCallback()).toBe(true);
   });
 });
