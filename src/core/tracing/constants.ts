@@ -1,0 +1,77 @@
+/** Execution-context key under which the page's {@link SessionTracer} is stored while session tracing is on. */
+export const SESSION_TRACER_KEY = 'sessionTracer';
+
+/** Trace routes of the Apps server, relative to the Apps API base of the organization. */
+export const TRACE_ENDPOINTS = {
+  SESSIONS: 'coded-apps/traces/sessions',
+  SPANS: 'coded-apps/traces/spans',
+} as const;
+
+/** Carries the signed trace session on every span write. A header, so it stays out of access logs. */
+export const TRACE_SESSION_HEADER = 'X-UiPath-Trace-Session';
+
+/** Span types the tracer writes. */
+export const SPAN_TYPES = {
+  APP_SESSION: 'AppSession',
+  APP_LIFECYCLE: 'AppLifecycle',
+  CODED_EVENT: 'CodedEvent',
+  HTTP_CALL: 'HttpCall',
+  JOB_START: 'JobStart',
+} as const;
+
+/** Attribute that carries the span type from where a span is made to the exporter; not sent as an attribute. */
+export const SPAN_TYPE_ATTRIBUTE = 'uipath.span_type';
+
+/**
+ * Attribute keys the tracer writes. The server owns the `app.`, `apps.`, `user.` and `visitor.`
+ * prefixes. Keys are flat on the OpenTelemetry span; the `error.` pair is nested into one `error`
+ * object in the record, which is the shape the platform's spans use.
+ */
+export const TRACE_ATTRIBUTES = {
+  SESSION_STATUS: 'session.status',
+  SESSION_END_REASON: 'session.end_reason',
+  SESSION_ENTRY_PATH: 'session.entry_path',
+  SDK_VERSION: 'sdk.version',
+  LIFECYCLE_EVENT: 'lifecycle.event',
+  PAGE_PATH: 'page.path',
+  EVENT_NAME: 'event.name',
+  EVENT_TARGET: 'event.target',
+  HTTP_METHOD: 'http.method',
+  HTTP_ROUTE: 'http.route',
+  HTTP_STATUS_CODE: 'http.status_code',
+  /** Sent nested, as the platform's spans carry it: `error: { type, message }`. */
+  ERROR_TYPE: 'error.type',
+  ERROR_MESSAGE: 'error.message',
+  JOB_KEY: 'job.key',
+  JOB_PROCESS_NAME: 'job.process_name',
+  JOB_FOLDER_KEY: 'job.folder_key',
+  RECORDS_DROPPED: 'sdk.records_dropped',
+} as const;
+
+export const SESSION_STATUS = { RUNNING: 'Running', CLOSED: 'Closed' } as const;
+export const LIFECYCLE_EVENTS = { OPENED: 'opened', HIDDEN: 'hidden', RESUMED: 'resumed', CLOSED: 'closed' } as const;
+
+/** Send and buffer limits. The server refuses a batch over 100 records or 256 KB. */
+export const TRACE_LIMITS = {
+  /** A batch goes out this often while records wait. */
+  SEND_INTERVAL_MS: 15_000,
+  MAX_RECORDS_PER_BATCH: 100,
+  /** Kept under the server's 256 KB so the envelope never tips a batch over. */
+  MAX_BATCH_BYTES: 240 * 1024,
+  /** Browsers refuse a keepalive request once keepalive bodies in flight pass 64 KB. */
+  KEEPALIVE_MAX_BYTES: 60 * 1024,
+  /** Records kept while the server cannot be reached; the oldest are dropped first. */
+  MAX_PENDING_BYTES: 1024 * 1024,
+  MAX_ATTRIBUTES_BYTES: 32 * 1024,
+  MAX_NAME_LENGTH: 256,
+  /** A click stays active while its SDK calls run, at most this long. */
+  CLICK_MAX_ACTIVE_MS: 30_000,
+} as const;
+
+/** Retry of a failed send: a random wait that doubles per failure. */
+export const TRACE_RETRY = {
+  STATUS_CODES: [408, 429, 500, 502, 503, 504] as readonly number[],
+  MIN_DELAY_MS: 10_000,
+  MAX_DELAY_MS: 60 * 60 * 1000,
+  MAX_ATTEMPTS: 10,
+} as const;

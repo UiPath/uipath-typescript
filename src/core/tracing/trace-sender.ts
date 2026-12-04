@@ -1,0 +1,344 @@
+import { CONTENT_TYPES, FOLDER_KEY } from '../../utils/constants/headers';
+import { TRACE_ENDPOINTS, TRACE_LIMITS, TRACE_RETRY, TRACE_SESSION_HEADER } from './constants';
+import type { SpanRecord } from './types';
+import { warnTracing } from './warn';
+
+/** A record before it is filed under the server's trace id. */
+export type PendingRecord = Omit<SpanRecord, 'traceId'>;
+
+export interface TraceSenderOptions {
+  /** Apps API base of the organization, without a trailing slash. */
+  appsBaseUrl: string;
+  /** The signed-in user's token. Rejects while nobody is signed in. */
+  getToken: () => Promise<string>;
+  /** Picks the deployment when the app is deployed to more than one folder. */
+  folderKey?: string;
+  /** The session's root record, written first in every trace the server issues. */
+  rootRecord: () => PendingRecord;
+  /** Called with the trace id the server issued, or undefined once that trace can no longer be written to. */
+  onTraceId: (traceId: string | undefined) => void;
+  /** Whether the page is hidden, when a request may not outlive it unless sent with keepalive. */
+  isHidden?: () => boolean;
+}
+
+interface TraceSession {
+  traceId: string;
+  token: string;
+}
+
+interface Sized {
+  record: PendingRecord;
+  bytes: number;
+}
+
+type SendResult =
+  | { kind: 'ok'; body?: unknown }
+  /** The server refused the content; sending it again cannot succeed. */
+  | { kind: 'drop' }
+  /** The trace session is no longer accepted; a new one is needed. */
+  | { kind: 'session' }
+  /** Tracing is off for this app, or the app may not trace. */
+  | { kind: 'stop' }
+  | { kind: 'retry'; retryAfterMs?: number };
+
+const encoder = new TextEncoder();
+const sizeOf = (record: PendingRecord): number => encoder.encode(JSON.stringify(record)).length;
+/** Room for the trace id added to each record at send time, and the array punctuation. */
+const PER_RECORD_OVERHEAD = 48;
+
+/**
+ * Sends span records to the Apps server's trace routes. Records wait in memory until a user is
+ * signed in and the server has issued a trace session; a failed send is retried with a growing
+ * wait, and the oldest records are dropped once too many wait. Nothing here throws to the caller.
+ */
+export class TraceSender {
+  private readonly options: TraceSenderOptions;
+  private pending: Sized[] = [];
+  private pendingBytes = 0;
+  private droppedCount = 0;
+  private session?: TraceSession;
+  /** Whether the root record has been written in the current server trace. */
+  private rootWritten = false;
+  private bearer?: string;
+  private sending = false;
+  private isStopped = false;
+  private attempts = 0;
+  private retryTimer?: ReturnType<typeof setTimeout>;
+
+  constructor(options: TraceSenderOptions) {
+    this.options = options;
+  }
+
+  /** Records dropped so far because too many were waiting or the server kept refusing them. */
+  get dropped(): number {
+    return this.droppedCount;
+  }
+
+  /** Whether the server said this app cannot be traced; nothing is kept or sent after that. */
+  get stopped(): boolean {
+    return this.isStopped;
+  }
+
+  /** Adds records to the wait list and sends when nothing holds a send back. */
+  enqueue(records: PendingRecord[]): void {
+    if (this.isStopped) return;
+    for (const record of records) {
+      const bytes = sizeOf(record) + PER_RECORD_OVERHEAD;
+      this.pending.push({ record, bytes });
+      this.pendingBytes += bytes;
+    }
+    while (this.pendingBytes > TRACE_LIMITS.MAX_PENDING_BYTES && this.pending.length > 0) {
+      this.pendingBytes -= this.pending.shift()!.bytes;
+      this.droppedCount++;
+    }
+    void this.flush();
+  }
+
+  /** Sends what waits, a batch at a time. A send already running, or a retry wait, makes this a no-op. */
+  async flush(): Promise<void> {
+    if (this.isStopped || this.sending || this.retryTimer !== undefined) return;
+    this.sending = true;
+    try {
+      while (!this.isStopped && (this.pending.length > 0 || !this.rootWritten)) {
+        const session = await this.ensureSession();
+        if (!session) return;
+
+        const batch = this.takeBatch();
+        const records = this.rootWritten ? batch : [this.sizedRoot(), ...batch];
+        if (records.length === 0) return;
+
+        const result = await this.post(TRACE_ENDPOINTS.SPANS, session, records);
+        if (result.kind === 'ok') {
+          this.rootWritten = true;
+          this.attempts = 0;
+          continue;
+        }
+        if (!this.settle(result, batch)) return;
+      }
+    } catch (error) {
+      warnTracing('sending records failed', error);
+    } finally {
+      this.sending = false;
+    }
+  }
+
+  /**
+   * Last send as the page goes away: the given records first, then as many waiting ones as fit.
+   * Uses keepalive so the browser finishes the request after the page is gone. Synchronous, and
+   * skipped when no trace session exists yet. Nothing is sent after it.
+   */
+  close(finalRecords: PendingRecord[]): void {
+    if (this.isStopped) return;
+    if (!this.session || !this.bearer) {
+      this.stop();
+      return;
+    }
+    const records: Sized[] = finalRecords.map((record) => ({ record, bytes: sizeOf(record) + PER_RECORD_OVERHEAD }));
+    let bytes = records.reduce((total, item) => total + item.bytes, 0);
+    while (
+      this.pending.length > 0 &&
+      records.length < TRACE_LIMITS.MAX_RECORDS_PER_BATCH &&
+      bytes + this.pending[0].bytes <= TRACE_LIMITS.KEEPALIVE_MAX_BYTES
+    ) {
+      const next = this.pending.shift()!;
+      this.pendingBytes -= next.bytes;
+      bytes += next.bytes;
+      records.push(next);
+    }
+    try {
+      void fetch(this.url(TRACE_ENDPOINTS.SPANS), {
+        method: 'POST',
+        keepalive: true,
+        headers: this.headers(this.bearer, this.session),
+        body: this.body(records, this.session),
+      }).catch((error: unknown) => warnTracing('the last send as the page closed failed', error));
+    } catch (error) {
+      warnTracing('the last send as the page closed failed', error);
+    }
+    this.stop();
+  }
+
+  /** Stops timers and forgets what waits. */
+  shutdown(): void {
+    this.stop();
+  }
+
+  private stop(): void {
+    this.isStopped = true;
+    this.pending = [];
+    this.pendingBytes = 0;
+    if (this.retryTimer !== undefined) clearTimeout(this.retryTimer);
+    this.retryTimer = undefined;
+    if (this.session) this.options.onTraceId(undefined);
+    this.session = undefined;
+  }
+
+  /** Applies a failed send. Returns true when the loop may carry on with the next batch. */
+  private settle(result: Exclude<SendResult, { kind: 'ok' }>, batch: Sized[]): boolean {
+    if (result.kind === 'stop') {
+      this.stop();
+      return false;
+    }
+    if (result.kind === 'drop') {
+      // A refused batch may have held the root record; it is not offered again, or the loop would not end.
+      this.rootWritten = true;
+      this.droppedCount += batch.length;
+      return true;
+    }
+    if (result.kind === 'session') this.forgetSession();
+
+    // The count is cleared only by a send that succeeds, so the wait stays long while the server is down.
+    this.attempts++;
+    if (this.attempts >= TRACE_RETRY.MAX_ATTEMPTS) {
+      this.droppedCount += batch.length;
+    } else {
+      this.putBack(batch);
+    }
+    this.scheduleRetry(result.kind === 'retry' ? result.retryAfterMs : undefined);
+    return false;
+  }
+
+  private forgetSession(): void {
+    this.session = undefined;
+    this.rootWritten = false;
+    this.options.onTraceId(undefined);
+  }
+
+  private scheduleRetry(retryAfterMs?: number): void {
+    const ceiling = Math.min(TRACE_RETRY.MAX_DELAY_MS, TRACE_RETRY.MIN_DELAY_MS * 2 ** Math.min(20, Math.max(0, this.attempts - 1)));
+    const backoff = ceiling / 2 + Math.random() * (ceiling / 2);
+    const delay = Math.min(TRACE_RETRY.MAX_DELAY_MS, Math.max(backoff, retryAfterMs ?? 0));
+    this.retryTimer = setTimeout(() => {
+      this.retryTimer = undefined;
+      void this.flush();
+    }, delay);
+  }
+
+  private sizedRoot(): Sized {
+    const record = this.options.rootRecord();
+    return { record, bytes: sizeOf(record) + PER_RECORD_OVERHEAD };
+  }
+
+  /** Takes the next batch off the wait list: under the record and size limits, smaller while hidden. */
+  private takeBatch(): Sized[] {
+    const maxBytes = this.options.isHidden?.() ? TRACE_LIMITS.KEEPALIVE_MAX_BYTES : TRACE_LIMITS.MAX_BATCH_BYTES;
+    // One slot and one record's room are kept for the root record.
+    const maxRecords = TRACE_LIMITS.MAX_RECORDS_PER_BATCH - 1;
+    const batch: Sized[] = [];
+    let bytes = this.rootWritten ? 0 : this.sizedRoot().bytes;
+    while (this.pending.length > 0 && batch.length < maxRecords) {
+      const next = this.pending[0];
+      if (batch.length > 0 && bytes + next.bytes > maxBytes) break;
+      this.pending.shift();
+      this.pendingBytes -= next.bytes;
+      bytes += next.bytes;
+      batch.push(next);
+    }
+    return batch;
+  }
+
+  private putBack(batch: Sized[]): void {
+    this.pending.unshift(...batch);
+    this.pendingBytes += batch.reduce((total, item) => total + item.bytes, 0);
+  }
+
+  private async ensureSession(): Promise<TraceSession | undefined> {
+    let token: string;
+    try {
+      token = await this.options.getToken();
+    } catch {
+      return undefined;
+    }
+    if (!token) return undefined;
+    this.bearer = token;
+    if (this.session) return this.session;
+
+    const result = await this.request(TRACE_ENDPOINTS.SESSIONS, this.headers(token), undefined, false);
+    if (result.kind === 'ok') {
+      const session = parseSession(result.body);
+      if (session) {
+        this.session = session;
+        this.rootWritten = false;
+        this.options.onTraceId(session.traceId);
+        return session;
+      }
+      // The answer can hold the session token, so only its shape is reported.
+      warnTracing('the server sent no usable trace session, so recording stopped', describeSessionAnswer(result.body));
+      this.stop();
+      return undefined;
+    }
+    // A refused session start is never a reason to start another straight away.
+    if (result.kind === 'stop' || result.kind === 'drop') {
+      this.stop();
+      return undefined;
+    }
+    this.attempts++;
+    this.scheduleRetry(result.kind === 'retry' ? result.retryAfterMs : undefined);
+    return undefined;
+  }
+
+  private post(path: string, session: TraceSession, records: Sized[]): Promise<SendResult> {
+    const bytes = records.reduce((total, item) => total + item.bytes, 0);
+    const keepalive = Boolean(this.options.isHidden?.()) && bytes <= TRACE_LIMITS.KEEPALIVE_MAX_BYTES;
+    return this.request(path, this.headers(this.bearer!, session), this.body(records, session), keepalive);
+  }
+
+  private async request(path: string, headers: Record<string, string>, body: string | undefined, keepalive: boolean): Promise<SendResult> {
+    let response: Response;
+    try {
+      response = await fetch(this.url(path), { method: 'POST', headers, body, keepalive });
+    } catch {
+      return { kind: 'retry' };
+    }
+    if (response.ok) {
+      return { kind: 'ok', body: await response.json().catch(() => undefined) };
+    }
+    if (response.status === 401) return path === TRACE_ENDPOINTS.SPANS ? { kind: 'session' } : { kind: 'retry' };
+    if (TRACE_RETRY.STATUS_CODES.includes(response.status)) {
+      return { kind: 'retry', retryAfterMs: retryAfterMs(response.headers.get('Retry-After')) };
+    }
+    // 403: not a coded app's user token. 404: tracing is off. 409: the deployment is ambiguous.
+    if (response.status === 403 || response.status === 404 || response.status === 409) return { kind: 'stop' };
+    return { kind: 'drop' };
+  }
+
+  private url(path: string): string {
+    return `${this.options.appsBaseUrl}/${path}`;
+  }
+
+  private headers(token: string, session?: TraceSession): Record<string, string> {
+    return {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': CONTENT_TYPES.JSON,
+      ...(this.options.folderKey ? { [FOLDER_KEY]: this.options.folderKey } : {}),
+      ...(session ? { [TRACE_SESSION_HEADER]: session.token } : {}),
+    };
+  }
+
+  private body(records: Sized[], session: TraceSession): string {
+    return JSON.stringify(records.map(({ record }): SpanRecord => ({ ...record, traceId: session.traceId })));
+  }
+}
+
+function parseSession(body: unknown): TraceSession | undefined {
+  if (typeof body !== 'object' || body === null) return undefined;
+  const { traceId, sessionToken } = body as { traceId?: unknown; sessionToken?: unknown };
+  if (typeof traceId !== 'string' || !/^[0-9a-f]{32}$/.test(traceId)) return undefined;
+  if (typeof sessionToken !== 'string' || sessionToken.length === 0) return undefined;
+  return { traceId, token: sessionToken };
+}
+
+/** Reads `Retry-After`: a number of seconds, or an HTTP date. */
+function retryAfterMs(value: string | null): number | undefined {
+  if (!value) return undefined;
+  const seconds = Number(value);
+  if (Number.isFinite(seconds)) return Math.max(0, seconds * 1000);
+  const date = Date.parse(value);
+  return Number.isNaN(date) ? undefined : Math.max(0, date - Date.now());
+}
+
+/** Shape of a session answer for a warning: never its values, which include the session token. */
+function describeSessionAnswer(body: unknown): { traceIdIsString: boolean; hasSessionToken: boolean } {
+  const fields = typeof body === 'object' && body !== null ? (body as Record<string, unknown>) : {};
+  return { traceIdIsString: typeof fields.traceId === 'string', hasSessionToken: fields.sessionToken !== undefined };
+}

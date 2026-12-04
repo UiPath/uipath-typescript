@@ -1,6 +1,7 @@
 import { Config } from '../config/config';
 import { ExecutionContext } from '../context/execution';
 import { createTraceparent, currentTraceContext } from '@/core/context/trace';
+import { sessionTracerOf } from '@/core/tracing/types';
 import { RequestSpec } from '../../models/common/request-spec';
 import { TokenManager } from '../auth/token-manager';
 import { errorResponseParser } from '../errors/parser';
@@ -83,7 +84,9 @@ export class ApiClient {
     const defaultHeaders = await this.getDefaultHeaders(!isBodyless);
 
     // Inside a traced session every call joins the session's trace; otherwise each call gets its own.
-    const traceparentValue = createTraceparent(currentTraceContext(this.executionContext));
+    // A recorded call names its own record, so what the server records sits under it.
+    const tracedCall = sessionTracerOf(this.executionContext)?.startHttpCall(method, normalizedPath);
+    const traceparentValue = createTraceparent(tracedCall?.trace ?? currentTraceContext(this.executionContext));
 
     const headers: Record<string, string> = {
       ...defaultHeaders,
@@ -126,42 +129,18 @@ export class ApiClient {
 
       if (!response.ok) {
         const errorInfo = await errorResponseParser.parse(response);
-        throw ErrorFactory.createFromHttpStatus(response.status, errorInfo);
+        const httpError = ErrorFactory.createFromHttpStatus(response.status, errorInfo);
+        tracedCall?.end({ statusCode: response.status, error: httpError });
+        throw httpError;
       }
-
-      if (response.status === 204) {
-        return undefined as T;
-      }
-
-      // Handle blob response type for binary data (e.g., file downloads)
-      if (options.responseType === RESPONSE_TYPES.BLOB) {
-        const blob = await response.blob();
-        return blob as T;
-      }
-
-      // Check if we're expecting XML
-      const acceptHeader = headers['Accept'] || headers['accept'];
-      if (acceptHeader === CONTENT_TYPES.XML) {
-        const text = await response.text();
-        return text as T;
-      }
-
-      const text = await response.text();
-      if (!text) {
-        return undefined as T;
-      }
-      try {
-        return JSON.parse(text);
-      } catch (error) {
-        if (error instanceof SyntaxError) {
-          throw new ServerError({
-            message: `Server returned non-JSON response (${response.status} ${response.url}): ${error.message}`,
-            statusCode: response.status,
-          });
-        }
-        throw error;
-      }
+      // Ended once the body is read, so the code that awaited this call runs while the call's
+      // click is still open and its own calls sit under that click.
+      const result = await this.readBody<T>(response, headers, options);
+      tracedCall?.end({ statusCode: response.status });
+      return result;
     } catch (error: any) {
+      // Does nothing when the call was already ended above.
+      tracedCall?.end({ error });
       // If it's already one of our errors, re-throw it
       if (error.type && error.type.includes('Error')) {
         throw error;
@@ -171,6 +150,42 @@ export class ApiClient {
       throw ErrorFactory.createNetworkError(error);
     }
 
+  }
+
+  /** Turns the response body into the result the caller asked for: nothing, a blob, XML text or parsed JSON. */
+  private async readBody<T>(response: Response, headers: Record<string, string>, options: RequestSpec): Promise<T> {
+    if (response.status === 204) {
+      return undefined as T;
+    }
+
+    // Handle blob response type for binary data (e.g., file downloads)
+    if (options.responseType === RESPONSE_TYPES.BLOB) {
+      const blob = await response.blob();
+      return blob as T;
+    }
+
+    // Check if we're expecting XML
+    const acceptHeader = headers['Accept'] || headers['accept'];
+    if (acceptHeader === CONTENT_TYPES.XML) {
+      const text = await response.text();
+      return text as T;
+    }
+
+    const text = await response.text();
+    if (!text) {
+      return undefined as T;
+    }
+    try {
+      return JSON.parse(text);
+    } catch (error) {
+      if (error instanceof SyntaxError) {
+        throw new ServerError({
+          message: `Server returned non-JSON response (${response.status} ${response.url}): ${error.message}`,
+          statusCode: response.status,
+        });
+      }
+      throw error;
+    }
   }
 
   async get<T>(path: string, options: RequestSpec = {}): Promise<T> {
