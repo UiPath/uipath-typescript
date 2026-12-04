@@ -17,11 +17,10 @@ describe('AssetService.getSecretValue error surface', () => {
   const DUMMY_SECRET = ASSET_TEST_CONSTANTS.SECRET_VALUE;
   // The start of the value is enough to show a leak: a JSON parser quotes only the first characters.
   const DUMMY_SECRET_START = DUMMY_SECRET.slice(0, 6);
-  const originalFetch = global.fetch;
   let assetService: AssetService;
 
   const respondWith = (body: string, init: ResponseInit) => {
-    global.fetch = vi.fn().mockImplementation(() => Promise.resolve(new Response(body, init)));
+    vi.stubGlobal('fetch', vi.fn().mockImplementation(() => Promise.resolve(new Response(body, init))));
   };
 
   const readSecret = (): Promise<unknown> =>
@@ -35,7 +34,7 @@ describe('AssetService.getSecretValue error surface', () => {
   });
 
   afterEach(() => {
-    global.fetch = originalFetch;
+    vi.unstubAllGlobals();
   });
 
   it('should keep a malformed response out of the error', async () => {
