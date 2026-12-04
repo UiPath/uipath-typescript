@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "sdkVersion": "1.8.6",
+  "sdkVersion": "1.8.7",
   "services": [
     {
       "name": "AgentMemory",
@@ -142,6 +142,10 @@
         {
           "name": "create",
           "since": "1.6.1"
+        },
+        {
+          "name": "downloadById",
+          "since": "1.8.7"
         },
         {
           "name": "getById",
