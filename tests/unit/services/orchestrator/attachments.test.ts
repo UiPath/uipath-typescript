@@ -18,6 +18,8 @@ import {
   ServerError,
   AuthorizationError,
   NetworkError,
+  PayloadTooLargeError,
+  isPayloadTooLargeError,
 } from '@/core/errors';
 
 // ===== MOCKING =====
@@ -468,9 +470,11 @@ describe('AttachmentService Unit Tests', () => {
         .downloadById(ATTACHMENT_ID, { maxBytes: 10 })
         .catch((e: unknown) => e);
 
-      expect(error).toBeInstanceOf(ServerError);
+      expect(error).toBeInstanceOf(PayloadTooLargeError);
+      expect(isPayloadTooLargeError(error)).toBe(true);
+      expect(error).not.toBeInstanceOf(ServerError);
       expect(error).toHaveProperty('message', `Attachment ${ATTACHMENT_ID} is larger than 10 bytes`);
-      expect(error).toHaveProperty('statusCode', 200);
+      expect(error).toHaveProperty('statusCode', undefined);
       expect(cancel).toHaveBeenCalled();
     });
 
@@ -484,7 +488,7 @@ describe('AttachmentService Unit Tests', () => {
 
       await expect(
         attachmentService.downloadById(ATTACHMENT_ID, { maxBytes: 10 })
-      ).rejects.toBeInstanceOf(ServerError);
+      ).rejects.toBeInstanceOf(PayloadTooLargeError);
 
       expect(cancel).toHaveBeenCalled();
     });
@@ -550,7 +554,7 @@ describe('AttachmentService Unit Tests', () => {
         .downloadById(ATTACHMENT_ID, { maxBytes: 10 })
         .catch((e: unknown) => e);
 
-      expect(error).toBeInstanceOf(ServerError);
+      expect(error).toBeInstanceOf(PayloadTooLargeError);
       expect(error).toHaveProperty('message', `Attachment ${ATTACHMENT_ID} is larger than 10 bytes`);
       expect(warn.mock.calls).toEqual([
         [`Could not cancel the download of attachment ${ATTACHMENT_ID}`],
@@ -617,7 +621,7 @@ describe('AttachmentService Unit Tests', () => {
 
       await expect(
         attachmentService.downloadById(ATTACHMENT_ID, { maxBytes: contentLength - 1 })
-      ).rejects.toBeInstanceOf(ServerError);
+      ).rejects.toBeInstanceOf(PayloadTooLargeError);
     });
   });
 });

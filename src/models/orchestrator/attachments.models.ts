@@ -73,8 +73,9 @@ export interface AttachmentServiceModel {
   /**
    * Downloads the content of an attachment.
    *
-   * The call fails when the content is larger than `maxBytes`, which defaults
-   * to 104857600 bytes (100 MiB). The content is held in memory.
+   * The call throws a `PayloadTooLargeError` when the content is larger than
+   * `maxBytes`, which defaults to 104857600 bytes (100 MiB). The content is
+   * held in memory.
    *
    * @param id - The UUID of the attachment to download
    * @param options - Optional size limit and abort signal

@@ -1,4 +1,4 @@
-import { ValidationError, ServerError } from '../../../core/errors';
+import { ValidationError, ServerError, PayloadTooLargeError } from '../../../core/errors';
 import { ErrorFactory } from '../../../core/errors/error-factory';
 import { errorResponseParser } from '../../../core/errors/parser';
 import {
@@ -227,9 +227,8 @@ export class AttachmentService extends BaseService implements AttachmentServiceM
     maxBytes: number
   ): Promise<BlobPart[]> {
     const tooLarge = () =>
-      new ServerError({
+      new PayloadTooLargeError({
         message: `Attachment ${id} is larger than ${maxBytes} bytes`,
-        statusCode: response.status,
       });
 
     if (Number(response.headers.get('content-length')) > maxBytes) {
