@@ -20,7 +20,7 @@ const CASES = [
 describe('error type guards', () => {
   // Every subpath bundle ships its own copy of the error classes. A fresh module
   // registry gives the same situation: equal classes that fail `instanceof`.
-  let otherCopy: Errors;
+  let otherCopy!: Errors;
 
   beforeAll(async () => {
     vi.resetModules();
