@@ -103,7 +103,7 @@ describe('ClickWindow', () => {
       const first = window.beginCall();
       nextTask();
 
-      first?.();
+      first!();
       const second = window.beginCall();
 
       expect(window.active()).toBe(1);
@@ -115,10 +115,10 @@ describe('ClickWindow', () => {
       window.open(new Event('click'));
       const first = window.beginCall();
       nextTask();
-      first?.();
+      first!();
       const second = window.beginCall();
       nextTask();
-      second?.();
+      second!();
       nextTask();
 
       expect(watcher.onClose).toHaveBeenCalledTimes(1);
@@ -131,17 +131,17 @@ describe('ClickWindow', () => {
       const second = window.beginCall();
       nextTask();
 
-      first?.();
+      first!();
       nextTask();
       expect(watcher.onClose).not.toHaveBeenCalled();
 
-      second?.();
+      second!();
       const afterBoth = window.beginCall();
       nextTask();
       expect(afterBoth).toBeDefined();
       expect(watcher.onClose).not.toHaveBeenCalled();
 
-      afterBoth?.();
+      afterBoth!();
       nextTask();
       expect(watcher.onClose).toHaveBeenCalledTimes(1);
     });
@@ -150,7 +150,7 @@ describe('ClickWindow', () => {
       window.open(new Event('click'));
       const first = window.beginCall();
       nextTask();
-      first?.();
+      first!();
       // A timer or the app's own fetch: the code runs a task later.
       nextTask();
 
@@ -168,12 +168,12 @@ describe('ClickWindow', () => {
       const first = window.beginCall();
       const second = window.beginCall();
       nextTask();
-      first?.();
-      first?.();
+      first!();
+      first!();
       nextTask();
 
       expect(watcher.onClose).not.toHaveBeenCalled();
-      second?.();
+      second!();
       nextTask();
       expect(watcher.onClose).toHaveBeenCalledTimes(1);
     });
@@ -186,7 +186,7 @@ describe('ClickWindow', () => {
       vi.advanceTimersByTime(TRACE_LIMITS.CLICK_MAX_ACTIVE_MS);
       expect(watcher.onClose).toHaveBeenCalledWith(1);
 
-      slow?.();
+      slow!();
       expect(window.active()).toBeUndefined();
       expect(window.beginCall()).toBeUndefined();
     });
@@ -201,7 +201,7 @@ describe('ClickWindow', () => {
       nextTask();
       expect(watcher.onClose).toHaveBeenCalledWith(2);
 
-      firstCall?.();
+      firstCall!();
       expect(window.active()).toBe(1);
       nextTask();
       expect(watcher.onClose).toHaveBeenCalledWith(1);

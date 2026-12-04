@@ -193,6 +193,7 @@ describe('ApiClient session tracer', () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
+    vi.unstubAllGlobals();
   });
 
   it('records the request by its method and path', async () => {
@@ -217,7 +218,7 @@ describe('ApiClient session tracer', () => {
 
   it('ends the record only once the body is read, so the code awaiting the call runs inside its click', async () => {
     let bodyReadBeforeEnd = false;
-    global.fetch = vi.fn().mockResolvedValue({
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
       ok: true,
       status: 200,
       get bodyUsed() {
@@ -227,7 +228,7 @@ describe('ApiClient session tracer', () => {
         bodyReadBeforeEnd = true;
         return Promise.resolve(JSON.stringify({ result: 'ok' }));
       },
-    });
+    }));
     let endedAfterBody: boolean | undefined;
     end.mockImplementation(() => {
       endedAfterBody = bodyReadBeforeEnd;
@@ -239,9 +240,9 @@ describe('ApiClient session tracer', () => {
   });
 
   it('ends the record with the status and the error of a refused request', async () => {
-    global.fetch = vi.fn().mockResolvedValue(
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(
       new Response(JSON.stringify({ message: 'nope' }), { status: 404, headers: { 'Content-Type': 'application/json' } })
-    );
+    ));
 
     await expect(createClient({}, recordedContext()).get('/test')).rejects.toThrow();
 
@@ -250,7 +251,7 @@ describe('ApiClient session tracer', () => {
 
   it('ends the record with the error when the request never got an answer', async () => {
     const failure = new TypeError('Failed to fetch');
-    global.fetch = vi.fn().mockRejectedValue(failure);
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(failure));
 
     await expect(createClient({}, recordedContext()).get('/test')).rejects.toBeInstanceOf(NetworkError);
 
