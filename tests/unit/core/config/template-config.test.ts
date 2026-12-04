@@ -110,7 +110,7 @@ describe('loadFromTemplateLocation', () => {
       expect(() => loadAt(TEMPLATE_TEST_CONSTANTS.EMPTY_ORG_HOST, '/')).toThrow(ValidationError);
     });
 
-    it.each(['/templates/', '/templates//', '/templates/Form-Trigger/', '/templates/1form/', '/templates/form_trigger/'])(
+    it.each(['/templates/', '/templates//', '/templates/Test-Template/', '/templates/1template/', '/templates/test_template/'])(
       'throws on path %s, which names no valid template',
       (pathname) => {
         expect(() => loadAt(PROD_HOST, pathname)).toThrow(ValidationError);
