@@ -673,6 +673,10 @@
          <lastmod>2026-12-04</lastmod>
     </url>
     <url>
+         <loc>https://uipath.github.io/uipath-typescript/api/classes/PayloadTooLargeError/</loc>
+         <lastmod>2026-12-04</lastmod>
+    </url>
+    <url>
          <loc>https://uipath.github.io/uipath-typescript/api/classes/RateLimitError/</loc>
          <lastmod>2026-12-04</lastmod>
     </url>
@@ -1266,6 +1270,10 @@
     </url>
     <url>
          <loc>https://uipath.github.io/uipath-typescript/api/functions/isNotFoundError/</loc>
+         <lastmod>2026-12-04</lastmod>
+    </url>
+    <url>
+         <loc>https://uipath.github.io/uipath-typescript/api/functions/isPayloadTooLargeError/</loc>
          <lastmod>2026-12-04</lastmod>
     </url>
     <url>

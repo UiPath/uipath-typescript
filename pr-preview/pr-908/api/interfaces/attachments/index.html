@@ -4325,8 +4325,9 @@ field in an action's output data).</p>
 <p><strong>downloadById</strong>(<code>id</code>: <code>string</code>, <code>options?</code>: <a href="../AttachmentDownloadByIdOptions/"><code>AttachmentDownloadByIdOptions</code></a>): <code>Promise</code>&lt;<a href="../AttachmentDownloadResponse/"><code>AttachmentDownloadResponse</code></a>&gt;</p>
 </blockquote>
 <p>Downloads the content of an attachment.</p>
-<p>The call fails when the content is larger than <code>maxBytes</code>, which defaults
-to 104857600 bytes (100 MiB). The content is held in memory.</p>
+<p>The call throws a <code>PayloadTooLargeError</code> when the content is larger than
+<code>maxBytes</code>, which defaults to 104857600 bytes (100 MiB). The content is
+held in memory.</p>
 <h4 id="parameters_1">Parameters<a class="headerlink" href="#parameters_1" title="Permanent link">&para;</a></h4>
 <table>
 <thead>

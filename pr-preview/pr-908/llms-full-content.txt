@@ -5333,7 +5333,7 @@ const attachment = await attachments.create('invoice.pdf', file, {
 
 Downloads the content of an attachment.
 
-The call fails when the content is larger than `maxBytes`, which defaults to 104857600 bytes (100 MiB). The content is held in memory.
+The call throws a `PayloadTooLargeError` when the content is larger than `maxBytes`, which defaults to 104857600 bytes (100 MiB). The content is held in memory.
 
 #### Parameters
 
