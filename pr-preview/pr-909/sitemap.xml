@@ -673,6 +673,10 @@
          <lastmod>2026-12-04</lastmod>
     </url>
     <url>
+         <loc>https://uipath.github.io/uipath-typescript/api/classes/PayloadTooLargeError/</loc>
+         <lastmod>2026-12-04</lastmod>
+    </url>
+    <url>
          <loc>https://uipath.github.io/uipath-typescript/api/classes/RateLimitError/</loc>
          <lastmod>2026-12-04</lastmod>
     </url>
@@ -1269,6 +1273,10 @@
          <lastmod>2026-12-04</lastmod>
     </url>
     <url>
+         <loc>https://uipath.github.io/uipath-typescript/api/functions/isPayloadTooLargeError/</loc>
+         <lastmod>2026-12-04</lastmod>
+    </url>
+    <url>
          <loc>https://uipath.github.io/uipath-typescript/api/functions/isRateLimitError/</loc>
          <lastmod>2026-12-04</lastmod>
     </url>
@@ -1582,6 +1590,14 @@
     </url>
     <url>
          <loc>https://uipath.github.io/uipath-typescript/api/interfaces/AttachmentCreateResponse/</loc>
+         <lastmod>2026-12-04</lastmod>
+    </url>
+    <url>
+         <loc>https://uipath.github.io/uipath-typescript/api/interfaces/AttachmentDownloadByIdOptions/</loc>
+         <lastmod>2026-12-04</lastmod>
+    </url>
+    <url>
+         <loc>https://uipath.github.io/uipath-typescript/api/interfaces/AttachmentDownloadResponse/</loc>
          <lastmod>2026-12-04</lastmod>
     </url>
     <url>

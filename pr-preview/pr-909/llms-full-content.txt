@@ -5327,6 +5327,43 @@ const attachment = await attachments.create('invoice.pdf', file, {
 });
 ```
 
+### downloadById()
+
+> **downloadById**(`id`: `string`, `options?`: `AttachmentDownloadByIdOptions`): `Promise`\<`AttachmentDownloadResponse`>
+
+Downloads the content of an attachment.
+
+The call throws a `PayloadTooLargeError` when the content is larger than `maxBytes`, which defaults to 104857600 bytes (100 MiB). The content is held in memory.
+
+#### Parameters
+
+- `id`: `string` — The UUID of the attachment to download
+- `options?`: `AttachmentDownloadByIdOptions` — Optional size limit and abort signal
+
+#### Returns
+
+`Promise`\<`AttachmentDownloadResponse`>
+
+Promise resolving to the attachment name and content as an [AttachmentDownloadResponse](../AttachmentDownloadResponse/)
+
+#### Examples
+
+```
+import { Attachments } from '@uipath/uipath-typescript/attachments';
+
+const attachments = new Attachments(sdk);
+const { name, content } = await attachments.downloadById(<attachmentId>);
+const bytes = new Uint8Array(await content.arrayBuffer());
+```
+
+```
+// Accept at most 5 MiB and give up after 30 seconds
+const attachment = await attachments.downloadById(<attachmentId>, {
+  maxBytes: 5 * 1024 * 1024,
+  signal: AbortSignal.timeout(30_000),
+});
+```
+
 ### getById()
 
 > **getById**(`id`: `string`, `options?`: `AttachmentGetByIdOptions`): `Promise`\<`AttachmentResponse`>
