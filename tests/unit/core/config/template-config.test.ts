@@ -2,6 +2,8 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 const platform = vi.hoisted(() => ({ isBrowser: true }));
 vi.mock('@/utils/platform', () => platform);
+const auth = vi.hoisted(() => ({ getCallbackReturnUrl: vi.fn<() => URL | undefined>() }));
+vi.mock('@/core/auth/service', () => ({ AuthService: auth }));
 
 import { loadFromTemplateLocation } from '@/core/config/template-config';
 import { ValidationError } from '@/core/errors';
@@ -17,6 +19,7 @@ function loadAt(host: string, pathname: string, search = '') {
 
 beforeEach(() => {
   platform.isBrowser = true;
+  auth.getCallbackReturnUrl.mockReturnValue(undefined);
 });
 
 afterEach(() => {
@@ -97,6 +100,18 @@ describe('loadFromTemplateLocation', () => {
 
     it('throws on an empty ?tenant=, as the config schema requires a non-empty tenant', () => {
       expect(() => loadAt(PROD_HOST, `/templates/${TEMPLATE_ID}/`, '?tenant=')).toThrow(ValidationError);
+    });
+
+    it('reads the tenant from the address the sign-in left from on its callback', () => {
+      auth.getCallbackReturnUrl.mockReturnValue(new URL(`https://${PROD_HOST}/templates/${TEMPLATE_ID}/?tenant=${TENANT_NAME}`));
+
+      expect(loadAt(PROD_HOST, `/templates/${TEMPLATE_ID}/`, '?code=auth-code')?.tenantName).toBe(TENANT_NAME);
+    });
+
+    it('leaves the tenant unset on a callback whose sign-in left from a link without ?tenant=', () => {
+      auth.getCallbackReturnUrl.mockReturnValue(new URL(`https://${PROD_HOST}/templates/${TEMPLATE_ID}/`));
+
+      expect(loadAt(PROD_HOST, `/templates/${TEMPLATE_ID}/`, '?code=auth-code')).not.toHaveProperty('tenantName');
     });
 
     it('applies no tenant name format beyond non-empty, as other config sources do', () => {

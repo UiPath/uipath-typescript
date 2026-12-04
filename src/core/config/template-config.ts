@@ -1,5 +1,6 @@
 import { PartialUiPathConfig } from './sdk-config';
 import { ValidationError } from '@/core/errors';
+import { AuthService } from '@/core/auth/service';
 import { isBrowser } from '@/utils/platform';
 import { TEMPLATE } from '@/utils/runtime/constants';
 
@@ -9,7 +10,7 @@ const TEMPLATE_ID_REGEX = /^[a-z][a-z0-9-]*$/;
 /**
  * Config a hosted template page derives from its address: org, redirect URI and `?tenant=`.
  * Active only on `{org}[.{env}].uipath.host` at `/` or `/templates/{id}/`. Base URL, client id and
- * scope come from the page's meta tags.
+ * scope come from the page's meta tags. On a sign-in callback, `?tenant=` comes from the pre-sign-in address.
  *
  * Returns null when the page is not a template page (wrong host or path) or outside a browser.
  * Throws `ValidationError` on an empty org or tenant, or a malformed template id.
@@ -35,7 +36,8 @@ export function loadFromTemplateLocation(): PartialUiPathConfig | null {
     redirectUri: `${window.location.origin}${rootPath}`,
   };
 
-  const tenant = new URLSearchParams(window.location.search).get(TEMPLATE.TENANT_QUERY_PARAM);
+  const { search } = AuthService.getCallbackReturnUrl() ?? window.location;
+  const tenant = new URLSearchParams(search).get(TEMPLATE.TENANT_QUERY_PARAM);
   if (tenant !== null) {
     if (!tenant) {
       throw new ValidationError({ message: `The ?${TEMPLATE.TENANT_QUERY_PARAM}= value on this template link is empty.` });

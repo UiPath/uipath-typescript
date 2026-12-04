@@ -54,6 +54,12 @@ export class AuthService {
     return !!(code && hasCodeVerifier);
   }
 
+  /** On a sign-in callback, the address the sign-in left from, if it is this page. */
+  public static getCallbackReturnUrl(): URL | undefined {
+    if (!AuthService.isInOAuthCallback()) return undefined;
+    return AuthService._parseReturnTo(AuthService.getStoredOAuthContext()?.returnTo);
+  }
+
   /**
    * Get stored OAuth context
    */

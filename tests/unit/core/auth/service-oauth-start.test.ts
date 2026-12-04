@@ -216,6 +216,29 @@ describe('AuthService OAuth callback (browser)', () => {
     expect(replaceState).toHaveBeenCalledWith({}, '', TEST_CONSTANTS.REDIRECT_URI);
   });
 
+  describe('getCallbackReturnUrl', () => {
+    it('should return the returnTo on its own callback page', () => {
+      const returnTo = `${TEST_CONSTANTS.REDIRECT_URI}?jobKey=${JOB_TEST_CONSTANTS.JOB_KEY}`;
+      storeSignInState(returnTo);
+      returnFromIdentity(`?code=${AUTH_CODE}`);
+
+      expect(AuthService.getCallbackReturnUrl()?.href).toBe(returnTo);
+    });
+
+    it('should return undefined for a returnTo on another path', () => {
+      storeSignInState(`${new URL(TEST_CONSTANTS.REDIRECT_URI).origin}/other?jobKey=${JOB_TEST_CONSTANTS.JOB_KEY}`);
+      returnFromIdentity(`?code=${AUTH_CODE}`);
+
+      expect(AuthService.getCallbackReturnUrl()).toBeUndefined();
+    });
+
+    it('should return undefined outside a callback', () => {
+      storeSignInState(`${TEST_CONSTANTS.REDIRECT_URI}?jobKey=${JOB_TEST_CONSTANTS.JOB_KEY}`);
+      returnFromIdentity('');
+
+      expect(AuthService.getCallbackReturnUrl()).toBeUndefined();
+    });
+  });
 });
 
 describe('AuthService reload with an expired stored token (browser)', () => {
