@@ -34,3 +34,4 @@ export * from '@/models/maestro/case-explore.types';
 export * from '../../../models/maestro/incidents.types';
 export * from '../../../models/maestro/insights.types';
 export * from '../../../models/maestro/instance-variables.types';
+export * from '@/models/maestro/instance-status.types';

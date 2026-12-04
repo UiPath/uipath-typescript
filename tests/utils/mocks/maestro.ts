@@ -6,7 +6,9 @@
 import { TEST_CONSTANTS } from '../constants/common';
 import { MAESTRO_TEST_CONSTANTS } from '../constants/maestro';
 import { createMockBaseResponse } from './core';
-import { SlaSummaryStatus, InstanceStatus } from '../../../src/models/maestro/case-instances.types';
+import { SlaSummaryStatus } from '../../../src/models/maestro/case-instances.types';
+import { InstanceStatus } from '@/models/maestro/instance-status.types';
+import type { ProcessInstanceGetResponseResponse } from '@/models/maestro/process-instances.types';
 import type { SlaSummaryResponse, CaseInstanceStageSLAResponse, CaseInstanceStageSLAStage } from '../../../src/models/maestro/case-instances.types';
 import type { IncidentTimelineResponse, InstanceStatusTimelineResponse, GetTopRunCountResponse, GetTopDurationResponse } from '../../../src/models/maestro/insights.types';
 
@@ -168,6 +170,18 @@ export const createMockProcessVariables = (overrides: Partial<any> = {}) => {
  * @param overrides - Optional overrides for specific fields
  * @returns Mock operation response object
  */
+/**
+ * Creates a mock response for the route that returns an instance's response to the user who started it
+ * @param overrides - Optional overrides for specific fields
+ * @returns Mock instance response as the API sends it
+ */
+export const createMockProcessInstanceGetResponseResponse = (
+  overrides: Partial<ProcessInstanceGetResponseResponse> = {}
+): ProcessInstanceGetResponseResponse => createMockBaseResponse({
+  instanceStatus: InstanceStatus.RUNNING,
+  response: { ...MAESTRO_TEST_CONSTANTS.INSTANCE_RESPONSE },
+}, overrides);
+
 /**
  * Creates a mock Maestro operation response
  * @param overrides - Optional overrides for specific fields
