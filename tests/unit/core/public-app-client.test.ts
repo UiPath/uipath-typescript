@@ -113,8 +113,31 @@ describe('PublicAppClient', () => {
 });
 
 describe('publicBindingKey', () => {
+  const slot = Symbol.for('uipath.resourceOverwrites.v1');
+  afterEach(() => {
+    Reflect.deleteProperty(globalThis, slot);
+  });
+
   it('scopes the name by folder path when there is one, the way bindings_v2.json keys it', () => {
-    expect(publicBindingKey('Invoices', 'Shared/Finance')).toBe('Invoices.Shared/Finance');
-    expect(publicBindingKey('Orders')).toBe('Orders');
+    expect(publicBindingKey('Process', 'Invoices', 'Shared/Finance')).toBe('Invoices.Shared/Finance');
+    expect(publicBindingKey('Process', 'Orders')).toBe('Orders');
+  });
+
+  it('uses the name alone when only the unscoped binding is published', () => {
+    Reflect.set(globalThis, slot, () => ({ 'process.Invoices': { name: 'Invoices', folderPath: 'Shared' } }));
+    expect(publicBindingKey('Process', 'Invoices', 'Shared/Finance')).toBe('Invoices');
+  });
+
+  it('keeps the scoped key when it is published, even next to an unscoped one', () => {
+    Reflect.set(globalThis, slot, () => ({
+      'process.Invoices': { name: 'Invoices' },
+      'process.Invoices.Shared/Finance': { name: 'Invoices' },
+    }));
+    expect(publicBindingKey('Process', 'Invoices', 'Shared/Finance')).toBe('Invoices.Shared/Finance');
+  });
+
+  it('does not borrow an unscoped binding of another resource type', () => {
+    Reflect.set(globalThis, slot, () => ({ 'bucket.Invoices': { name: 'Invoices' } }));
+    expect(publicBindingKey('Process', 'Invoices', 'Shared')).toBe('Invoices.Shared');
   });
 });
