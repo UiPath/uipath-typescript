@@ -28,11 +28,25 @@ describe('PublicAppClient', () => {
 
     expect(started).toEqual({ value: [{ Key: 'J-1', State: 'Pending' }] });
     const [url, init] = fetchMock.mock.calls[0];
-    expect(url).toBe(`${routes}/orchestrator/processes/Invoices.Shared/jobs`);
+    expect(url).toBe(`${routes}/orchestrator/processes/Invoices.Shared/jobs?appUniqueToken=uapp_key`);
     expect(init.method).toBe('POST');
     expect(init.credentials).toBe('include');
     expect(init.headers['X-UiPath-App-Key']).toBe('uapp_key');
     expect(JSON.parse(init.body)).toEqual({ inputArguments: '{"a":1}' });
+  });
+
+  it('sends the app key as appUniqueToken, percent-encoded the way IP restriction matches it', async () => {
+    fetchMock.mockResolvedValue(json(200, {}));
+    const key = btoa('{"folderId":"f","tenantId":"t","appSystemName":"a?>"}');
+    const keyed = new PublicAppClient('https://alpha.api.uipath.com', 'my-org', key);
+
+    await keyed.request('GET', PUBLIC_APP_ENDPOINTS.JOB_OUTPUT('J-1'));
+    await keyed.ensureSession();
+
+    const encoded = encodeURIComponent(key);
+    expect(encoded).toMatch(/%2F|%2B|%3D/);
+    expect(fetchMock.mock.calls[0][0]).toBe(`${routes}/orchestrator/jobs/J-1/output?appUniqueToken=${encoded}`);
+    expect(fetchMock.mock.calls[1][0]).toBe(`${routes}/session?appUniqueToken=${encoded}`);
   });
 
   it('request sends a JSON body and query params to an Apps service route', async () => {
@@ -45,7 +59,7 @@ describe('PublicAppClient', () => {
 
     expect(record).toEqual({ Id: 'R-1' });
     const [url, init] = fetchMock.mock.calls[0];
-    expect(url).toBe(`${routes}/datafabric/entities/Orders/records?start=20`);
+    expect(url).toBe(`${routes}/datafabric/entities/Orders/records?start=20&appUniqueToken=uapp_key`);
     expect(init.method).toBe('POST');
     expect(init.headers['Content-Type']).toBe('application/json');
     expect(JSON.parse(init.body)).toEqual({ Title: 'x' });
@@ -64,7 +78,7 @@ describe('PublicAppClient', () => {
 
     expect(result).toEqual({ path: 'report_abc.pdf' });
     const [url, init] = fetchMock.mock.calls[0];
-    expect(url).toBe(`${routes}/orchestrator/buckets/Uploads.Shared/files?fileName=report.pdf`);
+    expect(url).toBe(`${routes}/orchestrator/buckets/Uploads.Shared/files?fileName=report.pdf&appUniqueToken=uapp_key`);
     expect(init.body).toBe(file);
     expect(init.headers['Content-Type']).toBe('application/pdf');
   });
@@ -92,7 +106,7 @@ describe('PublicAppClient', () => {
 
     expect(started).toEqual({ value: [{ Key: 'J-2' }] });
     expect(fetchMock).toHaveBeenCalledTimes(3);
-    expect(fetchMock.mock.calls[1][0]).toBe(`${routes}/session`);
+    expect(fetchMock.mock.calls[1][0]).toBe(`${routes}/session?appUniqueToken=uapp_key`);
     expect(fetchMock.mock.calls[1][1].method).toBe('POST');
     expect(fetchMock.mock.calls[1][1].headers['X-UiPath-App-Key']).toBe('uapp_key');
   });

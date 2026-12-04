@@ -166,7 +166,7 @@ describe('UiPath Core', () => {
       expect(mockAuthenticate).not.toHaveBeenCalled();
       expect(sdk.isInitialized()).toBe(true);
       expect(fetchMock).toHaveBeenCalledOnce();
-      expect(fetchMock.mock.calls[0][0]).toMatch(/\/integrations\/codedapp\/session$/);
+      expect(fetchMock.mock.calls[0][0]).toMatch(/\/integrations\/codedapp\/session\?appUniqueToken=uapp_key$/);
       expect(fetchMock.mock.calls[0][1]).toMatchObject({ method: 'POST', credentials: 'include' });
     });
 
