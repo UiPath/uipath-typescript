@@ -11,6 +11,8 @@ let failed = false;
 rmSync(dir, { recursive: true, force: true });
 mkdirSync(dir);
 const imports = subpaths.map((k, i) => `import * as m${i} from '${pkg.name}${k.slice(1)}';\nexport const k${i} = m${i};`);
+// Passing a UiPath from /core into a service of another subpath catches core types that
+// do not match across declaration files. /attachments is where the mismatch was reported.
 const wiring = [
   `import { UiPath } from '${pkg.name}/core';`,
   `import { Attachments } from '${pkg.name}/attachments';`,
