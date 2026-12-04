@@ -22,7 +22,14 @@ export function publicBindingKey(name: string, folderPath?: string): string {
   return folderPath ? `${name}.${folderPath}` : name;
 }
 
-export class PublicAppClient {
+// Omits BodyInit, which needs the DOM lib, so Node-only consumers can type-check the published .d.ts files.
+export interface PublicAppTransport {
+  serves(path: string): boolean;
+  request(method: string, path: string, options?: { body?: unknown; params?: Record<string, unknown> }): Promise<unknown>;
+  uploadFile(bucketKey: string, fileName: string, content: Blob | ArrayBufferView): Promise<{ path: string }>;
+}
+
+export class PublicAppClient implements PublicAppTransport {
   private readonly appsBase: string;
   private readonly appKey: string;
   private sessionBootstrap: Promise<void> | null = null;
