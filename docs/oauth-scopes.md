@@ -46,6 +46,7 @@ This page lists the specific OAuth scopes required in external app for each SDK 
 |--------|-------------|
 | `getById()` | `OR.Folders` or `OR.Folders.Read` |
 | `create()` | `OR.Folders` or `OR.Folders.Write` |
+| `downloadById()` | `OR.Folders` or `OR.Folders.Read` |
 
 ## Buckets
 
