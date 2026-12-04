@@ -18,6 +18,12 @@ export const PUBLIC_APP_ENDPOINTS = {
 
 const APP_KEY_HEADER = 'X-UiPath-App-Key';
 
+/**
+ * The app key is also the token IP restriction's trusted public apps match, so every call carries it as this query
+ * parameter: an app the admin trusts then works for visitors outside the org's allowed IP ranges.
+ */
+const APP_UNIQUE_TOKEN_PARAM = 'appUniqueToken';
+
 export function publicBindingKey(name: string, folderPath?: string): string {
   return folderPath ? `${name}.${folderPath}` : name;
 }
@@ -47,7 +53,8 @@ export class PublicAppClient {
   async ensureSession(): Promise<void> {
     if (!this.sessionBootstrap) {
       this.sessionBootstrap = (async () => {
-        const response = await fetch(`${this.appsBase}/${PUBLIC_ROUTE_PREFIX}session`, {
+        const query = new URLSearchParams({ [APP_UNIQUE_TOKEN_PARAM]: this.appKey });
+        const response = await fetch(`${this.appsBase}/${PUBLIC_ROUTE_PREFIX}session?${query}`, {
           method: 'POST',
           credentials: 'include',
           headers: { [APP_KEY_HEADER]: this.appKey },
@@ -75,7 +82,8 @@ export class PublicAppClient {
     for (const [key, value] of Object.entries(params ?? {})) {
       if (value !== undefined && value !== null) query.set(key, String(value));
     }
-    const url = `${this.appsBase}/${path}${query.size ? `?${query}` : ''}`;
+    query.set(APP_UNIQUE_TOKEN_PARAM, this.appKey);
+    const url = `${this.appsBase}/${path}?${query}`;
     const contentType = raw?.contentType ?? (body === undefined ? undefined : CONTENT_TYPES.JSON);
     const doFetch = () =>
       fetch(url, {
