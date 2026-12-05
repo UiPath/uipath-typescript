@@ -1,5 +1,5 @@
 import { ApiClient } from '../core/http/api-client';
-import { PublicAppClient } from '../core/http/public-app-client';
+import type { PublicAppTransport } from '../core/http/public-app-client';
 import { RequestSpec } from '../models/common/request-spec';
 import { PaginatedResponse, PaginationOptions } from '../utils/pagination/types';
 import {
@@ -47,7 +47,7 @@ export class BaseService {
    */
   protected readonly config: { folderKey?: string; metaFolderKey?: string; robotKey?: string };
 
-  protected readonly publicApp?: PublicAppClient;
+  protected readonly publicApp?: PublicAppTransport;
 
   /**
    * Creates a base service instance with dependency injection.

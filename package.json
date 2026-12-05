@@ -375,6 +375,7 @@
         "docs:react-widgets": "node scripts/fetch-widget-docs.mjs",
         "docs:post-process": "node scripts/docs-post-process.mjs",
         "docs:validate": "typedoc --options typedoc.validation.json",
+        "check:dts": "node scripts/check-dts.mjs",
         "lint": "oxlint",
         "check:samples": "node scripts/check-samples.mjs",
         "typecheck": "tsc --noEmit",

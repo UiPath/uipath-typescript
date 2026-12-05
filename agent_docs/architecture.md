@@ -72,6 +72,6 @@ docs/                    # MkDocs source; API docs generated via typedoc
 ## Build details
 
 - **Rollup** builds ESM (`.mjs`), CJS (`.cjs`), UMD (`.umd.js`), and `.d.ts` per module.
-- Config: `rollup.config.js`. Custom `rewriteDtsImports` plugin normalizes core imports.
+- Config: `rollup.config.js`. Each `.d.ts` file is self-contained. `npm run check:dts` type-checks every published subpath after a build.
 - TypeScript target: ES2020, strict mode, `experimentalDecorators: true`.
 - Node.js requirement: 20.x or higher.
