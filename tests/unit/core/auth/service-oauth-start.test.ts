@@ -5,13 +5,16 @@ import { ExecutionContext } from '../../../../src/core/context/execution';
 import { AUTH_STORAGE_KEYS } from '../../../../src/core/auth/constants';
 import { TEST_CONSTANTS } from '../../../utils/constants/common';
 import { JOB_TEST_CONSTANTS } from '../../../utils/constants/jobs';
+import { TEMPLATE_TEST_CONSTANTS } from '@tests/utils/constants';
 
-vi.mock('../../../../src/utils/platform', () => ({
+const platform = vi.hoisted(() => ({
   isBrowser: true,
   isInActionCenter: false,
   isHostEmbedded: false,
   embeddingOrigin: null,
+  isTemplatePage: false,
 }));
+vi.mock('../../../../src/utils/platform', () => platform);
 
 describe('AuthService OAuth sign-in start (browser)', () => {
   const oauthConfig = {
@@ -214,6 +217,77 @@ describe('AuthService OAuth callback (browser)', () => {
     await service.authenticate(oauthConfig);
 
     expect(replaceState).toHaveBeenCalledWith({}, '', TEST_CONSTANTS.REDIRECT_URI);
+  });
+
+  describe('on a hosted template page', () => {
+    const { PROD_HOST, TEMPLATE_ID, TENANT_NAME, VERSION } = TEMPLATE_TEST_CONSTANTS;
+    const templateRoot = `https://${PROD_HOST}/templates/${TEMPLATE_ID}/`;
+    const templateConfig = { ...oauthConfig, redirectUri: templateRoot };
+
+    beforeEach(() => {
+      platform.isTemplatePage = true;
+    });
+
+    afterEach(() => {
+      platform.isTemplatePage = false;
+    });
+
+    function returnToTemplate(root = templateRoot) {
+      const replaceState = vi.fn();
+      const replace = vi.fn();
+      const search = `?code=${AUTH_CODE}&state=${STATE}`;
+      vi.stubGlobal('window', {
+        location: { href: `${root}${search}`, search, replace },
+        history: { replaceState },
+        document: {},
+      });
+      return { replaceState, replace };
+    }
+
+    it('should reload the version-pinned address after the token exchange and not resolve', async () => {
+      const returnTo = `${templateRoot}?tenant=${TENANT_NAME}&version=${VERSION}`;
+      storeSignInState(returnTo);
+      const { replaceState, replace } = returnToTemplate();
+      mockTokenExchange();
+      const service = new AuthService(templateConfig, new ExecutionContext());
+      let settled = false;
+
+      void service.authenticate(templateConfig).finally(() => { settled = true; });
+
+      await vi.waitFor(() => expect(replace).toHaveBeenCalledWith(returnTo));
+      expect(service.hasValidToken()).toBe(true);
+      expect(replaceState).not.toHaveBeenCalled();
+      expect(settled).toBe(false);
+    });
+
+    it('should restore the address without reloading when the link pins no version', async () => {
+      const returnTo = `${templateRoot}?tenant=${TENANT_NAME}`;
+      storeSignInState(returnTo);
+      const { replaceState, replace } = returnToTemplate();
+      mockTokenExchange();
+      const service = new AuthService(templateConfig, new ExecutionContext());
+
+      await expect(service.authenticate(templateConfig)).resolves.toBe(true);
+
+      expect(replaceState).toHaveBeenCalledWith({}, '', returnTo);
+      expect(replace).not.toHaveBeenCalled();
+    });
+
+    it('should not reload a deployed coded app on the template host whose address has ?version=', async () => {
+      const appRoot = `https://${PROD_HOST}/${TEMPLATE_ID}/`;
+      const returnTo = `${appRoot}?version=${VERSION}`;
+      storeSignInState(returnTo);
+      platform.isTemplatePage = false;
+      const { replaceState, replace } = returnToTemplate(appRoot);
+      mockTokenExchange();
+      const appConfig = { ...oauthConfig, redirectUri: appRoot };
+      const service = new AuthService(appConfig, new ExecutionContext());
+
+      await expect(service.authenticate(appConfig)).resolves.toBe(true);
+
+      expect(replaceState).toHaveBeenCalledWith({}, '', returnTo);
+      expect(replace).not.toHaveBeenCalled();
+    });
   });
 
   describe('getCallbackReturnUrl', () => {

@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
-const platform = vi.hoisted(() => ({ isBrowser: true }));
+const platform = vi.hoisted(() => ({ isTemplatePage: true }));
 vi.mock('@/utils/platform', () => platform);
 const auth = vi.hoisted(() => ({ getCallbackReturnUrl: vi.fn<() => URL | undefined>() }));
 vi.mock('@/core/auth/service', () => ({ AuthService: auth }));
@@ -18,7 +18,7 @@ function loadAt(host: string, pathname: string, search = '') {
 }
 
 beforeEach(() => {
-  platform.isBrowser = true;
+  platform.isTemplatePage = true;
   auth.getCallbackReturnUrl.mockReturnValue(undefined);
 });
 
@@ -64,24 +64,9 @@ describe('loadFromTemplateLocation', () => {
         .toBe(`https://${PROD_HOST}/templates/${TEMPLATE_ID}/`);
     });
 
-    it('stays off for a deployed copy on uipath.host', () => {
-      expect(loadAt(PROD_HOST, `/${TEMPLATE_ID}/`)).toBeNull();
-    });
-
-    it('stays off for a path that only starts with the word templates', () => {
-      expect(loadAt(PROD_HOST, `/templatesx/${TEMPLATE_ID}/`)).toBeNull();
-    });
-
-    it.each(['localhost:5173', 'uipath.host', `${ORG_NAME}.uipath.host.example.com`, `${ORG_NAME}.notuipath.host`])(
-      'stays off on host %s even at a template path',
-      (host) => {
-        expect(loadAt(host, `/templates/${TEMPLATE_ID}/`)).toBeNull();
-      },
-    );
-
-    it('returns null outside a browser', () => {
-      platform.isBrowser = false;
-      expect(loadFromTemplateLocation()).toBeNull();
+    it('stays off when the page is not a template page', () => {
+      platform.isTemplatePage = false;
+      expect(loadAt(PROD_HOST, `/templates/${TEMPLATE_ID}/`)).toBeNull();
     });
   });
 

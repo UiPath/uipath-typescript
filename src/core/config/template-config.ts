@@ -1,7 +1,7 @@
 import { PartialUiPathConfig } from './sdk-config';
 import { ValidationError } from '@/core/errors';
 import { AuthService } from '@/core/auth/service';
-import { isBrowser } from '@/utils/platform';
+import { isTemplatePage } from '@/utils/platform';
 import { TEMPLATE } from '@/utils/runtime/constants';
 
 /** Template id, per the manifest schema. */
@@ -18,13 +18,10 @@ const TEMPLATE_ID_REGEX = /^[a-z][a-z0-9-]*$/;
  * @internal
  */
 export function loadFromTemplateLocation(): PartialUiPathConfig | null {
-  if (!isBrowser) return null;
+  if (!isTemplatePage) return null;
 
   const host = window.location.host.toLowerCase();
-  if (!host.endsWith(TEMPLATE.HOST_SUFFIX)) return null;
-
   const rootPath = templateRootPath(window.location.pathname);
-  if (rootPath === null) return null;
 
   const orgName = host.slice(0, -TEMPLATE.HOST_SUFFIX.length).split('.')[0];
   if (!orgName) {
@@ -48,12 +45,11 @@ export function loadFromTemplateLocation(): PartialUiPathConfig | null {
   return config;
 }
 
-/** Template root (`/` or `/templates/{id}/`), or null off a template path. */
-function templateRootPath(pathname: string): string | null {
+/** Template root (`/` or `/templates/{id}/`) of a template page path. */
+function templateRootPath(pathname: string): string {
   if (pathname === '/') return '/';
 
   const templatesPrefix = `/${TEMPLATE.PATH_SEGMENT}/`;
-  if (!pathname.startsWith(templatesPrefix)) return null;
 
   const templateId = pathname.slice(templatesPrefix.length).split('/')[0];
   if (!TEMPLATE_ID_REGEX.test(templateId)) {

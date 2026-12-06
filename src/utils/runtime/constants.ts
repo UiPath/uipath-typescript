@@ -37,6 +37,8 @@ export const TEMPLATE = {
   PATH_SEGMENT: 'templates',
   /** Query parameter carrying the tenant. */
   TENANT_QUERY_PARAM: 'tenant',
+  /** Query parameter pinning the template version; the server picks the build from it. */
+  VERSION_QUERY_PARAM: 'version',
 } as const;
 
 /**
