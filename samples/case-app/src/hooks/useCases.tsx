@@ -5,11 +5,12 @@ import { reportError } from '@/lib/errors';
 import { getSlaSummaryAll, listCaseDefinitions, orFallback } from '@/lib/sdk';
 import type { CaseDefinition, CaseSla } from '@/lib/types';
 
-const SELECTED_KEY = 'uipath_selected_case_processkey';
+// Stored per tenant: each tenant has its own cases, so each keeps its own selection.
+const selectedKey = (tenant: string) => `uipath_selected_case_processkey:${tenant}`;
 
-function loadStoredKey(): string {
+function loadStoredKey(tenant: string): string {
   try {
-    return localStorage.getItem(SELECTED_KEY) ?? '';
+    return localStorage.getItem(selectedKey(tenant)) ?? '';
   } catch (e: unknown) {
     console.warn('loadStoredKey failed:', e);
     return '';
@@ -43,9 +44,9 @@ interface CasesContextValue {
 const CasesContext = createContext<CasesContextValue | undefined>(undefined);
 
 export const CasesProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
-  const { sdk, isAuthenticated } = useAuth();
+  const { sdk, isAuthenticated, tenant } = useAuth();
   const [allDefinitions, setAllDefinitions] = useState<CaseDefinition[]>([]);
-  const [caseProcessKey, setCaseProcessKey] = useState<string>(loadStoredKey());
+  const [caseProcessKey, setCaseProcessKey] = useState<string>(() => loadStoredKey(tenant));
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [slaSummary, setSlaSummary] = useState<CaseSla[]>([]);
@@ -57,11 +58,11 @@ export const CasesProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   const selectCase = useCallback((processKey: string) => {
     setCaseProcessKey(processKey);
     try {
-      localStorage.setItem(SELECTED_KEY, processKey);
+      localStorage.setItem(selectedKey(tenant), processKey);
     } catch (e: unknown) {
       console.warn('selectCase localStorage.setItem failed:', e);
     }
-  }, []);
+  }, [tenant]);
 
   useEffect(() => {
     if (!isAuthenticated) return;
