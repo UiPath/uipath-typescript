@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { NavLink, useLocation } from 'react-router-dom';
+import { Link, useLocation } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useAuth } from '@/hooks/useAuth';
 import { useCases } from '@/hooks/useCases';
@@ -67,10 +67,10 @@ export function Layout({ children }: { children: ReactNode }) {
 
         <nav className="mt-1 flex-1 space-y-0.5 overflow-y-auto px-3">
           {NAV.map(({ to, label, Icon, end }) => (
-            <NavLink key={to} to={to} end={end} className={({ isActive }) => navClass(isActive)}>
+            <Link key={to} to={to} activeOptions={{ exact: !!end }} className={navClass(false)} activeProps={{ className: navClass(true) }}>
               <Icon width={18} height={18} />
               {label}
-            </NavLink>
+            </Link>
           ))}
 
           {recent.length > 0 && (
@@ -79,19 +79,21 @@ export function Layout({ children }: { children: ReactNode }) {
                 Recent
               </div>
               {recent.map((inst) => {
-                const path = `/cases/${encodeURIComponent(inst.folderKey)}/${encodeURIComponent(inst.instanceId)}`;
-                const active = location.pathname === path;
+                const recentClass = (active: boolean) =>
+                  `flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-[13px] ${
+                    active ? 'bg-primary/10 text-primary' : 'text-muted-foreground hover:bg-muted'
+                  }`;
                 return (
-                  <NavLink
+                  <Link
                     key={inst.instanceId}
-                    to={path}
-                    className={`flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-[13px] ${
-                      active ? 'bg-primary/10 text-primary' : 'text-muted-foreground hover:bg-muted'
-                    }`}
+                    to="/cases/$folderKey/$instanceId"
+                    params={{ folderKey: inst.folderKey, instanceId: inst.instanceId }}
+                    className={recentClass(false)}
+                    activeProps={{ className: recentClass(true) }}
                   >
                     <span className="h-1.5 w-1.5 rounded-full bg-muted-foreground/40" />
                     <span className="truncate">{inst.label}</span>
-                  </NavLink>
+                  </Link>
                 );
               })}
             </div>
@@ -99,10 +101,10 @@ export function Layout({ children }: { children: ReactNode }) {
         </nav>
 
         <div className="border-t px-3 py-3">
-          <NavLink to="/settings" className={({ isActive }) => `mb-1 ${navClass(isActive)}`}>
+          <Link to="/settings" className={`mb-1 ${navClass(false)}`} activeProps={{ className: `mb-1 ${navClass(true)}` }}>
             <SettingsIcon width={18} height={18} />
             Settings
-          </NavLink>
+          </Link>
           <button
             onClick={logout}
             className="flex w-full items-center gap-3 rounded-lg px-2.5 py-2 text-left text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground"

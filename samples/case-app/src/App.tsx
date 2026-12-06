@@ -1,4 +1,4 @@
-import { Routes, Route } from 'react-router-dom';
+import { Outlet } from '@tanstack/react-router';
 import { ShieldCheck } from 'lucide-react';
 import { Alert, AlertDescription } from '@uipath/apollo-wind/components/ui/alert';
 import { Button } from '@uipath/apollo-wind/components/ui/button';
@@ -14,12 +14,6 @@ import { CasesProvider, useCases } from '@/hooks/useCases';
 import { Layout } from '@/components/Layout';
 import { CasePickerScreen } from '@/components/CasePicker';
 import { Loading, ErrorState } from '@/components/ui';
-import { Dashboard } from '@/pages/Dashboard';
-import { CasesList } from '@/pages/CasesList';
-import { CaseDetail } from '@/pages/CaseDetail';
-import { ActionsPage } from '@/pages/ActionsPage';
-import { Analytics } from '@/pages/Analytics';
-import { Settings } from '@/pages/Settings';
 
 function LoginScreen() {
   const { login, isLoading, error } = useAuth();
@@ -73,15 +67,7 @@ function ScopedApp() {
 
   return (
     <Layout>
-      <Routes>
-        <Route path="/" element={<Dashboard />} />
-        <Route path="/cases" element={<CasesList />} />
-        <Route path="/cases/:folderKey/:instanceId" element={<CaseDetail />} />
-        <Route path="/actions" element={<ActionsPage />} />
-        <Route path="/analytics" element={<Analytics />} />
-        <Route path="/settings" element={<Settings />} />
-        <Route path="*" element={<Dashboard />} />
-      </Routes>
+      <Outlet />
     </Layout>
   );
 }

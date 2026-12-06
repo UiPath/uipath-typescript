@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from '@tanstack/react-router';
 import { useAuth } from '@/hooks/useAuth';
 import { useAsync } from '@/hooks/useAsync';
 import { useCases } from '@/hooks/useCases';
@@ -138,7 +138,7 @@ export function ActionsPage() {
               task={active}
               caseLabel={caseLabel(active._case)}
               onOpenCase={() =>
-                navigate(`/cases/${encodeURIComponent(active._case.folderKey)}/${encodeURIComponent(active._case.instanceId)}`)
+                navigate({ to: '/cases/$folderKey/$instanceId', params: { folderKey: active._case.folderKey, instanceId: active._case.instanceId } })
               }
               onChanged={() => {
                 setSelectedId(rowKey(active));

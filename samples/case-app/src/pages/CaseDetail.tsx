@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect } from 'react';
-import { useParams, useNavigate, Link } from 'react-router-dom';
+import { useParams, useNavigate, Link } from '@tanstack/react-router';
 import { useAuth } from '@/hooks/useAuth';
 import { useAsync } from '@/hooks/useAsync';
 import { getCaseInstance, getCaseVariables, getCaseStages, getCaseStageSla, caseLabel } from '@/lib/sdk';
@@ -18,9 +18,8 @@ import { HistoryTab } from '@/pages/detail/HistoryTab';
 import { VariablesTab } from '@/pages/detail/VariablesTab';
 
 export function CaseDetail() {
-  const { folderKey = '', instanceId = '' } = useParams();
-  const fk = decodeURIComponent(folderKey);
-  const id = decodeURIComponent(instanceId);
+  // The router decodes path params.
+  const { folderKey: fk, instanceId: id } = useParams({ from: '/cases/$folderKey/$instanceId' });
   const { sdk } = useAuth();
   const navigate = useNavigate();
 
@@ -104,7 +103,7 @@ export function CaseDetail() {
               stages={stages.data ?? []}
               onChanged={onLifecycleChange}
             />
-            <Button variant="primary" onClick={() => navigate('/cases')}>
+            <Button variant="primary" onClick={() => navigate({ to: '/cases' })}>
               Back to cases
             </Button>
           </div>

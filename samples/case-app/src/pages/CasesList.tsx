@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from '@tanstack/react-router';
 import { useCases } from '@/hooks/useCases';
 import { useInstancePages } from '@/hooks/useInstancePages';
 import { caseLabel } from '@/lib/sdk';
@@ -105,7 +105,7 @@ export function CasesList() {
                 <TableRow
                   key={inst.instanceId}
                   onClick={() =>
-                    navigate(`/cases/${encodeURIComponent(inst.folderKey)}/${encodeURIComponent(inst.instanceId)}`)
+                    navigate({ to: '/cases/$folderKey/$instanceId', params: { folderKey: inst.folderKey, instanceId: inst.instanceId } })
                   }
                   className={`cursor-pointer ${overdue ? 'bg-destructive/5' : ''}`}
                 >

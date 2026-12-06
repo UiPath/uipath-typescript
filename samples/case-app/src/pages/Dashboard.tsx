@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from '@tanstack/react-router';
 import { useCases } from '@/hooks/useCases';
 import { slaCounts, slaUrgency } from '@/lib/metrics';
 import { getRecentCases } from '@/lib/recent';
@@ -57,7 +57,7 @@ export function Dashboard() {
   const total = active + def.completedCount + def.faultedCount + def.cancelledCount;
 
   const open = (folderKey: string, instanceId: string) =>
-    navigate(`/cases/${encodeURIComponent(folderKey)}/${encodeURIComponent(instanceId)}`);
+    navigate({ to: '/cases/$folderKey/$instanceId', params: { folderKey: folderKey, instanceId: instanceId } });
 
   return (
     <div className="p-7">
@@ -66,13 +66,13 @@ export function Dashboard() {
         subtitle={`${def.folderName} · ${total} instance${total === 1 ? '' : 's'}`}
         right={
           <>
-            <Button variant="default" onClick={() => navigate('/cases')}>
+            <Button variant="default" onClick={() => navigate({ to: '/cases' })}>
               <CasesIcon width={16} height={16} /> Instances
             </Button>
-            <Button variant="default" onClick={() => navigate('/actions')}>
+            <Button variant="default" onClick={() => navigate({ to: '/actions' })}>
               <ActionsIcon width={16} height={16} /> Actions
             </Button>
-            <Button variant="default" onClick={() => navigate('/analytics')}>
+            <Button variant="default" onClick={() => navigate({ to: '/analytics' })}>
               <AnalyticsIcon width={16} height={16} /> Analytics
             </Button>
           </>
@@ -121,7 +121,7 @@ export function Dashboard() {
               <StatRow label="Cancelled" value={def.cancelledCount} dot="#cbd5e1" />
             </dl>
             <div className="mt-5">
-              <Button variant="primary" onClick={() => navigate('/cases')}>
+              <Button variant="primary" onClick={() => navigate({ to: '/cases' })}>
                 View all instances
               </Button>
             </div>
