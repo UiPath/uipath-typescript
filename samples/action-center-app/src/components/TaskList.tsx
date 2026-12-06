@@ -16,6 +16,7 @@ import {
   TableRow,
 } from '@uipath/apollo-wind/components/ui/table'
 import { Tabs, TabsList, TabsTrigger } from '@uipath/apollo-wind/components/ui/tabs'
+import { useAuth } from '../context/AuthContext'
 import { useTasks } from '../hooks/useTasks'
 import {
   assignedToGroup,
@@ -50,22 +51,26 @@ const PRIORITY_OPTIONS: Array<TaskPriority | 'all'> = [
 
 const PAGE_SIZE = 25
 const FOLDER_STORAGE_KEY = 'action-center-app.folderId'
+// Folder ids belong to one tenant, so each tenant keeps its own folder choice.
+const folderStorageKey = (tenant: string) => `${FOLDER_STORAGE_KEY}:${tenant}`
 
 /**
  * Tasks table. My Tasks: row click → Complete dialog (+ info → detail sheet).
  * Manage Tasks: rows are multi-selectable; bulk actions appear in toolbar.
  */
 export function TaskList() {
+  const { sdk } = useAuth()
+  const storageKey = folderStorageKey(sdk.config.tenantName)
   // Persist folder filter across refreshes and OAuth round-trip.
   const [folderId, setFolderId] = useState<number | null>(() => {
-    const stored = localStorage.getItem(FOLDER_STORAGE_KEY)
+    const stored = localStorage.getItem(storageKey)
     const parsed = stored ? Number(stored) : NaN
     return Number.isFinite(parsed) ? parsed : null
   })
   useEffect(() => {
-    if (folderId == null) localStorage.removeItem(FOLDER_STORAGE_KEY)
-    else localStorage.setItem(FOLDER_STORAGE_KEY, String(folderId))
-  }, [folderId])
+    if (folderId == null) localStorage.removeItem(storageKey)
+    else localStorage.setItem(storageKey, String(folderId))
+  }, [folderId, storageKey])
 
   const [status, setStatus] = useState<TaskStatus | 'all'>('all')
   const [priority, setPriority] = useState<TaskPriority | 'all'>('all')
