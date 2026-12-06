@@ -4,11 +4,11 @@ import { Card, PageHeader, Button, Badge } from '@/components/ui';
 import { ENV } from '@/lib/env';
 
 export function Settings() {
-  const { logout } = useAuth();
+  const { logout, baseUrl } = useAuth();
   const { caseDefinition, caseProcessKey } = useCases();
 
   const env: Record<string, string> = {
-    'Base URL': ENV.baseUrl,
+    'Base URL': baseUrl,
   };
 
   const scopes = ENV.scope.split(/\s+/).filter(Boolean);

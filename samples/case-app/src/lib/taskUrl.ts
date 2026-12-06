@@ -2,7 +2,6 @@
 // The API base URL and the cloud UI URL use different hostnames, so we map
 // explicitly rather than with naive string replacement (which breaks for
 // staging/alpha). See the uipath-coded-apps skill: "Embedding Action Center Tasks".
-import { ENV } from '@/lib/env';
 
 /** Maps an API base URL (uipath:base-url) to the corresponding cloud UI origin. */
 export function apiToCloudUrl(apiBaseUrl: string): string {
@@ -19,11 +18,17 @@ export function apiToCloudUrl(apiBaseUrl: string): string {
   }
 }
 
+/** Where the app runs: the values the SDK resolved (see `useAuth`). */
+export interface TaskUrlContext {
+  baseUrl: string;
+  org: string;
+  tenant: string;
+}
+
 /** Constructs the standard Action Center task URL for a task id. */
-export function buildTaskUrl(taskId: number | string, opts?: { tenant?: string }): string {
-  const cloudHost = apiToCloudUrl(ENV.baseUrl);
-  const tenant = opts?.tenant || ENV.tenantName;
-  return `${cloudHost}/${ENV.orgName}/${tenant}/actions_/current-task/tasks/${taskId}`;
+export function buildTaskUrl(taskId: number | string, { baseUrl, org, tenant }: TaskUrlContext): string {
+  const cloudHost = apiToCloudUrl(baseUrl);
+  return `${cloudHost}/${org}/${tenant}/actions_/current-task/tasks/${taskId}`;
 }
 
 /**

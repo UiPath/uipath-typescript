@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useRef, createContext, useContext } from 'react';
 import type { ReactNode } from 'react';
 import { UiPath } from '@uipath/uipath-typescript/core';
-import { ENV } from '@/lib/env';
 import { reportError } from '@/lib/errors';
 
 interface AuthContextType {
@@ -13,8 +12,10 @@ interface AuthContextType {
   error: string | null;
   /** Active tenant (for display + Action Center URL construction). */
   tenant: string;
-  /** Organization slug (for display). */
+  /** Organization slug (for display + Action Center URL construction). */
   org: string;
+  /** API base URL the SDK calls (for Action Center URL construction). */
+  baseUrl: string;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -41,9 +42,10 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       setIsLoading(true);
       setError(null);
       try {
+        // completeOAuth() puts back the address sign-in started from, query
+        // included, and drops `code` and `state`, so the URL needs no cleanup.
         if (sdk.isInOAuthCallback()) {
           await sdk.completeOAuth();
-          window.history.replaceState({}, document.title, window.location.pathname);
         }
         setIsAuthenticated(sdk.isAuthenticated());
       } catch (err) {
@@ -82,8 +84,10 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         login,
         logout,
         error,
-        tenant: ENV.tenantName,
-        org: ENV.orgName,
+        // The values the SDK resolved and calls with.
+        tenant: sdk.config?.tenantName ?? '',
+        org: sdk.config?.orgName ?? '',
+        baseUrl: sdk.config?.baseUrl ?? '',
       }}
     >
       {children}

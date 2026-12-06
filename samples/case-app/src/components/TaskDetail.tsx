@@ -87,7 +87,7 @@ export function TaskDetail({
   /** Called after the task is completed or saved so the owning list can refresh. */
   onChanged?: () => void;
 }) {
-  const { sdk, tenant } = useAuth();
+  const { sdk, tenant, org, baseUrl } = useAuth();
   const [embedLoaded, setEmbedLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -101,7 +101,7 @@ export function TaskDetail({
   const form = useAsync(() => loadTaskForm(sdk, task), [task.id, task.folderId]);
   const t = full.data ?? task;
 
-  const taskUrl = buildTaskUrl(task.id, { tenant });
+  const taskUrl = buildTaskUrl(task.id, { baseUrl, org, tenant });
   const embedUrl = getEmbedTaskUrl(taskUrl);
   const assignee = t.taskAssigneeName || 'Unassigned';
   const due = t.taskSlaDetail?.expiryTime;
