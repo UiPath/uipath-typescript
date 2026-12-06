@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link, useLocation } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useAuth } from '@/hooks/useAuth';
@@ -24,19 +24,20 @@ const navClass = (isActive: boolean) =>
   }`;
 
 export function Layout({ children }: { children: ReactNode }) {
-  const { logout } = useAuth();
-  const { caseDefinition } = useCases();
+  const { logout, tenant } = useAuth();
+  const { caseDefinition, caseProcessKey } = useCases();
   const location = useLocation();
 
   // "Recent" = the cases THIS user has opened (localStorage), not an enumeration
   // of all cases. Refresh on navigation and when a case is opened.
-  const [recent, setRecent] = useState<RecentCase[]>(getRecentCases());
-  useEffect(() => setRecent(getRecentCases()), [location.pathname]);
+  const read = useCallback(() => getRecentCases(tenant, caseProcessKey), [tenant, caseProcessKey]);
+  const [recent, setRecent] = useState<RecentCase[]>(read);
+  useEffect(() => setRecent(read()), [read, location.pathname]);
   useEffect(() => {
-    const h = () => setRecent(getRecentCases());
+    const h = () => setRecent(read());
     window.addEventListener('recent-cases-changed', h);
     return () => window.removeEventListener('recent-cases-changed', h);
-  }, []);
+  }, [read]);
 
   return (
     <div className="flex h-screen overflow-hidden bg-background text-foreground">

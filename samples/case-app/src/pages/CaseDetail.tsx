@@ -20,7 +20,7 @@ import { VariablesTab } from '@/pages/detail/VariablesTab';
 export function CaseDetail() {
   // The router decodes path params.
   const { folderKey: fk, instanceId: id } = useParams({ from: '/cases/$folderKey/$instanceId' });
-  const { sdk } = useAuth();
+  const { sdk, tenant } = useAuth();
   const navigate = useNavigate();
 
   const { data: inst, loading, error, reload: reloadInst } = useAsync(() => getCaseInstance(sdk, id, fk), [id, fk]);
@@ -37,8 +37,8 @@ export function CaseDetail() {
 
   // Record this opened case in the user's "recently viewed" history.
   useEffect(() => {
-    if (inst) addRecentCase({ instanceId: id, folderKey: fk, label: caseLabel(inst) });
-  }, [inst, id, fk]);
+    if (inst) addRecentCase(tenant, { instanceId: id, folderKey: fk, processKey: inst.processKey, label: caseLabel(inst) });
+  }, [inst, id, fk, tenant]);
 
   // Header SLA = worst stage SLA for this case (per-case, on demand).
   const caseSla: SlaStatus | undefined = useMemo(() => {

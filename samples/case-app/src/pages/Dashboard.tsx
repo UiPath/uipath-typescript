@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { useCases } from '@/hooks/useCases';
+import { useAuth } from '@/hooks/useAuth';
 import { slaCounts, slaUrgency } from '@/lib/metrics';
 import { getRecentCases } from '@/lib/recent';
 import { Card, Kpi, PageHeader, Button, Loading, ErrorState, Spinner, SlaBadge } from '@/components/ui';
@@ -42,7 +43,8 @@ export function Dashboard() {
     [slaRows],
   );
 
-  const recents = getRecentCases();
+  const { tenant } = useAuth();
+  const recents = getRecentCases(tenant, caseProcessKey);
 
   if (loading) return <Loading label="Loading case…" />;
   if (error || !def)
