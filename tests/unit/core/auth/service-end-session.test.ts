@@ -14,6 +14,7 @@ vi.mock('../../../../src/utils/platform', () => ({
   isInActionCenter: false,
   isHostEmbedded: false,
   embeddingOrigin: null,
+  isTemplatePage: false,
 }));
 
 describe('AuthService logout end-session (browser)', () => {

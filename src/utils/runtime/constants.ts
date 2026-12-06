@@ -39,6 +39,8 @@ export const TEMPLATE = {
   TENANT_QUERY_PARAM: 'tenant',
   /** Query parameter pinning the template version; the server picks the build from it. */
   VERSION_QUERY_PARAM: 'version',
+  /** Reserved template id of the gallery, served at the org root. */
+  GALLERY_ID: 'gallery',
 } as const;
 
 /**

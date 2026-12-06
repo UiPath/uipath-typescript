@@ -26,7 +26,7 @@ describe('AuthService OAuth sign-in start (browser)', () => {
     scope: TEST_CONSTANTS.OAUTH_SCOPE,
   };
 
-  let windowStub: { location: { href: string; search: string }; document: object };
+  let windowStub: { location: { href: string; search: string; host: string; pathname: string }; document: object };
 
   beforeEach(() => {
     memorySessionStorage.reset();
@@ -85,9 +85,9 @@ describe('AuthService OAuth callback (browser)', () => {
     scope: TEST_CONSTANTS.OAUTH_SCOPE,
   };
 
-  function storeSignInState(returnTo?: string): void {
+  function storeSignInState(returnTo?: string, key: string = AUTH_STORAGE_KEYS.OAUTH_CONTEXT): void {
     memorySessionStorage.entries.set(
-      AUTH_STORAGE_KEYS.OAUTH_CONTEXT,
+      key,
       JSON.stringify({ ...oauthConfig, codeVerifier: CODE_VERIFIER, returnTo })
     );
   }
@@ -223,6 +223,7 @@ describe('AuthService OAuth callback (browser)', () => {
     const { PROD_HOST, TEMPLATE_ID, TENANT_NAME, VERSION } = TEMPLATE_TEST_CONSTANTS;
     const templateRoot = `https://${PROD_HOST}/templates/${TEMPLATE_ID}/`;
     const templateConfig = { ...oauthConfig, redirectUri: templateRoot };
+    const templateSignInKey = `${AUTH_STORAGE_KEYS.OAUTH_CONTEXT}-${TEMPLATE_ID}`;
 
     beforeEach(() => {
       platform.isTemplatePage = true;
@@ -237,7 +238,7 @@ describe('AuthService OAuth callback (browser)', () => {
       const replace = vi.fn();
       const search = `?code=${AUTH_CODE}&state=${STATE}`;
       vi.stubGlobal('window', {
-        location: { href: `${root}${search}`, search, replace },
+        location: { href: `${root}${search}`, host: PROD_HOST, pathname: new URL(root).pathname, search, replace },
         history: { replaceState },
         document: {},
       });
@@ -246,7 +247,7 @@ describe('AuthService OAuth callback (browser)', () => {
 
     it('should reload the version-pinned address after the token exchange and not resolve', async () => {
       const returnTo = `${templateRoot}?tenant=${TENANT_NAME}&version=${VERSION}`;
-      storeSignInState(returnTo);
+      storeSignInState(returnTo, templateSignInKey);
       const { replaceState, replace } = returnToTemplate();
       mockTokenExchange();
       const service = new AuthService(templateConfig, new ExecutionContext());
@@ -262,7 +263,7 @@ describe('AuthService OAuth callback (browser)', () => {
 
     it('should restore the address without reloading when the link pins no version', async () => {
       const returnTo = `${templateRoot}?tenant=${TENANT_NAME}`;
-      storeSignInState(returnTo);
+      storeSignInState(returnTo, templateSignInKey);
       const { replaceState, replace } = returnToTemplate();
       mockTokenExchange();
       const service = new AuthService(templateConfig, new ExecutionContext());
@@ -328,7 +329,7 @@ describe('AuthService reload with an expired stored token (browser)', () => {
   };
   const tokenKey = `${AUTH_STORAGE_KEYS.TOKEN_PREFIX}${TEST_CONSTANTS.CLIENT_ID}`;
 
-  let windowStub: { location: { href: string; search: string }; document: object };
+  let windowStub: { location: { href: string; search: string; host: string; pathname: string }; document: object };
 
   function storeExpiredToken(refreshToken?: string): void {
     memorySessionStorage.entries.set(tokenKey, JSON.stringify({
@@ -403,5 +404,65 @@ describe('AuthService reload with an expired stored token (browser)', () => {
     expect(fetchSpy).not.toHaveBeenCalled();
     expect(memorySessionStorage.entries.has(tokenKey)).toBe(false);
     expect(windowStub.location.href).toContain(TEST_CONSTANTS.CLIENT_ID);
+  });
+});
+
+describe('AuthService on template pages (browser)', () => {
+  const AUTH_CODE = 'auth-code';
+  const CODE_VERIFIER = 'code-verifier';
+  const { ORG_NAME, PROD_HOST, TEMPLATE_ID, OTHER_TEMPLATE_ID, CLIENT_ID } = TEMPLATE_TEST_CONSTANTS;
+  const oauthConfig = {
+    baseUrl: TEST_CONSTANTS.BASE_URL,
+    orgName: ORG_NAME,
+    tenantName: TEST_CONSTANTS.TENANT_ID,
+    clientId: CLIENT_ID,
+    redirectUri: `https://${PROD_HOST}/templates/${TEMPLATE_ID}/`,
+    scope: TEST_CONSTANTS.OAUTH_SCOPE,
+  };
+
+  /** Same-tab navigation: the address changes, session storage stays. */
+  function navigateToTemplate(templateId: string, search = ''): void {
+    const pathname = `/templates/${templateId}/`;
+    vi.stubGlobal('window', {
+      location: { host: PROD_HOST, pathname, search, href: `https://${PROD_HOST}${pathname}${search}` },
+      document: {},
+    });
+  }
+
+  beforeEach(() => {
+    memorySessionStorage.reset();
+    platform.isTemplatePage = true;
+  });
+
+  afterEach(() => {
+    platform.isTemplatePage = false;
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it('should load a stored token only on the template that stored it', () => {
+    memorySessionStorage.entries.set(
+      `${AUTH_STORAGE_KEYS.TOKEN_PREFIX}${CLIENT_ID}-${TEMPLATE_ID}`,
+      JSON.stringify({ token: TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN, type: 'oauth' })
+    );
+
+    navigateToTemplate(OTHER_TEMPLATE_ID);
+    expect(new AuthService(oauthConfig, new ExecutionContext()).hasValidToken()).toBe(false);
+
+    navigateToTemplate(TEMPLATE_ID);
+    expect(new AuthService(oauthConfig, new ExecutionContext()).hasValidToken()).toBe(true);
+  });
+
+  it('should complete a sign-in only on the template that started it', () => {
+    memorySessionStorage.entries.set(
+      `${AUTH_STORAGE_KEYS.OAUTH_CONTEXT}-${TEMPLATE_ID}`,
+      JSON.stringify({ ...oauthConfig, codeVerifier: CODE_VERIFIER })
+    );
+
+    navigateToTemplate(OTHER_TEMPLATE_ID, `?code=${AUTH_CODE}`);
+    expect(AuthService.isInOAuthCallback()).toBe(false);
+
+    navigateToTemplate(TEMPLATE_ID, `?code=${AUTH_CODE}`);
+    expect(AuthService.isInOAuthCallback()).toBe(true);
   });
 });
