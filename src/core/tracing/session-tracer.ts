@@ -152,7 +152,11 @@ export class BrowserSessionTracer implements SessionTracer {
       );
       let ended = false;
       return {
-        trace: { traceId: this.serverTraceId ?? this.session.traceId, spanId: span.spanContext().spanId },
+        // Before the server issues the trace, this record's span id would name a parent in a trace
+        // the record is never filed under, so the request carries the session's id alone.
+        trace: this.serverTraceId
+          ? { traceId: this.serverTraceId, spanId: span.spanContext().spanId }
+          : { traceId: this.session.traceId },
         end: (outcome: TracedCallOutcome = {}): void => {
           if (ended) return;
           ended = true;

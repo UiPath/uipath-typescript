@@ -140,20 +140,26 @@ export function watchClicks<T>(target: EventTarget, window: ClickWindow<T>): () 
 }
 
 const TARGET_MAX_LENGTH = 120;
+/** What an identifier written by a developer is made of. One with `@`, a space or `%` may hold a user's data and is left out. */
+const PLAIN_IDENTIFIER = /^[\w:.-]+$/;
 
 /**
  * Names the element an event came from by its tag and the identifiers the app gave it. Never
- * reads text or values, which can hold what the user typed.
+ * reads text or values, which can hold what the user typed, and skips an identifier that does not
+ * look like one a developer wrote.
  */
 export function describeTarget(event: Event): string {
   const element = event.target as Partial<Element> | null;
   if (!element || typeof element.tagName !== 'string') return 'unknown';
-  const attribute = (name: string): string | null | undefined => element.getAttribute?.(name);
+  const plain = (value: string | null | undefined): string | undefined =>
+    typeof value === 'string' && PLAIN_IDENTIFIER.test(value) ? value : undefined;
+  const attribute = (name: string): string | undefined => plain(element.getAttribute?.(name));
   const tag = element.tagName.toLowerCase();
+  const id = plain(element.id);
   const testId = attribute('data-testid');
   const name = attribute('name');
   let description = tag;
-  if (element.id) description += `#${element.id}`;
+  if (id) description += `#${id}`;
   else if (testId) description += `[data-testid=${testId}]`;
   else if (name) description += `[name=${name}]`;
   return description.slice(0, TARGET_MAX_LENGTH);
