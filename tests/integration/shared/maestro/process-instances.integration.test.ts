@@ -11,7 +11,7 @@ import { wait } from '@tests/integration/utils/helpers';
 import { registerResource } from '@tests/integration/utils/cleanup';
 import type {
   ProcessInstanceExecutionHistoryResponse,
-  ProcessInstanceCreatorResponse,
+  ProcessInstanceGetResponseResponse,
 } from '@/models/maestro/process-instances.types';
 
 const modes: InitMode[] = ['v0', 'v1'];
@@ -506,7 +506,7 @@ describeIntegration('Maestro Process Instances - getResponse - Integration Tests
       );
       registerResource('processInstances', { id: job.key, folderKey: config.folderKey });
 
-      let result: ProcessInstanceCreatorResponse | undefined;
+      let result: ProcessInstanceGetResponseResponse | undefined;
       for (let attempt = 0; attempt < 12 && !result; attempt++) {
         try {
           result = await processInstances.getResponse(job.key);

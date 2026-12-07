@@ -103,7 +103,7 @@ export interface ProcessInstanceGetVariablesOptions extends InstanceGetVariables
  *
  * @internal
  */
-export interface ProcessInstanceCreatorResponse {
+export interface ProcessInstanceGetResponseResponse {
   /** Current status of the process instance */
   instanceStatus: InstanceStatus;
   /**

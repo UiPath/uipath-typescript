@@ -14,7 +14,7 @@ import {
   createMockTraceSpan,
   createMockProcessVariables,
   createMockMaestroApiOperationResponse,
-  createMockProcessInstanceCreatorResponse,
+  createMockProcessInstanceGetResponseResponse,
   createMockError
 } from '../../../utils/mocks';
 import { createServiceTestDependencies, createMockApiClient } from '../../../utils/setup';
@@ -698,7 +698,7 @@ describe('ProcessInstancesService', () => {
   describe('getResponse', () => {
     it('should return the instance status and the author-defined response unchanged', async () => {
       const instanceId = MAESTRO_TEST_CONSTANTS.INSTANCE_ID;
-      const mockApiResponse = createMockProcessInstanceCreatorResponse();
+      const mockApiResponse = createMockProcessInstanceGetResponseResponse();
       mockApiClient.get.mockResolvedValue(mockApiResponse);
 
       const result = await service.getResponse(instanceId);
@@ -712,7 +712,7 @@ describe('ProcessInstancesService', () => {
     });
 
     it('should return a null response when the instance has not responded', async () => {
-      mockApiClient.get.mockResolvedValue(createMockProcessInstanceCreatorResponse({ response: null }));
+      mockApiClient.get.mockResolvedValue(createMockProcessInstanceGetResponseResponse({ response: null }));
 
       const result = await service.getResponse(MAESTRO_TEST_CONSTANTS.INSTANCE_ID);
 
