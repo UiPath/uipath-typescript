@@ -13,7 +13,7 @@ Single skill that handles the full onboarding lifecycle for new SDK endpoints �
 
 ## Before Starting — Create Progress Tracker
 
-**MANDATORY:** Before beginning Step 1, create a todo list using TodoWrite with ALL steps below. Mark each item complete ONLY after actually performing the step. Do NOT batch-complete items.
+Before Step 1, add the steps below to your task list. They are the definition of done: mark an item complete only once its step has actually run.
 
 **For Direct API tickets:**
 ```
@@ -156,8 +156,8 @@ Implementation order (follow `conventions.md` for patterns, `rules.md` for quali
 5. Wire up exports (area `index.ts`, `src/index.ts`, `package.json`, `rollup.config.js`) — see conventions.md § Export naming
 6. Write unit tests — see rules.md § Testing guidelines. If the service has a `{Entity}Methods` interface, also create `tests/unit/models/{domain}/{entity}.test.ts` (see `tests/unit/models/maestro/case-instances.test.ts` for the pattern).
 7. Write integration tests — see rules.md § Integration tests
-8. Write JSDoc on `{Entity}ServiceModel` interface — see rules.md § Documentation. Show bare minimum call first, then a second example with filtering. Use PascalCase for field names in `$filter` examples (e.g., `filter: "State eq 'Running'"`).
-9. Update docs (`oauth-scopes.md`, `pagination.md`, `mkdocs.yml`) — see rules.md § NEVER Do → Docs
+8. Write JSDoc on `{Entity}ServiceModel` interface — see rules.md § Documentation. Show bare minimum call first, then a second example with filtering. Use the SDK's camelCase field names in `filter` examples (e.g., `filter: "state eq 'Running'"`), per conventions.md § Case for OData query values.
+9. Update docs (`oauth-scopes.md`, `pagination.md`, `mkdocs.yml`) — see rules.md § Documentation and the Documentation items in § Post-implementation verification checklist
 
 ---
 

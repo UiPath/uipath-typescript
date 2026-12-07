@@ -43,7 +43,7 @@ alwaysApply: true
 - **Raw types**: `Raw{Entity}GetResponse` for the internal shape before method attachment — these live in `*.types.ts`.
 - **Final response type**: `type {Entity}GetResponse = Raw{Entity}GetResponse & {Entity}Methods` — defined in `*.models.ts`, combining raw data with bound methods.
 - **When removing a field from a publicly exported options type, mark it `@deprecated` rather than deleting it** — deletion is a breaking change for any caller that passes that field. Keep the field in the type, mark it `/** @deprecated */`, and silently ignore it in the implementation. Plan the actual removal for the next major version bump.
-- **When an already-released data-response type later gains bound methods, do NOT rename it to `Raw*`** — that turns the released name into an intersection and breaks consumers who construct it as a literal (`const q: QueueGetResponse = { ... }`). Keep the released interface intact and introduce `{ReleasedName minus Response}WithMethodsResponse = {ReleasedName} & {Entity}Methods` as the new return type — a narrowed return is non-breaking for callers. Precedent: `CaseGetAllWithMethodsResponse` (#416), `QueueGetWithMethodsResponse`. The `Raw*` + composed pattern above applies only to types that have never shipped.
+- **When an already-released data-response type later gains bound methods, do NOT rename it to `Raw*`** — that turns the released name into an intersection and breaks consumers who construct it as a literal (`const q: QueueGetResponse = { ... }`). Keep the released interface intact and introduce `{ReleasedName minus Response}WithMethodsResponse = {ReleasedName} & {Entity}Methods` as the new return type — a narrowed return is non-breaking for callers. Precedent: `CaseGetAllWithMethodsResponse`, `QueueGetWithMethodsResponse`. The `Raw*` + composed pattern above applies only to types that have never shipped.
 - **Options types**: `{Entity}GetAllOptions`, `{Entity}GetByIdOptions`, `{Entity}{Operation}Options` (e.g., `TaskAssignmentOptions`, `ProcessInstanceOperationOptions`). Compose with `RequestOptions & PaginationOptions & { ... }` for list methods.
 - **Common base types**: `BaseOptions` (expand, select), `RequestOptions` (extends BaseOptions with filter, orderby), `OperationResponse<TData>` (success + data) — all from `src/models/common/types.ts`.
 - **Parameter type naming — two parallel suffixes:**
@@ -200,7 +200,7 @@ return PaginationHelpers.getAll({ ..., headers: createHeaders({ [FOLDER_KEY]: fo
 - Internal class: `{Entity}Service` (e.g., `EntityService`, `TaskService`)
 - Public alias in `index.ts`: plural noun (e.g., `EntityService as Entities`, `TaskService as Tasks`)
 - Legacy services export both names for backward compatibility
-- **New services must be modularized only** — export only via subpath (`@uipath/sdk/{domain}`), no top-level barrel export needed. Tests for new services must also follow the modular approach (import from subpath, not top-level barrel).
+- **New services must be modularized only** — export only via subpath (`@uipath/uipath-typescript/{domain}`), no top-level barrel export needed. Tests for new services must also follow the modular approach (import from subpath, not top-level barrel).
 
 ## Internal types (`*.internal-types.ts`)
 

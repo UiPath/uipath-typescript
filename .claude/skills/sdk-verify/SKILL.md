@@ -91,4 +91,4 @@ After running all checks, report the results in this format:
   - Likely root cause: <location from failure mapping table>
 ```
 
-**Critical:** Do NOT attempt to fix any issues. Report and stop. The caller (either the `onboard-api` orchestrator or the user) decides what to fix.
+Report and stop. The caller (either the `onboard-api` orchestrator or the user) decides what to fix.
