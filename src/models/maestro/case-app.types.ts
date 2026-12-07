@@ -3,7 +3,8 @@
  * Types for the Case App (v3) routes, authorized by Case persona grants.
  */
 
-import { EscalationTriggerType, InstanceStatus } from './case-instances.types';
+import { EscalationTriggerType } from './case-instances.types';
+import { InstanceStatus } from './common.types';
 import { ProcessIncidentStatus, ProcessIncidentType, ProcessIncidentSeverity, DebugMode } from './incidents.types';
 
 /**

@@ -6,7 +6,13 @@ import {
   InitMode,
 } from '../../config/unified-setup';
 import { InstanceStatus } from '../../../../src/models/maestro';
-import type { ProcessInstanceExecutionHistoryResponse } from '../../../../src/models/maestro/process-instances.types';
+import { isNotFoundError } from '@/core/errors';
+import { wait } from '@tests/integration/utils/helpers';
+import { registerResource } from '@tests/integration/utils/cleanup';
+import type {
+  ProcessInstanceExecutionHistoryResponse,
+  ProcessInstanceGetResponseResponse,
+} from '@/models/maestro/process-instances.types';
 
 const modes: InitMode[] = ['v0', 'v1'];
 
@@ -476,5 +482,57 @@ describeIntegration('Maestro Process Instances - Integration Tests', 'both', mod
 }, {
   // PIMS answers take up to the 60 s gateway limit on the CI tenant, so the 30 s
   // default fails healthy responses; 90 s covers one slow call plus a follow-up.
+  timeout: 90_000,
+});
+
+// The route accepts only a signed-in user's token, so a PAT is rejected.
+describeIntegration('Maestro Process Instances - getResponse - Integration Tests', 'user', modes, () => {
+  describe('getResponse', () => {
+    it('should return the status and a null response for an instance the caller started', async () => {
+      const { processes, processInstances } = getServices();
+      const config = getTestConfig();
+
+      if (!config.maestroTestProcessKey || !config.folderId) {
+        throw new Error(
+          'MAESTRO_TEST_PROCESS_KEY / folder config not set — cannot start an instance for getResponse'
+        );
+      }
+
+      // Only the user who started an instance can read its response, so start one here
+      // instead of reusing an instance another identity may have started.
+      const [job] = await processes.start(
+        { processKey: config.maestroTestProcessKey },
+        { folderId: Number(config.folderId) }
+      );
+      registerResource('processInstances', { id: job.key, folderKey: config.folderKey });
+
+      let result: ProcessInstanceGetResponseResponse | undefined;
+      for (let attempt = 0; attempt < 12 && !result; attempt++) {
+        try {
+          result = await processInstances.getResponse(job.key);
+        } catch (error) {
+          if (!isNotFoundError(error)) {
+            throw error;
+          }
+          console.warn('getResponse: instance not yet visible in PIMS, retrying...', error);
+          await wait(5000);
+        }
+      }
+      if (!result) {
+        throw new Error('Started instance did not become readable through getResponse within 60s');
+      }
+
+      expect(Object.values(InstanceStatus)).toContain(result.instanceStatus);
+      // The test process designates no response element.
+      expect(result.response).toBeNull();
+    }, 90_000);
+
+    it('should fail with a not found error for an unknown instance', async () => {
+      const { processInstances } = getServices();
+
+      await expect(processInstances.getResponse(crypto.randomUUID())).rejects.toSatisfy(isNotFoundError);
+    });
+  });
+}, {
   timeout: 90_000,
 });
