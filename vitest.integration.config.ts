@@ -15,8 +15,10 @@ export default defineConfig({
   test: {
     globals: true,
     environment: "node",
-    testTimeout: 30000,
-    hookTimeout: 30000,
+    // A call that normally answers within a second or two is sometimes held for 30-60 s
+    // before the service answers it, on any service, so the default budget allows for that.
+    testTimeout: 90000,
+    hookTimeout: 90000,
     // Schema DDL (entity create/delete) breaks concurrent bulk inserts server-side
     // ("Insert bulk failed due to a schema change of the target table"), so that suite is
     // not excluded but moved to its own group that runs after the record-writing suites.
