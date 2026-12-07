@@ -10,12 +10,7 @@ alwaysApply: true
 ```
 src/
   core/                  # UiPath client, auth, config, errors, HTTP client, telemetry
-  services/              # Service implementations grouped by platform area
-    action-center/       # Tasks
-    conversational-agent/# Conversations
-    data-fabric/         # Entities, ChoiceSets
-    maestro/             # Processes, ProcessInstances, ProcessIncidents, Cases, CaseInstances
-    orchestrator/        # Assets, Buckets, Processes, Queues
+  services/              # Service implementations, one folder per platform area (orchestrator/, maestro/, data-fabric/, action-center/, integration-service/, ...)
   models/                # TypeScript interfaces/types per service domain
   utils/                 # Constants, pagination, encoding, HTTP helpers
     constants/
@@ -37,19 +32,7 @@ docs/                    # MkDocs source; API docs generated via typedoc
 - **Pagination** — PaginationManager supports offset-based and token-based pagination, abstracted to a cursor-based interface. See `src/utils/pagination/`.
 - **Errors** — typed hierarchy under `UiPathError`. ErrorFactory maps HTTP status codes to specific types (AuthenticationError, NotFoundError, etc.). See `src/core/errors/`. Type guard functions in `src/core/errors/guards.ts` (`isAuthenticationError()`, `isValidationError()`, `isNotFoundError()`, `isRateLimitError()`, `isServerError()`, `isNetworkError()`, `isPayloadTooLargeError()`). All `UiPathError` instances expose `getDebugInfo()` for diagnostics.
 
-**Subpath imports:**
-
-| Import path | Services |
-|-------------|----------|
-| `@uipath/uipath-typescript/entities` | Entities, ChoiceSets |
-| `@uipath/uipath-typescript/tasks` | Tasks |
-| `@uipath/uipath-typescript/assets` | Assets |
-| `@uipath/uipath-typescript/queues` | Queues |
-| `@uipath/uipath-typescript/buckets` | Buckets |
-| `@uipath/uipath-typescript/processes` | Processes |
-| `@uipath/uipath-typescript/cases` | Cases, CaseInstances |
-| `@uipath/uipath-typescript/maestro-processes` | MaestroProcesses, ProcessInstances, ProcessIncidents |
-| `@uipath/uipath-typescript/conversational-agent` | ConversationalAgent, Exchanges, Messages |
+**Subpath imports:** the full list is the `exports` map in `package.json`, with a matching entry in `rollup.config.js`. Some subpaths group several services, e.g. `/entities` (Entities, ChoiceSets), `/cases` (Cases, CaseInstances), `/maestro-processes` (MaestroProcesses, ProcessInstances, ProcessIncidents).
 
 **Subpath naming is always flat** — nested paths like `@uipath/uipath-typescript/agents/memory` conflict with the core import resolution pattern and break rollup. When a service logically belongs under a domain (e.g., agent memory under agents), use a dash-separated flat name: `@uipath/uipath-typescript/agent-memory`, not `/agents/memory`.
 

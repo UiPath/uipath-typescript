@@ -36,6 +36,11 @@ type ExportResultCallback = Parameters<LogRecordExporter['export']>[1];
 
 const INSTRUMENTATION_KEY_RE = /InstrumentationKey=([^;]+)/;
 
+/** ISO 8601 string for an OpenTelemetry `[seconds, nanoseconds]` time. */
+function hrTimeToIsoString([seconds, nanoseconds]: ReadableLogRecord['hrTime']): string {
+    return new Date(seconds * 1000 + Math.floor(nanoseconds / 1e6)).toISOString();
+}
+
 /**
  * Application Insights ingestion payload shape (subset).
  *
@@ -113,7 +118,9 @@ class ApplicationInsightsEventExporter implements LogRecordExporter {
 
         const payload: ApplicationInsightsEnvelope = {
             name: 'Microsoft.ApplicationInsights.Event',
-            time: new Date().toISOString(),
+            // The time the event was tracked, not the time of the export:
+            // `BatchLogRecordProcessor` hands records over seconds later.
+            time: hrTimeToIsoString(logRecord.hrTime),
             iKey: this.extractInstrumentationKey(),
             data: {
                 baseType: 'EventData',

@@ -35,3 +35,6 @@ export * from './insights.types';
 
 // Instance variables types (shared across process instance and case instance services)
 export * from './instance-variables.types';
+
+// Common types (shared across process instance and case instance services)
+export * from './common.types';

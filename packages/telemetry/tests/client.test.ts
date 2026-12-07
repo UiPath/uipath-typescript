@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TelemetryClient } from '../src/client';
 import { TELEMETRY_CONNECTION_STRING_META } from '../src/opt-out';
 import type { TelemetryClientInitOptions } from '../src/types';
+import type { LogRecordExporter, ReadableLogRecord } from '@opentelemetry/sdk-logs';
 
 // Hoisted mocks so the `vi.mock` factory below can reference them.
 const mocks = vi.hoisted(() => {
@@ -365,6 +366,14 @@ function assign(connectionString: string): void {
     vi.stubGlobal('document', { head: { querySelector } });
 }
 
+/** The exporter `initialize` built: the processor gets it as `{ exporter }`. */
+function createdExporter(): LogRecordExporter | undefined {
+    const options = mocks.BatchLogRecordProcessor.mock.calls[0]?.[0] as
+        | { exporter?: LogRecordExporter }
+        | undefined;
+    return options?.exporter;
+}
+
 describe('TelemetryClient connection string', () => {
     const COMMERCIAL = 'InstrumentationKey=commercial;IngestionEndpoint=https://commercial.example.com';
     const ASSIGNED = 'InstrumentationKey=assigned;IngestionEndpoint=https://usgovvirginia-1.in.applicationinsights.azure.us/';
@@ -373,11 +382,7 @@ describe('TelemetryClient connection string', () => {
     const COMMERCIAL_CONTEXT = { baseUrl: 'https://cloud.uipath.com' };
 
     function exportedConnectionString(): string | undefined {
-        // The exporter is the processor's only constructor argument.
-        const exporter = mocks.BatchLogRecordProcessor.mock.calls[0]?.[0] as
-            | { connectionString?: string }
-            | undefined;
-        return exporter?.connectionString;
+        return (createdExporter() as { connectionString?: string } | undefined)?.connectionString;
     }
 
     afterEach(() => {
@@ -457,3 +462,61 @@ describe('TelemetryClient connection string', () => {
         expect(exportedConnectionString()).toBe(COMMERCIAL);
     });
 });
+
+describe('ApplicationInsightsEventExporter', () => {
+    // 2023-11-14T22:13:20.123Z, with sub-millisecond digits that must be dropped
+    const TRACKED_AT: ReadableLogRecord['hrTime'] = [1_700_000_000, 123_456_789];
+    const TRACKED_AT_ISO = '2023-11-14T22:13:20.123Z';
+
+    let fetchMock: ReturnType<typeof vi.fn>;
+
+    beforeEach(() => {
+        fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 200 }));
+        vi.stubGlobal('fetch', fetchMock);
+    });
+
+    afterEach(() => {
+        vi.restoreAllMocks();
+        vi.unstubAllGlobals();
+    });
+
+    async function exportOne(record: Pick<ReadableLogRecord, 'body' | 'attributes' | 'hrTime'>) {
+        const client = await clientWithConnectionString(VALID_CONNECTION_STRING);
+        client.initialize(VALID_OPTIONS);
+        const exporter = createdExporter();
+        if (!exporter) {
+            throw new Error('initialize did not build an exporter');
+        }
+        const resultCallback = vi.fn();
+        // @ts-expect-error -- deliberately partial: the exporter reads only body, attributes and hrTime
+        exporter.export([record], resultCallback);
+        await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+        const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+        return { url, envelope: JSON.parse(String(init.body)), resultCallback };
+    }
+
+    it('stamps the envelope with the time the event was tracked, not the export time', async () => {
+        vi.useFakeTimers({ now: new Date('2030-01-01T00:00:00.000Z'), toFake: ['Date'] });
+        try {
+            const { envelope } = await exportOne({ body: 'Test.Run', attributes: {}, hrTime: TRACKED_AT });
+
+            expect(envelope.time).toBe(TRACKED_AT_ISO);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it('posts the event to the ingestion endpoint of the connection string', async () => {
+        const { url, envelope, resultCallback } = await exportOne({
+            body: 'Test.Run',
+            attributes: { Service: 'Queue.GetAll' },
+            hrTime: TRACKED_AT,
+        });
+
+        expect(url).toBe('https://example.com/v2/track');
+        expect(envelope.data.baseData.name).toBe('Test.Run');
+        expect(envelope.data.baseData.properties).toEqual({ Service: 'Queue.GetAll' });
+        expect(resultCallback).toHaveBeenCalledWith({ code: 0 });
+    });
+});
+

@@ -5,6 +5,7 @@
 
 import { PaginationOptions } from "../../utils/pagination";
 import { InstanceGetVariablesOptions, InstanceGetVariablesResponse } from "./instance-variables.types";
+import { InstanceStatus } from "./common.types";
 
 /**
  * Response for getting a single process instance
@@ -96,3 +97,18 @@ export interface ProcessInstanceGetVariablesResponse extends InstanceGetVariable
  * Options for getting global variables
  */
 export interface ProcessInstanceGetVariablesOptions extends InstanceGetVariablesOptions {}
+
+/**
+ * Response a process instance returns to the user who started it
+ *
+ * @internal
+ */
+export interface ProcessInstanceGetResponseResponse {
+  /** Current status of the process instance */
+  instanceStatus: InstanceStatus;
+  /**
+   * Response the process author chose to return, with the fields the author defined.
+   * null when the instance has not produced a response, which can be permanent.
+   */
+  response: Record<string, unknown> | null;
+}

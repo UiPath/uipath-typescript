@@ -1,6 +1,6 @@
 # UiPath TypeScript SDK
 
-TypeScript SDK for UiPath platform APIs. Provides typed clients for Action Center, Conversational Agent, Data Fabric, Maestro, and Orchestrator services.
+TypeScript SDK for UiPath platform APIs. Provides typed clients for UiPath platform services such as Orchestrator, Maestro, Data Fabric, Action Center, Integration Service and Conversational Agent.
 
 ## Quick reference
 
