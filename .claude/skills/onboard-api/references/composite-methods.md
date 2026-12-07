@@ -66,7 +66,7 @@ A single composite method may combine patterns (e.g., sequential chain with a co
 
 Call A → use result to call B → use result to call C. Final response is typically the last call's result, possibly enriched with fields from earlier calls.
 
-**Codebase example:** `Buckets._uploadToUri()` in `src/services/orchestrator/buckets/buckets.ts:333` — gets an upload URI from the API, then uploads to that URI.
+**Codebase example:** `Buckets._uploadToUri()` in `src/services/orchestrator/buckets/buckets.ts` — gets an upload URI from the API, then uploads to that URI.
 
 ### Conditional Composition
 
@@ -78,13 +78,13 @@ Call A → examine result → conditionally call B or C. The response shape must
 
 Calls A and B have no data dependency. Use `Promise.allSettled` for resilience or `Promise.all` if both must succeed. Merge results into a composed response.
 
-**Codebase example:** `CaseInstances.getStages()` in `src/services/maestro/cases/case-instances.ts:380` — fetches execution history and case JSON in parallel via `Promise.allSettled`, composes stages from both.
+**Codebase example:** `CaseInstances.getStages()` in `src/services/maestro/cases/case-instances.ts` — fetches execution history and case JSON in parallel via `Promise.allSettled`, composes stages from both.
 
 ### Fan-out
 
 Call A returns a list → call B for each item. Use `Promise.all` with concurrency considerations for large lists.
 
-**Codebase example:** `enrichMultipleInstanceIncidents()` in `src/services/maestro/processes/helpers.ts:99` — groups incidents by instance, enriches each group in parallel.
+**Codebase example:** `enrichMultipleInstanceIncidents()` in `src/services/maestro/processes/helpers.ts` — groups incidents by instance, enriches each group in parallel.
 
 ---
 
