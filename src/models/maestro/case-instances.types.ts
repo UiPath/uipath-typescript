@@ -5,7 +5,7 @@
 
 import { PaginationOptions } from "../../utils/pagination";
 import { InstanceGetVariablesOptions, InstanceGetVariablesResponse } from "./instance-variables.types";
-import { InstanceStatus } from "./instance-status.types";
+import { InstanceStatus } from "./common.types";
 
 /**
  * Options for the Case Instances service constructor.

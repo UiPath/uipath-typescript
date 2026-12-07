@@ -5,7 +5,7 @@
 
 import { PaginationOptions } from "../../utils/pagination";
 import { InstanceGetVariablesOptions, InstanceGetVariablesResponse } from "./instance-variables.types";
-import { InstanceStatus } from "./instance-status.types";
+import { InstanceStatus } from "./common.types";
 
 /**
  * Response for getting a single process instance
@@ -100,8 +100,10 @@ export interface ProcessInstanceGetVariablesOptions extends InstanceGetVariables
 
 /**
  * Response a process instance returns to the user who started it
+ *
+ * @internal
  */
-export interface ProcessInstanceGetResponseResponse {
+export interface ProcessInstanceCreatorResponse {
   /** Current status of the process instance */
   instanceStatus: InstanceStatus;
   /**

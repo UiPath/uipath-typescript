@@ -7,7 +7,7 @@ import type {
   BpmnXmlString,
   ProcessInstanceGetVariablesResponse,
   ProcessInstanceGetVariablesOptions,
-  ProcessInstanceGetResponseResponse
+  ProcessInstanceCreatorResponse
 } from './process-instances.types';
 import type { ProcessIncidentGetResponse } from './process-incidents.types';
 import { OperationResponse } from '../common/types';
@@ -292,23 +292,24 @@ export interface ProcessInstancesServiceModel {
   /**
    * Get the response a process instance returns to the user who started it
    *
-   * Returns the current status of the instance and the response the process author chose to return.
-   * Only the user who started the instance can read it, and no folder key is needed. For any other
-   * user the call fails with a not found error, the same as for an instance that does not exist.
-   * A not found error shortly after the instance is started can be temporary, so retry it for a short time.
+   * Returns the instance status and the response the process author chose to return. Only the user
+   * who started the instance can read it, and no folder key is needed. For any other user the call
+   * fails with a not found error, the same as for an unknown instance. A not found error right
+   * after the instance starts can be temporary, so retry it for a short time.
    *
    * The call needs the access token of a signed-in user. Personal access tokens and
    * client-credentials tokens are rejected.
    *
-   * The response is null until the instance produces one. It can also stay null for good: when the
-   * process defines no response, or when the response is not a JSON object or is too large to be
-   * returned. Poll with your own timeout instead of waiting for the instance to end.
+   * The response is null until the instance produces one, and can stay null for good: when the
+   * process defines no response, or the response is not a JSON object or is too large. Poll a few
+   * seconds apart with your own timeout, since each waiting call reads all of the instance's
+   * element executions. The first response never changes, so stop polling once you have it: a
+   * later call can return null again.
    *
-   * @experimental The endpoint is being rolled out and is not available in every environment yet —
-   * the contract may change.
+   * @internal The endpoint is being rolled out and is not available in every environment yet.
    *
    * @param instanceId The ID of the instance to get the response for
-   * @returns Promise resolving to a {@link ProcessInstanceGetResponseResponse} with the instance status and its response
+   * @returns Promise resolving to a {@link ProcessInstanceCreatorResponse} with the instance status and its response
    * @example
    * ```typescript
    * // Get the response of an instance the signed-in user started
@@ -317,12 +318,12 @@ export interface ProcessInstancesServiceModel {
    * if (result.response) {
    *   console.log(result.response);
    * } else {
-   *   // May stay null: poll with a timeout of your own
+   *   // May stay null: poll again a few seconds later, with a timeout of your own
    *   console.log(`No response, instance is ${result.instanceStatus}`);
    * }
    * ```
    */
-  getResponse(instanceId: string): Promise<ProcessInstanceGetResponseResponse>;
+  getResponse(instanceId: string): Promise<ProcessInstanceCreatorResponse>;
 }
 
 // Method interface that will be added to process instance objects

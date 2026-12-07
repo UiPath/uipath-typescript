@@ -4,7 +4,7 @@
  */
 
 import { EscalationTriggerType } from './case-instances.types';
-import { InstanceStatus } from './instance-status.types';
+import { InstanceStatus } from './common.types';
 import { ProcessIncidentStatus, ProcessIncidentType, ProcessIncidentSeverity, DebugMode } from './incidents.types';
 
 /**

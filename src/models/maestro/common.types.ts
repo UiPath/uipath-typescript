@@ -1,5 +1,5 @@
 /**
- * Instance Status Types
+ * Common Maestro Types
  * Shared by Maestro process instances and case instances
  */
 
