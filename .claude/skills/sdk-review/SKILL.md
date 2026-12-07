@@ -58,7 +58,7 @@ digraph review_loop {
 
 Launch an agent that reads CLAUDE.md (which loads AGENTS.md and agent_docs/ via `@` references), gets the full diff (`git diff main...HEAD` + `git diff --cached` + `git diff`), and returns a structured report classifying issues as **Critical**, **Important**, or **Suggestion** with file:line, violated rule, and recommended fix.
 
-**Review scope: diff lines only.** Read full files for context (imports, class structure, surrounding code) but ONLY flag issues on lines that appear in the diff. Pre-existing issues on unchanged lines are out of scope — even if they violate conventions.
+**Review scope: diff lines only.** Read full files for context (imports, class structure, surrounding code) but only flag issues on lines that appear in the diff. Pre-existing issues on unchanged lines are out of scope — even if they violate conventions.
 
 **Scope the diff correctly.** If local `main` is stale, `main...HEAD` pulls in unrelated already-merged PRs. Prefer `origin/main...HEAD` (after `git fetch`) so the review covers only this branch's changes.
 
@@ -86,7 +86,7 @@ The conventions in agent_docs are comprehensive, but review agents consistently 
 - Endpoint grouping structure for new API domains
 - Whether a field is optional or required in the response type (needs live API check)
 
-**Sample apps (`samples/`) are not the SDK library** — the agent_docs conventions (`@track`, ServiceModel JSDoc, barrel exports, transform pipeline, pagination) do NOT apply. When the diff is under `samples/`, review only for: dead code left by a migration (unused env vars, orphaned `vite-env.d.ts` type decls, stale `.env`), `any` types, correctness of the change, favicon/config consistency with the golden sample, and secrets — `uipath.json.example` must hold placeholders (`<your-...>`), never real client IDs/orgs, and `.gitignore` must ignore `.uipath`. Hold sample code to a "clear, correct example" bar, not SDK-library rigor.
+**Sample apps (`samples/`) are not the SDK library** — the agent_docs conventions (`@track`, ServiceModel JSDoc, barrel exports, transform pipeline, pagination) do not apply. When the diff is under `samples/`, review only for: dead code left by a migration (unused env vars, orphaned `vite-env.d.ts` type decls, stale `.env`), `any` types, correctness of the change, favicon/config consistency with the golden sample, and secrets — `uipath.json.example` must hold placeholders (`<your-...>`), never real client IDs/orgs, and `.gitignore` must ignore `.uipath`. Hold sample code to a "clear, correct example" bar, not SDK-library rigor.
 
 ---
 
@@ -94,7 +94,7 @@ The conventions in agent_docs are comprehensive, but review agents consistently 
 
 Fix in priority order: **Critical** first, then **Important**.
 
-**NEVER fix:**
+**Don't fix:**
 - **Suggestions** — report to user, may involve design decisions
 - **Files not in the diff** — pre-existing issues are out of scope
 - **Public API type signatures** — changing return types or parameter types can break consumers; report instead
@@ -113,7 +113,7 @@ git add <fixed files>
 git commit -m "fix: address convention review comments"
 ```
 
-**Do NOT push.** The user or calling skill (sdk-ship) decides when to push.
+Don't push. The user or calling skill (sdk-ship) decides when to push.
 
 ---
 
@@ -137,11 +137,11 @@ git commit -m "fix: address convention review comments"
 
 ---
 
-## NEVER
+## Don't
 
-- **NEVER review files not in the diff** — pre-existing issues are not this skill's job
-- **NEVER fix and re-review in the same iteration** — fix first, THEN re-run the review agent fresh
-- **NEVER auto-fix the same issue differently across iterations** — if iteration 1 fixed X one way and iteration 2 flags X again, stop and report; don't oscillate
-- **NEVER suppress typecheck/lint/test failures** — if a fix breaks the build or tests, the fix is wrong
-- **NEVER commit if no files were modified** — if review is clean and no fixes were made in any iteration, skip commit entirely
-- **NEVER continue past 3 iterations** — if issues remain, report them; infinite loops waste tokens and patience
+- **Never review files not in the diff** — pre-existing issues are not this skill's job
+- **Never fix and re-review in the same iteration** — fix first, then re-run the review agent fresh
+- **Never auto-fix the same issue differently across iterations** — if iteration 1 fixed X one way and iteration 2 flags X again, stop and report; don't oscillate
+- **Never suppress typecheck/lint/test failures** — if a fix breaks the build or tests, the fix is wrong
+- **Never commit if no files were modified** — if review is clean and no fixes were made in any iteration, skip commit entirely
+- **Never continue past 3 iterations** — if issues remain, report them; infinite loops waste tokens and patience

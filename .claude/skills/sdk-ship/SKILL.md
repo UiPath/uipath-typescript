@@ -168,7 +168,7 @@ Add the new endpoint pattern to the Cloudflare Workers proxy whitelist so browse
    - **Files** — run `git diff main...HEAD --name-only` to get all files on the branch, group by area, count tests
    - Use the exact same template structure as Create mode
 4. **Update PR** using `gh pr edit <number> --body "<regenerated body>"`
-   - Do NOT append to old body — regenerate entirely so the description always reflects current branch state
+   - Don't append to old body — regenerate entirely so the description always reflects current branch state
 
 ### PR Body Rules (both modes)
 
@@ -179,4 +179,4 @@ Add the new endpoint pattern to the Cloudflare Workers proxy whitelist so browse
 - **Example Usage** must be real, runnable TypeScript — copy from the JSDoc `@example` blocks.
 - **API Response vs SDK Response** — for Direct API methods, show the transform pipeline and field mapping table with reasons. For Composite methods, show the composition flow diagram and internal types table.
 - **Files** must list every file touched, grouped by area. Include test counts.
-- Do NOT list implementation details (constant names, internal type names) in a summary section — that's what the Files table is for.
+- Don't list implementation details (constant names, internal type names) in a summary section — that's what the Files table is for.

@@ -44,7 +44,7 @@ Not every API field belongs in the SDK. Drop fields that are:
 | Internal config flags | SDK doesn't expose platform configuration | `isRbacEnabled` |
 | Validation artifacts | Internal state not relevant after creation | `invalidIdentifiers` |
 
-**How to implement:** Define `Raw{Entity}Response` in `internal-types.ts` with ALL API fields. Define the public type in `types.ts` with only the fields developers need. The transform step in the service maps from raw → public, and dropped fields simply aren't assigned.
+**How to implement:** Define `Raw{Entity}Response` in `internal-types.ts` with all API fields. Define the public type in `types.ts` with only the fields developers need. The transform step in the service maps from raw → public, and dropped fields simply aren't assigned.
 
 **Decision rule:** For each raw API field, ask: "Would a developer building an application need this field?" If the answer is "only someone debugging the platform internals" — drop it. Be prepared to justify each field kept to reviewers.
 
@@ -172,7 +172,7 @@ Rollup:  own entry in serviceEntries
 
 ```
 Import:  import { ExistingService, NewService } from '@uipath/uipath-typescript/existing'
-Files:   src/services/{area}/new-service.ts  (sibling file, NOT nested folder)
+Files:   src/services/{area}/new-service.ts  (sibling file, not nested folder)
 Rollup:  shares entry point with existing service
 ```
 

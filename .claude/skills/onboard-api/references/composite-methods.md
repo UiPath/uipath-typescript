@@ -92,7 +92,7 @@ Call A returns a list → call B for each item. Use `Promise.all` with concurren
 
 ### Type design
 
-- The **public response type** represents the composed result — it is NOT the raw response of any single API call
+- The **public response type** represents the composed result — it is not the raw response of any single API call
 - Fields from intermediate calls used only for routing or conditioning are **not** included in the final response
 - If the Python reference exists, **match its return shape** — the Python SDK is the DX reference for composite methods
 - If using a `Flow:` block, the `Output:` field defines the shape
@@ -234,7 +234,7 @@ it('should return output even if download fails', async () => {
 
 ### Integration tests
 
-Treat the composite method like any other SDK method — call it once, verify the composed response shape. The integration test does NOT need to test individual sub-calls; that's what unit tests are for.
+Treat the composite method like any other SDK method — call it once, verify the composed response shape. The integration test does not need to test individual sub-calls; that's what unit tests are for.
 
 ### E2E component
 
@@ -242,10 +242,10 @@ When generating the E2E test component (Step 6), the composite method is tested 
 
 ---
 
-## NEVER Do (Composite-Specific)
+## Don't (composite-specific)
 
-- **NEVER call sub-endpoints directly from the public composite method body** — always use private helper methods. Inlining API calls makes the public method unreadable and untestable. Each API call = one private helper.
-- **NEVER add `@track` to private helper methods** — only the public composite method gets telemetry. Tracking every internal call pollutes telemetry with implementation details.
-- **NEVER leak intermediate response fields into the composed response type** — fields used only for routing, conditioning, or as input to the next call are internal. If `exportId` is only used to get the download link, it does not appear in the final response.
-- **NEVER skip the user confirmation step** after proposing the flow — composite methods involve design judgment. The proposed flow must be confirmed before implementation begins.
-- **NEVER implement a composite method without curling ALL underlying endpoints first** — skipping curl for "secondary" endpoints leads to wrong type decisions for intermediate responses. Every endpoint in the flow needs a real response.
+- **Never call sub-endpoints directly from the public composite method body** — always use private helper methods. Inlining API calls makes the public method unreadable and untestable. Each API call = one private helper.
+- **Never add `@track` to private helper methods** — only the public composite method gets telemetry. Tracking every internal call pollutes telemetry with implementation details.
+- **Never leak intermediate response fields into the composed response type** — fields used only for routing, conditioning, or as input to the next call are internal. If `exportId` is only used to get the download link, it does not appear in the final response.
+- **Never skip the user confirmation step** after proposing the flow — composite methods involve design judgment. The proposed flow must be confirmed before implementation begins.
+- **Never implement a composite method without curling all underlying endpoints first** — skipping curl for "secondary" endpoints leads to wrong type decisions for intermediate responses. Every endpoint in the flow needs a real response.

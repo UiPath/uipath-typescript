@@ -5,7 +5,7 @@ description: Run verification and E2E testing for SDK changes — typecheck, lin
 
 # SDK Verify
 
-Pure verification skill — runs all checks and reports results. Does NOT fix any issues.
+Pure verification skill — runs all checks and reports results. Does not fix any issues.
 
 **If running standalone** (not as part of full onboard), ensure you're on the correct feature branch and the SDK has been built at least once.
 
@@ -29,7 +29,7 @@ npm run test:unit
 npm run build
 ```
 
-If any fail, collect the error output and include it in the final summary. **Do NOT attempt to fix.** Continue to Step 2 only if all four pass.
+If any fail, collect the error output and include it in the final summary. Don't attempt to fix. Continue to Step 2 only if all four pass.
 
 ---
 
@@ -37,7 +37,7 @@ If any fail, collect the error output and include it in the final summary. **Do 
 
 After static verification passes, validate end-to-end by scaffolding a temporary React app. This catches issues unit tests miss — import path problems, build output errors, type declaration bugs, runtime transform failures.
 
-**MANDATORY — Read** [`../onboard-api/references/e2e-testing.md`](../onboard-api/references/e2e-testing.md) for the full scaffold workflow, Vite proxy config, PAT auth setup, and gotchas from real runs.
+Read [`../onboard-api/references/e2e-testing.md`](../onboard-api/references/e2e-testing.md) for the full scaffold workflow, Vite proxy config, PAT auth setup, and gotchas from real runs.
 
 Quick summary:
 1. `npm run build && npm version 1.0.0-test.1 --no-git-tag-version && npm pack`
@@ -56,7 +56,7 @@ Quick summary:
 Cleanup behavior depends on context:
 
 - **Standalone (user-invoked):** After reporting the verification summary, **ask the user** whether to clean up the E2E app. The user may want to inspect the app, manually test in the browser, or iterate on fixes before cleanup. Only clean up after explicit confirmation.
-- **Called from `onboard-api`:** Do **NOT** clean up on failure — the onboard skill owns the fix loop and needs the app alive to iterate (rebuild → bump version → reinstall → revalidate). Clean up only after all checks pass.
+- **Called from `onboard-api`:** Do not clean up on failure — the onboard skill owns the fix loop and needs the app alive to iterate (rebuild → bump version → reinstall → revalidate). Clean up only after all checks pass.
 
 Cleanup commands (when confirmed):
 ```bash
