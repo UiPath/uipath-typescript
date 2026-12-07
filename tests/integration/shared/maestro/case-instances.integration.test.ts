@@ -15,6 +15,13 @@ const modes: InitMode[] = ['v0', 'v1'];
 // older than this cannot be held by a concurrent run.
 const ORPHAN_MIN_AGE_MS = 60 * 60 * 1000;
 
+// An instance in one of these states does not run again on its own
+const ENDED_STATUSES = new Set<string | null>([
+  InstanceStatus.FAULTED,
+  InstanceStatus.CANCELLED,
+  InstanceStatus.COMPLETED,
+]);
+
 describeIntegration('Maestro Case Instances - Integration Tests', 'both', modes, (_mode, authMode) => {
   let testCaseInstanceId: string | null = null;
   let testCaseFolderKey: string | null = null;
@@ -60,25 +67,43 @@ describeIntegration('Maestro Case Instances - Integration Tests', 'both', modes,
       return { instanceId: runningOrphan.instanceId, folderKey: runningOrphan.folderKey };
     }
 
-    const [job] = await processes.start(
-      { processKey: config.maestroCaseProcessKey },
-      { folderId: Number(config.folderId) }
-    );
+    // The case instance usually surfaces in PIMS within seconds, but its job has waited
+    // over 100 s to start after the tenant sat idle, so the window is the 180 s the reopen
+    // test allows the engine (polling exits as soon as the instance is Running).
+    // The fixture's human task currently fails about 10 s after the start, which ends
+    // the instance: poll every second, and start another when one ended before a poll
+    // saw it Running.
+    const deadline = Date.now() + 180_000;
+    let started = 0;
+    let status: string | null = null;
+    let lastError: unknown;
+    while (started < 3 && Date.now() < deadline) {
+      const [job] = await processes.start(
+        { processKey: config.maestroCaseProcessKey },
+        { folderId: Number(config.folderId) }
+      );
+      started++;
 
-    // The case instance usually surfaces in PIMS within seconds; the window allows for
-    // occasional tenant slowness (polling exits as soon as the instance is Running)
-    for (let attempt = 0; attempt < 18; attempt++) {
-      await new Promise((resolve) => setTimeout(resolve, 5000));
-      try {
-        const instance = await caseInstances.getById(job.key, config.folderKey);
-        if (instance.latestRunStatus === InstanceStatus.RUNNING) {
+      status = null;
+      while (!ENDED_STATUSES.has(status) && Date.now() < deadline) {
+        await new Promise((resolve) => setTimeout(resolve, 1000));
+        try {
+          status = (await caseInstances.getById(job.key, config.folderKey)).latestRunStatus;
+        } catch (error) {
+          // not yet visible in PIMS
+          lastError = error;
+        }
+        if (status === InstanceStatus.RUNNING) {
           return { instanceId: job.key, folderKey: config.folderKey };
         }
-      } catch {
-        // not yet visible in PIMS
       }
     }
-    throw new Error('Seeded case instance did not reach Running state within 90s');
+    if (lastError) {
+      console.warn('Last error while polling the seeded case instance:', lastError);
+    }
+    throw new Error(
+      `No seeded case instance was seen Running (${started} started, last status: ${status ?? 'not readable'})`
+    );
   };
 
   // Timer-case instance started at suite start for the reopen test. It completes in the
@@ -125,7 +150,8 @@ describeIntegration('Maestro Case Instances - Integration Tests', 'both', modes,
           'will fall back to pre-existing instances'
       );
     }
-  }, 120_000);
+    // 240s: seeding the running instance takes up to ~180s
+  }, 240_000);
 
   /**
    * Prefers the instance seeded for this run; falls back to any running instance.
@@ -477,8 +503,8 @@ describeIntegration('Maestro Case Instances - Integration Tests', 'both', modes,
           { itemData: { taskNames: [`sdk-integration-${generateRandomString(8)}`] } }
         )
       ).resolves.toBeUndefined();
-      // 120s: resolveRunningInstance may re-seed a dead fixture (up to ~90s)
-    }, 120_000);
+      // 240s: resolveRunningInstance may re-seed a dead fixture (up to ~180s)
+    }, 240_000);
   });
 
   describe('close', () => {
@@ -500,8 +526,8 @@ describeIntegration('Maestro Case Instances - Integration Tests', 'both', modes,
         // Consumed the seeded instance; afterAll must not close it again
         seededInstance = null;
       }
-      // 120s: resolveRunningInstance may re-seed a dead fixture (up to ~90s)
-    }, 120_000);
+      // 240s: resolveRunningInstance may re-seed a dead fixture (up to ~180s)
+    }, 240_000);
   });
 
   // Reopen requires a Completed instance (close produces Cancelled, which PIMS rejects),
