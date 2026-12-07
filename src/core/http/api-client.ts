@@ -83,18 +83,6 @@ export class ApiClient {
     const isBodyless = isFormData || method === 'GET' || method === 'HEAD';
     const defaultHeaders = await this.getDefaultHeaders(!isBodyless);
 
-    // Inside a traced session every call joins the session's trace; otherwise each call gets its own.
-    // A recorded call names its own record, so what the server records sits under it.
-    const tracedCall = sessionTracerOf(this.executionContext)?.startHttpCall(method, normalizedPath);
-    const traceparentValue = createTraceparent(tracedCall?.trace ?? currentTraceContext(this.executionContext));
-
-    const headers: Record<string, string> = {
-      ...defaultHeaders,
-      [TRACEPARENT]: traceparentValue,
-      [UIPATH_TRACEPARENT_ID]: traceparentValue,
-      ...options.headers
-    };
-
     const searchParams = toSearchParams(options.params);
     const fullUrl = searchParams.toString() ? `${url}?${searchParams.toString()}` : url;
 
@@ -119,6 +107,19 @@ export class ApiClient {
       DEFAULT_API_CLIENT_RETRY
     );
     const timeoutMs = options.timeoutMs ?? options.timeoutOptions?.timeout;
+
+    // Started last, right before the request: if building the query or the body throws, no record is left open.
+    // Inside a traced session every call joins the session's trace; otherwise each call gets its own.
+    // A recorded call names its own record, so what the server records sits under it.
+    const tracedCall = sessionTracerOf(this.executionContext)?.startHttpCall(method, normalizedPath);
+    const traceparentValue = createTraceparent(tracedCall?.trace ?? currentTraceContext(this.executionContext));
+
+    const headers: Record<string, string> = {
+      ...defaultHeaders,
+      [TRACEPARENT]: traceparentValue,
+      [UIPATH_TRACEPARENT_ID]: traceparentValue,
+      ...options.headers
+    };
 
     try {
       const response = await fetchWithRetry(
