@@ -3244,10 +3244,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#web-component-100-rc7" class="md-nav__link">
+  <a href="#web-component-100-rc8" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Web component 1.0.0-rc.7
+        Web component 1.0.0-rc.8
       
     </span>
   </a>
@@ -4824,10 +4824,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#web-component-100-rc7" class="md-nav__link">
+  <a href="#web-component-100-rc8" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Web component 1.0.0-rc.7
+        Web component 1.0.0-rc.8
       
     </span>
   </a>
@@ -5693,7 +5693,7 @@
 <a id="__codelineno-20-5" name="__codelineno-20-5" href="#__codelineno-20-5"></a><span class="w">    </span><span class="nt">&quot;prebuild&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;npm run stage-du-wc&quot;</span>
 <a id="__codelineno-20-6" name="__codelineno-20-6" href="#__codelineno-20-6"></a><span class="w">  </span><span class="p">},</span>
 <a id="__codelineno-20-7" name="__codelineno-20-7" href="#__codelineno-20-7"></a><span class="w">  </span><span class="nt">&quot;devDependencies&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
-<a id="__codelineno-20-8" name="__codelineno-20-8" href="#__codelineno-20-8"></a><span class="w">    </span><span class="nt">&quot;@uipath/du-validation-station-wc&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;1.0.0-rc.7&quot;</span>
+<a id="__codelineno-20-8" name="__codelineno-20-8" href="#__codelineno-20-8"></a><span class="w">    </span><span class="nt">&quot;@uipath/du-validation-station-wc&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;1.0.0-rc.8&quot;</span>
 <a id="__codelineno-20-9" name="__codelineno-20-9" href="#__codelineno-20-9"></a><span class="w">  </span><span class="p">}</span>
 <a id="__codelineno-20-10" name="__codelineno-20-10" href="#__codelineno-20-10"></a><span class="p">}</span>
 </code></pre></div>
@@ -5723,10 +5723,29 @@ so <code>includeFonts: true</code> against one of those links the Apollo fonts t
 <li><strong>CSP.</strong> Serving from your own origin needs no more than <code>script-src 'self'</code>. A separate origin must be added to <code>script-src</code> and <code>style-src</code>, and note that the loader offers no Subresource Integrity hook — self-hosting avoids that exposure entirely.</li>
 <li><strong>Version skew.</strong> The URL decides which web component version actually runs, and it is not checked against the installed <code>@uipath/du-validation-station-wc</code>. Keep the hosted copy in step with the version this package's types are built against.</li>
 </ul>
-<h2 id="web-component-100-rc7">Web component 1.0.0-rc.7<a class="headerlink" href="#web-component-100-rc7" title="Permanent link">&para;</a></h2>
-<p>The widgets now render <code>@uipath/du-validation-station-wc</code> <code>1.0.0-rc.7</code>. Keep the
-hosted copy in step (see <em>Version skew</em> above). rc.7 renames four
-subcomponents and changes one message; read <strong>From rc.7</strong> before upgrading.</p>
+<h2 id="web-component-100-rc8">Web component 1.0.0-rc.8<a class="headerlink" href="#web-component-100-rc8" title="Permanent link">&para;</a></h2>
+<p>The widgets now render <code>@uipath/du-validation-station-wc</code> <code>1.0.0-rc.8</code>. Keep the
+hosted copy in step (see <em>Version skew</em> above). rc.8 keeps rc.7's tags, inputs
+and events, but turns two compact-mode features on by default. rc.7 renamed four
+subcomponents and changed one message; read <strong>From rc.7</strong> if you are upgrading
+from an earlier version.</p>
+<p>From rc.8:</p>
+<ul>
+<li><strong>Frozen table columns are on by default</strong> in the compact table editor
+  (<code>TableEditor</code>).</li>
+<li><strong><code>EnableFieldGroupTableView</code> is on by default.</strong> A field group whose fields
+  are all simple fields gets the table toggle on its header, and a taxonomy
+  that opens a group as a table is honoured, without setting the flag. Set
+  <code>FeatureCustomization.EnableFieldGroupTableView: false</code> in
+  <code>customizationInfo</code> to keep the previous behaviour.</li>
+<li><strong><code>HideConfirmationCheckboxes</code> hides more.</strong> It also hides the field filter
+  bar's "X of Y confirmed" counter and the <em>Hide fields</em> menu's confirmed
+  entry. A confirmed filter the user had turned on stops filtering while the
+  flag is on, and applies again once it is off.</li>
+<li><strong>Fixed:</strong> a document page that fails to draw (an expired or unauthorised
+  image URL, an undecodable image, a PDF page that fails to render) shows the
+  page error with a working Retry button instead of an empty page.</li>
+</ul>
 <p>From rc.7:</p>
 <blockquote>
 <p><strong>Breaking: the subcomponents drop "Compact" from their names.</strong> The web
