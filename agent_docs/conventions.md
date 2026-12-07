@@ -273,7 +273,7 @@ If the constructor only calls `super()` with no additional setup, omit it entire
 
 **`BaseService`** (`src/services/base.ts`): Authenticated HTTP methods, `createPaginationServiceAccess()`. All services extend this. Never add domain-specific helpers to `BaseService` — especially helpers that make external network calls. Adding such methods to `BaseService` silently gives every service access to functionality (and external API calls) it doesn't need. Domain-specific resolution logic (e.g., looking up an organization ID via Identity) belongs in a dedicated resolver class or the specific service that needs it.
 
-**NEVER add domain-specific headers inside `ApiClient.request()`** — `ApiClient` is used by every service (Orchestrator, Maestro, Data Fabric, Action Center, etc.). A header injected there propagates to all backends regardless of whether those backends allow it, which can fail CORS preflight on services whose allowed-headers list doesn't include it. Scope custom headers to the specific service method that needs them (e.g., set `X-UIPATH-JobKey` inside `Processes.start`, not inside `ApiClient`).
+**Never add domain-specific headers inside `ApiClient.request()`** — `ApiClient` is used by every service (Orchestrator, Maestro, Data Fabric, Action Center, etc.). A header injected there propagates to all backends regardless of whether those backends allow it, which can fail CORS preflight on services whose allowed-headers list doesn't include it. Scope custom headers to the specific service method that needs them (e.g., set `X-UIPATH-JobKey` inside `Processes.start`, not inside `ApiClient`).
 
 ## Folder-scoped services
 
