@@ -16,8 +16,11 @@ import { PaginatedResponse, NonPaginatedResponse, HasPaginationOptions } from '.
 import { PaginationHelpers } from '../../../utils/pagination/helpers';
 import { PaginationType } from '../../../utils/pagination/internal-types';
 import { track } from '../../../core/telemetry';
-import { HttpStatus, NetworkError, ServerError, ValidationError, isUiPathError } from '@/core/errors';
+import { HttpStatus, NetworkError, ServerError, ValidationError, isAuthorizationError, isUiPathError } from '@/core/errors';
 import { ErrorFactory } from '@/core/errors/error-factory';
+
+/** The part of an asset response that holds a secret value. */
+type SecretAssetResponse = { SecretValue?: string | null };
 
 /**
  * Rebuilds a failed secret read without the text of the response. A parser message or a server
@@ -31,8 +34,11 @@ function withoutResponseContent(error: unknown, assetName: string): Error {
   const { statusCode, requestId } = isUiPathError(error) ? error : ({} as { statusCode?: number; requestId?: string });
   const failed = `Reading the secret value of asset '${assetName}' failed`;
   if (statusCode !== undefined && statusCode >= HttpStatus.BAD_REQUEST) {
+    const hint = statusCode === HttpStatus.FORBIDDEN
+      ? ' Turn on "Expose value to API" on the asset, and check that the robot can view assets in its folder.'
+      : '';
     return ErrorFactory.createFromHttpStatus(statusCode, {
-      message: `${failed} with HTTP ${statusCode}.`,
+      message: `${failed} with HTTP ${statusCode}.${hint}`,
       code: String(statusCode),
       details: {},
       requestId,
@@ -137,7 +143,7 @@ export class AssetService extends FolderScopedService implements AssetServiceMod
   async getSecretValue(nameOrHandle: string | AssetResource, options: AssetGetSecretValueOptions = {}): Promise<string> {
     const { name, options: effectiveOptions, overrideScope } = unpackFolderScopedHandle(nameOrHandle, options);
 
-    // Orchestrator returns the value only to the robot that asks for it.
+    // Only a running job has a robot key, which the robot route needs.
     const robotKey = this.config.robotKey;
     if (!robotKey) {
       throw new ValidationError({
@@ -147,13 +153,25 @@ export class AssetService extends FolderScopedService implements AssetServiceMod
 
     const lookup = this.resolveNameLookup('Asset', name, effectiveOptions, undefined, 'Assets.getSecretValue', overrideScope);
 
-    const response = await this.post<{ SecretValue?: string | null }>(
-      ASSET_ENDPOINTS.GET_ROBOT_ASSET_BY_NAME,
-      { robotKey, assetName: lookup.name },
-      { headers: lookup.headers },
-    ).catch((error: unknown) => {
+    const requestSpec = { headers: lookup.headers };
+
+    let response;
+    try {
+      // Read route first. The robot route covers an asset that does not expose its value to the API.
+      response = await this.get<SecretAssetResponse>(
+        ASSET_ENDPOINTS.GET_VALUE_BY_NAME(lookup.name),
+        requestSpec,
+      ).catch((error: unknown) => {
+        if (!isAuthorizationError(error)) throw error;
+        return this.post<SecretAssetResponse>(
+          ASSET_ENDPOINTS.GET_ROBOT_ASSET_BY_NAME,
+          { robotKey, assetName: lookup.name },
+          requestSpec,
+        );
+      });
+    } catch (error) {
       throw withoutResponseContent(error, lookup.name);
-    });
+    }
 
     const value = response.data?.SecretValue;
     if (typeof value !== 'string' || value === '') {
