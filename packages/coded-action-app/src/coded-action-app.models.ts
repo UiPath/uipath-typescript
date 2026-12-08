@@ -1,4 +1,10 @@
-import { Task, MessageSeverity, TaskCompleteResponse } from './types';
+import {
+  Task,
+  MessageSeverity,
+  TaskActionOptions,
+  TaskActionResponse,
+  TaskCompleteResponse,
+} from './types';
 
 /**
  * Service for bi-directional communication between coded action apps and Action Center
@@ -103,4 +109,77 @@ export interface CodedActionAppServiceModel {
    * ```
    */
   getTask(): Promise<Task>;
+
+  /**
+   * Opens Action Center's Forward dialog for the current task, the same dialog as its header toolbar.
+   * Action Center applies its usual rules: the task must be pending, assigned to the current user,
+   * not read-only, and forwarding must be enabled. Otherwise the call resolves with status `failed`.
+   *
+   * On success Action Center moves on to the next task, which unloads the app. To do follow-up work
+   * first (for example, write the change to your own system), pass a `postActionHook`: Action Center
+   * keeps the task on screen until the hook resolves or rejects, or for at most 30 seconds
+   * (`POST_ACTION_HOOK_TIMEOUT_MS`). The forward itself is already done by then and is never undone.
+   *
+   * @param options - Optional {@link TaskActionOptions}.
+   * @returns A promise that resolves with a {@link TaskActionResponse} after the user confirms or cancels
+   *   the dialog, and, after a success with a `postActionHook`, once that hook has finished.
+   * @throws {Error} If the host origin (`basedomain` query parameter) is missing.
+   * @throws {Error} If `getTask()` has not resolved yet.
+   * @throws {Error} If a forward / reassign / unassign call is already in progress.
+   * @example
+   * ```typescript
+   * import { TaskActionStatus } from '@uipath/coded-action-app';
+   *
+   * await service.getTask();
+   *
+   * const result = await service.forwardTask({
+   *   postActionHook: async () => {
+   *     await fetch('https://my-system.example.com/api/tasks/forwarded', { method: 'POST' });
+   *   },
+   * });
+   *
+   * if (result.status === TaskActionStatus.Failed) {
+   *   console.error(`Forward failed (code ${result.errorCode}): ${result.errorMessage}`);
+   * }
+   * if (result.postActionHookError) {
+   *   console.error('Forward went through, but the follow-up failed', result.postActionHookError);
+   * }
+   * ```
+   */
+  forwardTask(options?: TaskActionOptions): Promise<TaskActionResponse>;
+
+  /**
+   * Opens Action Center's Reassign dialog for the current task. Only task admins can reassign;
+   * for anyone else the call resolves with status `failed`. The `postActionHook` works as in {@link forwardTask}.
+   *
+   * @param options - Optional {@link TaskActionOptions}.
+   * @returns A promise that resolves with a {@link TaskActionResponse}.
+   * @throws {Error} If the host origin (`basedomain` query parameter) is missing.
+   * @throws {Error} If `getTask()` has not resolved yet.
+   * @throws {Error} If a forward / reassign / unassign call is already in progress.
+   * @example
+   * ```typescript
+   * const result = await service.reassignTask();
+   * ```
+   */
+  reassignTask(options?: TaskActionOptions): Promise<TaskActionResponse>;
+
+  /**
+   * Asks Action Center to unassign the current task, after its usual confirmation dialog. Allowed when
+   * the task is assigned to the current user, or for a task admin in the admin view. The `postActionHook`
+   * works as in {@link forwardTask}.
+   *
+   * @param options - Optional {@link TaskActionOptions}.
+   * @returns A promise that resolves with a {@link TaskActionResponse}.
+   * @throws {Error} If the host origin (`basedomain` query parameter) is missing.
+   * @throws {Error} If `getTask()` has not resolved yet.
+   * @throws {Error} If a forward / reassign / unassign call is already in progress.
+   * @example
+   * ```typescript
+   * const result = await service.unassignTask({
+   *   postActionHook: async ({ action }) => saveToMySystem(action),
+   * });
+   * ```
+   */
+  unassignTask(options?: TaskActionOptions): Promise<TaskActionResponse>;
 }

@@ -1,12 +1,19 @@
 import {
   Task,
   MessageSeverity,
+  TaskAction,
+  TaskActionOptions,
+  TaskActionResponse,
+  TaskActionStatus,
   TaskCompleteResponse,
 } from './types';
 import { CodedActionAppServiceModel } from './coded-action-app.models';
 import {
   ActionCenterEventNames,
   ActionCenterEventResponsePayload,
+  TASK_ACTION_EVENTS,
+  TaskActionRequest,
+  TaskActionResponseWithRequestId,
   TaskWithCloudUserId,
 } from './types.internal';
 import { telemetryClient, track } from './telemetry';
@@ -20,6 +27,9 @@ const INIT_TIMEOUT = 3000;
 export class CodedActionAppService implements CodedActionAppServiceModel {
   private readonly parentOrigin = new URLSearchParams(window.location.search).get('basedomain');
   private isCompletingTask = false;
+  private isPerformingTaskAction = false;
+  /** Set by getTask(); Action Center uses it to refuse an action aimed at a task that is no longer on screen. */
+  private currentTaskId: number | null = null;
 
   constructor() {
     const metaConfig = loadFromMetaTags();
@@ -123,6 +133,7 @@ export class CodedActionAppService implements CodedActionAppServiceModel {
 
         const task = event.data?.content as TaskWithCloudUserId;
         telemetryClient.setUserId(task?.cloudUserId ?? '');
+        this.currentTaskId = task?.taskId ?? null;
         resolve(task);
       };
 
@@ -136,7 +147,109 @@ export class CodedActionAppService implements CodedActionAppServiceModel {
     });
   }
 
-  /** 
+  /**
+   * Opens Action Center's Forward dialog for the current task, the same one as its header toolbar.
+   *
+   * @param options - Optional {@link TaskActionOptions}, e.g. a `postActionHook` to run after a successful forward.
+   * @returns A promise that resolves with a {@link TaskActionResponse} once the user confirms or cancels
+   *   the dialog, and, after a success with a `postActionHook`, once that hook has finished.
+   * @throws {Error} If the host origin (`basedomain` query parameter) is missing.
+   * @throws {Error} If `getTask()` has not resolved yet.
+   * @throws {Error} If a forward / reassign / unassign call is already in progress.
+   */
+  @track('CodedActionApp.ForwardTask')
+  forwardTask(options?: TaskActionOptions): Promise<TaskActionResponse> {
+    return this.performTaskAction(TaskAction.Forward, options);
+  }
+
+  /**
+   * Opens Action Center's Reassign dialog for the current task. Only task admins can reassign;
+   * for anyone else the promise resolves with status `failed`.
+   *
+   * @param options - Optional {@link TaskActionOptions}, e.g. a `postActionHook` to run after a successful reassign.
+   * @returns A promise that resolves with a {@link TaskActionResponse}; see {@link forwardTask}.
+   * @throws {Error} If the host origin (`basedomain` query parameter) is missing.
+   * @throws {Error} If `getTask()` has not resolved yet.
+   * @throws {Error} If a forward / reassign / unassign call is already in progress.
+   */
+  @track('CodedActionApp.ReassignTask')
+  reassignTask(options?: TaskActionOptions): Promise<TaskActionResponse> {
+    return this.performTaskAction(TaskAction.Reassign, options);
+  }
+
+  /**
+   * Asks Action Center to unassign the current task, after its usual confirmation dialog.
+   *
+   * @param options - Optional {@link TaskActionOptions}, e.g. a `postActionHook` to run after a successful unassign.
+   * @returns A promise that resolves with a {@link TaskActionResponse}; see {@link forwardTask}.
+   * @throws {Error} If the host origin (`basedomain` query parameter) is missing.
+   * @throws {Error} If `getTask()` has not resolved yet.
+   * @throws {Error} If a forward / reassign / unassign call is already in progress.
+   */
+  @track('CodedActionApp.UnassignTask')
+  unassignTask(options?: TaskActionOptions): Promise<TaskActionResponse> {
+    return this.performTaskAction(TaskAction.Unassign, options);
+  }
+
+  /**
+   * Sends the action request and waits for Action Center's answer. On success with a hook, runs the hook
+   * and always reports TASKACTIONHOOKCOMPLETE afterwards, even if it throws, so Action Center moves on
+   * without waiting for its own timeout.
+   */
+  private performTaskAction(action: TaskAction, options?: TaskActionOptions): Promise<TaskActionResponse> {
+    if (!this.parentOrigin) {
+      return Promise.reject(new Error(`Cannot ${action} task: basedomain query parameter is missing`));
+    }
+    if (this.currentTaskId === null) {
+      return Promise.reject(new Error(`Cannot ${action} task: call getTask() first`));
+    }
+    if (this.isPerformingTaskAction) {
+      throw new Error('A forward, reassign or unassign call is already in progress');
+    }
+    this.isPerformingTaskAction = true;
+
+    const postActionHook = options?.postActionHook;
+    const request: TaskActionRequest = {
+      requestId: this.createRequestId(),
+      taskId: this.currentTaskId,
+      hasPostActionHook: !!postActionHook,
+    };
+
+    return new Promise<TaskActionResponse>((resolve) => {
+      const messageListener = async (event: MessageEvent<ActionCenterEventResponsePayload>) => {
+        if (event.origin !== this.parentOrigin) return;
+        if (event.data?.eventType !== ActionCenterEventNames.TASKACTIONRESPONSE) return;
+        const { requestId, ...response } = event.data.content as TaskActionResponseWithRequestId;
+        if (requestId !== request.requestId) return;
+
+        this.cleanup(messageListener);
+
+        if (response.status === TaskActionStatus.Success && postActionHook) {
+          try {
+            await postActionHook(response);
+          } catch (error) {
+            response.postActionHookError = error;
+          } finally {
+            this.sendMessageToParent(ActionCenterEventNames.TASKACTIONHOOKCOMPLETE, { requestId: request.requestId });
+          }
+        }
+
+        this.isPerformingTaskAction = false;
+        resolve(response);
+      };
+
+      window.addEventListener('message', messageListener);
+      this.sendMessageToParent(TASK_ACTION_EVENTS[action], request);
+    });
+  }
+
+  private createRequestId(): string {
+    return typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID()
+      : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  }
+
+  /**
    * Removes the message event listener once a response is received or the timeout fires,
    * preventing memory leaks and duplicate handler invocations.
    */

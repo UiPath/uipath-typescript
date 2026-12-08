@@ -46,6 +46,54 @@ export enum Theme {
   DarkHighContrast = 'dark-hc',
 }
 
+/** A task action that Action Center performs through its own dialog, as it would from its header toolbar. */
+export enum TaskAction {
+  Forward = 'forward',
+  Reassign = 'reassign',
+  Unassign = 'unassign',
+}
+
+/** Outcome of a {@link TaskAction}. */
+export enum TaskActionStatus {
+  /** Action Center performed the action. */
+  Success = 'success',
+  /** The user dismissed Action Center's dialog; nothing changed. */
+  Cancelled = 'cancelled',
+  /** The action was not allowed for this task or user, or the Action Center API call failed; nothing changed. */
+  Failed = 'failed',
+}
+
+/** Response returned by Action Center after a forward, reassign or unassign attempt. */
+export type TaskActionResponse = {
+  /** The action that was attempted. */
+  action: TaskAction;
+  /** Whether the action went through, was cancelled by the user, or failed. */
+  status: TaskActionStatus;
+  /** Error code returned on failure, null otherwise. */
+  errorCode: number | null;
+  /** Human-readable error message returned on failure or cancellation, null on success. */
+  errorMessage: string | null;
+  /**
+   * Set only when a `postActionHook` was passed, the action succeeded, and the hook threw or rejected.
+   * The action itself stays done: Action Center does not undo it.
+   */
+  postActionHookError?: unknown;
+};
+
+/** Options for `forwardTask`, `reassignTask` and `unassignTask`. */
+export type TaskActionOptions = {
+  /**
+   * Runs after Action Center reports that the action succeeded, while the task is still on screen
+   * (for example, to write the change to your own system). Action Center moves on to the next task
+   * when the hook resolves or rejects, or after 30 seconds (`POST_ACTION_HOOK_TIMEOUT_MS`), whichever comes first.
+   * It is not called when the action is cancelled or fails.
+   */
+  postActionHook?: (response: TaskActionResponse) => Promise<void> | void;
+};
+
+/** How long Action Center waits for a `postActionHook` before it moves on to the next task. */
+export const POST_ACTION_HOOK_TIMEOUT_MS = 30_000;
+
 /** Response returned by Action Center after a task completion attempt. This type is used by coded-action-app package */
 export type TaskCompleteResponse = {
   /** Whether the task was completed successfully. */
