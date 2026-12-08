@@ -1,6 +1,7 @@
 import { PartialUiPathConfig } from './sdk-config';
 import { UiPathMetaTags } from '../../utils/runtime/constants';
 import { isBrowser } from '../../utils/platform';
+import { loadFromTemplateLocation } from './template-config';
 
 /**
  * Meta-tag-derived config. Extends {@link PartialUiPathConfig} with the
@@ -44,4 +45,17 @@ export function loadFromMetaTags(): MetaTagConfig | null {
 
   const hasAnyValue = Object.values(config).some(Boolean);
   return hasAnyValue ? config : null;
+}
+
+/**
+ * Loads the page's config by reading its meta tags and, on a template page, its address, then merging
+ * them with the address winning for org, redirect URI and tenant. Returns null if neither has config.
+ *
+ * @internal
+ */
+export function loadFromPage(): MetaTagConfig | null {
+  const metaConfig = loadFromMetaTags();
+  const templateConfig = loadFromTemplateLocation();
+  if (!templateConfig) return metaConfig;
+  return { ...metaConfig, ...templateConfig };
 }

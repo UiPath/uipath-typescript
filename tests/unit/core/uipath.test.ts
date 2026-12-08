@@ -54,11 +54,11 @@ vi.mock('../../../src/core/auth/service', () => {
 vi.mock('../../../src/core/http/api-client');
 vi.mock('../../../src/core/licensing/session-license');
 
-// Mock meta-tag loading so the telemetry tests can drive the org/tenant ids
+// Mock page config loading so the telemetry tests can drive the org/tenant ids
 // the deployment injects. Defaults to no meta tags (matching server-side use).
-const { mockLoadFromMetaTags } = vi.hoisted(() => ({ mockLoadFromMetaTags: vi.fn() }));
+const { mockLoadFromPage } = vi.hoisted(() => ({ mockLoadFromPage: vi.fn() }));
 vi.mock('../../../src/core/config/runtime', () => ({
-  loadFromMetaTags: mockLoadFromMetaTags,
+  loadFromPage: mockLoadFromPage,
 }));
 
 // Mock platform utilities so we can simulate host-embedded scenarios.
@@ -749,13 +749,13 @@ describe('UiPath Core', () => {
       const page = { location: { search } };
       mockPlatform.isBrowser = true;
       vi.stubGlobal('window', page);
-      mockLoadFromMetaTags.mockReturnValue(debugSource ? { debugSource } : null);
+      mockLoadFromPage.mockReturnValue(debugSource ? { debugSource } : null);
       return page;
     }
 
     afterEach(() => {
       mockPlatform.isBrowser = false;
-      mockLoadFromMetaTags.mockReset();
+      mockLoadFromPage.mockReset();
       vi.unstubAllGlobals();
     });
 
@@ -845,7 +845,7 @@ describe('UiPath Core', () => {
 
     it('applies a debug context set before the configuration is complete', async () => {
       // The base fields arrive through meta tags that initialize() re-reads, not the constructor.
-      mockLoadFromMetaTags.mockReturnValueOnce(null).mockReturnValue({
+      mockLoadFromPage.mockReturnValueOnce(null).mockReturnValue({
         baseUrl: TEST_CONSTANTS.BASE_URL,
         orgName: TEST_CONSTANTS.ORGANIZATION_ID,
         tenantName: TEST_CONSTANTS.TENANT_ID,
@@ -860,7 +860,7 @@ describe('UiPath Core', () => {
     });
 
     it('drops a pending debug context cleared with null before initialize()', async () => {
-      mockLoadFromMetaTags.mockReturnValueOnce(null).mockReturnValue({
+      mockLoadFromPage.mockReturnValueOnce(null).mockReturnValue({
         baseUrl: TEST_CONSTANTS.BASE_URL,
         orgName: TEST_CONSTANTS.ORGANIZATION_ID,
         tenantName: TEST_CONSTANTS.TENANT_ID,
@@ -970,11 +970,11 @@ describe('UiPath Core', () => {
 
     afterEach(() => {
       initializeSpy.mockRestore();
-      mockLoadFromMetaTags.mockReset();
+      mockLoadFromPage.mockReset();
     });
 
     it('reports the dedicated org-id meta tag as orgId when the deployment injects one', () => {
-      mockLoadFromMetaTags.mockReturnValue({
+      mockLoadFromPage.mockReturnValue({
         baseUrl: TEST_CONSTANTS.BASE_URL,
         orgName: 'meta-org-name',
         organizationId: 'meta-org-guid',
@@ -990,7 +990,7 @@ describe('UiPath Core', () => {
     });
 
     it('reports the meta-tag org/tenant values as orgId/tenantId and the merged config as orgName/tenantName', () => {
-      mockLoadFromMetaTags.mockReturnValue({
+      mockLoadFromPage.mockReturnValue({
         baseUrl: TEST_CONSTANTS.BASE_URL,
         orgName: 'meta-org-id',
         tenantName: 'meta-tenant-id',
@@ -1008,7 +1008,7 @@ describe('UiPath Core', () => {
     });
 
     it('uses the meta-tag ids for orgId/tenantId and the constructor override for orgName/tenantName', () => {
-      mockLoadFromMetaTags.mockReturnValue({
+      mockLoadFromPage.mockReturnValue({
         baseUrl: TEST_CONSTANTS.BASE_URL,
         orgName: 'meta-org-id',
         tenantName: 'meta-tenant-id',
