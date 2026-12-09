@@ -25,3 +25,51 @@ export function templateRoute(path: string): string {
     .map((segment) => (ID_SEGMENT.test(segment) || !ROUTE_WORD.test(segment) ? '{id}' : segment))
     .join('/');
 }
+
+/** Where the page is, as `location` gives it. */
+export interface PageLocation {
+  pathname: string;
+  search?: string;
+  hash?: string;
+}
+
+const QUERY_VALUE_MAX_LENGTH = 64;
+/** A value an app chose, such as a tab or a view name. Anything else may be what a user typed. */
+const QUERY_VALUE_WORD = /^[\w.-]+$/;
+const MAX_KEPT_QUERY_PARAMS = 10;
+
+/**
+ * Names the page a record was made on: the path as a route, the route inside the hash for an app
+ * that keeps its routes there (`#/orders/7`), and the query parameters the app listed. A parameter
+ * that is not listed is never kept, and a listed one whose value is an id or is not a plain word
+ * is kept as `{id}`.
+ */
+export function templatePage(page: PageLocation, keptQueryParams: readonly string[] = []): string {
+  const hashRoute = page.hash?.startsWith('#/') ? `#${templateRoute(page.hash.slice(1))}` : '';
+  return `${templateRoute(page.pathname)}${hashRoute}${keptQuery(page.search, keptQueryParams)}`;
+}
+
+/**
+ * What tells one page of the app from another: the path and the route inside the hash, as they
+ * are. Only for comparing; never recorded.
+ */
+export function pageKey(page: PageLocation): string {
+  return `${page.pathname}${page.hash?.startsWith('#/') ? page.hash.split('?', 1)[0] : ''}`;
+}
+
+function keptQuery(search: string | undefined, names: readonly string[]): string {
+  if (!search || names.length === 0) return '';
+  const kept: string[] = [];
+  for (const [name, value] of new URLSearchParams(search)) {
+    if (kept.length === MAX_KEPT_QUERY_PARAMS) break;
+    if (names.includes(name)) kept.push(`${name}=${maskValue(value)}`);
+  }
+  return kept.length > 0 ? `?${kept.join('&')}` : '';
+}
+
+/** A listed parameter's value as it is recorded: kept when it is a short plain word, `{id}` otherwise. */
+function maskValue(value: string): string {
+  if (value === '') return '';
+  const plainWord = QUERY_VALUE_WORD.test(value) && !ID_SEGMENT.test(value) && value.length <= QUERY_VALUE_MAX_LENGTH;
+  return plainWord ? value : '{id}';
+}

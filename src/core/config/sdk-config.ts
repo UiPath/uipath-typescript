@@ -45,6 +45,16 @@ export interface TracingFields {
    * may still change.
    */
   sessionTracing?: boolean;
+  /**
+   * Names of query parameters to keep on the page paths that session tracing records, such as
+   * `['tab', 'view']`. By default the query string is dropped, since it can hold what a user
+   * typed. A listed parameter is kept only when its value is a short plain word; an id, a number
+   * or anything else is recorded as `{id}`. Parameters that are not listed are never recorded.
+   * Has no effect unless `sessionTracing` is on.
+   *
+   * @experimental Session tracing is in preview — what is recorded may still change.
+   */
+  sessionTracingQueryParams?: string[];
 }
 
 // Configuration type that enforces either secret or complete OAuth fields

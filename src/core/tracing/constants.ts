@@ -41,6 +41,8 @@ export const TRACE_ATTRIBUTES = {
   SDK_VERSION: 'sdk.version',
   LIFECYCLE_EVENT: 'lifecycle.event',
   PAGE_PATH: 'page.path',
+  /** On a page change: the page the user came from. */
+  PAGE_PREVIOUS_PATH: 'page.previous_path',
   EVENT_NAME: 'event.name',
   EVENT_TARGET: 'event.target',
   HTTP_METHOD: 'http.method',
@@ -56,7 +58,14 @@ export const TRACE_ATTRIBUTES = {
 } as const;
 
 export const SESSION_STATUS = { RUNNING: 'Running', CLOSED: 'Closed' } as const;
-export const LIFECYCLE_EVENTS = { OPENED: 'opened', HIDDEN: 'hidden', RESUMED: 'resumed', CLOSED: 'closed' } as const;
+export const LIFECYCLE_EVENTS = {
+  OPENED: 'opened',
+  HIDDEN: 'hidden',
+  RESUMED: 'resumed',
+  CLOSED: 'closed',
+  /** The app moved to another of its pages without a page load. */
+  NAVIGATED: 'navigated',
+} as const;
 
 /** Send and buffer limits. The server refuses a batch over 100 records or 256 KB. */
 export const TRACE_LIMITS = {
@@ -79,6 +88,8 @@ export const TRACE_LIMITS = {
   MAX_NAME_LENGTH: 256,
   /** A click stays active while its SDK calls run, at most this long. */
   CLICK_MAX_ACTIVE_MS: 30_000,
+  /** Query parameter names an app may list to keep on recorded page paths. */
+  MAX_KEPT_QUERY_PARAM_NAMES: 20,
 } as const;
 
 /** Retry of a failed send: a random wait that doubles per failure. */
