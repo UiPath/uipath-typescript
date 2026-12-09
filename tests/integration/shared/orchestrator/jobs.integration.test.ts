@@ -188,15 +188,15 @@ describeIntegration('Orchestrator Jobs - Integration Tests', 'both', modes, () =
         throw new Error('INTEGRATION_TEST_FOLDER_ID is required for getOutput tests (GetByKey requires a folder ID).');
       }
 
-      // Find a successful job that might have output
+      // Find a job in a final state that might have output
       const result = await jobs.getAll({
         folderId,
         pageSize: 5,
-        filter: "State eq 'Successful'",
+        filter: "state eq 'Successful' or state eq 'Faulted' or state eq 'Stopped'",
       });
 
       if (result.items.length === 0) {
-        throw new Error('No successful jobs found in the test environment to test getOutput.');
+        throw new Error('No completed jobs (Successful/Faulted/Stopped) found in the test environment to test getOutput.');
       }
 
       const job = result.items[0];

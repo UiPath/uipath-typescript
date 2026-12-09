@@ -23,7 +23,7 @@ import { TEST_CONSTANTS } from '../../../utils/constants/common';
 import { OVERRIDE_TEST_CONSTANTS } from '../../../utils/constants/overrides';
 import { ASSET_ENDPOINTS } from '../../../../src/utils/constants/endpoints';
 import { FOLDER_ID, FOLDER_KEY, FOLDER_PATH_ENCODED } from '../../../../src/utils/constants/headers';
-import { NotFoundError, ServerError, ValidationError } from '@/core/errors';
+import { AuthorizationError, NotFoundError, ServerError, ValidationError } from '@/core/errors';
 
 // ===== MOCKING =====
 // Mock the dependencies
@@ -595,6 +595,7 @@ describe('AssetService Unit Tests', () => {
 
   describe('getSecretValue', () => {
     let robotAssetService: AssetService;
+    const forbidden = () => new AuthorizationError({ message: ASSET_TEST_CONSTANTS.ERROR_ASSET_FORBIDDEN });
 
     beforeEach(() => {
       // Built from a coded function's ctx, which carries the robot key
@@ -602,7 +603,7 @@ describe('AssetService Unit Tests', () => {
       robotAssetService = new AssetService(instance);
     });
 
-    it('should return the secret value and send the robot key with the asset name', async () => {
+    it('should return the secret value from the robot route without using the read route', async () => {
       mockApiClient.post.mockResolvedValue({ Name: ASSET_TEST_CONSTANTS.ASSET_NAME, SecretValue: ASSET_TEST_CONSTANTS.SECRET_VALUE });
 
       const result = await robotAssetService.getSecretValue(
@@ -616,6 +617,46 @@ describe('AssetService Unit Tests', () => {
         { robotKey: TEST_CONSTANTS.ROBOT_KEY, assetName: ASSET_TEST_CONSTANTS.ASSET_NAME },
         { headers: expect.objectContaining({ [FOLDER_ID]: TEST_CONSTANTS.FOLDER_ID.toString() }) },
       );
+      expect(mockApiClient.get).not.toHaveBeenCalled();
+    });
+
+    it('should read on the read route when the robot route refuses the job', async () => {
+      mockApiClient.post.mockRejectedValue(forbidden());
+      mockApiClient.get.mockResolvedValue({ Name: ASSET_TEST_CONSTANTS.ASSET_NAME, SecretValue: ASSET_TEST_CONSTANTS.SECRET_VALUE });
+
+      const result = await robotAssetService.getSecretValue(
+        ASSET_TEST_CONSTANTS.ASSET_NAME,
+        { folderId: TEST_CONSTANTS.FOLDER_ID },
+      );
+
+      expect(result).toBe(ASSET_TEST_CONSTANTS.SECRET_VALUE);
+      expect(mockApiClient.get).toHaveBeenCalledWith(
+        ASSET_ENDPOINTS.GET_VALUE_BY_NAME(ASSET_TEST_CONSTANTS.ASSET_NAME),
+        { headers: expect.objectContaining({ [FOLDER_ID]: TEST_CONSTANTS.FOLDER_ID.toString() }) },
+      );
+    });
+
+    it('should name the asset setting and what it opens when both routes refuse the job', async () => {
+      mockApiClient.post.mockRejectedValue(forbidden());
+      mockApiClient.get.mockRejectedValue(forbidden());
+
+      const error = await robotAssetService
+        .getSecretValue(ASSET_TEST_CONSTANTS.ASSET_NAME, { folderId: TEST_CONSTANTS.FOLDER_ID })
+        .catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(AuthorizationError);
+      expect((error as AuthorizationError).message).toContain('Expose value to API');
+      expect((error as AuthorizationError).message).toContain('anyone who can view assets in the folder');
+      expect((error as AuthorizationError).message).not.toContain(ASSET_TEST_CONSTANTS.ERROR_ASSET_FORBIDDEN);
+    });
+
+    it('should not use the read route when the robot route fails for another reason', async () => {
+      mockApiClient.post.mockRejectedValue(new NotFoundError({ message: ASSET_TEST_CONSTANTS.ERROR_ASSET_NOT_FOUND }));
+
+      await expect(
+        robotAssetService.getSecretValue(ASSET_TEST_CONSTANTS.MISSING_ASSET_NAME, { folderId: TEST_CONSTANTS.FOLDER_ID }),
+      ).rejects.toBeInstanceOf(NotFoundError);
+      expect(mockApiClient.get).not.toHaveBeenCalled();
     });
 
     it('should accept a uipath_resources.ts handle and scope the read by its folderPath', async () => {

@@ -1,6 +1,7 @@
 import { FolderScopedService } from '../../folder-scoped';
 import { AssetGetResponse, AssetGetAllOptions, AssetGetByIdOptions, AssetGetByKeyOptions, AssetGetByNameOptions, AssetGetSecretValueOptions, AssetNewValue, AssetRef, AssetUpdateValueByIdOptions, AssetUpdateValueOptions, AssetValueScope, AssetValueType } from '@/models/orchestrator/assets.types';
 import { AssetServiceModel } from '../../../models/orchestrator/assets.models';
+import type { RawSecretAssetResponse } from '@/models/orchestrator/assets.internal-types';
 import { resolveRefToId } from '../../../utils/validation/resolve-ref';
 import type { AssetResource } from '@/resources';
 import { unpackFolderScopedHandle } from '@/utils/overrides/handles';
@@ -16,7 +17,7 @@ import { PaginatedResponse, NonPaginatedResponse, HasPaginationOptions } from '.
 import { PaginationHelpers } from '../../../utils/pagination/helpers';
 import { PaginationType } from '../../../utils/pagination/internal-types';
 import { track } from '../../../core/telemetry';
-import { HttpStatus, NetworkError, ServerError, ValidationError, isUiPathError } from '@/core/errors';
+import { HttpStatus, NetworkError, ServerError, ValidationError, isAuthorizationError, isUiPathError } from '@/core/errors';
 import { ErrorFactory } from '@/core/errors/error-factory';
 
 /**
@@ -31,8 +32,11 @@ function withoutResponseContent(error: unknown, assetName: string): Error {
   const { statusCode, requestId } = isUiPathError(error) ? error : ({} as { statusCode?: number; requestId?: string });
   const failed = `Reading the secret value of asset '${assetName}' failed`;
   if (statusCode !== undefined && statusCode >= HttpStatus.BAD_REQUEST) {
+    const hint = statusCode === HttpStatus.FORBIDDEN
+      ? ' Check that the robot can view assets in the folder. A job whose token can only read assets also needs "Expose value to API" turned on for the asset, which lets anyone who can view assets in the folder read the value through the API.'
+      : '';
     return ErrorFactory.createFromHttpStatus(statusCode, {
-      message: `${failed} with HTTP ${statusCode}.`,
+      message: `${failed} with HTTP ${statusCode}.${hint}`,
       code: String(statusCode),
       details: {},
       requestId,
@@ -137,7 +141,7 @@ export class AssetService extends FolderScopedService implements AssetServiceMod
   async getSecretValue(nameOrHandle: string | AssetResource, options: AssetGetSecretValueOptions = {}): Promise<string> {
     const { name, options: effectiveOptions, overrideScope } = unpackFolderScopedHandle(nameOrHandle, options);
 
-    // Orchestrator returns the value only to the robot that asks for it.
+    // Only a running job has a robot key, which the robot route needs.
     const robotKey = this.config.robotKey;
     if (!robotKey) {
       throw new ValidationError({
@@ -147,13 +151,24 @@ export class AssetService extends FolderScopedService implements AssetServiceMod
 
     const lookup = this.resolveNameLookup('Asset', name, effectiveOptions, undefined, 'Assets.getSecretValue', overrideScope);
 
-    const response = await this.post<{ SecretValue?: string | null }>(
-      ASSET_ENDPOINTS.GET_ROBOT_ASSET_BY_NAME,
-      { robotKey, assetName: lookup.name },
-      { headers: lookup.headers },
-    ).catch((error: unknown) => {
+    const requestSpec = { headers: lookup.headers };
+
+    let response;
+    try {
+      // Robot route first, so a job whose token can use it gets the same answer as before. The read
+      // route does not find a name that holds a slash and skips a value bound to a machine, so it
+      // is asked only when the robot route refuses the token of the job.
+      response = await this.post<RawSecretAssetResponse>(
+        ASSET_ENDPOINTS.GET_ROBOT_ASSET_BY_NAME,
+        { robotKey, assetName: lookup.name },
+        requestSpec,
+      ).catch((error: unknown) => {
+        if (!isAuthorizationError(error)) throw error;
+        return this.get<RawSecretAssetResponse>(ASSET_ENDPOINTS.GET_VALUE_BY_NAME(lookup.name), requestSpec);
+      });
+    } catch (error) {
       throw withoutResponseContent(error, lookup.name);
-    });
+    }
 
     const value = response.data?.SecretValue;
     if (typeof value !== 'string' || value === '') {

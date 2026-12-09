@@ -4,7 +4,7 @@ import { AssetService } from '@/services/orchestrator/assets';
 import { createServiceTestDependencies } from '@tests/utils/setup';
 import { ASSET_TEST_CONSTANTS } from '@tests/utils/constants/assets';
 import { TEST_CONSTANTS } from '@tests/utils/constants/common';
-import { NotFoundError, ServerError, UiPathError } from '@/core/errors';
+import { AuthorizationError, NotFoundError, ServerError, UiPathError } from '@/core/errors';
 
 // The ApiClient is real here, so the errors come from the transport and not from a mock.
 
@@ -69,5 +69,16 @@ describe('AssetService.getSecretValue error surface', () => {
     expect(error).toBeInstanceOf(NotFoundError);
     expect((error as NotFoundError).statusCode).toBe(404);
     expect(surface(error as NotFoundError)).not.toContain(DUMMY_SECRET_START);
+  });
+
+  it('should ask on the read route after a refusal and keep both refusal texts out of the error', async () => {
+    respondWith(JSON.stringify({ message: `Refused ${DUMMY_SECRET}`, errorCode: 1017 }), { status: 403 });
+
+    const error = await readSecret();
+
+    expect(error).toBeInstanceOf(AuthorizationError);
+    expect((error as AuthorizationError).statusCode).toBe(403);
+    expect(vi.mocked(fetch)).toHaveBeenCalledTimes(2);
+    expect(surface(error as AuthorizationError)).not.toContain(DUMMY_SECRET_START);
   });
 });
