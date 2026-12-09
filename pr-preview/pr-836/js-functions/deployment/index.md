@@ -109,9 +109,9 @@ Calling mode is always **Sync (long-polling)**. Account is always **Run as HTTP 
 
 ### Lockfile
 
-Install your project before you serve, run, debug or pack it. These commands need its `node_modules/`.
+Install your project before you serve, run or debug it. These commands need its `node_modules/`.
 
-`pack`, `push` and `uip solution pack` write `package-lock.json` with npm before they build, so npm must be on PATH and able to reach your registry. The lock pins the versions in your `node_modules/`, and your functions run with those versions in production. Commit `package-lock.json` beside your own lock. The package carries only `package-lock.json`, and `publish` requires one.
+`pack`, `push` and `uip solution pack` write `package-lock.json` with npm before they build, so npm must be on PATH and able to reach your registry. The lock pins the versions in your `node_modules/`, and your functions run with those versions in production. Commit `package-lock.json` beside your own lock. The package carries only `package-lock.json`, and `publish` requires one. Without `node_modules/`, they ship the committed `package-lock.json` as it is.
 
 Install every dependency from a registry. `pack`, `push` and `uip solution pack` stop on a dependency that `package-lock.json` takes from a git repository, transitive ones included, and name it: replace it with a registry version, then pack again.
 
