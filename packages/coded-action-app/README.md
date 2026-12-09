@@ -16,7 +16,7 @@ Action Center renders a coded action app within an iframe. `@uipath/coded-action
 - **Notify** - `setTaskData()` - Notify Action Center when task data changes (e.g. to enable the Save button).
 - **Complete** - `completeTask()` - Completes the task when user clicks on submit buttons (e.g. 'Approve' or 'Reject' buttons)
 - **Display** - `showMessage()` - Displays toast messages inside Action Center.
-- **Task actions** - `forwardTask()`, `reassignTask()`, `unassignTask()` - Open Action Center's own Forward / Reassign / Unassign flow from a button in your app, optionally running a post-action hook before Action Center moves to the next task.
+- **Task actions** - `saveTask()`, `forwardTask()`, `reassignTask()`, `unassignTask()` - Run Action Center's own Save, Forward, Reassign or Unassign from a button in your app, optionally running a post-action hook before Action Center moves on.
 
 ## Usage
 
@@ -82,7 +82,7 @@ if (!result.success) {
 }
 ```
 
-> **Note:** Only one `completeTask` call may be in flight at a time. Calling it again before the previous call resolves will throw an error: `"A completeTask call is already in progress"`.
+> **Note:** Only one `completeTask` call may be in flight at a time. Calling it again before the previous call resolves rejects with `"A completeTask call is already in progress"`.
 
 ---
 
@@ -101,14 +101,14 @@ service.showMessage('User information', MessageSeverity.Info);
 
 ---
 
-### Forward, reassign or unassign a task
+### Save, forward, reassign or unassign a task
 
-These open the same dialogs as Action Center's header toolbar, so the user picks the assignee and adds a comment there. Each call resolves with a `TaskActionResponse` once the user confirms or cancels. Call `getTask()` first.
+These do what Action Center's header toolbar does. `saveTask(data)` saves the data you pass, without completing the task. The other three open the same dialogs as the toolbar, so the user picks the assignee and adds a comment there. Each call resolves with a `TaskActionResponse` once Action Center has saved, or once the user confirms or cancels. Call `getTask()` first.
 
 ```ts
 import { TaskActionStatus } from '@uipath/coded-action-app';
 
-const result = await service.forwardTask();   // or reassignTask() / unassignTask()
+const result = await service.forwardTask();   // or reassignTask() / unassignTask() / saveTask(data)
 
 if (result.status === TaskActionStatus.Failed) {
   console.error(result.errorMessage);
@@ -119,11 +119,20 @@ Action Center applies its usual rules and resolves with status `failed` when the
 
 | Method | Allowed when the task is pending and… |
 |---|---|
+| `saveTask(data)` | it is assigned to the current user, is not read-only, and saving is enabled |
 | `forwardTask()` | it is assigned to the current user, is not read-only, and forwarding is enabled |
 | `reassignTask()` | the current user is a task admin |
 | `unassignTask()` | it is assigned to the current user, or the current user is in the admin view |
 
-On success Action Center moves on to the next task, which unloads your app. To do follow-up work first, such as writing the change to your own system, pass a `postActionHook`. Action Center keeps the task on screen, with its toolbar disabled, until the hook resolves or rejects, or for at most 30 seconds (`POST_ACTION_HOOK_TIMEOUT_MS`). The hook only runs after a success.
+After a forward, reassign or unassign, Action Center moves on to the next task, which unloads your app. To do follow-up work first, such as writing the change to your own system, pass a `postActionHook`. Action Center keeps the task on screen and locked until the hook resolves or rejects, or for at most 30 seconds (`POST_ACTION_HOOK_TIMEOUT_MS`). The hook only runs after a success. After a save the task stays open, so the hook simply runs with the task locked, for example to save the same data in your own system:
+
+```ts
+await service.saveTask(formData, {
+  postActionHook: async () => {
+    await fetch('https://my-system.example.com/api/tasks/saved', { method: 'POST', body: JSON.stringify(formData) });
+  },
+});
+```
 
 ```ts
 const result = await service.forwardTask({
@@ -139,7 +148,7 @@ if (result.postActionHookError) {
 
 > **Note:** The action is already committed in Action Center when the hook runs. A hook that throws or times out does not undo it, so make your own system tolerate a missed or repeated write.
 >
-> Only one task-action call may be in flight at a time. Calling another before the previous one resolves throws `"A forward, reassign or unassign call is already in progress"`. These calls are not supported on the coded-app debug page.
+> Only one task-action call may be in flight at a time. Calling another before the previous one resolves (including while its `postActionHook` runs) rejects with `"A save, forward, reassign or unassign call is already in progress"`. These calls are not supported on the coded-app debug page.
 
 ---
 
@@ -151,8 +160,9 @@ if (result.postActionHookError) {
 |---|---|
 | `getTask()` | Returns a `Promise<Task>` with the current task's metadata and form data. |
 | `setTaskData(data)` | Sends updated data to Action Center to signal that the form has changed. |
-| `completeTask(actionTaken, data)` | Marks the task as complete with the given action label and final data. Returns `Promise<TaskCompleteResponse>`. Throws if a call is already in progress. |
+| `completeTask(actionTaken, data)` | Marks the task as complete with the given action label and final data. Returns `Promise<TaskCompleteResponse>`. Rejects if a call is already in progress. |
 | `showMessage(msg, type)` | Displays a toast message in Action Center with the given severity. |
+| `saveTask(data, options?)` | Saves the task's data, as the header Save button does. Returns `Promise<TaskActionResponse>`. |
 | `forwardTask(options?)` | Opens Action Center's Forward dialog. Returns `Promise<TaskActionResponse>`. |
 | `reassignTask(options?)` | Opens Action Center's Reassign dialog. Returns `Promise<TaskActionResponse>`. |
 | `unassignTask(options?)` | Unassigns the task after Action Center's confirmation. Returns `Promise<TaskActionResponse>`. |
@@ -222,11 +232,11 @@ type TaskCompleteResponse = {
 
 ### `TaskActionResponse`
 
-Returned by `forwardTask`, `reassignTask` and `unassignTask`.
+Returned by `saveTask`, `forwardTask`, `reassignTask` and `unassignTask`.
 
 ```ts
 type TaskActionResponse = {
-  action: TaskAction;              // 'forward' | 'reassign' | 'unassign'
+  action: TaskAction;              // 'save' | 'forward' | 'reassign' | 'unassign'
   status: TaskActionStatus;        // 'success' | 'cancelled' | 'failed'
   errorCode: number | null;
   errorMessage: string | null;
