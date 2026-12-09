@@ -13,7 +13,6 @@ import {
   ActionCenterEventResponsePayload,
   TASK_ACTION_EVENTS,
   TaskActionRequest,
-  TaskActionResponseWithRequestId,
   TaskWithCloudUserId,
 } from './types.internal';
 import { telemetryClient, track } from './telemetry';
@@ -28,7 +27,6 @@ export class CodedActionAppService implements CodedActionAppServiceModel {
   private readonly parentOrigin = new URLSearchParams(window.location.search).get('basedomain');
   private isCompletingTask = false;
   private isPerformingTaskAction = false;
-  /** Set by getTask(); Action Center uses it to refuse an action aimed at a task that is no longer on screen. */
   private currentTaskId: number | null = null;
 
   constructor() {
@@ -66,7 +64,7 @@ export class CodedActionAppService implements CodedActionAppServiceModel {
   @track('CodedActionApp.CompleteTask')
   completeTask(actionTaken: string, data: unknown): Promise<TaskCompleteResponse> {
     if (this.isCompletingTask) {
-      throw new Error('A completeTask call is already in progress');
+      return Promise.reject(new Error('A completeTask call is already in progress'));
     }
     this.isCompletingTask = true;
 
@@ -148,6 +146,22 @@ export class CodedActionAppService implements CodedActionAppServiceModel {
   }
 
   /**
+   * Saves the task's data in Action Center, as its header Save button does, without completing the task.
+   *
+   * @param data - The task data to save. Pass the full current task data.
+   * @param options - Optional {@link TaskActionOptions}, e.g. a `postActionHook` to also save the data in your own system.
+   * @returns A promise that resolves with a {@link TaskActionResponse} once Action Center has saved (or failed to),
+   *   and, after a success with a `postActionHook`, once that hook has finished.
+   * @throws {Error} If the host origin (`basedomain` query parameter) is missing.
+   * @throws {Error} If `getTask()` has not resolved yet.
+   * @throws {Error} If a save / forward / reassign / unassign call is already in progress.
+   */
+  @track('CodedActionApp.SaveTask')
+  saveTask(data: unknown, options?: TaskActionOptions): Promise<TaskActionResponse> {
+    return this.performTaskAction(TaskAction.Save, options, data);
+  }
+
+  /**
    * Opens Action Center's Forward dialog for the current task, the same one as its header toolbar.
    *
    * @param options - Optional {@link TaskActionOptions}, e.g. a `postActionHook` to run after a successful forward.
@@ -155,7 +169,7 @@ export class CodedActionAppService implements CodedActionAppServiceModel {
    *   the dialog, and, after a success with a `postActionHook`, once that hook has finished.
    * @throws {Error} If the host origin (`basedomain` query parameter) is missing.
    * @throws {Error} If `getTask()` has not resolved yet.
-   * @throws {Error} If a forward / reassign / unassign call is already in progress.
+   * @throws {Error} If a save / forward / reassign / unassign call is already in progress.
    */
   @track('CodedActionApp.ForwardTask')
   forwardTask(options?: TaskActionOptions): Promise<TaskActionResponse> {
@@ -170,7 +184,7 @@ export class CodedActionAppService implements CodedActionAppServiceModel {
    * @returns A promise that resolves with a {@link TaskActionResponse}; see {@link forwardTask}.
    * @throws {Error} If the host origin (`basedomain` query parameter) is missing.
    * @throws {Error} If `getTask()` has not resolved yet.
-   * @throws {Error} If a forward / reassign / unassign call is already in progress.
+   * @throws {Error} If a save / forward / reassign / unassign call is already in progress.
    */
   @track('CodedActionApp.ReassignTask')
   reassignTask(options?: TaskActionOptions): Promise<TaskActionResponse> {
@@ -184,19 +198,15 @@ export class CodedActionAppService implements CodedActionAppServiceModel {
    * @returns A promise that resolves with a {@link TaskActionResponse}; see {@link forwardTask}.
    * @throws {Error} If the host origin (`basedomain` query parameter) is missing.
    * @throws {Error} If `getTask()` has not resolved yet.
-   * @throws {Error} If a forward / reassign / unassign call is already in progress.
+   * @throws {Error} If a save / forward / reassign / unassign call is already in progress.
    */
   @track('CodedActionApp.UnassignTask')
   unassignTask(options?: TaskActionOptions): Promise<TaskActionResponse> {
     return this.performTaskAction(TaskAction.Unassign, options);
   }
 
-  /**
-   * Sends the action request and waits for Action Center's answer. On success with a hook, runs the hook
-   * and always reports TASKACTIONHOOKCOMPLETE afterwards, even if it throws, so Action Center moves on
-   * without waiting for its own timeout.
-   */
-  private performTaskAction(action: TaskAction, options?: TaskActionOptions): Promise<TaskActionResponse> {
+  // TASKACTIONHOOKCOMPLETE is sent even if the hook throws, so Action Center does not wait for its timeout.
+  private performTaskAction(action: TaskAction, options?: TaskActionOptions, data?: unknown): Promise<TaskActionResponse> {
     if (!this.parentOrigin) {
       return Promise.reject(new Error(`Cannot ${action} task: basedomain query parameter is missing`));
     }
@@ -204,23 +214,22 @@ export class CodedActionAppService implements CodedActionAppServiceModel {
       return Promise.reject(new Error(`Cannot ${action} task: call getTask() first`));
     }
     if (this.isPerformingTaskAction) {
-      throw new Error('A forward, reassign or unassign call is already in progress');
+      return Promise.reject(new Error('A save, forward, reassign or unassign call is already in progress'));
     }
     this.isPerformingTaskAction = true;
 
     const postActionHook = options?.postActionHook;
     const request: TaskActionRequest = {
-      requestId: this.createRequestId(),
       taskId: this.currentTaskId,
       hasPostActionHook: !!postActionHook,
+      ...(action === TaskAction.Save ? { data } : {}),
     };
 
     return new Promise<TaskActionResponse>((resolve) => {
       const messageListener = async (event: MessageEvent<ActionCenterEventResponsePayload>) => {
         if (event.origin !== this.parentOrigin) return;
         if (event.data?.eventType !== ActionCenterEventNames.TASKACTIONRESPONSE) return;
-        const { requestId, ...response } = event.data.content as TaskActionResponseWithRequestId;
-        if (requestId !== request.requestId) return;
+        const response = { ...(event.data.content as TaskActionResponse) };
 
         this.cleanup(messageListener);
 
@@ -230,7 +239,7 @@ export class CodedActionAppService implements CodedActionAppServiceModel {
           } catch (error) {
             response.postActionHookError = error;
           } finally {
-            this.sendMessageToParent(ActionCenterEventNames.TASKACTIONHOOKCOMPLETE, { requestId: request.requestId });
+            this.sendMessageToParent(ActionCenterEventNames.TASKACTIONHOOKCOMPLETE);
           }
         }
 
@@ -241,12 +250,6 @@ export class CodedActionAppService implements CodedActionAppServiceModel {
       window.addEventListener('message', messageListener);
       this.sendMessageToParent(TASK_ACTION_EVENTS[action], request);
     });
-  }
-
-  private createRequestId(): string {
-    return typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
-      ? crypto.randomUUID()
-      : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
   }
 
   /**

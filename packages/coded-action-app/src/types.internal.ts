@@ -8,6 +8,7 @@ export enum ActionCenterEventNames {
   ERROR = 'AC.error',
   DISPLAYMESSAGE = 'AC.displayMessage',
   COMPLETERESPONSE = 'AC.completeResponse',
+  SAVE = 'AC.save',
   FORWARD = 'AC.forward',
   REASSIGN = 'AC.reassign',
   UNASSIGN = 'AC.unassign',
@@ -15,25 +16,20 @@ export enum ActionCenterEventNames {
   TASKACTIONHOOKCOMPLETE = 'AC.taskActionHookComplete',
 }
 
-/** The event the app sends to ask Action Center to perform each {@link TaskAction}. */
 export const TASK_ACTION_EVENTS: Record<TaskAction, ActionCenterEventNames> = {
+  [TaskAction.Save]: ActionCenterEventNames.SAVE,
   [TaskAction.Forward]: ActionCenterEventNames.FORWARD,
   [TaskAction.Reassign]: ActionCenterEventNames.REASSIGN,
   [TaskAction.Unassign]: ActionCenterEventNames.UNASSIGN,
 };
 
-/** Sent with FORWARD / REASSIGN / UNASSIGN. */
 export type TaskActionRequest = {
-  /** Echoed back on TASKACTIONRESPONSE and sent with TASKACTIONHOOKCOMPLETE so both sides match the right request. */
-  requestId: string;
-  /** The task the app was loaded for. Action Center refuses the request if it no longer matches the task on screen. */
+  /** Action Center refuses the request if this no longer matches the task on screen. */
   taskId: number;
-  /** When true, Action Center waits for TASKACTIONHOOKCOMPLETE before moving on to the next task. */
   hasPostActionHook: boolean;
+  /** SAVE only. */
+  data?: unknown;
 };
-
-/** TASKACTIONRESPONSE content as Action Center sends it, carrying the request's id. */
-export type TaskActionResponseWithRequestId = TaskActionResponse & { requestId: string | null };
 
 /**
  * Task content as delivered by Action Center on the `LOADAPP` event. Carries
@@ -44,5 +40,5 @@ export type TaskWithCloudUserId = Task & { cloudUserId?: string };
 
 export type ActionCenterEventResponsePayload = {
   eventType: ActionCenterEventNames;
-  content: TaskWithCloudUserId | TaskCompleteResponse | TaskActionResponseWithRequestId;
+  content: TaskWithCloudUserId | TaskCompleteResponse | TaskActionResponse;
 };

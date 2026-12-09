@@ -111,6 +111,37 @@ export interface CodedActionAppServiceModel {
   getTask(): Promise<Task>;
 
   /**
+   * Saves the task's data in Action Center, as its header Save button does, without completing the task.
+   * Action Center applies the Save button's rules: the task must be pending, assigned to the current user,
+   * not read-only, and saving must be enabled. Otherwise the call resolves with status `failed`.
+   *
+   * To also save the data elsewhere (for example, your own system), pass a `postActionHook`: it runs after
+   * Action Center has saved, while the task stays on screen and locked, for at most 30 seconds
+   * (`POST_ACTION_HOOK_TIMEOUT_MS`). The task stays open afterwards; nothing moves on.
+   *
+   * @param data - The task data to save. Pass the full current task data.
+   * @param options - Optional {@link TaskActionOptions}.
+   * @returns A promise that resolves with a {@link TaskActionResponse} once Action Center has saved
+   *   (or failed to), and, after a success with a `postActionHook`, once that hook has finished.
+   * @throws {Error} If the host origin (`basedomain` query parameter) is missing.
+   * @throws {Error} If `getTask()` has not resolved yet.
+   * @throws {Error} If a save / forward / reassign / unassign call is already in progress.
+   * @example
+   * ```typescript
+   * const result = await service.saveTask(formData, {
+   *   postActionHook: async () => {
+   *     await fetch('https://my-system.example.com/api/tasks/saved', { method: 'POST', body: JSON.stringify(formData) });
+   *   },
+   * });
+   *
+   * if (result.status === TaskActionStatus.Failed) {
+   *   console.error(`Save failed (code ${result.errorCode}): ${result.errorMessage}`);
+   * }
+   * ```
+   */
+  saveTask(data: unknown, options?: TaskActionOptions): Promise<TaskActionResponse>;
+
+  /**
    * Opens Action Center's Forward dialog for the current task, the same dialog as its header toolbar.
    * Action Center applies its usual rules: the task must be pending, assigned to the current user,
    * not read-only, and forwarding must be enabled. Otherwise the call resolves with status `failed`.
@@ -125,7 +156,7 @@ export interface CodedActionAppServiceModel {
    *   the dialog, and, after a success with a `postActionHook`, once that hook has finished.
    * @throws {Error} If the host origin (`basedomain` query parameter) is missing.
    * @throws {Error} If `getTask()` has not resolved yet.
-   * @throws {Error} If a forward / reassign / unassign call is already in progress.
+   * @throws {Error} If a save / forward / reassign / unassign call is already in progress.
    * @example
    * ```typescript
    * import { TaskActionStatus } from '@uipath/coded-action-app';
@@ -156,7 +187,7 @@ export interface CodedActionAppServiceModel {
    * @returns A promise that resolves with a {@link TaskActionResponse}.
    * @throws {Error} If the host origin (`basedomain` query parameter) is missing.
    * @throws {Error} If `getTask()` has not resolved yet.
-   * @throws {Error} If a forward / reassign / unassign call is already in progress.
+   * @throws {Error} If a save / forward / reassign / unassign call is already in progress.
    * @example
    * ```typescript
    * const result = await service.reassignTask();
@@ -173,7 +204,7 @@ export interface CodedActionAppServiceModel {
    * @returns A promise that resolves with a {@link TaskActionResponse}.
    * @throws {Error} If the host origin (`basedomain` query parameter) is missing.
    * @throws {Error} If `getTask()` has not resolved yet.
-   * @throws {Error} If a forward / reassign / unassign call is already in progress.
+   * @throws {Error} If a save / forward / reassign / unassign call is already in progress.
    * @example
    * ```typescript
    * const result = await service.unassignTask({

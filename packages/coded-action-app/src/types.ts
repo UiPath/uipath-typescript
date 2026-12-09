@@ -46,8 +46,9 @@ export enum Theme {
   DarkHighContrast = 'dark-hc',
 }
 
-/** A task action that Action Center performs through its own dialog, as it would from its header toolbar. */
+/** A task action that Action Center performs as it would from its header toolbar (Save directly, the others through their dialog). */
 export enum TaskAction {
+  Save = 'save',
   Forward = 'forward',
   Reassign = 'reassign',
   Unassign = 'unassign',
@@ -63,7 +64,7 @@ export enum TaskActionStatus {
   Failed = 'failed',
 }
 
-/** Response returned by Action Center after a forward, reassign or unassign attempt. */
+/** Response returned by Action Center after a save, forward, reassign or unassign attempt. */
 export type TaskActionResponse = {
   /** The action that was attempted. */
   action: TaskAction;
@@ -80,12 +81,13 @@ export type TaskActionResponse = {
   postActionHookError?: unknown;
 };
 
-/** Options for `forwardTask`, `reassignTask` and `unassignTask`. */
+/** Options for `saveTask`, `forwardTask`, `reassignTask` and `unassignTask`. */
 export type TaskActionOptions = {
   /**
    * Runs after Action Center reports that the action succeeded, while the task is still on screen
-   * (for example, to write the change to your own system). Action Center moves on to the next task
-   * when the hook resolves or rejects, or after 30 seconds (`POST_ACTION_HOOK_TIMEOUT_MS`), whichever comes first.
+   * (for example, to write the change to your own system). Action Center keeps the task locked until
+   * the hook resolves or rejects, or for at most 30 seconds (`POST_ACTION_HOOK_TIMEOUT_MS`). It then
+   * moves on to the next task after a forward, reassign or unassign, and simply unlocks after a save.
    * It is not called when the action is cancelled or fails.
    */
   postActionHook?: (response: TaskActionResponse) => Promise<void> | void;
