@@ -44,6 +44,8 @@ export interface SessionTracerOptions {
   /** The signed-in user's token. Rejects while nobody is signed in. */
   getToken: () => Promise<string>;
   folderKey?: string;
+  /** The deployed app's system name, from its page; picks the app when several share one OAuth client. */
+  appSystemName?: string;
   sdkVersion: string;
 }
 
@@ -79,6 +81,7 @@ export class BrowserSessionTracer implements SessionTracer {
       appsBaseUrl: options.appsBaseUrl,
       getToken: options.getToken,
       folderKey: options.folderKey,
+      appSystemName: options.appSystemName,
       rootRecord: () => this.rootRecord(),
       onTraceId: (traceId) => this.onServerTraceId(traceId),
       isHidden: () => typeof document !== 'undefined' && document.visibilityState === 'hidden',
