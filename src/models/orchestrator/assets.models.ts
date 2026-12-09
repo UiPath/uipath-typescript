@@ -153,8 +153,9 @@ export interface AssetServiceModel {
    * A job whose token can only read assets is refused on the robot's own route, so the method
    * then reads the value through the API. For that, the asset must have "Expose value to API"
    * turned on. That setting lets anyone who can view assets in the folder read the value through
-   * the API, so turn it on only for an asset where that is acceptable. Such a job gets the value
-   * of the asset itself, not a value set for one account and machine.
+   * the API, so turn it on only for an asset where that is acceptable. Such a job still gets a
+   * value set for its account, but not one that is also bound to a machine, and an asset whose
+   * name holds a slash is not found.
    *
    * @internal
    * @param name - Name of the Secret asset

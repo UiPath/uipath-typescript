@@ -155,8 +155,9 @@ export class AssetService extends FolderScopedService implements AssetServiceMod
 
     let response;
     try {
-      // Robot route first: it returns the value set for the job's own account and machine. The read
-      // route does not, so it is asked only when the robot route refuses the token of the job.
+      // Robot route first, so a job whose token can use it gets the same answer as before. The read
+      // route does not find a name that holds a slash and skips a value bound to a machine, so it
+      // is asked only when the robot route refuses the token of the job.
       response = await this.post<RawSecretAssetResponse>(
         ASSET_ENDPOINTS.GET_ROBOT_ASSET_BY_NAME,
         { robotKey, assetName: lookup.name },
