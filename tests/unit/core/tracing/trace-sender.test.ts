@@ -87,6 +87,25 @@ describe('TraceSender', () => {
       expect(onTraceId).toHaveBeenCalledWith(C.SERVER_TRACE_ID);
     });
 
+    it('sends the app system name in the session start body', async () => {
+      const sender = createSender({ appSystemName: 'my-app-system' });
+
+      sender.enqueue([record('a')]);
+      await settle();
+
+      const [start] = requests(C.SESSIONS_URL);
+      expect(JSON.parse(start.init.body as string)).toEqual({ appSystemName: 'my-app-system' });
+    });
+
+    it('starts the session with no body when the page has no app system name', async () => {
+      const sender = createSender();
+
+      sender.enqueue([record('a')]);
+      await settle();
+
+      expect(requests(C.SESSIONS_URL)[0].init.body).toBeUndefined();
+    });
+
     it('keeps records and sends nothing while nobody is signed in', async () => {
       getToken.mockRejectedValue(new Error('not signed in'));
       const sender = createSender();
