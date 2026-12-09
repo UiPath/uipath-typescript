@@ -31,7 +31,7 @@ jobs:
     runs-on: uipath-ubuntu-latest
     permissions:
       contents: read
-    # Non-blocking until the high findings already on main are fixed (ws via socket.io-client, zod).
+    # Non-blocking until the high ws advisory via socket.io-client is fixed.
     continue-on-error: true
     steps:
       - name: Checkout
