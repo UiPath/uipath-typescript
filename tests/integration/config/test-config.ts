@@ -32,6 +32,8 @@ export interface IntegrationConfig {
   folderKey?: string;
   folderPath?: string;
   maestroTestProcessKey?: string;
+  /** Key of a published, enabled Form Trigger the test identity can read. */
+  formTriggerId?: string;
   /**
    * Process key of a statically-faulted Maestro process (faulted once ever, never run by
    * the suite). The incident read tests target it instead of the actively-faulting retry
@@ -175,6 +177,7 @@ function validateConfig(rawConfig: Record<string, unknown>): IntegrationConfig {
     folderKey: typeof rawConfig.folderKey === 'string' ? rawConfig.folderKey : undefined,
     folderPath: typeof rawConfig.folderPath === 'string' ? rawConfig.folderPath : undefined,
     maestroTestProcessKey: typeof rawConfig.maestroTestProcessKey === 'string' ? rawConfig.maestroTestProcessKey : undefined,
+    formTriggerId: typeof rawConfig.formTriggerId === 'string' ? rawConfig.formTriggerId : undefined,
     maestroIncidentsProcessKey: typeof rawConfig.maestroIncidentsProcessKey === 'string' ? rawConfig.maestroIncidentsProcessKey : undefined,
     maestroCaseProcessKey: typeof rawConfig.maestroCaseProcessKey === 'string' ? rawConfig.maestroCaseProcessKey : undefined,
     maestroCompletedCaseProcessKey: typeof rawConfig.maestroCompletedCaseProcessKey === 'string' ? rawConfig.maestroCompletedCaseProcessKey : undefined,
@@ -240,6 +243,7 @@ export function loadIntegrationConfig(): IntegrationConfig {
     folderKey: process.env.INTEGRATION_TEST_FOLDER_KEY || undefined,
     folderPath: process.env.INTEGRATION_TEST_FOLDER_PATH || undefined,
     maestroTestProcessKey: process.env.MAESTRO_TEST_PROCESS_KEY || undefined,
+    formTriggerId: process.env.INTEGRATION_TEST_FORM_TRIGGER_ID || undefined,
     maestroIncidentsProcessKey: process.env.MAESTRO_TEST_INCIDENTS_PROCESS_KEY || undefined,
     maestroCaseProcessKey: process.env.MAESTRO_TEST_CASE_PROCESS_KEY || undefined,
     maestroCompletedCaseProcessKey: process.env.MAESTRO_TEST_COMPLETED_CASE_PROCESS_KEY || undefined,

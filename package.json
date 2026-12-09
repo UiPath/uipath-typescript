@@ -136,6 +136,16 @@
                 "default": "./dist/folders/index.cjs"
             }
         },
+        "./form-triggers": {
+            "import": {
+                "types": "./dist/form-triggers/index.d.ts",
+                "default": "./dist/form-triggers/index.mjs"
+            },
+            "require": {
+                "types": "./dist/form-triggers/index.d.ts",
+                "default": "./dist/form-triggers/index.cjs"
+            }
+        },
         "./orchestrator-users": {
             "import": {
                 "types": "./dist/orchestrator-users/index.d.ts",

@@ -99,6 +99,14 @@ export const FOLDER_ENDPOINTS = {
 } as const;
 
 /**
+ * Orchestrator Form Trigger Endpoints (not folder-scoped — the folder is read off the trigger)
+ */
+export const FORM_TRIGGER_ENDPOINTS = {
+  GET_SCHEMA: (formTriggerId: string) =>
+    `${ORCHESTRATOR_BASE}/odata/FormTriggers(${formTriggerId})/UiPath.Server.Configuration.OData.GetSchema`,
+} as const;
+
+/**
  * Orchestrator User Endpoints (tenant-level — no folder headers are sent)
  */
 export const ORCHESTRATOR_USER_ENDPOINTS = {
