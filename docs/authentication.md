@@ -44,19 +44,9 @@ await sdk.initialize();
 
 With OAuth sign-in, the SDK renews the access token about a minute before it expires, on the next request your app makes, so users stay signed in.
 
-A renewal can fail without the session being over. The SDK ends the session only when UiPath rejects the refresh token itself, because it expired or was revoked. The request that needed the token then fails with an `AuthenticationError`, and `sdk.initialize()` signs the user in again.
+The session ends only when UiPath rejects the refresh token, because it expired or was revoked. The request then fails with an `AuthenticationError`, and `sdk.initialize()` signs the user in again.
 
-Any other failure leaves the session in place, and the SDK tries the renewal again on a later request, after a pause of a few seconds or for as long as UiPath asks in `Retry-After`:
-
-| What went wrong | The request fails with |
-| --- | --- |
-| UiPath could not be reached | `NetworkError` |
-| UiPath is rate limiting requests (429) | `RateLimitError` |
-| UiPath answered with a server error (5xx) | `ServerError` |
-
-Treat the three alike: a failure produced in front of UiPath can reach a browser app as a `NetworkError` whatever its status was.
-
-While the current access token is still valid, a renewal that fails this way does not fail the request at all: the SDK keeps using that token until it expires. Once it has expired, `sdk.isAuthenticated()` is `false` until a renewal succeeds.
+A renewal that fails for a temporary reason (network, rate limit or server error) keeps the session, and the SDK tries again after a short pause. The request fails with a `NetworkError`, `RateLimitError` or `ServerError` and can be retried after a few seconds. While the current access token is still valid, the request does not fail at all.
 
 ### Enforcing sign-in through the organization's identity provider
 
@@ -312,7 +302,7 @@ Call it before each request instead of keeping the result. It answers from memor
 
 The SDK renews the tokens of its own OAuth sign-in. A token you passed as `secret` is returned as it is: the SDK does not know when it expires and cannot renew it.
 
-`getValidToken()` rejects with an `AuthenticationError` when it cannot return a token, for example before sign-in or when the renewal failed. A renewal can fail for a temporary reason such as a network error, so retry before calling `sdk.initialize()` to sign in again.
+`getValidToken()` rejects with an `AuthenticationError` when the user has to sign in, for example before sign-in or once the session has ended. A renewal that fails for a temporary reason rejects with a `NetworkError`, `RateLimitError` or `ServerError` and can be retried after a few seconds.
 
 ### Available Auth Methods
 - `sdk.initialize()` - Start OAuth flow (auto completes also based on callback state)

@@ -19,8 +19,11 @@ const NOW = new Date('2026-01-01T00:00:00.000Z');
 const WITHIN_BUFFER = new Date(NOW.getTime() + TOKEN_EXPIRY_BUFFER_MS / 2);
 const PAST_EXPIRY = new Date(NOW.getTime() - 1000);
 const REFRESH_TOKEN = 'refresh-1';
+const NEW_SESSION_REFRESH_TOKEN = 'refresh-of-new-session';
 /** The pause after a failed renewal when Identity names no wait of its own. */
 const DEFAULT_PAUSE_MS = 5_000;
+/** A `Retry-After` date that is already over at `NOW`. */
+const PAST_RETRY_AFTER_DATE = 'Wed, 31 Dec 2025 23:59:00 GMT';
 const STORAGE_KEY = `${AUTH_STORAGE_KEYS.TOKEN_PREFIX}${TEST_CONSTANTS.CLIENT_ID}`;
 
 function makeOAuthManager() {
@@ -166,7 +169,7 @@ describe('TokenManager — refresh failures', () => {
 
         const failure = await manager.getValidToken().catch((error: unknown) => error);
 
-        // A 401 whatever Identity answered: a 400 or 403 here would be read as "no license" by the session license.
+        // Always a 401: the session license takes a 400 or 403 to mean no license is available.
         expect(failure).toBeInstanceOf(AuthenticationError);
         expect((failure as AuthenticationError).statusCode).toBe(401);
         expectSessionKept(manager);
@@ -198,6 +201,19 @@ describe('TokenManager — refresh failures', () => {
       await expect(manager.getValidToken()).rejects.toBeInstanceOf(AuthenticationError);
 
       expectSessionKept(manager);
+    });
+
+    it('makes no further request until the pause is over', async () => {
+      const fetchSpy = mockRefresh(() => oauthError(400, 'invalid_client'), refreshed);
+      const manager = makeSignedInManager(PAST_EXPIRY);
+
+      await expect(manager.getValidToken()).rejects.toBeInstanceOf(AuthenticationError);
+      advance(DEFAULT_PAUSE_MS - 1);
+      await expect(manager.getValidToken()).rejects.toBeInstanceOf(AuthenticationError);
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+
+      advance(1);
+      await expect(manager.getValidToken()).resolves.toBe(TEST_CONSTANTS.REFRESHED_ACCESS_TOKEN);
     });
   });
 
@@ -282,10 +298,29 @@ describe('TokenManager — refresh failures', () => {
       const manager = makeSignedInManager(PAST_EXPIRY);
 
       await expect(manager.getValidToken()).rejects.toBeInstanceOf(ServerError);
-      advance(60_000);
-      await expect(manager.getValidToken()).resolves.toBe(TEST_CONSTANTS.REFRESHED_ACCESS_TOKEN);
+      advance(59_999);
+      await expect(manager.getValidToken()).rejects.toBeInstanceOf(ServerError);
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
 
+      advance(1);
+      await expect(manager.getValidToken()).resolves.toBe(TEST_CONSTANTS.REFRESHED_ACCESS_TOKEN);
       expect(fetchSpy).toHaveBeenCalledTimes(2);
+    });
+
+    it.each(['0', '-5', PAST_RETRY_AFTER_DATE])('still waits the default pause when Retry-After is %s', async (retryAfter) => {
+      const fetchSpy = mockRefresh(
+        () => new Response(JSON.stringify({ message: TEST_CONSTANTS.ERROR_MESSAGE }), { status: 429, headers: { 'retry-after': retryAfter } }),
+        refreshed
+      );
+      const manager = makeSignedInManager(PAST_EXPIRY);
+
+      await expect(manager.getValidToken()).rejects.toBeInstanceOf(RateLimitError);
+      advance(DEFAULT_PAUSE_MS - 1);
+      await expect(manager.getValidToken()).rejects.toBeInstanceOf(RateLimitError);
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+
+      advance(1);
+      await expect(manager.getValidToken()).resolves.toBe(TEST_CONSTANTS.REFRESHED_ACCESS_TOKEN);
     });
 
     it('pauses after a network failure too', async () => {
@@ -315,7 +350,7 @@ describe('TokenManager — refresh failures', () => {
       const manager = makeSignedInManager(PAST_EXPIRY);
       await expect(manager.getValidToken()).rejects.toBeInstanceOf(ServerError);
 
-      manager.setToken({ token: TEST_CONSTANTS.EXPIRED_ACCESS_TOKEN, type: 'oauth', refreshToken: 'refresh-of-new-session', expiresAt: PAST_EXPIRY });
+      manager.setToken({ token: TEST_CONSTANTS.EXPIRED_ACCESS_TOKEN, type: 'oauth', refreshToken: NEW_SESSION_REFRESH_TOKEN, expiresAt: PAST_EXPIRY });
 
       await expect(manager.getValidToken()).resolves.toBe(TEST_CONSTANTS.REFRESHED_ACCESS_TOKEN);
       expect(fetchSpy).toHaveBeenCalledTimes(2);
@@ -344,6 +379,37 @@ describe('TokenManager — refresh failures', () => {
 
       expect(fetchSpy).toHaveBeenCalledTimes(1);
       expect(tokens).toEqual(Array(5).fill(TEST_CONSTANTS.EXPIRED_ACCESS_TOKEN));
+      expect(console.warn).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('when a new session starts while a renewal is in flight', () => {
+    /** Starts a renewal for the first session, then replaces that session before Identity answers. */
+    function renewThenStartNewSession(expiresAt: Date) {
+      let answer!: (response: Response) => void;
+      vi.spyOn(globalThis, 'fetch').mockImplementation(() => new Promise<Response>((resolve) => { answer = resolve; }));
+      const manager = makeSignedInManager(expiresAt);
+      const renewal = manager.getValidToken();
+      manager.setToken({ token: TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN, type: 'oauth', refreshToken: NEW_SESSION_REFRESH_TOKEN });
+      return { manager, renewal, answer };
+    }
+
+    it('fails the earlier request instead of giving it the new session token', async () => {
+      const { manager, renewal, answer } = renewThenStartNewSession(WITHIN_BUFFER);
+
+      answer(oauthError(503, 'temporarily_unavailable'));
+
+      await expect(renewal).rejects.toBeInstanceOf(ServerError);
+      expect(manager.getToken()).toBe(TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN);
+    });
+
+    it('keeps the new session when Identity rejects the earlier refresh token', async () => {
+      const { manager, renewal, answer } = renewThenStartNewSession(PAST_EXPIRY);
+
+      answer(oauthError(400, 'invalid_grant'));
+
+      await expect(renewal).rejects.toBeInstanceOf(AuthenticationError);
+      expect(manager.getTokenInfo()?.refreshToken).toBe(NEW_SESSION_REFRESH_TOKEN);
     });
   });
 });
