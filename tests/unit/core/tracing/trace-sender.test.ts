@@ -25,6 +25,10 @@ const sessionResponse = (traceId: string = C.SERVER_TRACE_ID): Response =>
 const accepted = (): Response => new Response(JSON.stringify({ accepted: 1 }), { status: 202 });
 const refused = (status: number, headers?: Record<string, string>): Response => new Response(null, { status, headers });
 
+/** The warnings about a server that could not be reached. */
+const outageWarnings = (warn: ReturnType<typeof vi.spyOn>) =>
+  warn.mock.calls.filter(([message]) => String(message).includes('could not be reached'));
+
 interface SentRequest {
   url: string;
   init: RequestInit;
@@ -256,6 +260,122 @@ describe('TraceSender', () => {
       sender.enqueue([record('a')]);
 
       await expect(sender.flush()).resolves.toBeUndefined();
+    });
+  });
+
+  describe('unreachable server', () => {
+    it('reports the outage once, with the error class and never its message', async () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+      fetchMock.mockRejectedValue(new TypeError(`Failed to fetch ${C.SESSIONS_URL}`));
+      const sender = createSender();
+
+      sender.enqueue([record('a')]);
+      await settle();
+      await vi.advanceTimersByTimeAsync(TRACE_RETRY.MIN_DELAY_MS);
+      await vi.advanceTimersByTimeAsync(TRACE_RETRY.MIN_DELAY_MS * 2);
+
+      expect(fetchMock.mock.calls.length).toBeGreaterThan(1);
+      expect(outageWarnings(warn)).toHaveLength(1);
+      expect(outageWarnings(warn)[0][1]).toBe('TypeError');
+      expect(JSON.stringify(warn.mock.calls)).not.toContain(C.SESSIONS_URL);
+      expect(JSON.stringify(warn.mock.calls)).not.toContain(C.USER_TOKEN);
+    });
+
+    it('reports a new outage after the server answered in between', async () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+      fetchMock.mockImplementationOnce(() => Promise.reject(new TypeError('Failed to fetch')));
+      const sender = createSender();
+
+      sender.enqueue([record('a')]);
+      await settle();
+      await vi.advanceTimersByTimeAsync(TRACE_RETRY.MIN_DELAY_MS);
+      expect(spanRequests()).toHaveLength(1);
+
+      fetchMock.mockImplementationOnce(() => Promise.reject(new TypeError('Failed to fetch')));
+      sender.enqueue([record('b')]);
+      await settle();
+
+      expect(outageWarnings(warn)).toHaveLength(2);
+    });
+  });
+
+  describe('record limit of a trace', () => {
+    const CLOSED_ROOT_NAME = 'closed root';
+    const closedRootRecord = () => ({ ...record(ROOT_ID), name: CLOSED_ROOT_NAME, spanType: SPAN_TYPES.APP_SESSION });
+    /** Answers each session start with the next trace id. */
+    const issueTraces = (...traceIds: string[]): void => {
+      let issued = 0;
+      fetchMock.mockImplementation((url: string) =>
+        Promise.resolve(url === C.SESSIONS_URL ? sessionResponse(traceIds[Math.min(issued++, traceIds.length - 1)]) : accepted())
+      );
+    };
+
+    it('moves to a new trace once the trace is full, and drops nothing', async () => {
+      issueTraces(C.SERVER_TRACE_ID, C.OTHER_SERVER_TRACE_ID);
+      const sender = createSender({ maxRecordsPerTrace: 3, closedRootRecord });
+
+      sender.enqueue([record('a'), record('b'), record('c'), record('d')]);
+      await settle();
+
+      const sent = spanRequests().flatMap((request) => request.records);
+      const inFirst = sent.filter((span) => span.traceId === C.SERVER_TRACE_ID);
+      const inSecond = sent.filter((span) => span.traceId === C.OTHER_SERVER_TRACE_ID);
+      expect(inFirst.map((span) => span.id)).toEqual([ROOT_ID, 'a', 'b', ROOT_ID]);
+      expect(inFirst.at(-1)!.name).toBe(CLOSED_ROOT_NAME);
+      expect(inSecond.map((span) => span.id)).toEqual([ROOT_ID, 'c', 'd']);
+      expect(sender.dropped).toBe(0);
+      expect(onTraceId).toHaveBeenLastCalledWith(C.OTHER_SERVER_TRACE_ID);
+    });
+
+    it('does not leave a full trace while nothing more waits', async () => {
+      const sender = createSender({ maxRecordsPerTrace: 3, closedRootRecord });
+
+      sender.enqueue([record('a'), record('b')]);
+      await settle();
+
+      expect(requests(C.SESSIONS_URL)).toHaveLength(1);
+      expect(spanRequests().flatMap((request) => request.records).map((span) => span.name)).not.toContain(CLOSED_ROOT_NAME);
+    });
+
+    it('names the trace before it and counts up, for a full trace and for an ended trace session alike', async () => {
+      issueTraces(C.SERVER_TRACE_ID, C.OTHER_SERVER_TRACE_ID);
+      const sender = createSender({ maxRecordsPerTrace: 2, closedRootRecord });
+      expect(sender.link).toEqual({ sequence: 0 });
+
+      sender.enqueue([record('a')]);
+      await settle();
+      expect(sender.link).toEqual({ sequence: 1 });
+
+      sender.enqueue([record('b')]);
+      await settle();
+      expect(sender.link).toEqual({ sequence: 2, previousTraceId: C.SERVER_TRACE_ID });
+
+      fetchMock.mockImplementationOnce(() => Promise.resolve(refused(401)));
+      sender.enqueue([record('c')]);
+      await settle();
+      await vi.advanceTimersByTimeAsync(TRACE_RETRY.MIN_DELAY_MS);
+
+      expect(sender.link).toEqual({ sequence: 3, previousTraceId: C.OTHER_SERVER_TRACE_ID });
+      expect(sender.dropped).toBe(0);
+    });
+
+    it('tries the end of a full trace again after a refusal that can be retried, keeping what waits', async () => {
+      issueTraces(C.SERVER_TRACE_ID, C.OTHER_SERVER_TRACE_ID);
+      const sender = createSender({ maxRecordsPerTrace: 2, closedRootRecord });
+      sender.enqueue([record('a')]);
+      await settle();
+
+      fetchMock.mockImplementationOnce(() => Promise.resolve(refused(503)));
+      sender.enqueue([record('b')]);
+      await settle();
+      expect(requests(C.SESSIONS_URL)).toHaveLength(1);
+
+      await vi.advanceTimersByTimeAsync(TRACE_RETRY.MIN_DELAY_MS);
+
+      const last = spanRequests().at(-1)!;
+      expect(last.records.map((span) => span.id)).toEqual([ROOT_ID, 'b']);
+      expect(last.records[0].traceId).toBe(C.OTHER_SERVER_TRACE_ID);
+      expect(sender.dropped).toBe(0);
     });
   });
 
