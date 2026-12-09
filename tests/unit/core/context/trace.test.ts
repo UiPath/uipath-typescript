@@ -5,8 +5,12 @@ import {
   TraceContextProvider,
   createTraceparent,
   currentTraceContext,
+  referenceBaggage,
+  traceHeaders,
 } from '@/core/context/trace';
 import { TRACE_CONTEXT_TEST_CONSTANTS, TRACEPARENT_REGEX } from '@tests/utils/constants/tracing';
+
+const C = TRACE_CONTEXT_TEST_CONSTANTS;
 
 function contextWith(provider: unknown): ExecutionContext {
   const context = new ExecutionContext();
@@ -112,5 +116,63 @@ describe('createTraceparent', () => {
 
     expect(value).toMatch(TRACEPARENT_REGEX);
     expect(value.split('-')[1]).toBe(TRACE_CONTEXT_TEST_CONSTANTS.TRACE_ID);
+  });
+});
+
+describe('currentTraceContext baggage', () => {
+  it('keeps a well-formed baggage entry', () => {
+    const context = contextWith(() => ({ traceId: C.TRACE_ID, baggage: C.BAGGAGE }));
+
+    expect(currentTraceContext(context)).toEqual({ traceId: C.TRACE_ID, baggage: C.BAGGAGE });
+  });
+
+  it.each(['ref.id=a,ref.id=b', 'ref.id=a\r\nX-Injected: 1', 'no pairs', ''])('drops a baggage value that is not one entry: %j', (baggage) => {
+    const context = contextWith(() => ({ traceId: C.TRACE_ID, baggage }));
+
+    expect(currentTraceContext(context)).toEqual({ traceId: C.TRACE_ID });
+  });
+});
+
+describe('referenceBaggage', () => {
+  it('names the reference with its keys in alphabetical order', () => {
+    expect(referenceBaggage('codedapps', C.APP_ID, C.APP_VERSION)).toBe(C.BAGGAGE);
+  });
+
+  it('writes the id in lowercase and leaves out a missing version', () => {
+    expect(referenceBaggage('codedapps', C.APP_ID.toUpperCase())).toBe(`ref.id=${C.APP_ID};ref.type=codedapps`);
+  });
+
+  it('leaves out a version that could break the header', () => {
+    expect(referenceBaggage('codedapps', C.APP_ID, '1.0;ref.id=x')).toBe(`ref.id=${C.APP_ID};ref.type=codedapps`);
+  });
+
+  it('returns nothing for an id that is not a UUID', () => {
+    expect(referenceBaggage('codedapps', 'my-app')).toBeUndefined();
+  });
+});
+
+describe('traceHeaders', () => {
+  it('sends a one-off id on both trace headers for an untraced call', () => {
+    const headers = traceHeaders(undefined, C.API_URL, C.API_BASE_URL);
+
+    expect(headers.traceparent).toMatch(TRACEPARENT_REGEX);
+    expect(headers).toEqual({ traceparent: headers.traceparent, 'x-uipath-traceparent-id': headers.traceparent });
+  });
+
+  it('sends only the platform trace header for a traced call', () => {
+    const headers = traceHeaders({ traceId: C.TRACE_ID, spanId: C.SPAN_ID }, C.API_URL, C.API_BASE_URL);
+
+    expect(headers).toEqual({ 'x-uipath-traceparent-id': `00-${C.TRACE_ID}-${C.SPAN_ID}-01` });
+  });
+
+  it('adds the baggage header when the trace context names the app', () => {
+    const headers = traceHeaders({ traceId: C.TRACE_ID, spanId: C.SPAN_ID, baggage: C.BAGGAGE }, C.API_URL, C.API_BASE_URL);
+
+    expect(headers['x-uipath-tracebaggage']).toBe(C.BAGGAGE);
+  });
+
+  it.each([C.OTHER_ORIGIN_URL, 'not a url'])('sends no trace header to %s', (url) => {
+    expect(traceHeaders({ traceId: C.TRACE_ID, baggage: C.BAGGAGE }, url, C.API_BASE_URL)).toEqual({});
+    expect(traceHeaders(undefined, url, C.API_BASE_URL)).toEqual({});
   });
 });

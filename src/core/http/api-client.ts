@@ -1,6 +1,6 @@
 import { Config } from '../config/config';
 import { ExecutionContext } from '../context/execution';
-import { createTraceparent, currentTraceContext } from '@/core/context/trace';
+import { currentTraceContext, traceHeaders } from '@/core/context/trace';
 import { sessionTracerOf } from '@/core/tracing/types';
 import { RequestSpec } from '../../models/common/request-spec';
 import { TokenManager } from '../auth/token-manager';
@@ -8,7 +8,7 @@ import { errorResponseParser } from '../errors/parser';
 import { ErrorFactory } from '../errors/error-factory';
 import { ServerError } from '../errors/server';
 import { ValidationError } from '../errors/validation';
-import { CONTENT_TYPES, RESPONSE_TYPES, TRACEPARENT, UIPATH_TRACEPARENT_ID } from '../../utils/constants/headers';
+import { CONTENT_TYPES, RESPONSE_TYPES } from '../../utils/constants/headers';
 import { toSearchParams } from '../../utils/http/params';
 import { fetchWithRetry } from '../../utils/http/fetch-with-retry';
 import { DEFAULT_API_CLIENT_RETRY, resolveRetryOptions } from '../../utils/http/retry-policy';
@@ -112,12 +112,9 @@ export class ApiClient {
     // Inside a traced session every call joins the session's trace; otherwise each call gets its own.
     // A recorded call names its own record, so what the server records sits under it.
     const tracedCall = sessionTracerOf(this.executionContext)?.startHttpCall(method, normalizedPath);
-    const traceparentValue = createTraceparent(tracedCall?.trace ?? currentTraceContext(this.executionContext));
-
     const headers: Record<string, string> = {
       ...defaultHeaders,
-      [TRACEPARENT]: traceparentValue,
-      [UIPATH_TRACEPARENT_ID]: traceparentValue,
+      ...traceHeaders(tracedCall?.trace ?? currentTraceContext(this.executionContext), fullUrl, this.config.baseUrl),
       ...options.headers
     };
 

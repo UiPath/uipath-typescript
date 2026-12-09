@@ -4,8 +4,11 @@ import { warnTracing } from './warn';
 export interface ClickWindowHooks<T> {
   /** A click or form submit began: calls made from now on belong to it. Returns the owner's record of it. */
   onOpen(event: Event): T;
-  /** The click is over: its handlers, the SDK calls they made and the code that waited on those calls have run. */
-  onClose(click: T): void;
+  /**
+   * The click is over: its handlers, the SDK calls they made and the code that waited on those
+   * calls have run. `calls` is how many SDK calls were made under it.
+   */
+  onClose(click: T, calls: number): void;
   /** The click that calls made now belong to changed; undefined between clicks. */
   onActiveChange?(click: T | undefined): void;
 }
@@ -19,6 +22,8 @@ interface Entry<T> {
   value: T;
   /** SDK calls made under this click that have not settled. */
   inFlight: number;
+  /** SDK calls made under this click, settled or not. */
+  calls: number;
   closed: boolean;
   capTimer: ReturnType<typeof setTimeout>;
 }
@@ -53,6 +58,7 @@ export class ClickWindow<T> {
     const entry: Entry<T> = {
       value: this.hooks.onOpen(event),
       inFlight: 0,
+      calls: 0,
       closed: false,
       capTimer: setTimeout(() => this.finish(entry), this.options.maxActiveMs),
     };
@@ -74,6 +80,7 @@ export class ClickWindow<T> {
     const entry = this.accepting;
     if (!entry) return undefined;
     entry.inFlight++;
+    entry.calls++;
     let settled = false;
     return () => {
       if (settled) return;
@@ -112,7 +119,7 @@ export class ClickWindow<T> {
     clearTimeout(entry.capTimer);
     this.alive.delete(entry);
     if (this.accepting === entry) this.accept(undefined);
-    this.hooks.onClose(entry.value);
+    this.hooks.onClose(entry.value, entry.calls);
   }
 }
 
@@ -140,27 +147,51 @@ export function watchClicks<T>(target: EventTarget, window: ClickWindow<T>): () 
 }
 
 const TARGET_MAX_LENGTH = 120;
+/**
+ * What a user means to press. A click usually lands on something inside it, an icon or a text
+ * span, which says nothing about what was pressed.
+ */
+const CONTROL_SELECTOR =
+  'button, a, [role="button"], [role="link"], [role="tab"], [role="menuitem"], [role="option"], input, select, label';
+const CONTROL_ROLES = ['button', 'link', 'tab', 'menuitem', 'option'];
 /** What an identifier written by a developer is made of. One with `@`, a space or `%` may hold a user's data and is left out. */
 const PLAIN_IDENTIFIER = /^[\w:.-]+$/;
 
 /**
- * Names the element an event came from by its tag and the identifiers the app gave it. Never
- * reads text or values, which can hold what the user typed, and skips an identifier that does not
- * look like one a developer wrote.
+ * Names the control an event came from: the nearest button, link, form control or element with a
+ * control role around the event's target, or the target itself when there is none. The name is the
+ * tag, the role, and the first identifier the app gave it: `id`, `data-testid`, `name`, then
+ * `aria-label`. Never reads text or values, which can hold what the user typed, and skips an
+ * identifier that does not look like one a developer wrote, so an `aria-label` of several words
+ * is left out.
  */
 export function describeTarget(event: Event): string {
-  const element = event.target as Partial<Element> | null;
-  if (!element || typeof element.tagName !== 'string') return 'unknown';
+  const target = event.target as Partial<Element> | null;
+  if (!target || typeof target.tagName !== 'string') return 'unknown';
+  const element = nearestControl(target);
   const plain = (value: string | null | undefined): string | undefined =>
     typeof value === 'string' && PLAIN_IDENTIFIER.test(value) ? value : undefined;
   const attribute = (name: string): string | undefined => plain(element.getAttribute?.(name));
-  const tag = element.tagName.toLowerCase();
+  const tag = (element.tagName ?? target.tagName).toLowerCase();
   const id = plain(element.id);
   const testId = attribute('data-testid');
   const name = attribute('name');
+  const role = attribute('role');
+  const label = attribute('aria-label');
   let description = tag;
+  if (role && CONTROL_ROLES.includes(role)) description += `[role=${role}]`;
   if (id) description += `#${id}`;
   else if (testId) description += `[data-testid=${testId}]`;
   else if (name) description += `[name=${name}]`;
+  else if (label) description += `[aria-label=${label}]`;
   return description.slice(0, TARGET_MAX_LENGTH);
+}
+
+function nearestControl(target: Partial<Element>): Partial<Element> {
+  try {
+    const control = target.closest?.(CONTROL_SELECTOR);
+    return control && typeof control.tagName === 'string' ? control : target;
+  } catch {
+    return target;
+  }
 }
