@@ -34,6 +34,10 @@ export const MAESTRO_TEST_CONSTANTS = {
 
   CANCEL_COMMENT: 'Cancelling instance',
 
+  // Response an instance returns to the user who started it
+  INSTANCE_RESPONSE: { OrderId: 42, Nested: { CustomerName: 'Test' } },
+  ERROR_INSTANCE_NOT_FOUND: 'Instance was not found',
+
   START_TIME: '2023-01-01T10:00:00Z',
   END_TIME: '2023-01-01T10:05:00Z',
 

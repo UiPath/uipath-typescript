@@ -1,0 +1,13 @@
+# Files excluded from `uip codedapp push`.
+
+# Template configs: copy them without the .example suffix locally instead of pushing them.
+*.example
+
+# Preview GIFs for the README and docs gallery, not app source.
+/screenshots
+
+# The TriageFeedback function is its own solution project, not part of the app.
+/triage-function
+
+# The packaged solution, for importing into Studio Web, not app source.
+*.uis

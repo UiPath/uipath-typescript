@@ -1,0 +1,14 @@
+{
+  "$schema": "https://cloud.uipath.com/draft/2024-12/uipath",
+  "targetRuntime": "javascript",
+  "packOptions": {
+    "fileExtensionsIncluded": [],
+    "filesIncluded": [],
+    "filesExcluded": [],
+    "directoriesExcluded": []
+  },
+  "functions": {
+    "triage": "functions/triage.js:default"
+  },
+  "projectId": "527e6400-dbab-46c5-ae82-0c9558ce7005"
+}

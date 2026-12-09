@@ -39,4 +39,15 @@ export const ATTACHMENT_TEST_CONSTANTS = {
   // Blob storage answers in XML, not JSON — the upload failure path must cope.
   XML_UPLOAD_ERROR_BODY:
     '<?xml version=\'1.0\' encoding=\'utf-8\'?><Error><Code>AuthenticationFailed</Code></Error>',
+
+  // Download
+  DOWNLOAD_CONTENT: 'downloaded body',
+  DOWNLOAD_CONTENT_TYPE: 'text/plain',
+  DOWNLOAD_URI: 'https://storage.blob.core.windows.net/container/attachment.pdf?sig=secret-token',
+  ERROR_ID_REQUIRED_DOWNLOAD: 'id is required for downloadById',
+  ERROR_MAX_BYTES: 'maxBytes must be a positive integer for downloadById',
+  ERROR_DOWNLOAD_URI_MISSING: 'Attachment download URI missing from the response',
+  ERROR_DOWNLOAD_FORBIDDEN: 'Server failed to authenticate the request.',
+  STORAGE_REQUEST_ID: 'storage-request-id',
+  DEFAULT_MAX_BYTES: 104857600,
 } as const;

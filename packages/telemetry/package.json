@@ -1,6 +1,6 @@
 {
   "name": "@uipath/core-telemetry",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Shared typescript telemetry package. Sends Application Insights custom events through OpenTelemetry's batched log pipeline.",
   "license": "MIT",
   "type": "module",
@@ -32,7 +32,8 @@
     "test:watch": "vitest"
   },
   "dependencies": {
-    "@opentelemetry/sdk-logs": "^0.219.0"
+    "@opentelemetry/api": "^1.10.0",
+    "@opentelemetry/sdk-logs": "^3.1.1"
   },
   "devDependencies": {
     "@rollup/plugin-commonjs": "^25.0.0",

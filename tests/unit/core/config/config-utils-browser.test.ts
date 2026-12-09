@@ -27,4 +27,15 @@ describe('missingConfigMessage in the browser', () => {
     expect(message).toMatch(/clientId is empty/);
     expect(message).toMatch(/non-confidential OAuth client/);
   });
+
+  it('names an empty clientId for a configuration without a tenant', () => {
+    const message = missingConfigMessage({
+      baseUrl: TEST_CONSTANTS.BASE_URL,
+      orgName: TEST_CONSTANTS.ORGANIZATION_ID,
+      redirectUri: TEST_CONSTANTS.REDIRECT_URI,
+    });
+
+    expect(message).toMatch(/clientId is empty/);
+    expect(message).not.toMatch(/configuration not found/);
+  });
 });

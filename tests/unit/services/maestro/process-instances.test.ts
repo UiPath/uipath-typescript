@@ -13,9 +13,12 @@ import {
   createMockElementExecutionsResponse,
   createMockTraceSpan,
   createMockProcessVariables,
-  createMockMaestroApiOperationResponse
+  createMockMaestroApiOperationResponse,
+  createMockProcessInstanceGetResponseResponse,
+  createMockError
 } from '../../../utils/mocks';
 import { createServiceTestDependencies, createMockApiClient } from '../../../utils/setup';
+import { InstanceStatus } from '@/models/maestro/common.types';
 import type {
   ProcessInstanceGetAllWithPaginationOptions,
   ProcessInstanceOperationOptions,
@@ -692,4 +695,37 @@ describe('ProcessInstancesService', () => {
     });
   });
 
+  describe('getResponse', () => {
+    it('should return the instance status and the author-defined response unchanged', async () => {
+      const instanceId = MAESTRO_TEST_CONSTANTS.INSTANCE_ID;
+      const mockApiResponse = createMockProcessInstanceGetResponseResponse();
+      mockApiClient.get.mockResolvedValue(mockApiResponse);
+
+      const result = await service.getResponse(instanceId);
+
+      expect(mockApiClient.get).toHaveBeenCalledWith(
+        MAESTRO_ENDPOINTS.INSTANCES.GET_RESPONSE(instanceId),
+        {}
+      );
+      expect(result.instanceStatus).toBe(InstanceStatus.RUNNING);
+      expect(result.response).toEqual(MAESTRO_TEST_CONSTANTS.INSTANCE_RESPONSE);
+    });
+
+    it('should return a null response when the instance has not responded', async () => {
+      mockApiClient.get.mockResolvedValue(createMockProcessInstanceGetResponseResponse({ response: null }));
+
+      const result = await service.getResponse(MAESTRO_TEST_CONSTANTS.INSTANCE_ID);
+
+      expect(result.instanceStatus).toBe(InstanceStatus.RUNNING);
+      expect(result.response).toBeNull();
+    });
+
+    it('should propagate a not-found failure', async () => {
+      mockApiClient.get.mockRejectedValue(createMockError(MAESTRO_TEST_CONSTANTS.ERROR_INSTANCE_NOT_FOUND));
+
+      await expect(service.getResponse(MAESTRO_TEST_CONSTANTS.INSTANCE_ID)).rejects.toThrow(
+        MAESTRO_TEST_CONSTANTS.ERROR_INSTANCE_NOT_FOUND
+      );
+    });
+  });
 });

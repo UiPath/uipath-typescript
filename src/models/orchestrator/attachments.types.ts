@@ -53,7 +53,7 @@ export interface AttachmentResponse {
  *
  * Declare a field of this type in a coded function's input contract to get a file
  * picker in Studio Web and Orchestrator. Carries metadata only — fetch the content
- * with `attachments.getById()`.
+ * with `attachments.downloadById()`.
  *
  * Field names mirror the platform's `job-attachment` schema verbatim: the value is
  * injected into the input untransformed, and tooling matches attachment inputs on
@@ -117,4 +117,24 @@ export interface AttachmentCreateOptions {
    * default folder context when omitted.
    */
   folderId?: number;
+}
+
+/**
+ * Options for downloading the content of an attachment
+ */
+export interface AttachmentDownloadByIdOptions {
+  /** Largest content the call returns, in bytes. Defaults to 104857600 (100 MiB). */
+  maxBytes?: number;
+  /** Cancels both requests and the reading of the content. */
+  signal?: AbortSignal;
+}
+
+/**
+ * Downloaded attachment
+ */
+export interface AttachmentDownloadResponse {
+  /** Name of the attachment */
+  name: string;
+  /** Content of the attachment */
+  content: Blob;
 }

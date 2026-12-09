@@ -1,5 +1,5 @@
 import { FolderScopedService } from '../../folder-scoped';
-import { AssetGetResponse, AssetGetAllOptions, AssetGetByIdOptions, AssetGetByKeyOptions, AssetGetByNameOptions, AssetNewValue, AssetRef, AssetUpdateValueByIdOptions, AssetUpdateValueOptions, AssetValueScope, AssetValueType } from '../../../models/orchestrator/assets.types';
+import { AssetGetResponse, AssetGetAllOptions, AssetGetByIdOptions, AssetGetByKeyOptions, AssetGetByNameOptions, AssetGetSecretValueOptions, AssetNewValue, AssetRef, AssetUpdateValueByIdOptions, AssetUpdateValueOptions, AssetValueScope, AssetValueType } from '@/models/orchestrator/assets.types';
 import { AssetServiceModel } from '../../../models/orchestrator/assets.models';
 import { resolveRefToId } from '../../../utils/validation/resolve-ref';
 import type { AssetResource } from '@/resources';
@@ -16,7 +16,30 @@ import { PaginatedResponse, NonPaginatedResponse, HasPaginationOptions } from '.
 import { PaginationHelpers } from '../../../utils/pagination/helpers';
 import { PaginationType } from '../../../utils/pagination/internal-types';
 import { track } from '../../../core/telemetry';
-import { ValidationError } from '../../../core/errors';
+import { HttpStatus, NetworkError, ServerError, ValidationError, isUiPathError } from '@/core/errors';
+import { ErrorFactory } from '@/core/errors/error-factory';
+
+/**
+ * Rebuilds a failed secret read without the text of the response. A parser message or a server
+ * message can hold part of the response, so only the error type, the HTTP status and the request
+ * ID are kept.
+ */
+function withoutResponseContent(error: unknown, assetName: string): Error {
+  // No response was read
+  if (error instanceof NetworkError) return error;
+
+  const { statusCode, requestId } = isUiPathError(error) ? error : ({} as { statusCode?: number; requestId?: string });
+  const failed = `Reading the secret value of asset '${assetName}' failed`;
+  if (statusCode !== undefined && statusCode >= HttpStatus.BAD_REQUEST) {
+    return ErrorFactory.createFromHttpStatus(statusCode, {
+      message: `${failed} with HTTP ${statusCode}.`,
+      code: String(statusCode),
+      details: {},
+      requestId,
+    });
+  }
+  return new ServerError({ message: `${failed}.`, statusCode, requestId });
+}
 
 /**
  * Service for interacting with UiPath Orchestrator Assets API
@@ -106,6 +129,39 @@ export class AssetService extends FolderScopedService implements AssetServiceMod
       AssetMap,
     );
     return result;
+  }
+
+  getSecretValue(name: string, options?: AssetGetSecretValueOptions): Promise<string>;
+  getSecretValue(asset: AssetResource, options?: AssetGetSecretValueOptions): Promise<string>;
+  @track('Assets.GetSecretValue')
+  async getSecretValue(nameOrHandle: string | AssetResource, options: AssetGetSecretValueOptions = {}): Promise<string> {
+    const { name, options: effectiveOptions, overrideScope } = unpackFolderScopedHandle(nameOrHandle, options);
+
+    // Orchestrator returns the value only to the robot that asks for it.
+    const robotKey = this.config.robotKey;
+    if (!robotKey) {
+      throw new ValidationError({
+        message: 'Assets.getSecretValue needs the robot identity of a running job. Build the SDK from a coded function\'s ctx in a deployed run.',
+      });
+    }
+
+    const lookup = this.resolveNameLookup('Asset', name, effectiveOptions, undefined, 'Assets.getSecretValue', overrideScope);
+
+    const response = await this.post<{ SecretValue?: string | null }>(
+      ASSET_ENDPOINTS.GET_ROBOT_ASSET_BY_NAME,
+      { robotKey, assetName: lookup.name },
+      { headers: lookup.headers },
+    ).catch((error: unknown) => {
+      throw withoutResponseContent(error, lookup.name);
+    });
+
+    const value = response.data?.SecretValue;
+    if (typeof value !== 'string' || value === '') {
+      throw new ValidationError({
+        message: `Asset '${lookup.name}' returned no secret value. Check that it is a Secret asset and has a value.`,
+      });
+    }
+    return value;
   }
 
   @track('Assets.UpdateValue')

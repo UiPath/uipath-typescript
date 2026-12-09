@@ -314,7 +314,6 @@ describe('UiPath Legacy Pattern', () => {
       const sdk = new UiPath({
         baseUrl: '',
         orgName: '',
-        tenantName: '',
         secret: ''
       } as any);
       await expect(sdk.initialize()).rejects.toThrow();

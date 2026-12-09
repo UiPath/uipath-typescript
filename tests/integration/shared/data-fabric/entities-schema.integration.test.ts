@@ -34,7 +34,7 @@ describeIntegration('Data Fabric Entities Schema - Integration Tests', 'both', m
   describe('create', () => {
     it('should create a new entity and return its ID', async () => {
       const { entities } = getServices();
-      const name = `sdk_test_${generateRandomString(8).toLowerCase()}`;
+      const name = `sdktest${generateRandomString(8).toLowerCase()}`;
 
       const entityId = await createEntityAwaitingReady(entities, name, [
         { name: 'title', displayName: 'Title', type: EntityFieldDataType.STRING, isRequired: true },
@@ -52,7 +52,7 @@ describeIntegration('Data Fabric Entities Schema - Integration Tests', 'both', m
 
       // 1. Create the target entity. The platform auto-adds a primary-key `Id`
       //    field we'll use as the FK target.
-      const targetName = `sdk_target_${stamp}`;
+      const targetName = `sdktarget${stamp}`;
       const targetId = await createEntityAwaitingReady(entities, targetName, [
         { name: 'label', type: EntityFieldDataType.STRING },
       ]);
@@ -66,7 +66,7 @@ describeIntegration('Data Fabric Entities Schema - Integration Tests', 'both', m
       }
 
       // 3. Create the source entity with a RELATIONSHIP field bound to target.Id
-      const sourceName = `sdk_source_${stamp}`;
+      const sourceName = `sdksource${stamp}`;
       const sourceId = await createEntityAwaitingReady(entities, sourceName, [
         { name: 'name', type: EntityFieldDataType.STRING },
         {
@@ -101,7 +101,7 @@ describeIntegration('Data Fabric Entities Schema - Integration Tests', 'both', m
   describe('updateById', () => {
     it('should update entity display name and description', async () => {
       const { entities } = getServices();
-      const name = `sdk_test_${generateRandomString(8).toLowerCase()}`;
+      const name = `sdktest${generateRandomString(8).toLowerCase()}`;
       const entityId = await createEntityAwaitingReady(entities, name, [], { displayName: `Original ${name}`, description: 'Original description' });
       createdEntityIds.push(entityId);
 
@@ -118,7 +118,7 @@ describeIntegration('Data Fabric Entities Schema - Integration Tests', 'both', m
 
     it('should add a new field to an existing entity', async () => {
       const { entities } = getServices();
-      const name = `sdk_test_${generateRandomString(8).toLowerCase()}`;
+      const name = `sdktest${generateRandomString(8).toLowerCase()}`;
       const entityId = await createEntityAwaitingReady(entities, name, [
         { name: 'baseField', type: EntityFieldDataType.STRING },
       ]);
@@ -135,7 +135,7 @@ describeIntegration('Data Fabric Entities Schema - Integration Tests', 'both', m
 
     it('should remove a field from an existing entity', async () => {
       const { entities } = getServices();
-      const name = `sdk_test_${generateRandomString(8).toLowerCase()}`;
+      const name = `sdktest${generateRandomString(8).toLowerCase()}`;
       const entityId = await createEntityAwaitingReady(entities, name, [
         { name: 'keepField', type: EntityFieldDataType.STRING },
         { name: 'removeMe', type: EntityFieldDataType.DECIMAL, decimalPrecision: 0 },
@@ -154,7 +154,7 @@ describeIntegration('Data Fabric Entities Schema - Integration Tests', 'both', m
 
     it('should update an existing field metadata', async () => {
       const { entities } = getServices();
-      const name = `sdk_test_${generateRandomString(8).toLowerCase()}`;
+      const name = `sdktest${generateRandomString(8).toLowerCase()}`;
       const entityId = await createEntityAwaitingReady(entities, name, [
         { name: 'updatableField', displayName: 'Original Name', type: EntityFieldDataType.STRING },
       ]);
@@ -180,7 +180,7 @@ describeIntegration('Data Fabric Entities Schema - Integration Tests', 'both', m
 
     it('should add, update, and remove fields in a single call', async () => {
       const { entities } = getServices();
-      const name = `sdk_test_${generateRandomString(8).toLowerCase()}`;
+      const name = `sdktest${generateRandomString(8).toLowerCase()}`;
       const entityId = await createEntityAwaitingReady(entities, name, [
         { name: 'toUpdate', displayName: 'Before Update', type: EntityFieldDataType.STRING },
         { name: 'toRemove', type: EntityFieldDataType.DECIMAL, decimalPrecision: 0 },
@@ -213,7 +213,7 @@ describeIntegration('Data Fabric Entities Schema - Integration Tests', 'both', m
 
     it('should enable analytics via isAnalyticsEnabled at create time', async () => {
       const { entities } = getServices();
-      const name = `sdk_test_${generateRandomString(8).toLowerCase()}`;
+      const name = `sdktest${generateRandomString(8).toLowerCase()}`;
       const displayName = `SDK Analytics ${name}`;
       // isInsightsEnabled is immutable after creation, so analytics must be set on create.
       const entityId = await createEntityAwaitingReady(entities, name, [], { displayName, isAnalyticsEnabled: true });
@@ -257,7 +257,7 @@ describeIntegration('Data Fabric Entities Schema - Integration Tests', 'both', m
 
     async function createSingleSourceFederated(): Promise<string> {
       const { entities } = getServices();
-      const name = `sdk_fed_${generateRandomString(8).toLowerCase()}`;
+      const name = `sdkfed${generateRandomString(8).toLowerCase()}`;
       const id = await entities.create(name, [], {
         folderKey: entityFolderKey,
         entityClass: EntityClass.Federated,
@@ -349,7 +349,7 @@ describeIntegration('Data Fabric Entities Schema - Integration Tests', 'both', m
 
     async function createNativeSource(): Promise<{ id: string; name: string }> {
       const { entities } = getServices();
-      const name = `sdk_fednative_${generateRandomString(8).toLowerCase()}`;
+      const name = `sdkfednative${generateRandomString(8).toLowerCase()}`;
       const id = await createEntityAwaitingReady(
         entities,
         name,
@@ -485,7 +485,7 @@ describeIntegration('Data Fabric Entities Schema - Integration Tests', 'both', m
 
       beforeAll(async () => {
         const { entities } = getServices();
-        const name = `sdk_defaults_${generateRandomString(8).toLowerCase()}`;
+        const name = `sdkdefaults${generateRandomString(8).toLowerCase()}`;
         const entityId = await createEntityAwaitingReady(entities, name, [
           { name: 'strField', type: EntityFieldDataType.STRING },
           { name: 'mlField', type: EntityFieldDataType.MULTILINE_TEXT },
@@ -542,7 +542,7 @@ describeIntegration('Data Fabric Entities Schema - Integration Tests', 'both', m
 
     it('should create STRING field with user-provided lengthLimit', async () => {
       const { entities } = getServices();
-      const name = `sdk_str_${generateRandomString(8).toLowerCase()}`;
+      const name = `sdkstr${generateRandomString(8).toLowerCase()}`;
       const entityId = await createEntityAwaitingReady(entities, name, [
         { name: 'strField', type: EntityFieldDataType.STRING, lengthLimit: 500 },
       ]);
@@ -555,7 +555,7 @@ describeIntegration('Data Fabric Entities Schema - Integration Tests', 'both', m
 
     it('should create DECIMAL field with user-provided constraints', async () => {
       const { entities } = getServices();
-      const name = `sdk_dec_${generateRandomString(8).toLowerCase()}`;
+      const name = `sdkdec${generateRandomString(8).toLowerCase()}`;
       const entityId = await createEntityAwaitingReady(entities, name, [
         {
           name: 'decField',
@@ -576,7 +576,7 @@ describeIntegration('Data Fabric Entities Schema - Integration Tests', 'both', m
 
     it('should allow updating STRING field lengthLimit without "Field type cannot be changed" error', async () => {
       const { entities } = getServices();
-      const name = `sdk_upd_${generateRandomString(8).toLowerCase()}`;
+      const name = `sdkupd${generateRandomString(8).toLowerCase()}`;
       const entityId = await createEntityAwaitingReady(entities, name, [
         { name: 'strField', type: EntityFieldDataType.STRING },
       ]);
@@ -600,7 +600,7 @@ describeIntegration('Data Fabric Entities Schema - Integration Tests', 'both', m
 
     it('should allow updating DECIMAL field constraints via updateById', async () => {
       const { entities } = getServices();
-      const name = `sdk_upddec_${generateRandomString(8).toLowerCase()}`;
+      const name = `sdkupddec${generateRandomString(8).toLowerCase()}`;
       const entityId = await createEntityAwaitingReady(entities, name, [
         { name: 'decField', type: EntityFieldDataType.DECIMAL },
       ]);
@@ -634,7 +634,7 @@ describeIntegration('Data Fabric Entities Schema - Integration Tests', 'both', m
       const stamp = generateRandomString(8).toLowerCase();
 
       // 1. Target entity with a user-defined string field we can assert on at L2+.
-      const targetId = await createEntityAwaitingReady(entities, `sdk_target_${stamp}`, [
+      const targetId = await createEntityAwaitingReady(entities, `sdktarget${stamp}`, [
         { name: 'label', type: EntityFieldDataType.STRING, isRequired: true },
       ]);
       createdEntityIds.push(targetId);
@@ -646,7 +646,7 @@ describeIntegration('Data Fabric Entities Schema - Integration Tests', 'both', m
       }
 
       // 2. Source entity with a RELATIONSHIP field bound to target.Id.
-      const sourceId = await createEntityAwaitingReady(entities, `sdk_source_${stamp}`, [
+      const sourceId = await createEntityAwaitingReady(entities, `sdksource${stamp}`, [
         { name: 'name', type: EntityFieldDataType.STRING },
         {
           name: 'parent',
@@ -713,7 +713,7 @@ describeIntegration('Data Fabric Entities Schema - Integration Tests', 'both', m
   describe('MULTILINE_MAX field lifecycle', () => {
     it('should preview on list and return the full value via getRecordById', async () => {
       const { entities } = getServices();
-      const name = `sdk_mlmax_life_${generateRandomString(8).toLowerCase()}`;
+      const name = `sdkmlmaxlife${generateRandomString(8).toLowerCase()}`;
 
       const entityId = await createEntityAwaitingReady(entities, name, [
         { name: 'body', type: EntityFieldDataType.MULTILINE_MAX },
@@ -763,7 +763,7 @@ describeIntegration('Data Fabric Entities Schema - Integration Tests', 'both', m
     it('should delete an entity created for this test', async () => {
       const { entities } = getServices();
 
-      const name = `sdk_test_${generateRandomString(8).toLowerCase()}`;
+      const name = `sdktest${generateRandomString(8).toLowerCase()}`;
       const entityId = await createEntityAwaitingReady(entities, name, []);
 
       // Delete it immediately (not added to createdEntityIds so afterAll won't double-delete)
@@ -780,7 +780,7 @@ describeIntegration('Data Fabric Entities Schema - Integration Tests', 'both', m
     it('should call deleteById via bound method on entity', async () => {
       const { entities } = getServices();
 
-      const name = `sdk_test_${generateRandomString(8).toLowerCase()}`;
+      const name = `sdktest${generateRandomString(8).toLowerCase()}`;
       const entityId = await createEntityAwaitingReady(entities, name, []);
 
       const entity = await entities.getById(entityId);
@@ -807,7 +807,7 @@ describeIntegration('Data Fabric Entities Schema - Integration Tests', 'both', m
         // A RELATIONSHIP target cannot be deleted while a source entity still
         // references it, and Promise.all deletes in no particular order — so retry
         // the failures once after the first pass has removed the referencing
-        // sources. Swallowing that 400 silently used to leak one sdk_target_*
+        // sources. Swallowing that 400 silently used to leak one sdktarget*
         // entity per run.
         const deleteEntities = async (ids: string[], warnOnError = false): Promise<string[]> => {
           const results = await Promise.all(

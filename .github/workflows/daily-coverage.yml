@@ -1,11 +1,12 @@
-name: Weekly Coverage (main)
+name: Daily Coverage (main)
 
-# Runs the full coverage pipeline against main on a schedule. PR checks only run
-# coverage against PR branches, so this keeps SonarCloud's main-branch analysis
-# up to date.
+# Runs the full coverage pipeline against main every day. PR checks only run
+# coverage against PR branches, and only the suites a PR's changes can affect, so
+# this keeps SonarCloud's main-branch analysis up to date and shows how the whole
+# suite is doing.
 on:
   schedule:
-    - cron: '0 6 * * 1'   # Every Monday at 06:00 UTC
+    - cron: '30 3 * * *'    # Every day at 03:30 UTC (09:00 IST)
   workflow_dispatch:        # Allows manual trigger from GitHub UI
 
 permissions:
@@ -15,7 +16,7 @@ permissions:
 # don't hit the same dev tenant's integration data at once. Let an in-flight run
 # finish rather than cancelling it.
 concurrency:
-  group: weekly-coverage
+  group: daily-coverage
   cancel-in-progress: false
 
 jobs:

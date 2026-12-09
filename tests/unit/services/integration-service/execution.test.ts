@@ -17,6 +17,8 @@ import {
 } from '../../../../src/utils/constants/headers';
 import { resource } from '@/resources';
 import { OVERRIDE_TEST_CONSTANTS } from '@tests/utils/constants/overrides';
+import { TRACE_CONTEXT_KEY } from '@/core/context/trace';
+import { TRACE_CONTEXT_TEST_CONSTANTS } from '@tests/utils/constants/tracing';
 
 const OBJECT_NAME = 'tickets';
 const OVERRIDE_KEY = Symbol.for(OVERRIDE_TEST_CONSTANTS.CHANNEL_KEY);
@@ -63,6 +65,13 @@ describe('execute', () => {
     expect(result.ok).toBe(true);
     expect(result.status).toBe(200);
     expect(result.body).toEqual([{ id: 1 }]);
+  });
+
+  it('rejects with a ValidationError when the SDK started without a tenant', async () => {
+    const { instance } = createServiceTestDependencies({ tenantName: undefined });
+
+    await expect(execute(instance, IS_TEST_CONSTANTS.CONNECTION_ID, OBJECT_NAME)).rejects.toBeInstanceOf(ValidationError);
+    expect(fetchSpy).not.toHaveBeenCalled();
   });
 
   it('serializes JSON body for POST', async () => {
@@ -174,6 +183,22 @@ describe('execute', () => {
     // W3C traceparent: 00-<32 hex>-<16 hex>-01, mirrored on the UiPath header
     expect(init.headers[TRACEPARENT]).toMatch(/^00-[0-9a-f]{32}-[0-9a-f]{16}-01$/);
     expect(init.headers[UIPATH_TRACEPARENT_ID]).toBe(init.headers[TRACEPARENT]);
+  });
+
+  it('joins the session trace when one is set', async () => {
+    const { instance, executionContext } = createServiceTestDependencies();
+    executionContext.set(TRACE_CONTEXT_KEY, () => ({
+      traceId: TRACE_CONTEXT_TEST_CONSTANTS.TRACE_ID,
+      spanId: TRACE_CONTEXT_TEST_CONSTANTS.SPAN_ID,
+    }));
+    fetchSpy.mockResolvedValue(buildResponse({ body: '[]' }));
+
+    await execute(instance, IS_TEST_CONSTANTS.CONNECTION_ID, OBJECT_NAME);
+
+    const [, init] = fetchSpy.mock.calls[0];
+    const expected = `00-${TRACE_CONTEXT_TEST_CONSTANTS.TRACE_ID}-${TRACE_CONTEXT_TEST_CONSTANTS.SPAN_ID}-01`;
+    expect(init.headers[TRACEPARENT]).toBe(expected);
+    expect(init.headers[UIPATH_TRACEPARENT_ID]).toBe(expected);
   });
 
   it('returns full envelope on non-2xx without throwing', async () => {
