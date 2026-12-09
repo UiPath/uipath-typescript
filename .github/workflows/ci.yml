@@ -31,8 +31,6 @@ jobs:
     runs-on: uipath-ubuntu-latest
     permissions:
       contents: read
-    # Non-blocking until the high ws advisory via socket.io-client is fixed.
-    continue-on-error: true
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
