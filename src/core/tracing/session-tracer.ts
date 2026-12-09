@@ -22,7 +22,8 @@ import {
   TRACE_LIMITS,
   TRACE_REFERENCE_TYPE,
 } from './constants';
-import { templateRoute } from './route-template';
+import { pageKey, templatePage, templateRoute } from './route-template';
+import { watchRoutes } from './route-watch';
 import { TraceSender, type PendingRecord, type TracedApp } from './trace-sender';
 import type { JobStartInfo, SessionTracer, TracedCall, TracedCallOutcome, TracedJobStart } from './types';
 import { warnTracing } from './warn';
@@ -48,12 +49,14 @@ export interface SessionTracerOptions {
   folderKey?: string;
   /** The deployed app's system name, from its page; picks the app when several share one OAuth client. */
   appSystemName?: string;
+  /** Query parameter names whose values are kept on recorded page paths; every other parameter is dropped. */
+  keptQueryParams?: readonly string[];
   sdkVersion: string;
 }
 
 /**
- * Records one app session in a browser: the session itself, the page's lifecycle, clicks and form
- * submits, the HTTP requests the SDK makes and the jobs the app starts. OpenTelemetry builds the
+ * Records one app session in a browser: the session itself, the page's lifecycle and page changes,
+ * clicks, form submits and choices, the HTTP requests the SDK makes and the jobs the app starts. OpenTelemetry builds the
  * records and batches them by time and count; {@link TraceSender} sends them.
  *
  * The session's root record is written by hand, not as an OpenTelemetry span: a span is exported
@@ -64,12 +67,20 @@ export class BrowserSessionTracer implements SessionTracer {
   private readonly sdkVersion: string;
   private readonly rootSpanId = randomHex(16);
   private readonly startedAt = new Date();
-  private readonly entryPath = pagePath();
+  private readonly keptQueryParams: readonly string[];
+  private readonly entryPath: string;
   private readonly sender: TraceSender;
   private readonly provider: TracerProvider;
   private readonly tracer: Tracer;
   private readonly stopWatching: Array<() => void> = [];
   private readonly clicks: ClickWindow<Span>;
+  /** Clicks that changed the page. Such a click is recorded even when it made no SDK call. */
+  private readonly navigatingClicks = new WeakSet<Span>();
+  /** The page the app is on, as it is compared; never recorded. */
+  private currentPageKey = '';
+  /** The page the app is on, as it is recorded. */
+  private currentPath: string;
+  private stopWatchingRoutes?: () => void;
   /** Trace id the server issued; records are filed under it, so calls name it once it exists. */
   private serverTraceId?: string;
   /** Names the app on calls made in the server's trace; set only when the server said which app this is. */
@@ -81,6 +92,9 @@ export class BrowserSessionTracer implements SessionTracer {
   constructor(options: SessionTracerOptions) {
     this.session = options.session;
     this.sdkVersion = options.sdkVersion;
+    this.keptQueryParams = keptNames(options.keptQueryParams);
+    this.entryPath = this.pagePath();
+    this.currentPath = this.entryPath;
     this.sender = new TraceSender({
       appsBaseUrl: options.appsBaseUrl,
       getToken: options.getToken,
@@ -105,10 +119,10 @@ export class BrowserSessionTracer implements SessionTracer {
     this.clicks = new ClickWindow<Span>(
       {
         onOpen: (event) => this.clickSpan(event),
-        // A click that led to no SDK call says nothing about what the app did. A span is sent only
-        // once it ends, so one left open is never sent.
+        // A click that led to no SDK call and no page change says nothing about what the app did.
+        // A span is sent only once it ends, so one left open is never sent.
         onClose: (span, calls) => {
-          if (calls > 0) span.end();
+          if (calls > 0 || this.navigatingClicks.has(span)) span.end();
         },
         onActiveChange: () => this.reportActiveSpan(),
       },
@@ -138,6 +152,11 @@ export class BrowserSessionTracer implements SessionTracer {
         listen(window, 'pagehide', () => this.close()),
       );
       this.lifecycle(LIFECYCLE_EVENTS.OPENED);
+    });
+    // On its own, so a page whose history cannot be watched still records everything else.
+    this.guard(() => {
+      this.currentPageKey = pageKey(location);
+      this.stopWatchingRoutes = watchRoutes(window, () => this.onNavigate());
     });
   }
 
@@ -222,6 +241,7 @@ export class BrowserSessionTracer implements SessionTracer {
   /** Stops listening and sending. For tests and for an instance that is thrown away. */
   async shutdown(): Promise<void> {
     for (const stop of this.stopWatching.splice(0)) stop();
+    this.stopWatchingRoutes?.();
     this.clicks.stop();
     this.sender.shutdown();
     await this.provider.shutdown().catch((error: unknown) => warnTracing('could not shut down the tracer', error));
@@ -267,7 +287,7 @@ export class BrowserSessionTracer implements SessionTracer {
           [SPAN_TYPE_ATTRIBUTE]: SPAN_TYPES.CODED_EVENT,
           [TRACE_ATTRIBUTES.EVENT_NAME]: event.type,
           [TRACE_ATTRIBUTES.EVENT_TARGET]: target,
-          [TRACE_ATTRIBUTES.PAGE_PATH]: pagePath(),
+          [TRACE_ATTRIBUTES.PAGE_PATH]: this.pagePath(),
         },
       },
       this.parentContext(this.rootSpanId),
@@ -284,13 +304,44 @@ export class BrowserSessionTracer implements SessionTracer {
             attributes: {
               [SPAN_TYPE_ATTRIBUTE]: SPAN_TYPES.APP_LIFECYCLE,
               [TRACE_ATTRIBUTES.LIFECYCLE_EVENT]: event,
-              [TRACE_ATTRIBUTES.PAGE_PATH]: pagePath(),
+              [TRACE_ATTRIBUTES.PAGE_PATH]: this.pagePath(),
             },
           },
           this.parentContext(this.rootSpanId),
         )
         .end();
     });
+  }
+
+  /**
+   * The page's address may have changed. When the app is on another page, one record says so. It
+   * sits under the click that caused it, which is then recorded whether or not it made an SDK call,
+   * or under the session when no click is running (the back button, a redirect, a timer).
+   */
+  private onNavigate(): void {
+    if (this.closed) return;
+    const key = pageKey(location);
+    if (key === this.currentPageKey) return;
+    const previousPath = this.currentPath;
+    this.currentPageKey = key;
+    const path = this.pagePath();
+    this.currentPath = path;
+    const click = this.clicks.active();
+    if (click) this.navigatingClicks.add(click);
+    this.tracer
+      .startSpan(
+        `App ${LIFECYCLE_EVENTS.NAVIGATED} ${path}`.slice(0, TRACE_LIMITS.MAX_NAME_LENGTH),
+        {
+          attributes: {
+            [SPAN_TYPE_ATTRIBUTE]: SPAN_TYPES.APP_LIFECYCLE,
+            [TRACE_ATTRIBUTES.LIFECYCLE_EVENT]: LIFECYCLE_EVENTS.NAVIGATED,
+            [TRACE_ATTRIBUTES.PAGE_PATH]: path,
+            [TRACE_ATTRIBUTES.PAGE_PREVIOUS_PATH]: previousPath,
+          },
+        },
+        this.parentContext(),
+      )
+      .end();
   }
 
   private onVisibilityChange(): void {
@@ -309,6 +360,8 @@ export class BrowserSessionTracer implements SessionTracer {
   private close(): void {
     if (this.closed) return;
     this.closed = true;
+    // The history methods go back to the page's own, in case the browser keeps the page.
+    this.guard(() => this.stopWatchingRoutes?.());
     this.guard(() => {
       const now = new Date().toISOString();
       this.sender.close([
@@ -321,7 +374,7 @@ export class BrowserSessionTracer implements SessionTracer {
           endTime: now,
           spanType: SPAN_TYPES.APP_LIFECYCLE,
           status: 'Ok',
-          attributes: { [TRACE_ATTRIBUTES.LIFECYCLE_EVENT]: LIFECYCLE_EVENTS.CLOSED, [TRACE_ATTRIBUTES.PAGE_PATH]: pagePath() },
+          attributes: { [TRACE_ATTRIBUTES.LIFECYCLE_EVENT]: LIFECYCLE_EVENTS.CLOSED, [TRACE_ATTRIBUTES.PAGE_PATH]: this.pagePath() },
         },
       ]);
     });
@@ -348,6 +401,11 @@ export class BrowserSessionTracer implements SessionTracer {
         ...(this.sender.dropped > 0 ? { [TRACE_ATTRIBUTES.RECORDS_DROPPED]: this.sender.dropped } : {}),
       },
     };
+  }
+
+  /** The page's path with ids masked, like a request route, and the query parameters the app listed. */
+  private pagePath(): string {
+    return typeof location === 'undefined' ? '' : templatePage(location, this.keptQueryParams);
   }
 
   /** Runs tracing work so that a failure in it never reaches the app. */
@@ -439,9 +497,10 @@ function nestError(attributes: Record<string, unknown>): Record<string, unknown>
   return error ? { ...result, error } : result;
 }
 
-/** The page's path with ids masked, like a request route. */
-function pagePath(): string {
-  return typeof location === 'undefined' ? '' : templateRoute(location.pathname);
+/** The names an app listed, as given: strings only, and no more than the tracer keeps. */
+function keptNames(names: readonly string[] | undefined): readonly string[] {
+  if (!Array.isArray(names)) return [];
+  return names.filter((name): name is string => typeof name === 'string' && name !== '').slice(0, TRACE_LIMITS.MAX_KEPT_QUERY_PARAM_NAMES);
 }
 
 function listen(target: EventTarget, type: string, listener: () => void): () => void {

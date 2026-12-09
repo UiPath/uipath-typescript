@@ -123,17 +123,21 @@ export class ClickWindow<T> {
   }
 }
 
-const WATCHED_EVENTS = ['click', 'submit'] as const;
+const WATCHED_EVENTS = ['click', 'submit', 'change'] as const;
+/** Inputs whose `change` is one choice by the user. A text field changes on every edit and is left out. */
+const CHOICE_INPUT_TYPES = ['checkbox', 'radio', 'file'];
 
 /**
- * Feeds the clicks and form submits that reach `target` to the window, before any handler of the
- * app sees them. A failing hook never reaches the app's own handlers.
+ * Feeds the clicks, form submits and choices (a select, a checkbox, a radio button, a file input)
+ * that reach `target` to the window, before any handler of the app sees them. A choice made with a
+ * click is part of that click. A failing hook never reaches the app's own handlers.
  *
  * @returns A function that stops watching.
  */
 export function watchClicks<T>(target: EventTarget, window: ClickWindow<T>): () => void {
   const listener = (event: Event): void => {
     try {
+      if (event.type === 'change' && !isChoice(event.target)) return;
       window.open(event);
     } catch (error) {
       warnTracing('could not record a click', error);
@@ -144,6 +148,15 @@ export function watchClicks<T>(target: EventTarget, window: ClickWindow<T>): () 
   return () => {
     for (const type of WATCHED_EVENTS) target.removeEventListener(type, listener, { capture: true });
   };
+}
+
+/** Whether a `change` came from a control the user picks from. Reads the control's kind, never what was picked. */
+function isChoice(target: EventTarget | null): boolean {
+  const element = target as Partial<HTMLInputElement> | null;
+  if (!element || typeof element.tagName !== 'string') return false;
+  const tag = element.tagName.toLowerCase();
+  if (tag === 'select') return true;
+  return tag === 'input' && typeof element.type === 'string' && CHOICE_INPUT_TYPES.includes(element.type.toLowerCase());
 }
 
 const TARGET_MAX_LENGTH = 120;

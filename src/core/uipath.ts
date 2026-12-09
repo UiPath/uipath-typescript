@@ -233,7 +233,7 @@ export class UiPath implements IUiPath {
       publicAppClient,
       sessionTrace: this.#sessionTraceFor(config, executionContext),
     });
-    this.#recordSession(internalConfig, executionContext);
+    this.#recordSession(internalConfig, executionContext, config.sessionTracingQueryParams);
 
     if (this.#pendingDebugContext !== undefined) {
       executionContext.set(DEBUG_CONTEXT_KEY, this.#pendingDebugContext ?? undefined);
@@ -534,7 +534,7 @@ export class UiPath implements IUiPath {
    * server under the signed-in user. Only for apps whose users sign in; a secret has no user to
    * record, and a public app has no user token.
    */
-  #recordSession(config: UiPathConfig, executionContext: ExecutionContext): void {
+  #recordSession(config: UiPathConfig, executionContext: ExecutionContext, keptQueryParams?: string[]): void {
     const session = SDKInternalsRegistry.get(this).sessionTrace;
     if (!session || !config.clientId) return;
     // The span SDK is loaded here, on demand: the CLI and coded functions never load tracing code,
@@ -549,6 +549,7 @@ export class UiPath implements IUiPath {
           getToken: () => this.#authService!.getTokenManager().getValidToken(),
           folderKey: this.#metaFolderKey,
           appSystemName: this.#metaAppSystemName,
+          keptQueryParams,
           sdkVersion: SDK_VERSION,
         })
     );
