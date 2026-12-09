@@ -10,6 +10,9 @@ export const TRACE_ENDPOINTS = {
 /** Carries the signed trace session on every span write. A header, so it stays out of access logs. */
 export const TRACE_SESSION_HEADER = 'X-UiPath-Trace-Session';
 
+/** How the reference hierarchy names a coded app: the `ref.type` of the baggage entry. The one place this value is set. */
+export const TRACE_REFERENCE_TYPE = 'codedapps';
+
 /** Span types the tracer writes. */
 export const SPAN_TYPES = {
   APP_SESSION: 'AppSession',
@@ -31,6 +34,10 @@ export const TRACE_ATTRIBUTES = {
   SESSION_STATUS: 'session.status',
   SESSION_END_REASON: 'session.end_reason',
   SESSION_ENTRY_PATH: 'session.entry_path',
+  /** Which trace of the page's session this is, from 1. A session moves to a new trace when one fills up or its trace session ends. */
+  SESSION_TRACE_SEQUENCE: 'session.trace_sequence',
+  /** Trace id of the session's trace before this one. */
+  SESSION_PREVIOUS_TRACE_ID: 'session.previous_trace_id',
   SDK_VERSION: 'sdk.version',
   LIFECYCLE_EVENT: 'lifecycle.event',
   PAGE_PATH: 'page.path',
@@ -56,6 +63,12 @@ export const TRACE_LIMITS = {
   /** A batch goes out this often while records wait. */
   SEND_INTERVAL_MS: 15_000,
   MAX_RECORDS_PER_BATCH: 100,
+  /**
+   * Records written to one trace, the root included. A page left open keeps recording, and a trace
+   * that only grows gets too large to store and to show, so past this the session carries on in a
+   * new trace that names this one.
+   */
+  MAX_RECORDS_PER_TRACE: 5_000,
   /** Kept under the server's 256 KB so the envelope never tips a batch over. */
   MAX_BATCH_BYTES: 240 * 1024,
   /** Browsers refuse a keepalive request once keepalive bodies in flight pass 64 KB. */

@@ -1,6 +1,6 @@
 import { BaseService } from '@/services/base';
 import { SDKInternalsRegistry } from '@/core/internals';
-import { CONTENT_TYPES, TRACEPARENT, UIPATH_TRACEPARENT_ID } from '@/utils/constants/headers';
+import { CONTENT_TYPES } from '@/utils/constants/headers';
 import { resolveFolderScope } from '@/services/integration-service/folder-scope';
 import { withConnectionFolder } from '@/services/integration-service/connection-target';
 import { fetchWithRetry } from '@/utils/http/fetch-with-retry';
@@ -9,7 +9,7 @@ import type { ConnectionResource, ResolvedConnection } from '@/resources';
 import type { IUiPath } from '@/core/types';
 import type { UiPathConfig } from '@/core/config/config';
 import type { ExecutionContext } from '@/core/context/execution';
-import { createTraceparent, currentTraceContext } from '@/core/context/trace';
+import { currentTraceContext, traceHeaders } from '@/core/context/trace';
 import type { ResolvedRetryOptions } from '@/models/common/http.internal-types';
 import type { IntegrationServiceFolderContextOptions } from '@/models/integration-service/integration-service.types';
 import type { ExecuteMethod, ExecuteOptions, ExecuteResult } from '@/models/integration-service/execution.types';
@@ -129,7 +129,7 @@ export abstract class ConnectionRequestService extends BaseService {
     }
 
     // Inside a traced session the call joins the session's trace; otherwise it gets its own.
-    const traceparentValue = createTraceparent(currentTraceContext(this.executionContext));
+    const tracing = traceHeaders(currentTraceContext(this.executionContext), fullUrl, this.requestConfig.baseUrl);
 
     const { folderId, folderKey, folderPath } = request;
     const { headers: folderHeaders } = resolveFolderScope(
@@ -140,8 +140,7 @@ export abstract class ConnectionRequestService extends BaseService {
 
     const headers: Record<string, string> = {
       Authorization: `Bearer ${token}`,
-      [TRACEPARENT]: traceparentValue,
-      [UIPATH_TRACEPARENT_ID]: traceparentValue,
+      ...tracing,
       ...folderHeaders,
     };
 

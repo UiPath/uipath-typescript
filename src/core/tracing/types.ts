@@ -10,10 +10,11 @@ export interface SpanRecord {
   name: string;
   /** ISO 8601. */
   startTime: string;
-  /** ISO 8601. */
-  endTime: string;
+  /** ISO 8601. Absent only while the span is running. */
+  endTime?: string;
   spanType: string;
-  status: 'Ok' | 'Error';
+  /** `Running` is a span that has not ended: the session's root while the page is open. */
+  status: 'Ok' | 'Error' | 'Running';
   attributes: Record<string, unknown>;
 }
 

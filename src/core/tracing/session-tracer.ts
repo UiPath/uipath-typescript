@@ -11,7 +11,7 @@ import {
 } from '@opentelemetry/api';
 import type { ReadableSpan, SpanExporter, TracerProvider } from '@opentelemetry/sdk-trace';
 import type { SessionTrace } from '../context/session-trace';
-import { randomHex, type TraceContext, type TraceContextProvider } from '../context/trace';
+import { randomHex, referenceBaggage, type TraceContext, type TraceContextProvider } from '../context/trace';
 import { ClickWindow, describeTarget, watchClicks } from './click-window';
 import {
   LIFECYCLE_EVENTS,
@@ -20,14 +20,16 @@ import {
   SPAN_TYPE_ATTRIBUTE,
   TRACE_ATTRIBUTES,
   TRACE_LIMITS,
+  TRACE_REFERENCE_TYPE,
 } from './constants';
 import { templateRoute } from './route-template';
-import { TraceSender, type PendingRecord } from './trace-sender';
+import { TraceSender, type PendingRecord, type TracedApp } from './trace-sender';
 import type { JobStartInfo, SessionTracer, TracedCall, TracedCallOutcome, TracedJobStart } from './types';
 import { warnTracing } from './warn';
 
 const TRACER_NAME = 'uipath-ts-sdk-session';
 const ROOT_SPAN_NAME = 'App session';
+const END_REASONS = { PAGE_CLOSED: 'page closed', TRACE_FULL: 'continued in a new trace' } as const;
 
 /**
  * The span SDK the tracer builds its records with. Handed in rather than imported, so the module is
@@ -70,6 +72,8 @@ export class BrowserSessionTracer implements SessionTracer {
   private readonly clicks: ClickWindow<Span>;
   /** Trace id the server issued; records are filed under it, so calls name it once it exists. */
   private serverTraceId?: string;
+  /** Names the app on calls made in the server's trace; set only when the server said which app this is. */
+  private baggage?: string;
   private started = false;
   /** Set once the page is going away; nothing is recorded after that. */
   private closed = false;
@@ -83,7 +87,8 @@ export class BrowserSessionTracer implements SessionTracer {
       folderKey: options.folderKey,
       appSystemName: options.appSystemName,
       rootRecord: () => this.rootRecord(),
-      onTraceId: (traceId) => this.onServerTraceId(traceId),
+      closedRootRecord: () => this.rootRecord(new Date().toISOString(), END_REASONS.TRACE_FULL),
+      onTraceId: (traceId, app) => this.onServerTraceId(traceId, app),
       isHidden: () => typeof document !== 'undefined' && document.visibilityState === 'hidden',
     });
 
@@ -100,7 +105,11 @@ export class BrowserSessionTracer implements SessionTracer {
     this.clicks = new ClickWindow<Span>(
       {
         onOpen: (event) => this.clickSpan(event),
-        onClose: (span) => span.end(),
+        // A click that led to no SDK call says nothing about what the app did. A span is sent only
+        // once it ends, so one left open is never sent.
+        onClose: (span, calls) => {
+          if (calls > 0) span.end();
+        },
         onActiveChange: () => this.reportActiveSpan(),
       },
       { maxActiveMs: TRACE_LIMITS.CLICK_MAX_ACTIVE_MS },
@@ -115,7 +124,7 @@ export class BrowserSessionTracer implements SessionTracer {
    */
   readonly traceContext: TraceContextProvider = (): TraceContext | undefined => {
     if (!this.serverTraceId) return this.session.provider();
-    return { traceId: this.serverTraceId, spanId: this.activeSpanId() };
+    return this.inServerTrace(this.activeSpanId());
   };
 
   /** Starts listening to the page. Calling it again does nothing. */
@@ -157,9 +166,7 @@ export class BrowserSessionTracer implements SessionTracer {
       return {
         // Before the server issues the trace, this record's span id would name a parent in a trace
         // the record is never filed under, so the request carries the session's id alone.
-        trace: this.serverTraceId
-          ? { traceId: this.serverTraceId, spanId: span.spanContext().spanId }
-          : { traceId: this.session.traceId },
+        trace: this.serverTraceId ? this.inServerTrace(span.spanContext().spanId) : { traceId: this.session.traceId },
         end: (outcome: TracedCallOutcome = {}): void => {
           if (ended) return;
           ended = true;
@@ -220,9 +227,15 @@ export class BrowserSessionTracer implements SessionTracer {
     await this.provider.shutdown().catch((error: unknown) => warnTracing('could not shut down the tracer', error));
   }
 
-  private onServerTraceId(traceId: string | undefined): void {
+  private onServerTraceId(traceId: string | undefined, app?: TracedApp): void {
     this.serverTraceId = traceId;
+    this.baggage = traceId && app ? referenceBaggage(TRACE_REFERENCE_TYPE, app.appId, app.appVersion) : undefined;
     this.reportActiveSpan();
+  }
+
+  /** The context of a call under the given span of the server's trace. */
+  private inServerTrace(spanId: string): TraceContext {
+    return { traceId: this.serverTraceId!, spanId, ...(this.baggage ? { baggage: this.baggage } : {}) };
   }
 
   /** Keeps the session trace in step: it names a span only while records are filed under a server trace. */
@@ -314,21 +327,24 @@ export class BrowserSessionTracer implements SessionTracer {
     });
   }
 
-  /** The session's root record: open (no duration) until `endedAt` is given. */
-  private rootRecord(endedAt?: string): PendingRecord {
+  /** The session's root record: running, with no end time, until `endedAt` is given. */
+  private rootRecord(endedAt?: string, endReason: string = END_REASONS.PAGE_CLOSED): PendingRecord {
     const startTime = this.startedAt.toISOString();
+    const { sequence, previousTraceId } = this.sender.link;
     return {
       id: this.rootSpanId,
       name: ROOT_SPAN_NAME,
       startTime,
-      endTime: endedAt ?? startTime,
+      ...(endedAt ? { endTime: endedAt } : {}),
       spanType: SPAN_TYPES.APP_SESSION,
-      status: 'Ok',
+      status: endedAt ? 'Ok' : 'Running',
       attributes: {
         [TRACE_ATTRIBUTES.SESSION_STATUS]: endedAt ? SESSION_STATUS.CLOSED : SESSION_STATUS.RUNNING,
         [TRACE_ATTRIBUTES.SESSION_ENTRY_PATH]: this.entryPath,
         [TRACE_ATTRIBUTES.SDK_VERSION]: this.sdkVersion,
-        ...(endedAt ? { [TRACE_ATTRIBUTES.SESSION_END_REASON]: 'page closed' } : {}),
+        ...(sequence > 0 ? { [TRACE_ATTRIBUTES.SESSION_TRACE_SEQUENCE]: sequence } : {}),
+        ...(previousTraceId ? { [TRACE_ATTRIBUTES.SESSION_PREVIOUS_TRACE_ID]: previousTraceId } : {}),
+        ...(endedAt ? { [TRACE_ATTRIBUTES.SESSION_END_REASON]: endReason } : {}),
         ...(this.sender.dropped > 0 ? { [TRACE_ATTRIBUTES.RECORDS_DROPPED]: this.sender.dropped } : {}),
       },
     };

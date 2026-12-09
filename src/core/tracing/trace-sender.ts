@@ -17,15 +17,37 @@ export interface TraceSenderOptions {
   appSystemName?: string;
   /** The session's root record, written first in every trace the server issues. */
   rootRecord: () => PendingRecord;
-  /** Called with the trace id the server issued, or undefined once that trace can no longer be written to. */
-  onTraceId: (traceId: string | undefined) => void;
+  /** The root record with its end, written last in a trace that reached the record limit. */
+  closedRootRecord?: () => PendingRecord;
+  /** Records one trace takes before the session moves to a new one. */
+  maxRecordsPerTrace?: number;
+  /**
+   * Called with the trace id the server issued, or undefined once that trace can no longer be written to.
+   * `app` is the deployed app the server filed the trace under, when it said so.
+   */
+  onTraceId: (traceId: string | undefined, app?: TracedApp) => void;
   /** Whether the page is hidden, when a request may not outlive it unless sent with keepalive. */
   isHidden?: () => boolean;
+}
+
+/** The deployed app a trace session belongs to, as the server named it. */
+export interface TracedApp {
+  appId: string;
+  appVersion?: string;
 }
 
 interface TraceSession {
   traceId: string;
   token: string;
+  app?: TracedApp;
+}
+
+/** Where the current trace sits among the traces of the page's session. */
+export interface TraceLink {
+  /** 1 for the session's first trace; 0 before any trace exists. */
+  sequence: number;
+  /** The trace the session was recorded in before this one. */
+  previousTraceId?: string;
 }
 
 interface Sized {
@@ -61,10 +83,16 @@ export class TraceSender {
   private session?: TraceSession;
   /** Whether the root record has been written in the current server trace. */
   private rootWritten = false;
+  /** Records the server accepted in the current trace. */
+  private sentInTrace = 0;
+  private traceSequence = 0;
+  private previousTraceId?: string;
   private bearer?: string;
   private sending = false;
   private isStopped = false;
   private attempts = 0;
+  /** Whether the unreachable server was already reported; cleared by the next answer from it. */
+  private unreachableReported = false;
   private retryTimer?: ReturnType<typeof setTimeout>;
 
   constructor(options: TraceSenderOptions) {
@@ -74,6 +102,11 @@ export class TraceSender {
   /** Records dropped so far because too many were waiting or the server kept refusing them. */
   get dropped(): number {
     return this.droppedCount;
+  }
+
+  /** Where the current trace sits among the session's traces; the root record carries it. */
+  get link(): TraceLink {
+    return { sequence: this.traceSequence, ...(this.previousTraceId ? { previousTraceId: this.previousTraceId } : {}) };
   }
 
   /** Whether the server said this app cannot be traced; nothing is kept or sent after that. */
@@ -105,6 +138,11 @@ export class TraceSender {
         const session = await this.ensureSession();
         if (!session) return;
 
+        if (this.sentInTrace >= this.maxRecordsPerTrace) {
+          if (!(await this.endFullTrace(session))) return;
+          continue;
+        }
+
         const batch = this.takeBatch();
         const records = this.rootWritten ? batch : [this.sizedRoot(), ...batch];
         if (records.length === 0) return;
@@ -112,6 +150,7 @@ export class TraceSender {
         const result = await this.post(TRACE_ENDPOINTS.SPANS, session, records);
         if (result.kind === 'ok') {
           this.rootWritten = true;
+          this.sentInTrace += records.length;
           this.attempts = 0;
           continue;
         }
@@ -200,7 +239,39 @@ export class TraceSender {
     return false;
   }
 
+  private get maxRecordsPerTrace(): number {
+    return this.options.maxRecordsPerTrace ?? TRACE_LIMITS.MAX_RECORDS_PER_TRACE;
+  }
+
+  /**
+   * The trace is full: writes its root record with an end and leaves it, so the next send starts a
+   * new trace whose root names this one. What waits stays on the wait list and goes to the new
+   * trace. Returns false when the closing write has to be tried again later.
+   */
+  private async endFullTrace(session: TraceSession): Promise<boolean> {
+    const closing = this.options.closedRootRecord?.();
+    if (closing) {
+      const result = await this.post(TRACE_ENDPOINTS.SPANS, session, [{ record: closing, bytes: sizeOf(closing) + PER_RECORD_OVERHEAD }]);
+      if (result.kind === 'stop') {
+        this.stop();
+        return false;
+      }
+      if (result.kind === 'retry') {
+        this.attempts++;
+        // The end of a full trace is not worth holding the session's records back for ever.
+        if (this.attempts < TRACE_RETRY.MAX_ATTEMPTS) {
+          this.scheduleRetry(result.retryAfterMs);
+          return false;
+        }
+      }
+      if (result.kind === 'ok') this.attempts = 0;
+    }
+    this.forgetSession();
+    return true;
+  }
+
   private forgetSession(): void {
+    if (this.session) this.previousTraceId = this.session.traceId;
     this.session = undefined;
     this.rootWritten = false;
     this.options.onTraceId(undefined);
@@ -224,8 +295,9 @@ export class TraceSender {
   /** Takes the next batch off the wait list: under the record and size limits, smaller while hidden. */
   private takeBatch(): Sized[] {
     const maxBytes = this.options.isHidden?.() ? TRACE_LIMITS.KEEPALIVE_MAX_BYTES : TRACE_LIMITS.MAX_BATCH_BYTES;
-    // One slot and one record's room are kept for the root record.
-    const maxRecords = TRACE_LIMITS.MAX_RECORDS_PER_BATCH - 1;
+    // One slot and one record's room are kept for the root record. A batch never takes the trace past its limit.
+    const roomInTrace = this.maxRecordsPerTrace - this.sentInTrace - (this.rootWritten ? 0 : 1);
+    const maxRecords = Math.max(1, Math.min(TRACE_LIMITS.MAX_RECORDS_PER_BATCH - 1, roomInTrace));
     const batch: Sized[] = [];
     let bytes = this.rootWritten ? 0 : this.sizedRoot().bytes;
     while (this.pending.length > 0 && batch.length < maxRecords) {
@@ -262,7 +334,10 @@ export class TraceSender {
       if (session) {
         this.session = session;
         this.rootWritten = false;
-        this.options.onTraceId(session.traceId);
+        this.sentInTrace = 0;
+        this.traceSequence++;
+        if (session.app) this.options.onTraceId(session.traceId, session.app);
+        else this.options.onTraceId(session.traceId);
         return session;
       }
       // The answer can hold the session token, so only its shape is reported.
@@ -290,9 +365,11 @@ export class TraceSender {
     let response: Response;
     try {
       response = await fetch(this.url(path), { method: 'POST', headers, body, keepalive });
-    } catch {
+    } catch (error) {
+      this.reportUnreachable(error);
       return { kind: 'retry' };
     }
+    this.unreachableReported = false;
     if (response.ok) {
       return { kind: 'ok', body: await response.json().catch(() => undefined) };
     }
@@ -303,6 +380,16 @@ export class TraceSender {
     // 403: not a coded app's user token. 404: tracing is off. 409: the deployment is ambiguous.
     if (response.status === 403 || response.status === 404 || response.status === 409) return { kind: 'stop' };
     return { kind: 'drop' };
+  }
+
+  /**
+   * Reports that the server could not be reached, once per outage, so a network that stays down
+   * does not fill the console. Only the error's class is shown: its message can quote the address.
+   */
+  private reportUnreachable(error: unknown): void {
+    if (this.unreachableReported) return;
+    this.unreachableReported = true;
+    warnTracing('the trace server could not be reached; records are kept and sent again later', error instanceof Error ? error.name : typeof error);
   }
 
   private url(path: string): string {
@@ -325,10 +412,11 @@ export class TraceSender {
 
 function parseSession(body: unknown): TraceSession | undefined {
   if (typeof body !== 'object' || body === null) return undefined;
-  const { traceId, sessionToken } = body as { traceId?: unknown; sessionToken?: unknown };
+  const { traceId, sessionToken, appId, appVersion } = body as Record<string, unknown>;
   if (typeof traceId !== 'string' || !/^[0-9a-f]{32}$/.test(traceId)) return undefined;
   if (typeof sessionToken !== 'string' || sessionToken.length === 0) return undefined;
-  return { traceId, token: sessionToken };
+  const app = typeof appId === 'string' ? { appId, ...(typeof appVersion === 'string' ? { appVersion } : {}) } : undefined;
+  return { traceId, token: sessionToken, ...(app ? { app } : {}) };
 }
 
 /** Reads `Retry-After`: a number of seconds, or an HTTP date. */
