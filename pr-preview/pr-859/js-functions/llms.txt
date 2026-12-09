@@ -109,7 +109,7 @@ UiPath supports two Functions runtimes. Both **run as jobs** and are invoked the
 
 ## Prerequisites
 
-- Node.js v20+
+- Node.js v24.12+
 - UiPath CLI with the functions tool installed:
 
 ```
@@ -765,6 +765,27 @@ The runtime injects `baseUrl`, `orgId`, and `tenantId` as `ctx.platform` — cal
 
 Forwarding them as `_baseUrl`/`_orgId`/`_tenantId` input fields is **deprecated**: those values are caller-controlled and can redirect the function's Orchestrator calls.
 
+## Taking a connection as input
+
+Type an input as `Connection<'connector-key'>` from the TypeScript SDK and Maestro Flow shows a picker that lists the connections of that connector. At run time the input holds the connection id, never the secret, and you pass it to `executeHttp` from `@uipath/uipath-typescript/connections`.
+
+```
+import type { Connection } from "@uipath/uipath-typescript/connections";
+
+interface Input {
+  repo: string;
+  chat: Connection<"uipath-salesforce-slack">;
+  tracker?: Connection<"uipath-uipath-http">;
+}
+```
+
+- Name exactly one connector key. A bare `Connection` and a union of keys both fail extraction with an `exactly one connector key` message.
+- Type an optional connection with `?`. A `Connection<'key'> | null` input shows no picker.
+- Flow shows the picker for top-level input properties only. A connection inside an array or a nested object renders as a plain text field.
+- The caller chooses the connection id, and the id can name any connection the robot can reach. A function that sends requests through it checks the id against an allowlist first, as in the [Security boundary](#security-boundary).
+
+In `entry-points.json` each such input becomes a `$ref` to a shared definition stamped with `x-uipath-resource-kind`, plus an `x-uipath-connector-key` that keeps the connector key. A job attachment uses the same `$ref` contract.
+
 # Production Rules
 
 Rules that apply when deploying JS Functions. Violations typically cause silent failures or 15-minute hangs at cold start with no logs.
@@ -860,10 +881,10 @@ ______________________________________________________________________
 
 ## Regenerate the lockfile after any dependency change
 
-The `.nupkg` ships the project's `package-lock.json`, and the production worker installs from it ([Lockfile](../deployment/#lockfile)). A stale lockfile fails the production install with errorCode 4801 on all routes, so `pack` checks that the lock matches `package.json` before it builds.
+The `.nupkg` ships a `package-lock.json` that `pack` writes from your installed `node_modules/`, and your functions run with the versions it pins ([Lockfile](../deployment/#lockfile)). Install after any `package.json` change, so the lock matches it; a lock that misses a declared dependency fails the production install with errorCode 4801 on all routes.
 
 ```
-npm install   # always run this before pack after any package.json change
+npm install
 uip functions pack
 ```
 
@@ -917,6 +938,10 @@ ______________________________________________________________________
 ## A function runs with limited permissions
 
 The function process starts in its package folder, where its code and `node_modules` are. It can read files anywhere, make network calls, read environment variables and access basic system information such as the host name or CPU count. It can write only to `os.tmpdir()`, a temp folder private to its job or server process. It cannot start other processes. A call outside these limits fails the function.
+
+### TLS session reuse (FTPS)
+
+In cloud jobs the runtime does not resume a TLS session on a second `node:tls` connection. An FTPS server that requires session reuse on the data connection rejects it with `425 ... TLS session resumption required`. Use SFTP for such a server. A local run on a newer runtime can succeed where the cloud job fails.
 
 ______________________________________________________________________
 
@@ -1070,9 +1095,9 @@ Calling mode is always **Sync (long-polling)**. Account is always **Run as HTTP 
 
 ### Lockfile
 
-A project is locked with npm's `package-lock.json`. That lock ships in the `.nupkg`, and the production worker installs from it with bun. Run `npm install` after any `package.json` change, then pack.
+Install your project before you serve, run or debug it. These commands need its `node_modules/`.
 
-On your machine the CLI holds every project to that lock. `new` installs with npm. `serve`, `run`, `debug`, `pack`, `push` and `uip solution pack` stop on a `bun.lock`, including one next to `package-lock.json`, since bun installs from `bun.lock` first: delete `bun.lock` and run `npm install`. `pack`, `push` and `uip solution pack` also stop when `package-lock.json` is missing or `npm ci --dry-run` reports that it differs from `package.json`. `publish` requires a lock in the package.
+`pack`, `push` and `uip solution pack` write `package-lock.json` with npm before they build, so npm must be on PATH and able to reach your registry. The lock pins the versions in your `node_modules/`, and your functions run with those versions in production. Commit `package-lock.json` beside your own lock. The package carries only `package-lock.json`, and `publish` requires one. Without `node_modules/`, they ship the committed `package-lock.json` as it is.
 
 Install every dependency from a registry. `pack`, `push` and `uip solution pack` stop on a dependency that `package-lock.json` takes from a git repository, transitive ones included, and name it: replace it with a registry version, then pack again.
 
@@ -1198,7 +1223,19 @@ uip functions new [name] [options]
 | `--empty`               |                | Skip the hello world function (JS/TS only)                                                                            |
 | `--kind <job\|http>`    | `job`          | Hello world function kind. `job` sets `targetRuntime` to `javascript` in `uipath.json`, `http` to `javascript-server` |
 
-Creates the project directory, scaffolds `uipath.json`, `package.json`, `tsconfig.json`, and (unless `--empty`) a hello world function. Then installs with npm, which writes the project's `package-lock.json`.
+Creates the project directory, scaffolds `uipath.json`, `project.uiproj`, `package.json`, `tsconfig.json`, and (unless `--empty`) a hello world function. Then installs with npm, which writes the project's `package-lock.json`.
+
+______________________________________________________________________
+
+## `init`
+
+Make the current folder a JS/TS Functions project.
+
+```
+uip functions init
+```
+
+Writes `uipath.json` (`targetRuntime` `javascript`, functions map from `functions/`) and `project.uiproj` (`Name` from `package.json`, else the folder name). Files that already exist are kept as they are.
 
 ______________________________________________________________________
 
@@ -1283,11 +1320,13 @@ uip functions pack [options]
 
 Reads `name` and `version` from `package.json`. Writes `.uipath/<name>.<version>.nupkg`. Re-packing the same version overwrites the file.
 
-The project must be ready to package: `node_modules/` present and a current `package-lock.json`, as [Lockfile](../deployment/#lockfile) sets out. When npm cannot answer, because the registry is unreachable or unauthenticated, `pack` stops as well — reported as the check failing, not as a stale lock. `pack` never installs for you. Any other lock file (`yarn.lock`, `pnpm-lock.yaml`, `bun.lockb`) is dropped so the pod's installer cannot prefer it.
+The package's default entry point is the function file `project.uiproj` names in `MainFile`, else the first function in `functions/`. A `MainFile` that names no function fails the pack.
+
+`pack` writes `package-lock.json` with npm and ships it, as [Lockfile](../deployment/#lockfile) sets out. When npm cannot write it, because the registry is unreachable or unauthenticated, `pack` stops and quotes npm. `pack` ignores other lock files.
 
 Steps performed:
 
-1. Check the project is installed
+1. Check the project is installed and write `package-lock.json`
 1. Sync `uipath.json` functions map
 1. Generate aggregator
 1. Extract function manifest → `entry-points.json`, `bindings_v2.json`
@@ -1356,7 +1395,7 @@ Called automatically by `new` as a prerequisite. Run explicitly to set up Deno:
 uip functions setup --runtime deno
 ```
 
-Requires Node.js v20+.
+Requires Node.js v24.12+.
 
 ______________________________________________________________________
 
@@ -1946,6 +1985,8 @@ interface RobotContext {
 #### `accessToken`
 
 A platform-issued RS256 JWT (`sub_type: robot.user`, ~24h TTL) for the function's service account. Use for Secret Vault pattern — reads assets without requiring the caller to have folder access.
+
+In a long job, read `ctx.robot.accessToken` right before each outbound call. The runtime renews the token before it expires and puts the new one in the property. A value your code assigns to the property stays there for the rest of the run.
 
 **Availability:**
 
