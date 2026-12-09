@@ -8,7 +8,7 @@ type Click = number;
 
 interface Watcher extends ClickWindowHooks<Click> {
   onOpen: ReturnType<typeof vi.fn<(event: Event) => Click>>;
-  onClose: ReturnType<typeof vi.fn<(click: Click) => void>>;
+  onClose: ReturnType<typeof vi.fn<(click: Click, calls: number) => void>>;
   onActiveChange: ReturnType<typeof vi.fn<(click: Click | undefined) => void>>;
 }
 
@@ -66,7 +66,7 @@ describe('ClickWindow', () => {
       nextTask();
 
       expect(window.active()).toBeUndefined();
-      expect(watcher.onClose).toHaveBeenCalledWith(1);
+      expect(watcher.onClose).toHaveBeenCalledWith(1, 0);
       expect(watcher.onActiveChange).toHaveBeenLastCalledWith(undefined);
     });
 
@@ -122,7 +122,7 @@ describe('ClickWindow', () => {
       nextTask();
 
       expect(watcher.onClose).toHaveBeenCalledTimes(1);
-      expect(watcher.onClose).toHaveBeenCalledWith(1);
+      expect(watcher.onClose).toHaveBeenCalledWith(1, expect.any(Number));
     });
 
     it('waits for every call of a parallel batch before it closes', () => {
@@ -156,7 +156,7 @@ describe('ClickWindow', () => {
 
       expect(window.beginCall()).toBeUndefined();
       expect(window.active()).toBeUndefined();
-      expect(watcher.onClose).toHaveBeenCalledWith(1);
+      expect(watcher.onClose).toHaveBeenCalledWith(1, expect.any(Number));
     });
 
     it('returns no settle function between clicks', () => {
@@ -184,7 +184,7 @@ describe('ClickWindow', () => {
       nextTask();
 
       vi.advanceTimersByTime(TRACE_LIMITS.CLICK_MAX_ACTIVE_MS);
-      expect(watcher.onClose).toHaveBeenCalledWith(1);
+      expect(watcher.onClose).toHaveBeenCalledWith(1, expect.any(Number));
 
       slow!();
       expect(window.active()).toBeUndefined();
@@ -199,12 +199,12 @@ describe('ClickWindow', () => {
       window.open(new Event('click'));
       expect(window.active()).toBe(2);
       nextTask();
-      expect(watcher.onClose).toHaveBeenCalledWith(2);
+      expect(watcher.onClose).toHaveBeenCalledWith(2, expect.any(Number));
 
       firstCall!();
       expect(window.active()).toBe(1);
       nextTask();
-      expect(watcher.onClose).toHaveBeenCalledWith(1);
+      expect(watcher.onClose).toHaveBeenCalledWith(1, expect.any(Number));
     });
   });
 
@@ -215,7 +215,7 @@ describe('ClickWindow', () => {
 
     window.stop();
 
-    expect(watcher.onClose).toHaveBeenCalledWith(1);
+    expect(watcher.onClose).toHaveBeenCalledWith(1, expect.any(Number));
     expect(window.active()).toBeUndefined();
   });
 });
@@ -275,6 +275,32 @@ const element = (attributes: Record<string, string>, id = '') => ({
   getAttribute: (name: string) => attributes[name] ?? null,
 });
 
+describe('ClickWindow call count', () => {
+  it('tells the owner how many SDK calls were made under the click', () => {
+    vi.useFakeTimers();
+    const onClose = vi.fn();
+    const window = new ClickWindow<number>({ onOpen: () => 1, onClose }, { maxActiveMs: 1000 });
+
+    window.open(new Event('click'));
+    const first = window.beginCall();
+    const second = window.beginCall();
+    first?.();
+    second?.();
+    vi.advanceTimersByTime(0);
+
+    expect(onClose).toHaveBeenCalledWith(1, 2);
+    vi.useRealTimers();
+  });
+});
+
+/** An element inside `control`, the way an icon sits inside a button. */
+const inside = (control: unknown, tagName = 'SVG') => ({
+  tagName,
+  id: '',
+  getAttribute: () => null,
+  closest: () => control,
+});
+
 describe('describeTarget', () => {
   it('names the element by its tag and id', () => {
     const event = eventFrom(element({}, SESSION_TRACER_TEST_CONSTANTS.BUTTON_ID));
@@ -289,6 +315,41 @@ describe('describeTarget', () => {
 
   it('uses the tag alone when the element has no identifier', () => {
     expect(describeTarget(eventFrom(element({})))).toBe('button');
+  });
+
+  it('names the button or link around the element that was clicked', () => {
+    const button = element({}, SESSION_TRACER_TEST_CONSTANTS.BUTTON_ID);
+
+    expect(describeTarget(eventFrom(inside(button)))).toBe(`button#${SESSION_TRACER_TEST_CONSTANTS.BUTTON_ID}`);
+  });
+
+  it('names the clicked element itself when no control is around it', () => {
+    expect(describeTarget(eventFrom(inside(null, 'DIV')))).toBe('div');
+  });
+
+  it('adds the control role', () => {
+    const tab = { tagName: 'DIV', id: 'orders', getAttribute: (name: string) => (name === 'role' ? 'tab' : null) };
+
+    expect(describeTarget(eventFrom(inside(tab, 'SPAN')))).toBe('div[role=tab]#orders');
+  });
+
+  it('leaves out a role that is not a control role', () => {
+    expect(describeTarget(eventFrom(element({ role: 'presentation' })))).toBe('button');
+  });
+
+  it('falls back to a one-word aria-label when the control has no other identifier', () => {
+    expect(describeTarget(eventFrom(element({ 'aria-label': 'Next' })))).toBe('button[aria-label=Next]');
+    expect(describeTarget(eventFrom(element({ 'aria-label': 'Next', name: 'pager' })))).toBe('button[name=pager]');
+  });
+
+  it.each(['Delete Jane Doe', 'jane@example.com', '50%'])('leaves out an aria-label that may hold user data: %s', (label) => {
+    expect(describeTarget(eventFrom(element({ 'aria-label': label })))).toBe('button');
+  });
+
+  it('names the clicked element when looking for the control fails', () => {
+    const broken = { ...element({}, 'row'), tagName: 'TR', closest: () => { throw new Error('detached'); } };
+
+    expect(describeTarget(eventFrom(broken))).toBe('tr#row');
   });
 
   it('returns unknown for a target that is not an element', () => {

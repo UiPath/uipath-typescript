@@ -7,11 +7,12 @@ import {
   SPAN_TYPES,
   TRACE_ATTRIBUTES,
   TRACE_LIMITS,
+  TRACE_RETRY,
 } from '@/core/tracing/constants';
 import { BrowserSessionTracer } from '@/core/tracing/session-tracer';
 import type { SpanRecord } from '@/core/tracing/types';
 import { AuthenticationError } from '@/core/errors';
-import { SESSION_TRACER_TEST_CONSTANTS as C, SPAN_ID_REGEX } from '@tests/utils/constants/tracing';
+import { SESSION_TRACER_TEST_CONSTANTS as C, SPAN_ID_REGEX, TRACE_CONTEXT_TEST_CONSTANTS } from '@tests/utils/constants/tracing';
 
 /** A page to listen to: `document` and `window` as plain event targets. */
 class FakeDocument extends EventTarget {
@@ -90,10 +91,33 @@ describe('BrowserSessionTracer', () => {
       expect(root.id).toMatch(SPAN_ID_REGEX);
       expect(root.parentId).toBeUndefined();
       expect(root.traceId).toBe(C.SERVER_TRACE_ID);
+      expect(root.status).toBe('Running');
+      expect(root).not.toHaveProperty('endTime');
       expect(root.attributes).toMatchObject({
         [TRACE_ATTRIBUTES.SESSION_STATUS]: SESSION_STATUS.RUNNING,
         [TRACE_ATTRIBUTES.SESSION_ENTRY_PATH]: C.PAGE_ROUTE,
         [TRACE_ATTRIBUTES.SDK_VERSION]: C.SDK_VERSION,
+      });
+    });
+
+    it('numbers the trace and, after the trace session ended, names the trace before it', async () => {
+      await startTraced();
+      expect(rootRecord().attributes[TRACE_ATTRIBUTES.SESSION_TRACE_SEQUENCE]).toBe(1);
+      expect(rootRecord().attributes).not.toHaveProperty(TRACE_ATTRIBUTES.SESSION_PREVIOUS_TRACE_ID);
+
+      fetchMock.mockImplementationOnce(() => Promise.resolve(new Response(null, { status: 401 })));
+      fetchMock.mockImplementationOnce(() =>
+        Promise.resolve(new Response(JSON.stringify({ traceId: C.OTHER_SERVER_TRACE_ID, sessionToken: C.SESSION_TOKEN })))
+      );
+      await sendInterval();
+      await vi.advanceTimersByTimeAsync(TRACE_RETRY.MIN_DELAY_MS);
+
+      const root = rootRecord();
+      expect(root.traceId).toBe(C.OTHER_SERVER_TRACE_ID);
+      expect(root.status).toBe('Running');
+      expect(root.attributes).toMatchObject({
+        [TRACE_ATTRIBUTES.SESSION_TRACE_SEQUENCE]: 2,
+        [TRACE_ATTRIBUTES.SESSION_PREVIOUS_TRACE_ID]: C.SERVER_TRACE_ID,
       });
     });
 
@@ -132,11 +156,48 @@ describe('BrowserSessionTracer', () => {
       expect(tracer.traceContext()).toEqual({ traceId: C.SERVER_TRACE_ID, spanId: rootRecord().id });
     });
 
+    it('names the app on the trace context once the server has said which app the trace belongs to', async () => {
+      fetchMock.mockImplementation((url: string) =>
+        Promise.resolve(
+          url === C.SESSIONS_URL
+            ? new Response(
+                JSON.stringify({
+                  traceId: C.SERVER_TRACE_ID,
+                  sessionToken: C.SESSION_TOKEN,
+                  appId: TRACE_CONTEXT_TEST_CONSTANTS.APP_ID,
+                  appVersion: TRACE_CONTEXT_TEST_CONSTANTS.APP_VERSION,
+                })
+              )
+            : new Response(JSON.stringify({ accepted: 1 }), { status: 202 })
+        )
+      );
+
+      await startTraced();
+
+      expect(tracer.traceContext()?.baggage).toBe(TRACE_CONTEXT_TEST_CONSTANTS.BAGGAGE);
+      expect(tracer.startHttpCall('GET', C.REQUEST_PATH)?.trace.baggage).toBe(TRACE_CONTEXT_TEST_CONSTANTS.BAGGAGE);
+    });
+
+    it('names no app when the server sent an app id that is not a UUID', async () => {
+      fetchMock.mockImplementation((url: string) =>
+        Promise.resolve(
+          url === C.SESSIONS_URL
+            ? new Response(JSON.stringify({ traceId: C.SERVER_TRACE_ID, sessionToken: C.SESSION_TOKEN, appId: 'my-app' }))
+            : new Response(JSON.stringify({ accepted: 1 }), { status: 202 })
+        )
+      );
+
+      await startTraced();
+
+      expect(tracer.traceContext()).toEqual({ traceId: C.SERVER_TRACE_ID, spanId: rootRecord().id });
+    });
+
     it('reports the click while it runs, and the root again after it', async () => {
       await startTraced();
 
       click();
       const during = tracer.traceContext();
+      tracer.startHttpCall('GET', C.REQUEST_PATH)?.end({ statusCode: 200 });
       await settle();
       const after = tracer.traceContext();
       await sendInterval();
@@ -170,6 +231,7 @@ describe('BrowserSessionTracer', () => {
       await startTraced();
 
       click();
+      tracer.startHttpCall('GET', C.REQUEST_PATH)?.end({ statusCode: 200 });
       await sendInterval();
 
       const [clicked] = recordsOfType(SPAN_TYPES.CODED_EVENT);
@@ -186,9 +248,19 @@ describe('BrowserSessionTracer', () => {
       await startTraced();
 
       click('submit');
+      tracer.startHttpCall('POST', C.REQUEST_PATH)?.end({ statusCode: 200 });
       await sendInterval();
 
       expect(recordsOfType(SPAN_TYPES.CODED_EVENT)[0].attributes[TRACE_ATTRIBUTES.EVENT_NAME]).toBe('submit');
+    });
+
+    it('records nothing for a click that led to no SDK call', async () => {
+      await startTraced();
+
+      click();
+      await sendInterval();
+
+      expect(recordsOfType(SPAN_TYPES.CODED_EVENT)).toEqual([]);
     });
   });
 
@@ -508,7 +580,8 @@ describe('BrowserSessionTracer', () => {
       const root = rootRecord();
       expect(lastSpanRequest().keepalive).toBe(true);
       expect(root.attributes[TRACE_ATTRIBUTES.SESSION_STATUS]).toBe(SESSION_STATUS.CLOSED);
-      expect(Date.parse(root.endTime)).toBeGreaterThan(Date.parse(root.startTime));
+      expect(root.status).toBe('Ok');
+      expect(Date.parse(root.endTime!)).toBeGreaterThan(Date.parse(root.startTime));
       expect(recordsOfType(SPAN_TYPES.APP_LIFECYCLE).at(-1)).toMatchObject({
         parentId: root.id,
         attributes: { [TRACE_ATTRIBUTES.LIFECYCLE_EVENT]: LIFECYCLE_EVENTS.CLOSED },

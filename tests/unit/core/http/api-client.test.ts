@@ -206,8 +206,8 @@ describe('ApiClient session tracer', () => {
     await createClient({}, recordedContext()).get('/test');
 
     const expected = `00-${callTrace.traceId}-${callTrace.spanId}-01`;
-    expect(capturedHeaders['traceparent']).toBe(expected);
     expect(capturedHeaders['x-uipath-traceparent-id']).toBe(expected);
+    expect(capturedHeaders['traceparent']).toBeUndefined();
   });
 
   it('ends the record with the response status', async () => {
@@ -263,7 +263,7 @@ describe('ApiClient session tracer', () => {
 
     await createClient({}, recordedContext()).get('/test');
 
-    expect(capturedHeaders['traceparent']).toBe(
+    expect(capturedHeaders['x-uipath-traceparent-id']).toBe(
       `00-${TRACE_CONTEXT_TEST_CONSTANTS.TRACE_ID}-${TRACE_CONTEXT_TEST_CONSTANTS.SPAN_ID}-01`
     );
   });
