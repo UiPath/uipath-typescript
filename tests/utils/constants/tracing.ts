@@ -72,7 +72,22 @@ export const SESSION_TRACER_TEST_CONSTANTS = {
   REQUEST_ROUTE: 'orchestrator_/odata/Jobs({id})',
   PAGE_PATH: '/test-org/apps_/orders/48213',
   PAGE_ROUTE: '/test-org/apps_/orders/{id}',
+  /** Another page of the same app, and the same page of another order. */
+  OTHER_PAGE_PATH: '/test-org/apps_/orders/48213/lines',
+  OTHER_PAGE_ROUTE: '/test-org/apps_/orders/{id}/lines',
+  SAME_ROUTE_PAGE_PATH: '/test-org/apps_/orders/51007',
+  /** A route an app keeps in the hash. */
+  HASH_PATH: '#/orders/48213',
+  HASH_ROUTE: '#/orders/{id}',
+  OTHER_HASH_PATH: '#/customers',
+  /** A query parameter the app listed, one it did not, and values a user may have typed. */
+  KEPT_QUERY_PARAM: 'tab',
+  KEPT_QUERY_VALUE: 'details',
+  UNLISTED_QUERY_PARAM: 'search',
+  PRIVATE_QUERY_VALUE: 'jane@example.com',
+  NUMERIC_QUERY_VALUE: '48213',
   BUTTON_ID: 'approve',
+  SELECT_ID: 'status',
   RETRY_AFTER_SECONDS: 120,
   RECORD_TIME: '2026-12-01T10:00:00.000Z',
   /** An error message that quotes what a user sent; it must never reach a record. */

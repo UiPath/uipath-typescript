@@ -247,6 +247,41 @@ describe('watchClicks', () => {
     expect(watcher.onOpen).toHaveBeenCalledTimes(2);
   });
 
+  it.each([
+    ['a select', { tagName: 'SELECT' }],
+    ['a checkbox', { tagName: 'INPUT', type: 'checkbox' }],
+    ['a radio button', { tagName: 'INPUT', type: 'radio' }],
+    ['a file input', { tagName: 'INPUT', type: 'file' }],
+  ])('opens the window when %s changes', (_label, control) => {
+    watchClicks(page, window);
+
+    page.dispatchEvent(eventFrom(control, 'change'));
+
+    expect(watcher.onOpen).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['a text field', { tagName: 'INPUT', type: 'text' }],
+    ['a text area', { tagName: 'TEXTAREA' }],
+    ['something that is not an element', null],
+  ])('ignores a change of %s', (_label, control) => {
+    watchClicks(page, window);
+
+    page.dispatchEvent(eventFrom(control, 'change'));
+
+    expect(watcher.onOpen).not.toHaveBeenCalled();
+  });
+
+  it('treats the change raised by a click on a checkbox as part of that click', () => {
+    watchClicks(page, window);
+    const checkbox = { tagName: 'INPUT', type: 'checkbox' };
+
+    page.dispatchEvent(eventFrom(checkbox));
+    page.dispatchEvent(eventFrom(checkbox, 'change'));
+
+    expect(watcher.onOpen).toHaveBeenCalledTimes(1);
+  });
+
   it('keeps a failing hook away from the page', () => {
     watcher.onOpen.mockImplementation(() => {
       throw new Error('hook failed');
