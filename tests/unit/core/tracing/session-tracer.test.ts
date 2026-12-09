@@ -264,6 +264,167 @@ describe('BrowserSessionTracer', () => {
     });
   });
 
+  describe('choices', () => {
+    it('records the change of a select by the control it came from, never what was picked', async () => {
+      await startTraced();
+      const select = { tagName: 'SELECT', id: C.SELECT_ID, value: C.PRIVATE_QUERY_VALUE, getAttribute: () => null };
+      const event = new Event('change');
+      Object.defineProperty(event, 'target', { value: select });
+
+      page.dispatchEvent(event);
+      tracer.startHttpCall('GET', C.REQUEST_PATH)?.end({ statusCode: 200 });
+      await sendInterval();
+
+      const [changed] = recordsOfType(SPAN_TYPES.CODED_EVENT);
+      expect(changed.name).toBe(`change select#${C.SELECT_ID}`);
+      expect(JSON.stringify(changed)).not.toContain(C.PRIVATE_QUERY_VALUE);
+    });
+  });
+
+  describe('page changes', () => {
+    let address: { pathname: string; search?: string; hash?: string };
+    let history: { pushState: History['pushState']; replaceState: History['replaceState'] };
+    const pushState = vi.fn();
+    const replaceState = vi.fn();
+    /** Moves the app the way a router does. */
+    const goTo = (next: typeof address): void => {
+      Object.assign(address, { search: '', hash: '' }, next);
+      history.pushState(null, '', next.pathname);
+    };
+    const navigations = (): SpanRecord[] =>
+      recordsOfType(SPAN_TYPES.APP_LIFECYCLE).filter(
+        (span) => span.attributes[TRACE_ATTRIBUTES.LIFECYCLE_EVENT] === LIFECYCLE_EVENTS.NAVIGATED
+      );
+
+    beforeEach(() => {
+      address = { pathname: C.PAGE_PATH };
+      vi.stubGlobal('location', address);
+      history = { pushState, replaceState };
+      Object.assign(windowTarget, { history });
+    });
+
+    afterEach(() => {
+      pushState.mockReset();
+      replaceState.mockReset();
+    });
+
+    it('records a move to another page under the session, with where it came from', async () => {
+      await startTraced();
+
+      goTo({ pathname: C.OTHER_PAGE_PATH });
+      await sendInterval();
+
+      const [navigated] = navigations();
+      expect(navigated.name).toBe(`App ${LIFECYCLE_EVENTS.NAVIGATED} ${C.OTHER_PAGE_ROUTE}`);
+      expect(navigated.parentId).toBe(rootRecord().id);
+      expect(navigated.attributes).toEqual({
+        [TRACE_ATTRIBUTES.LIFECYCLE_EVENT]: LIFECYCLE_EVENTS.NAVIGATED,
+        [TRACE_ATTRIBUTES.PAGE_PATH]: C.OTHER_PAGE_ROUTE,
+        [TRACE_ATTRIBUTES.PAGE_PREVIOUS_PATH]: C.PAGE_ROUTE,
+      });
+      expect(pushState).toHaveBeenCalledTimes(1);
+    });
+
+    it('records a move between two pages of the same route', async () => {
+      await startTraced();
+
+      goTo({ pathname: C.SAME_ROUTE_PAGE_PATH });
+      await sendInterval();
+
+      expect(navigations()).toHaveLength(1);
+    });
+
+    it('records a move made with the back button', async () => {
+      await startTraced();
+
+      address.pathname = C.OTHER_PAGE_PATH;
+      windowTarget.dispatchEvent(new Event('popstate'));
+      await sendInterval();
+
+      expect(navigations()).toHaveLength(1);
+    });
+
+    it('records a move between routes kept in the hash, once', async () => {
+      address.hash = C.HASH_PATH;
+      await startTraced();
+
+      address.hash = C.OTHER_HASH_PATH;
+      windowTarget.dispatchEvent(new Event('popstate'));
+      windowTarget.dispatchEvent(new Event('hashchange'));
+      await sendInterval();
+
+      expect(navigations()).toHaveLength(1);
+    });
+
+    it('records nothing when only the query or a plain hash changes', async () => {
+      await startTraced();
+
+      goTo({ pathname: C.PAGE_PATH, search: `?${C.KEPT_QUERY_PARAM}=${C.KEPT_QUERY_VALUE}`, hash: '#top' });
+      await sendInterval();
+
+      expect(navigations()).toEqual([]);
+    });
+
+    it('puts the move under the click that caused it, and records that click though it made no SDK call', async () => {
+      await startTraced();
+
+      click();
+      goTo({ pathname: C.OTHER_PAGE_PATH });
+      await sendInterval();
+
+      const [clicked] = recordsOfType(SPAN_TYPES.CODED_EVENT);
+      expect(clicked.name).toBe(`click button#${C.BUTTON_ID}`);
+      expect(navigations()[0].parentId).toBe(clicked.id);
+    });
+
+    it('keeps a listed query parameter on recorded page paths and drops the others', async () => {
+      await tracer.shutdown();
+      tracer = new BrowserSessionTracer({
+        sdk: spanSdk,
+        session,
+        appsBaseUrl: C.APPS_BASE_URL,
+        getToken: () => Promise.resolve(C.USER_TOKEN),
+        keptQueryParams: [C.KEPT_QUERY_PARAM],
+        sdkVersion: C.SDK_VERSION,
+      });
+      await startTraced();
+
+      goTo({
+        pathname: C.OTHER_PAGE_PATH,
+        search: `?${C.KEPT_QUERY_PARAM}=${C.KEPT_QUERY_VALUE}&${C.UNLISTED_QUERY_PARAM}=${encodeURIComponent(C.PRIVATE_QUERY_VALUE)}`,
+      });
+      await sendInterval();
+
+      expect(navigations()[0].attributes[TRACE_ATTRIBUTES.PAGE_PATH]).toBe(
+        `${C.OTHER_PAGE_ROUTE}?${C.KEPT_QUERY_PARAM}=${C.KEPT_QUERY_VALUE}`
+      );
+      expect(JSON.stringify(sentRecords())).not.toContain(C.UNLISTED_QUERY_PARAM);
+    });
+
+    it('drops the query from page paths when the app listed no parameter', async () => {
+      address.search = `?${C.KEPT_QUERY_PARAM}=${C.KEPT_QUERY_VALUE}`;
+      await startTraced();
+
+      expect(rootRecord().attributes[TRACE_ATTRIBUTES.SESSION_ENTRY_PATH]).toBe(C.PAGE_ROUTE);
+    });
+
+    it.each([
+      ['shutdown', () => tracer.shutdown()],
+      ['the page going away', () => Promise.resolve(windowTarget.dispatchEvent(new Event('pagehide')))],
+    ])('puts the history methods back on %s and records no later move', async (_label, stop) => {
+      await startTraced();
+      expect(history.pushState).not.toBe(pushState);
+
+      await stop();
+      goTo({ pathname: C.OTHER_PAGE_PATH });
+      await sendInterval();
+
+      expect(history.pushState).toBe(pushState);
+      expect(history.replaceState).toBe(replaceState);
+      expect(navigations()).toEqual([]);
+    });
+  });
+
   describe('HTTP calls', () => {
     it('records a request by its method and route, never its ids', async () => {
       await startTraced();
