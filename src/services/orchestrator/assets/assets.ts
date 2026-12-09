@@ -1,6 +1,7 @@
 import { FolderScopedService } from '../../folder-scoped';
 import { AssetGetResponse, AssetGetAllOptions, AssetGetByIdOptions, AssetGetByKeyOptions, AssetGetByNameOptions, AssetGetSecretValueOptions, AssetNewValue, AssetRef, AssetUpdateValueByIdOptions, AssetUpdateValueOptions, AssetValueScope, AssetValueType } from '@/models/orchestrator/assets.types';
 import { AssetServiceModel } from '../../../models/orchestrator/assets.models';
+import type { RawSecretAssetResponse } from '@/models/orchestrator/assets.internal-types';
 import { resolveRefToId } from '../../../utils/validation/resolve-ref';
 import type { AssetResource } from '@/resources';
 import { unpackFolderScopedHandle } from '@/utils/overrides/handles';
@@ -19,9 +20,6 @@ import { track } from '../../../core/telemetry';
 import { HttpStatus, NetworkError, ServerError, ValidationError, isAuthorizationError, isUiPathError } from '@/core/errors';
 import { ErrorFactory } from '@/core/errors/error-factory';
 
-/** The part of an asset response that holds a secret value. */
-type SecretAssetResponse = { SecretValue?: string | null };
-
 /**
  * Rebuilds a failed secret read without the text of the response. A parser message or a server
  * message can hold part of the response, so only the error type, the HTTP status and the request
@@ -35,7 +33,7 @@ function withoutResponseContent(error: unknown, assetName: string): Error {
   const failed = `Reading the secret value of asset '${assetName}' failed`;
   if (statusCode !== undefined && statusCode >= HttpStatus.BAD_REQUEST) {
     const hint = statusCode === HttpStatus.FORBIDDEN
-      ? ' Turn on "Expose value to API" on the asset, and check that the robot can view assets in its folder.'
+      ? ' Check that the robot can view assets in the folder. A job whose token can only read assets also needs "Expose value to API" turned on for the asset, which lets anyone who can view assets in the folder read the value through the API.'
       : '';
     return ErrorFactory.createFromHttpStatus(statusCode, {
       message: `${failed} with HTTP ${statusCode}.${hint}`,
@@ -157,17 +155,15 @@ export class AssetService extends FolderScopedService implements AssetServiceMod
 
     let response;
     try {
-      // Read route first. The robot route covers an asset that does not expose its value to the API.
-      response = await this.get<SecretAssetResponse>(
-        ASSET_ENDPOINTS.GET_VALUE_BY_NAME(lookup.name),
+      // Robot route first: it returns the value set for the job's own account and machine. The read
+      // route does not, so it is asked only when the robot route refuses the token of the job.
+      response = await this.post<RawSecretAssetResponse>(
+        ASSET_ENDPOINTS.GET_ROBOT_ASSET_BY_NAME,
+        { robotKey, assetName: lookup.name },
         requestSpec,
       ).catch((error: unknown) => {
         if (!isAuthorizationError(error)) throw error;
-        return this.post<SecretAssetResponse>(
-          ASSET_ENDPOINTS.GET_ROBOT_ASSET_BY_NAME,
-          { robotKey, assetName: lookup.name },
-          requestSpec,
-        );
+        return this.get<RawSecretAssetResponse>(ASSET_ENDPOINTS.GET_VALUE_BY_NAME(lookup.name), requestSpec);
       });
     } catch (error) {
       throw withoutResponseContent(error, lookup.name);

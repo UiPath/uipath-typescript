@@ -71,7 +71,7 @@ describe('AssetService.getSecretValue error surface', () => {
     expect(surface(error as NotFoundError)).not.toContain(DUMMY_SECRET_START);
   });
 
-  it('should ask on the robot route after a refusal and keep both refusal texts out of the error', async () => {
+  it('should ask on the read route after a refusal and keep both refusal texts out of the error', async () => {
     respondWith(JSON.stringify({ message: `Refused ${DUMMY_SECRET}`, errorCode: 1017 }), { status: 403 });
 
     const error = await readSecret();

@@ -147,9 +147,14 @@ export interface AssetServiceModel {
    * the identity of the robot that runs it. On a local run, or in an app, it fails with a
    * `ValidationError` before any request is sent.
    *
-   * The robot needs access to the folder that holds the asset. When the token of the job can
-   * only read assets, the asset must also have "Expose value to API" turned on. An asset that
-   * is not a Secret asset, or that has no value, fails with a `ValidationError`.
+   * The robot needs access to the folder that holds the asset. An asset that is not a Secret
+   * asset, or that has no value, fails with a `ValidationError`.
+   *
+   * A job whose token can only read assets is refused on the robot's own route, so the method
+   * then reads the value through the API. For that, the asset must have "Expose value to API"
+   * turned on. That setting lets anyone who can view assets in the folder read the value through
+   * the API, so turn it on only for an asset where that is acceptable. Such a job gets the value
+   * of the asset itself, not a value set for one account and machine.
    *
    * @internal
    * @param name - Name of the Secret asset
