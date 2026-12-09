@@ -106,6 +106,7 @@ export class UiPath implements IUiPath {
   // Not a configuration field; lives here so the SDK can flow it through to
   // BaseService.config without polluting BaseConfig.
   #metaFolderKey?: string;
+  #metaAppSystemName?: string;
   // `<meta name="uipath:debug-source">`, present only on pages Studio Web stages for a
   // debug run; without it a `?jobKey=` on a production app must not become a debug header.
   #metaDebugSource?: string;
@@ -158,6 +159,7 @@ export class UiPath implements IUiPath {
     // Load configuration from meta tags
     const configFromMetaTags = loadFromMetaTags();
     this.#metaFolderKey = configFromMetaTags?.folderKey;
+    this.#metaAppSystemName = configFromMetaTags?.appSystemName;
     this.#metaDebugSource = configFromMetaTags?.debugSource;
     this.#metaOrgId = configFromMetaTags?.organizationId ?? configFromMetaTags?.orgName;
     this.#metaTenantId = configFromMetaTags?.tenantName;
@@ -328,6 +330,7 @@ export class UiPath implements IUiPath {
     // runs at all.
     const metaConfig = loadFromMetaTags();
     this.#metaFolderKey = metaConfig?.folderKey;
+    this.#metaAppSystemName = metaConfig?.appSystemName;
     this.#metaDebugSource = metaConfig?.debugSource;
     this.#metaOrgId = metaConfig?.organizationId ?? metaConfig?.orgName;
     this.#metaTenantId = metaConfig?.tenantName;
@@ -545,6 +548,7 @@ export class UiPath implements IUiPath {
           // Read on every send, so a later initialize() is followed to its new token manager.
           getToken: () => this.#authService!.getTokenManager().getValidToken(),
           folderKey: this.#metaFolderKey,
+          appSystemName: this.#metaAppSystemName,
           sdkVersion: SDK_VERSION,
         })
     );

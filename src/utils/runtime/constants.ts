@@ -25,6 +25,9 @@ export enum UiPathMetaTags {
   DEBUG_SOURCE = 'uipath:debug-source',
 
   APP_KEY = 'uipath:app-key',
+
+  // The deployed app's system name; the trace session uses it to tell apart apps sharing one OAuth client
+  APP_SYSTEM_NAME = 'uipath:app-system-name',
 }
 
 /** Query parameter a Studio Web debug page carries with the job key of its debug session. */

@@ -13,6 +13,8 @@ export interface TraceSenderOptions {
   getToken: () => Promise<string>;
   /** Picks the deployment when the app is deployed to more than one folder. */
   folderKey?: string;
+  /** Picks the app when several apps share one OAuth client. Sent in the body, so no extra header needs CORS. */
+  appSystemName?: string;
   /** The session's root record, written first in every trace the server issues. */
   rootRecord: () => PendingRecord;
   /** Called with the trace id the server issued, or undefined once that trace can no longer be written to. */
@@ -253,7 +255,8 @@ export class TraceSender {
     this.bearer = token;
     if (this.session) return this.session;
 
-    const result = await this.request(TRACE_ENDPOINTS.SESSIONS, this.headers(token), undefined, false);
+    const sessionBody = this.options.appSystemName ? JSON.stringify({ appSystemName: this.options.appSystemName }) : undefined;
+    const result = await this.request(TRACE_ENDPOINTS.SESSIONS, this.headers(token), sessionBody, false);
     if (result.kind === 'ok') {
       const session = parseSession(result.body);
       if (session) {
