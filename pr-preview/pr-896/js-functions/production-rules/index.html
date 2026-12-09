@@ -3408,6 +3408,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="A function runs with limited permissions">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#tls-session-reuse-ftps" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        TLS session reuse (FTPS)
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -4486,6 +4503,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="A function runs with limited permissions">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#tls-session-reuse-ftps" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        TLS session reuse (FTPS)
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -4669,6 +4703,8 @@ a query value, <code>z.coerce.number()</code> accepts and converts it.</p>
 <hr />
 <h2 id="a-function-runs-with-limited-permissions">A function runs with limited permissions<a class="headerlink" href="#a-function-runs-with-limited-permissions" title="Permanent link">&para;</a></h2>
 <p>The function process starts in its package folder, where its code and <code>node_modules</code> are. It can read files anywhere, make network calls, read environment variables and access basic system information such as the host name or CPU count. It can write only to <code>os.tmpdir()</code>, a temp folder private to its job or server process. It cannot start other processes. A call outside these limits fails the function.</p>
+<h3 id="tls-session-reuse-ftps">TLS session reuse (FTPS)<a class="headerlink" href="#tls-session-reuse-ftps" title="Permanent link">&para;</a></h3>
+<p>In cloud jobs the runtime does not resume a TLS session on a second <code>node:tls</code> connection. An FTPS server that requires session reuse on the data connection rejects it with <code>425 ... TLS session resumption required</code>. Use SFTP for such a server. A local run on a newer runtime can succeed where the cloud job fails.</p>
 <hr />
 <h2 id="declare-contracts-schema-first">Declare contracts schema-first<a class="headerlink" href="#declare-contracts-schema-first" title="Permanent link">&para;</a></h2>
 <p>Declare <code>input</code>/<code>output</code> as a <code>defineSchema&lt;T&gt;()</code> marker (TypeScript) or a JSON Schema literal (JavaScript) — see <a href="../api/define-function/#declaring-contracts">defineFunction — Declaring contracts</a>. These are statically extractable (Studio Web reads the contract without executing your code) and add no runtime dependency.</p>
