@@ -283,12 +283,15 @@ handler: async (input, ctx) => {
   ctx.platform?.orgId           // organization id (GUID)
   ctx.platform?.tenantId        // tenant id (GUID)
   ctx.platform?.folderKey       // folder key of the invocation, if any
+  ctx.job?.key                  // Orchestrator job key
+  ctx.trace?.traceId            // platform trace id of the job
+  ctx.trace?.parentSpanId       // span id the platform sent, if any
   ctx.params                    // URL path params: { id: "INV-001" } for /invoices/:id
   ctx.headers                   // request headers, lowercase keys
 }
 ```
 
-`ctx.user` is `null` if the platform cannot identify the caller (e.g. unauthenticated local call). `ctx.robot` is `null` on local runs.
+`ctx.user` is `null` if the platform cannot identify the caller (e.g. unauthenticated local call). `ctx.robot`, `ctx.job` and `ctx.trace` are `null` on local runs. On serverless and on a Robot `ctx.trace` is always set, since both fall back to the job key when Orchestrator sends no trace id.
 
 A job has no caller, so there is no caller identity to read: on a job invocation `ctx.user?.sub` and `ctx.user?.accessToken` are both `undefined`. Guard on `ctx.user?.accessToken` rather than on `ctx.user` itself, and use `ctx.robot.accessToken` for a job's outbound calls.
 
@@ -939,6 +942,10 @@ ______________________________________________________________________
 
 The function process starts in its package folder, where its code and `node_modules` are. It can read files anywhere, make network calls, read environment variables and access basic system information such as the host name or CPU count. It can write only to `os.tmpdir()`, a temp folder private to its job or server process. It cannot start other processes. A call outside these limits fails the function.
 
+### TLS session reuse (FTPS)
+
+In cloud jobs the runtime does not resume a TLS session on a second `node:tls` connection. An FTPS server that requires session reuse on the data connection rejects it with `425 ... TLS session resumption required`. Use SFTP for such a server. A local run on a newer runtime can succeed where the cloud job fails.
+
 ______________________________________________________________________
 
 ## Declare contracts schema-first
@@ -1347,7 +1354,7 @@ uip functions publish [options]
 | `--token <token>`   | `UIPATH_ACCESS_TOKEN`      | Access token                                |
 | `--feed-id <id>`    |                            | Feed ID — skips interactive picker (for CI) |
 
-Picks the most recently modified `.nupkg` in `.uipath/`. Without `--feed-id`, shows an interactive numbered list of available process feeds (press ESC to cancel).
+Picks the most recently modified `.nupkg` in `.uipath/`. Without `--feed-id`, shows an interactive numbered list of available process feeds (press ESC to cancel). For a folder's feed, such as a personal workspace feed, `publish` reads the folder from the feed list and sends it with the upload, which also creates or updates the folder's process.
 
 ______________________________________________________________________
 
@@ -1924,6 +1931,8 @@ interface HttpContext {
   user: IdentityContext | null;
   robot: RobotContext | null;
   platform: PlatformContext | null;
+  job: JobInfo | null;
+  trace: TraceInfo | null;
   params: Record<string, string>;
   headers: Record<string, string>;
 }
@@ -1931,7 +1940,7 @@ interface HttpContext {
 
 ## JobContext
 
-A job-only function's handler receives a `JobContext`: `user`, `robot` and `platform`, without `params` and `headers`.
+A job-only function's handler receives a `JobContext`: `user`, `robot`, `platform`, `job` and `trace`, without `params` and `headers`.
 
 ```
 import type { JobContext } from "@uipath/coded-functions-js-sdk";
@@ -2043,6 +2052,42 @@ const sdk = new UiPath({
 
 The org-scoped URL (as sent in `X-UiPath-Url`) is `${baseUrl}/${orgId}/${tenantId}`.
 
+## job
+
+The Orchestrator job this invocation runs under. `null` when the invocation carries no job key, as on local `serve` and `run`.
+
+### JobInfo
+
+```
+interface JobInfo {
+  key: string;  // Orchestrator job key (GUID)
+}
+```
+
+## trace
+
+The platform trace this invocation belongs to. Stamp `traceId` and `parentSpanId` on your own telemetry to link it to the job's trace.
+
+| Where the function runs | `ctx.trace`                                                                                                                                            |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Serverless or Robot     | Always set. Without a trace id from Orchestrator, `traceId` is the job key as 32 hex digits without dashes, the same id the platform uses for the job. |
+| Local `serve` and `run` | `null`                                                                                                                                                 |
+
+### TraceInfo
+
+```
+interface TraceInfo {
+  traceId: string;              // platform trace id of the job
+  parentSpanId: string | null;  // span id the platform sent, if any
+}
+```
+
+```
+const traceId = ctx.trace?.traceId ?? "local";
+```
+
+Parent your own top-level spans under `parentSpanId`, as the Robot and the Python runtime do.
+
 ## params
 
 Path parameters from `:param` segments in the function's `path`.
@@ -2063,7 +2108,7 @@ const type = ctx.headers["content-type"];
 
 ## Typing helper functions
 
-Import the context type when you split handler logic into typed helper functions. Type the helper's `ctx` as `JobContext` when it reads only `user`, `robot` or `platform`, so HTTP and job-only handlers can both pass their context to it. Use `HttpContext` when it reads `params` or `headers`.
+Import the context type when you split handler logic into typed helper functions. Type the helper's `ctx` as `JobContext` when it reads only `user`, `robot`, `platform`, `job` or `trace`, so HTTP and job-only handlers can both pass their context to it. Use `HttpContext` when it reads `params` or `headers`.
 
 ```
 import type { JobContext } from "@uipath/coded-functions-js-sdk";

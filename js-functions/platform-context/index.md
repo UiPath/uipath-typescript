@@ -16,12 +16,15 @@ handler: async (input, ctx) => {
   ctx.platform?.orgId           // organization id (GUID)
   ctx.platform?.tenantId        // tenant id (GUID)
   ctx.platform?.folderKey       // folder key of the invocation, if any
+  ctx.job?.key                  // Orchestrator job key
+  ctx.trace?.traceId            // platform trace id of the job
+  ctx.trace?.parentSpanId       // span id the platform sent, if any
   ctx.params                    // URL path params: { id: "INV-001" } for /invoices/:id
   ctx.headers                   // request headers, lowercase keys
 }
 ```
 
-`ctx.user` is `null` if the platform cannot identify the caller (e.g. unauthenticated local call). `ctx.robot` is `null` on local runs.
+`ctx.user` is `null` if the platform cannot identify the caller (e.g. unauthenticated local call). `ctx.robot`, `ctx.job` and `ctx.trace` are `null` on local runs. On serverless and on a Robot `ctx.trace` is always set, since both fall back to the job key when Orchestrator sends no trace id.
 
 A job has no caller, so there is no caller identity to read: on a job invocation `ctx.user?.sub` and `ctx.user?.accessToken` are both `undefined`. Guard on `ctx.user?.accessToken` rather than on `ctx.user` itself, and use `ctx.robot.accessToken` for a job's outbound calls.
 

@@ -154,7 +154,7 @@ uip functions publish [options]
 | `--token <token>`   | `UIPATH_ACCESS_TOKEN`      | Access token                                |
 | `--feed-id <id>`    |                            | Feed ID — skips interactive picker (for CI) |
 
-Picks the most recently modified `.nupkg` in `.uipath/`. Without `--feed-id`, shows an interactive numbered list of available process feeds (press ESC to cancel).
+Picks the most recently modified `.nupkg` in `.uipath/`. Without `--feed-id`, shows an interactive numbered list of available process feeds (press ESC to cancel). For a folder's feed, such as a personal workspace feed, `publish` reads the folder from the feed list and sends it with the upload, which also creates or updates the folder's process.
 
 ______________________________________________________________________
 

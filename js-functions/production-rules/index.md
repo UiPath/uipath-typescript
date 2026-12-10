@@ -151,6 +151,10 @@ ______________________________________________________________________
 
 The function process starts in its package folder, where its code and `node_modules` are. It can read files anywhere, make network calls, read environment variables and access basic system information such as the host name or CPU count. It can write only to `os.tmpdir()`, a temp folder private to its job or server process. It cannot start other processes. A call outside these limits fails the function.
 
+### TLS session reuse (FTPS)
+
+In cloud jobs the runtime does not resume a TLS session on a second `node:tls` connection. An FTPS server that requires session reuse on the data connection rejects it with `425 ... TLS session resumption required`. Use SFTP for such a server. A local run on a newer runtime can succeed where the cloud job fails.
+
 ______________________________________________________________________
 
 ## Declare contracts schema-first
