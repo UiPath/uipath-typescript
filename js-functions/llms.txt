@@ -1610,6 +1610,19 @@ Both variants above declare the **same contract** — the TS type lowers to exac
 | `any`, `bigint`, tuples, functions, top-level `unknown` | rejected at build time with an actionable diagnostic                                  |
 | `Date`                                                  | rejected at build time with `unsupported-date` (see [Dates](#dates))                  |
 
+### JSDoc description
+
+The text of a property's JSDoc, before its first tag, becomes the property's `description`.
+
+```
+interface SendInput {
+  /** Mailbox address to send to. */
+  email: string;
+}
+```
+
+This lowers to `{ "type": "string", "description": "Mailbox address to send to." }`.
+
 ### JSDoc `@default`
 
 A TS type cannot express a default value, so the derivation reads it from JSDoc:
@@ -1617,14 +1630,14 @@ A TS type cannot express a default value, so the derivation reads it from JSDoc:
 ```
 interface HelloInput {
   /**
-   * Name to greet — filled in by the runtime when omitted.
+   * Name to greet.
    * @default "World"
    */
   name?: string;
 }
 ```
 
-This lowers to `{ "type": "string", "default": "World" }`; the runtime fills the field when the caller omits it. The tag text is parsed as JSON (`"World"` → string, `3` → number, `true` → boolean).
+This lowers to `{ "type": "string", "description": "Name to greet.", "default": "World" }`; the runtime fills the field when the caller omits it. The tag text is parsed as JSON (`"World"` → string, `3` → number, `true` → boolean).
 
 ### JSDoc `@format`
 
