@@ -1,10 +1,15 @@
 import { UiPathConfig } from './config/config';
 import { DEBUG_CONTEXT_KEY, ExecutionContext } from './context/execution';
+import { TRACE_CONTEXT_KEY } from './context/trace';
+import { createSessionTrace, type SessionTrace } from './context/session-trace';
 import { AuthService } from './auth/service';
 import { TokenInfo, LogoutOptions } from './auth/types';
+import { NO_TOKEN_MESSAGE } from './auth/constants';
+import { AuthenticationError } from './errors';
 import type { DebugContext } from '../models/common/types';
-import { UiPathSDKConfig, PartialUiPathConfig, BaseConfig, hasOAuthConfig, hasSecretConfig } from './config/sdk-config';
-import { normalizeBaseUrl, isCompleteConfig, compactConfig, missingConfigMessage, conflictingAuthMessage } from './config/config-utils';
+import { PartialUiPathConfig, BaseConfig, TracingFields, hasOAuthConfig, hasSecretConfig, isPublicMode } from './config/sdk-config';
+import { normalizeBaseUrl, isCompleteConfig, compactConfig, missingConfigMessage, conflictingAuthMessage, hasRequiredBaseFields, type ResolvedConfig } from './config/config-utils';
+import { PublicAppClient } from './http/public-app-client';
 import { telemetryClient, trackEvent } from './telemetry';
 import { SDKInternalsRegistry } from './internals';
 import { loadFromMetaTags } from './config/runtime';
@@ -157,7 +162,7 @@ export class UiPath implements IUiPath {
     // override the ambient execution-context environment contract.
     const mergedConfig = UiPath.#mergeConfigSources(configFromMetaTags, resolved);
 
-    if (mergedConfig && isCompleteConfig(mergedConfig)) {
+    if (mergedConfig && (isCompleteConfig(mergedConfig) || (isPublicMode(mergedConfig) && hasRequiredBaseFields(mergedConfig)))) {
       this.#initializeWithConfig(mergedConfig);
     } else {
       if (resolved) {
@@ -169,9 +174,10 @@ export class UiPath implements IUiPath {
     }
   }
 
-  #initializeWithConfig(config: UiPathSDKConfig): void {
+  #initializeWithConfig(config: ResolvedConfig): void {
+    const publicMode = isPublicMode(config);
     const hasSecretAuth = hasSecretConfig(config);
-    const hasOAuthAuth = hasOAuthConfig(config);
+    const hasOAuthAuth = !publicMode && hasOAuthConfig(config);
 
     // Initialize core components
     const internalConfig = new UiPathConfig({
@@ -184,6 +190,7 @@ export class UiPath implements IUiPath {
       redirectUri: hasOAuthAuth ? config.redirectUri : undefined,
       scope: hasOAuthAuth ? config.scope : undefined,
       enforceSso: config.enforceSso,
+      appKey: config.appKey,
       tokenStorage: config.tokenStorage,
     });
 
@@ -192,7 +199,7 @@ export class UiPath implements IUiPath {
     this.#config = internalConfig;
 
     const tokenManager = this.#authService.getTokenManager();
-    const sessionLicense = hasSecretAuth ? undefined : new SessionLicense(
+    const sessionLicense = hasSecretAuth || publicMode ? undefined : new SessionLicense(
       internalConfig,
       new ApiClient(internalConfig, executionContext, tokenManager),
       SessionStore.open() ?? new MemoryStore(),
@@ -202,6 +209,10 @@ export class UiPath implements IUiPath {
     tokenManager.onDebugJobKey((jobKey) => {
       if (!this.#debugContextSetByApp) executionContext.set(DEBUG_CONTEXT_KEY, { jobKey });
     });
+
+    const publicAppClient = publicMode
+      ? new PublicAppClient(internalConfig.baseUrl, internalConfig.orgName, internalConfig.appKey!)
+      : undefined;
 
     // Store internals in SDKInternalsRegistry (not visible on instance).
     // The folder keys are kept off `UiPathConfig` (which mirrors user-passed
@@ -214,6 +225,8 @@ export class UiPath implements IUiPath {
       metaFolderKey: this.#metaFolderKey,
       robotKey: this.#functionContext && robotKeyFromFunctionContext(this.#functionContext),
       sessionLicense,
+      publicAppClient,
+      sessionTrace: this.#sessionTraceFor(config, executionContext),
     });
 
     if (this.#pendingDebugContext !== undefined) {
@@ -221,11 +234,11 @@ export class UiPath implements IUiPath {
       this.#pendingDebugContext = undefined;
     }
 
-    // Expose read-only config for user convenience
+    // Expose read-only config for user convenience. Empty tenant, not undefined: the released type is `string`.
     (this as any).config = {
       baseUrl: internalConfig.baseUrl,
       orgName: internalConfig.orgName,
-      tenantName: internalConfig.tenantName
+      tenantName: internalConfig.tenantName ?? ''
     };
 
     // Initialize telemetry with SDK configuration.
@@ -305,7 +318,7 @@ export class UiPath implements IUiPath {
     return merged;
   }
 
-  #loadConfig(): UiPathSDKConfig {
+  #loadConfig(): ResolvedConfig {
     // Re-reads every source rather than reusing the constructor's merge: meta
     // tags can be injected after construction, and recovering that is why this
     // runs at all.
@@ -341,6 +354,12 @@ export class UiPath implements IUiPath {
 
     // For secret-based auth, it's already initialized in constructor
     if (hasSecretConfig(this.#config!)) {
+      return;
+    }
+
+    if (isPublicMode(this.#config!)) {
+      await SDKInternalsRegistry.get(this).publicAppClient?.ensureSession().catch((error) => console.warn('[UiPath SDK] Could not open the public app session; the first call opens it instead:', error));
+      this.#initialized = true;
       return;
     }
 
@@ -402,6 +421,8 @@ export class UiPath implements IUiPath {
       const success = await this.#authService!.authenticate(this.#config!);
       if (success && this.isAuthenticated()) {
         this.#markInitialized();
+        // After marking initialized: routers react to this at once, with code that asks the SDK whether it is ready.
+        this.#authService!.announceRestoredUrl();
         return true;
       }
       return false;
@@ -425,6 +446,14 @@ export class UiPath implements IUiPath {
     return this.#authService?.getToken();
   }
 
+  public async getValidToken(): Promise<string> {
+    // An instance that never resolved a configuration has no session either.
+    if (!this.#authService) {
+      throw new AuthenticationError({ message: NO_TOKEN_MESSAGE });
+    }
+    return this.#authService.getTokenManager().getValidToken();
+  }
+
   /**
    * Releases resources held by this SDK instance.
    * Cancels any in-flight token-refresh request and stops following the session other tabs share.
@@ -435,7 +464,13 @@ export class UiPath implements IUiPath {
   }
 
   /**
-   * By default only local state is cleared — the UiPath session (Automation
+   * Signs the user out of the app: local state is cleared and UiPath is asked
+   * to revoke the refresh token, so it can no longer be used to get access
+   * tokens. The revocation is best effort: this method does not wait for the
+   * answer, and a failure is only logged as a warning. An access token issued
+   * earlier stays valid until it expires.
+   *
+   * By default the UiPath session (Automation
    * Cloud or Automation Suite) stays active, so the next sign-in completes
    * silently. Pass `endSession: true` (browser-only) to also sign the user
    * out of the UiPath session: the browser is redirected and returns to the
@@ -447,7 +482,7 @@ export class UiPath implements IUiPath {
    *
    * @example
    * ```typescript
-   * // Local logout only (default)
+   * // Sign out of the app only (default)
    * sdk.logout();
    *
    * // Also end the UiPath session
@@ -480,6 +515,14 @@ export class UiPath implements IUiPath {
       return;
     }
     SDKInternalsRegistry.get(this).context.set(DEBUG_CONTEXT_KEY, context ?? undefined);
+  }
+
+  /** Registers the session trace as the trace context of every call, when the app opted in. */
+  #sessionTraceFor(config: TracingFields, executionContext: ExecutionContext): SessionTrace | undefined {
+    if (!config.sessionTracing || !isBrowser) return undefined;
+    const sessionTrace = createSessionTrace();
+    executionContext.set(TRACE_CONTEXT_KEY, sessionTrace.provider);
+    return sessionTrace;
   }
 
   #markInitialized(): void {

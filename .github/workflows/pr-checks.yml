@@ -17,7 +17,7 @@ permissions:
 # One run per pull request. A push supersedes the run already in flight for the
 # same PR, so two legs of the same branch never share the dev tenant (they
 # rename the same fixture user and close each other's case instances).
-# weekly-coverage.yml keeps its own group and lets in-flight runs finish.
+# daily-coverage.yml keeps its own group and lets in-flight runs finish.
 concurrency:
   group: pr-checks-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
@@ -25,14 +25,14 @@ concurrency:
 jobs:
   coverage:
     # Shared coverage pipeline (unit + integration + SonarCloud). The same
-    # workflow is reused by weekly-coverage.yml so the integration-test secret
+    # workflow is reused by daily-coverage.yml so the integration-test secret
     # mapping is defined only once.
     uses: ./.github/workflows/coverage.yml
     secrets: inherit
     with:
       ref_label: ${{ github.base_ref }}
       # Run only the integration suites the PR's changed files can affect;
-      # weekly-coverage.yml keeps running the full suite against main.
+      # daily-coverage.yml keeps running the full suite against main.
       scope_to_changes: true
 
   test-and-build:

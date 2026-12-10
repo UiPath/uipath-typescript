@@ -40,6 +40,17 @@ const sdk = new UiPath();
 await sdk.initialize();
 ```
 
+### Returning to the page the user opened
+
+Sign-in always comes back to the redirect URI. When it started from another page of your app, for example a link to `/invoices/42` opened in a new tab, the SDK puts that page back in the address bar once sign-in completes, with its query string and hash. On the redirect URI page itself, the parameters UiPath returned with (`code`, `state`, `scope`, `session_state` and `iss`) are removed.
+
+The page is not reloaded, so this needs a single-page app that serves the redirect URI and the page the user opened from the same build. What it takes for your router to show that page:
+
+- A router created after `await sdk.initialize()` reads the restored URL when it starts. This always works.
+- A router created earlier is told through a `popstate` event, which the SDK dispatches once it is initialized. React Router follows it. Vue Router follows it only after its first navigation has finished, so with Vue Router complete `sdk.initialize()` before `app.use(router)`.
+
+Only pages on your app's own origin are restored. If your app starts sign-in from a dedicated login page, the user returns to that page, so send signed-in users on from it.
+
 ### Token renewal
 
 With OAuth sign-in, the SDK renews the access token about a minute before it expires, on the next request your app makes, so users stay signed in.
@@ -310,6 +321,25 @@ useEffect(() => {
 }, []);
 ```
 
+### Using the token in your own requests
+
+For requests your app makes outside the SDK, get the token from `sdk.getValidToken()`. It resolves with an access token that is valid right now and renews it first when needed, exactly as the SDK does for its own calls:
+
+```typescript
+const token = await sdk.getValidToken();
+const { baseUrl, orgName, tenantName } = sdk.config;
+
+const response = await fetch(`${baseUrl}/${orgName}/${tenantName}/<servicePath>`, {
+  headers: { Authorization: `Bearer ${token}` }
+});
+```
+
+Call it before each request instead of keeping the result. It answers from memory until a renewal is due, and calls made at the same time share one renewal. `sdk.getToken()` only reads the token the SDK holds and never renews it, so a token read from it can expire while your app still holds it.
+
+The SDK renews the tokens of its own OAuth sign-in. A token you passed as `secret` is returned as it is: the SDK does not know when it expires and cannot renew it.
+
+`getValidToken()` rejects with an `AuthenticationError` when it cannot return a token, for example before sign-in or when the renewal failed. A renewal can fail for a temporary reason such as a network error, so retry before calling `sdk.initialize()` to sign in again.
+
 ### Available Auth Methods
 - `sdk.initialize()` - Start OAuth flow (auto completes also based on callback state)
 - `sdk.isInitialized()` - Check if SDK initialization completed
@@ -317,8 +347,9 @@ useEffect(() => {
 - `sdk.isInOAuthCallback()` - Check if processing OAuth redirect
 - `sdk.completeOAuth()` - Manually complete OAuth (advanced use)
 - `sdk.getToken()` - Get the logged-in user's access token
-- `sdk.logout()` - Logout and clear all authentication state (requires re-initialization to authenticate again). By default the UiPath session (Automation Cloud or Automation Suite) stays active, so the next sign-in completes silently. Pass `sdk.logout({ endSession: true })` to also sign the user out of UiPath session — the browser is redirected to end the session and returns to your app.
+- `sdk.logout()` - Logout and clear all authentication state (requires re-initialization to authenticate again). The SDK also asks UiPath to revoke the refresh token, so it can no longer be used to get access tokens; an access token issued earlier stays valid until it expires. The revocation is best effort: `logout()` does not wait for the answer, and a failure is only logged as a warning. By default the UiPath session (Automation Cloud or Automation Suite) stays active, so the next sign-in completes silently. Pass `sdk.logout({ endSession: true })` to also sign the user out of UiPath session — the browser is redirected to end the session and returns to your app.
 - `sdk.updateToken()` - Inject a refreshed token into the SDK instance (useful for backend services managing token lifecycle)
+- `sdk.getValidToken()` - Get an access token that is valid right now, renewing it first when needed. Use it for requests your app makes outside the SDK
 - `sdk.setDebugContext()` - Attach a parent job key to the jobs the app starts so Orchestrator links them to it and, when that parent is a debug run, routes them as debug sub-jobs. Studio Web debug sessions and Action Center debug tasks hand the key to the SDK themselves; call this only when another host runs the app inside a job
 
 ---

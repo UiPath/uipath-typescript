@@ -57,3 +57,19 @@ export const createBasicAttachment = (overrides: Partial<AttachmentResponse> = {
     },
   }, overrides);
 };
+
+/**
+ * Creates a raw attachment whose blob access points at a readable URI
+ *
+ * @param blobFileAccess - Optional overrides for the raw blob access fields
+ * @returns Raw attachment data as it comes from the API (before transformation)
+ */
+export const createMockDownloadableAttachment = (blobFileAccess: Record<string, unknown> = {}) =>
+  createMockRawAttachment({
+    BlobFileAccess: {
+      Uri: ATTACHMENT_TEST_CONSTANTS.DOWNLOAD_URI,
+      Verb: ATTACHMENT_TEST_CONSTANTS.BLOB_HTTP_METHOD,
+      RequiresAuth: false,
+      ...blobFileAccess,
+    },
+  });

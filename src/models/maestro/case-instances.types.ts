@@ -5,6 +5,7 @@
 
 import { PaginationOptions } from "../../utils/pagination";
 import { InstanceGetVariablesOptions, InstanceGetVariablesResponse } from "./instance-variables.types";
+import { InstanceStatus } from "./common.types";
 
 /**
  * Options for the Case Instances service constructor.
@@ -195,25 +196,6 @@ export enum SlaSummaryStatus {
   COMPLETED = 'Completed',
   /** SLA status cannot be determined (no SLA deadline defined) */
   UNKNOWN = 'Unknown'
-}
-
-/**
- * Instance status values for case instances and process instances
- */
-export enum InstanceStatus {
-  /** Instance status not yet populated by the backend */
-  UNKNOWN = '',
-  CANCELLED = 'Cancelled',
-  CANCELING = 'Canceling',
-  COMPLETED = 'Completed',
-  FAULTED = 'Faulted',
-  PAUSED = 'Paused',
-  PAUSING = 'Pausing',
-  PENDING = 'Pending',
-  RESUMING = 'Resuming',
-  RETRYING = 'Retrying',
-  RUNNING = 'Running',
-  UPGRADING = 'Upgrading'
 }
 
 /**

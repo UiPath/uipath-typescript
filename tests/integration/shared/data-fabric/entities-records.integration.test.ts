@@ -253,9 +253,9 @@ describeIntegration('Data Fabric Entities Records - Integration Tests', 'both', 
 
       if (result.length > 0) {
         // Prefer a stable entity for the fallback id — the entities-schema file
-        // runs on a parallel worker and can delete its transient sdk_* entities
+        // runs on a parallel worker and can delete its transient sdk* entities
         // mid-run.
-        testEntityId = result.find((e) => !e.name.startsWith('sdk_'))?.id ?? result[0].id;
+        testEntityId = result.find((e) => !e.name.startsWith('sdk'))?.id ?? result[0].id;
       }
     });
 
@@ -339,9 +339,9 @@ describeIntegration('Data Fabric Entities Records - Integration Tests', 'both', 
       expect(Array.isArray(allEntities)).toBe(true);
 
       // The entities-schema file runs on a parallel worker and creates/deletes
-      // transient sdk_* entities; one deleted between the two list calls above
+      // transient sdk* entities; one deleted between the two list calls above
       // would break the superset check, so compare stable entities only.
-      const stableTenantEntities = tenantEntities.filter((e) => !e.name.startsWith('sdk_'));
+      const stableTenantEntities = tenantEntities.filter((e) => !e.name.startsWith('sdk'));
 
       // The combined list is a superset of the tenant-only list
       expect(allEntities.length).toBeGreaterThanOrEqual(stableTenantEntities.length);

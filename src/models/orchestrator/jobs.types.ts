@@ -205,8 +205,9 @@ export interface JobAttachmentGetResponse {
   id: string;
 
   /**
-   * Identifier of the linked attachment. Pass this to `attachments.getById()`
-   * to read the attachment's metadata and download URI.
+   * Identifier of the linked attachment. Pass this to `attachments.downloadById()`
+   * to read the content, or to `attachments.getById()` to read the metadata
+   * and download URI.
    */
   attachmentId: string;
 

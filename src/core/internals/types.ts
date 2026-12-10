@@ -8,6 +8,8 @@ import { ExecutionContext } from '../context/execution';
 import { TokenManager } from '../auth/token-manager';
 import type { OrganizationIdResolver } from '../organization/organization-id-resolver';
 import type { SessionLicense } from '../licensing/session-license';
+import { PublicAppClient } from '../http/public-app-client';
+import type { SessionTrace } from '../context/session-trace';
 
 /**
  * Private SDK components used by services.
@@ -42,10 +44,13 @@ export interface PrivateSDK {
    * job. Absent when the SDK authenticates with a secret.
    */
   sessionLicense?: SessionLicense;
+  /** The page's session trace, present only when the app turned session tracing on in a browser. */
+  sessionTrace?: SessionTrace;
   /**
    * Organization GUID resolver, created lazily by
    * `SDKInternalsRegistry.getOrganizationIdResolver()` and cached here so every
    * service built on the instance shares one resolution.
    */
   organizationIdResolver?: OrganizationIdResolver;
+  publicAppClient?: PublicAppClient;
 }

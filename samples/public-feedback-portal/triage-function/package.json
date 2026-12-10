@@ -1,0 +1,8 @@
+{
+  "name": "triage-feedback",
+  "version": "1.0.0",
+  "type": "module",
+  "devDependencies": {
+    "@uipath/coded-functions-js-sdk": "^0.7.0"
+  }
+}

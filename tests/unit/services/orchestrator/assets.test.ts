@@ -23,7 +23,7 @@ import { TEST_CONSTANTS } from '../../../utils/constants/common';
 import { OVERRIDE_TEST_CONSTANTS } from '../../../utils/constants/overrides';
 import { ASSET_ENDPOINTS } from '../../../../src/utils/constants/endpoints';
 import { FOLDER_ID, FOLDER_KEY, FOLDER_PATH_ENCODED } from '../../../../src/utils/constants/headers';
-import { NotFoundError, ValidationError } from '../../../../src/core/errors';
+import { AuthorizationError, NotFoundError, ServerError, ValidationError } from '@/core/errors';
 
 // ===== MOCKING =====
 // Mock the dependencies
@@ -590,6 +590,178 @@ describe('AssetService Unit Tests', () => {
         assetService.getByKey('', { folderId: TEST_CONSTANTS.FOLDER_ID }),
       ).rejects.toBeInstanceOf(ValidationError);
       expect(mockApiClient.get).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('getSecretValue', () => {
+    let robotAssetService: AssetService;
+    const forbidden = () => new AuthorizationError({ message: ASSET_TEST_CONSTANTS.ERROR_ASSET_FORBIDDEN });
+
+    beforeEach(() => {
+      // Built from a coded function's ctx, which carries the robot key
+      const { instance } = createServiceTestDependencies({ robotKey: TEST_CONSTANTS.ROBOT_KEY });
+      robotAssetService = new AssetService(instance);
+    });
+
+    it('should return the secret value from the robot route without using the read route', async () => {
+      mockApiClient.post.mockResolvedValue({ Name: ASSET_TEST_CONSTANTS.ASSET_NAME, SecretValue: ASSET_TEST_CONSTANTS.SECRET_VALUE });
+
+      const result = await robotAssetService.getSecretValue(
+        ASSET_TEST_CONSTANTS.ASSET_NAME,
+        { folderId: TEST_CONSTANTS.FOLDER_ID },
+      );
+
+      expect(result).toBe(ASSET_TEST_CONSTANTS.SECRET_VALUE);
+      expect(mockApiClient.post).toHaveBeenCalledWith(
+        ASSET_ENDPOINTS.GET_ROBOT_ASSET_BY_NAME,
+        { robotKey: TEST_CONSTANTS.ROBOT_KEY, assetName: ASSET_TEST_CONSTANTS.ASSET_NAME },
+        { headers: expect.objectContaining({ [FOLDER_ID]: TEST_CONSTANTS.FOLDER_ID.toString() }) },
+      );
+      expect(mockApiClient.get).not.toHaveBeenCalled();
+    });
+
+    it('should read on the read route when the robot route refuses the job', async () => {
+      mockApiClient.post.mockRejectedValue(forbidden());
+      mockApiClient.get.mockResolvedValue({ Name: ASSET_TEST_CONSTANTS.ASSET_NAME, SecretValue: ASSET_TEST_CONSTANTS.SECRET_VALUE });
+
+      const result = await robotAssetService.getSecretValue(
+        ASSET_TEST_CONSTANTS.ASSET_NAME,
+        { folderId: TEST_CONSTANTS.FOLDER_ID },
+      );
+
+      expect(result).toBe(ASSET_TEST_CONSTANTS.SECRET_VALUE);
+      expect(mockApiClient.get).toHaveBeenCalledWith(
+        ASSET_ENDPOINTS.GET_VALUE_BY_NAME(ASSET_TEST_CONSTANTS.ASSET_NAME),
+        { headers: expect.objectContaining({ [FOLDER_ID]: TEST_CONSTANTS.FOLDER_ID.toString() }) },
+      );
+    });
+
+    it('should name the asset setting and what it opens when both routes refuse the job', async () => {
+      mockApiClient.post.mockRejectedValue(forbidden());
+      mockApiClient.get.mockRejectedValue(forbidden());
+
+      const error = await robotAssetService
+        .getSecretValue(ASSET_TEST_CONSTANTS.ASSET_NAME, { folderId: TEST_CONSTANTS.FOLDER_ID })
+        .catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(AuthorizationError);
+      expect((error as AuthorizationError).message).toContain('Expose value to API');
+      expect((error as AuthorizationError).message).toContain('anyone who can view assets in the folder');
+      expect((error as AuthorizationError).message).not.toContain(ASSET_TEST_CONSTANTS.ERROR_ASSET_FORBIDDEN);
+    });
+
+    it('should not use the read route when the robot route fails for another reason', async () => {
+      mockApiClient.post.mockRejectedValue(new NotFoundError({ message: ASSET_TEST_CONSTANTS.ERROR_ASSET_NOT_FOUND }));
+
+      await expect(
+        robotAssetService.getSecretValue(ASSET_TEST_CONSTANTS.MISSING_ASSET_NAME, { folderId: TEST_CONSTANTS.FOLDER_ID }),
+      ).rejects.toBeInstanceOf(NotFoundError);
+      expect(mockApiClient.get).not.toHaveBeenCalled();
+    });
+
+    it('should accept a uipath_resources.ts handle and scope the read by its folderPath', async () => {
+      mockApiClient.post.mockResolvedValue({ SecretValue: ASSET_TEST_CONSTANTS.SECRET_VALUE });
+
+      await robotAssetService.getSecretValue(
+        resource.asset({ name: ASSET_TEST_CONSTANTS.ASSET_NAME, folderPath: ASSET_TEST_CONSTANTS.FOLDER_PATH, type: 'secret' }),
+      );
+
+      const [, body, requestSpec] = mockApiClient.post.mock.calls[0];
+      expect(body.assetName).toBe(ASSET_TEST_CONSTANTS.ASSET_NAME);
+      expect(requestSpec.headers[FOLDER_PATH_ENCODED]).toBe(ASSET_TEST_CONSTANTS.FOLDER_PATH_ENCODED);
+    });
+
+    it('should apply a runtime override to the asset name and folder', async () => {
+      const OVERRIDE_KEY = Symbol.for(OVERRIDE_TEST_CONSTANTS.CHANNEL_KEY);
+      (globalThis as Record<symbol, unknown>)[OVERRIDE_KEY] = () => ({
+        [`asset.${ASSET_TEST_CONSTANTS.ASSET_NAME}.${ASSET_TEST_CONSTANTS.FOLDER_PATH}`]: {
+          name: OVERRIDE_TEST_CONSTANTS.TARGET_NAME,
+          folderPath: OVERRIDE_TEST_CONSTANTS.TARGET_FOLDER_PATH,
+        },
+      });
+
+      try {
+        mockApiClient.post.mockResolvedValue({ SecretValue: ASSET_TEST_CONSTANTS.SECRET_VALUE });
+
+        await robotAssetService.getSecretValue(
+          ASSET_TEST_CONSTANTS.ASSET_NAME,
+          { folderPath: ASSET_TEST_CONSTANTS.FOLDER_PATH },
+        );
+
+        const [, body, requestSpec] = mockApiClient.post.mock.calls[0];
+        expect(body.assetName).toBe(OVERRIDE_TEST_CONSTANTS.TARGET_NAME);
+        expect(requestSpec.headers[FOLDER_PATH_ENCODED]).toBe(OVERRIDE_TEST_CONSTANTS.TARGET_FOLDER_PATH_ENCODED);
+      } finally {
+        delete (globalThis as Record<symbol, unknown>)[OVERRIDE_KEY];
+      }
+    });
+
+    it('should fall back to the SDK init-time folderKey when no folder is provided', async () => {
+      const { instance } = createServiceTestDependencies({
+        robotKey: TEST_CONSTANTS.ROBOT_KEY,
+        folderKey: ASSET_TEST_CONSTANTS.FOLDER_KEY,
+      });
+      const scopedService = new AssetService(instance);
+      mockApiClient.post.mockResolvedValue({ SecretValue: ASSET_TEST_CONSTANTS.SECRET_VALUE });
+
+      await scopedService.getSecretValue(ASSET_TEST_CONSTANTS.ASSET_NAME);
+
+      const [, , requestSpec] = mockApiClient.post.mock.calls[0];
+      expect(requestSpec.headers[FOLDER_KEY]).toBe(ASSET_TEST_CONSTANTS.FOLDER_KEY);
+    });
+
+    it('should throw ValidationError without a robot key and send no request', async () => {
+      await expect(
+        assetService.getSecretValue(ASSET_TEST_CONSTANTS.ASSET_NAME, { folderId: TEST_CONSTANTS.FOLDER_ID }),
+      ).rejects.toBeInstanceOf(ValidationError);
+      expect(mockApiClient.post).not.toHaveBeenCalled();
+    });
+
+    it('should report the missing robot key before the missing folder', async () => {
+      const error = await assetService
+        .getSecretValue(ASSET_TEST_CONSTANTS.ASSET_NAME)
+        .catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(ValidationError);
+      expect((error as ValidationError).message).toMatch(/running job/);
+    });
+
+    it('should throw ValidationError for an empty name', async () => {
+      await expect(
+        robotAssetService.getSecretValue('   ', { folderId: TEST_CONSTANTS.FOLDER_ID }),
+      ).rejects.toBeInstanceOf(ValidationError);
+      expect(mockApiClient.post).not.toHaveBeenCalled();
+    });
+
+    it('should throw ValidationError when no folder context is resolvable', async () => {
+      await expect(
+        robotAssetService.getSecretValue(ASSET_TEST_CONSTANTS.ASSET_NAME),
+      ).rejects.toBeInstanceOf(ValidationError);
+      expect(mockApiClient.post).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      // A Text asset answers with StringValue and no SecretValue
+      ['the asset carries no secret value', { Name: ASSET_TEST_CONSTANTS.ASSET_NAME, StringValue: ASSET_TEST_CONSTANTS.ASSET_VALUE }],
+      ['the secret value is empty', { SecretValue: '' }],
+    ])('should throw ValidationError when %s', async (_case, rawAsset) => {
+      mockApiClient.post.mockResolvedValue(rawAsset);
+
+      await expect(
+        robotAssetService.getSecretValue(ASSET_TEST_CONSTANTS.ASSET_NAME, { folderId: TEST_CONSTANTS.FOLDER_ID }),
+      ).rejects.toBeInstanceOf(ValidationError);
+    });
+
+    it('should handle API errors', async () => {
+      mockApiClient.post.mockRejectedValue(createMockError(ASSET_TEST_CONSTANTS.ERROR_ASSET_NOT_FOUND));
+
+      const error = await robotAssetService
+        .getSecretValue(ASSET_TEST_CONSTANTS.MISSING_ASSET_NAME, { folderId: TEST_CONSTANTS.FOLDER_ID })
+        .catch((e: unknown) => e);
+
+      // The text of the failure is not passed on, see assets-secret-transport.test.ts
+      expect(error).toBeInstanceOf(ServerError);
+      expect((error as ServerError).message).not.toContain(ASSET_TEST_CONSTANTS.ERROR_ASSET_NOT_FOUND);
     });
   });
 

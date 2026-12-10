@@ -207,7 +207,7 @@ interface SdkContextType {
 const SdkContext = createContext<SdkContextType | undefined>(undefined);
 
 export const SdkProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
-  // Values inlined from .env.skills at scaffold time
+  // Values inlined from the repo-root .env at scaffold time
   // Use window.location.origin so requests route through the Vite proxy (avoids CORS)
   const baseUrl = window.location.origin;
   const orgName = '__ORG_NAME__';

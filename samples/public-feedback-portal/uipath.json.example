@@ -1,0 +1,11 @@
+{
+  "orgName": "<your-org-name>",
+  "tenantName": "<your-tenant-name>",
+  "baseUrl": "https://cloud.uipath.com",
+  "scope": "OR.Execution OR.Jobs OR.Buckets DataFabric.Data.Read DataFabric.Data.Write",
+  "access": [
+    { "resource": "entity", "key": "Feedback", "mode": "session" },
+    { "resource": "entity", "key": "Announcements", "mode": "all" },
+    { "resource": "process", "key": "TriageFeedback.Shared", "mode": "session" }
+  ]
+}

@@ -187,6 +187,30 @@ try {
 }
 ```
 
+### [`PayloadTooLargeError`](/uipath-typescript/api/classes/PayloadTooLargeError)
+Thrown when content is larger than the size limit of the call. The SDK enforces the limit itself, so the error has no status code.
+
+**Common scenarios:**
+- An attachment download is larger than `maxBytes`
+
+```typescript
+import { UiPath, isPayloadTooLargeError } from '@uipath/uipath-typescript/core';
+import { Attachments } from '@uipath/uipath-typescript/attachments';
+
+const sdk = new UiPath(config);
+await sdk.initialize();
+const attachments = new Attachments(sdk);
+
+try {
+  await attachments.downloadById(<attachmentId>, { maxBytes: 5 * 1024 * 1024 });
+} catch (error) {
+  if (isPayloadTooLargeError(error)) {
+    console.log('Attachment too large:', error.message);
+    // Raise maxBytes or skip the attachment
+  }
+}
+```
+
 ## Error Information
 
 ### Getting Error Details
@@ -209,7 +233,7 @@ try {
 
 ### Accessing All Error Properties
 ```typescript
-import { UiPath, UiPathError } from '@uipath/uipath-typescript/core';
+import { UiPath, isUiPathError } from '@uipath/uipath-typescript/core';
 import { MaestroProcesses } from '@uipath/uipath-typescript/maestro-processes';
 
 const sdk = new UiPath(config);
@@ -219,7 +243,7 @@ const maestroProcesses = new MaestroProcesses(sdk);
 try {
   const allProcesses = await maestroProcesses.getAll();
 } catch (error) {
-  if (error instanceof UiPathError) {
+  if (isUiPathError(error)) {
     // Access common error properties
     console.log('Error Type:', error.type);
     console.log('Message:', error.message);
@@ -236,7 +260,7 @@ try {
 
 ### Debug Information
 ```typescript
-import { UiPath, UiPathError } from '@uipath/uipath-typescript/core';
+import { UiPath, isUiPathError } from '@uipath/uipath-typescript/core';
 import { Processes } from '@uipath/uipath-typescript/processes';
 
 const sdk = new UiPath(config);
@@ -246,7 +270,7 @@ const processes = new Processes(sdk);
 try {
   await processes.start({ releaseKey: 'test' }, folderId);
 } catch (error) {
-  if (error instanceof UiPathError) {
+  if (isUiPathError(error)) {
     const debugInfo = error.getDebugInfo();
     console.log('Debug info:', JSON.stringify(debugInfo, null, 2));
   }

@@ -8,6 +8,7 @@ import type { Config } from '@/core/config/config';
 import type { TokenStorage } from '@/core/config/sdk-config';
 import type { TokenInfo } from '@/core/auth/types';
 import { TEST_CONSTANTS } from '@tests/utils/constants/common';
+import { IDENTITY_ENDPOINTS } from '@/utils/constants/endpoints';
 
 // Plain browser environment (non-embedded, non-Action-Center), where the SDK owns the OAuth session.
 vi.mock('@/utils/platform', () => ({
@@ -22,6 +23,7 @@ const BEYOND_BUFFER = new Date(NOW.getTime() + TOKEN_EXPIRY_BUFFER_MS * 2);
 const PAST_EXPIRY = new Date(NOW.getTime() - 1000);
 const STORAGE_KEY = `${AUTH_STORAGE_KEYS.TOKEN_PREFIX}${TEST_CONSTANTS.CLIENT_ID}`;
 const LOCK_NAME = `${TOKEN_REFRESH_LOCK_PREFIX}${TEST_CONSTANTS.CLIENT_ID}`;
+const REVOCATION_URL = `${TEST_CONSTANTS.BASE_URL}/${IDENTITY_ENDPOINTS.REVOCATION}`;
 
 const SESSION: TokenInfo = {
   token: TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN, type: 'oauth', refreshToken: 'refresh-1', expiresAt: BEYOND_BUFFER,
@@ -432,14 +434,21 @@ describe('TokenManager — token storage', () => {
   });
 
   describe('a renewal that is overtaken', () => {
-    /** A fetch that stays pending until the test answers it. */
+    /** A refresh that stays pending until the test answers it; a revocation is answered at once. */
     function mockPendingRefresh() {
       let answer!: (response: Response) => void;
-      const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(
-        () => new Promise<Response>((resolve) => { answer = resolve; })
-      );
+      const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation((url) => (
+        url === REVOCATION_URL
+          ? Promise.resolve(new Response(null, { status: 200 }))
+          : new Promise<Response>((resolve) => { answer = resolve; })
+      ));
       return { fetchSpy, answer: (response: Response) => answer(response) };
     }
+
+    /** The refresh tokens the SDK asked Identity to revoke. */
+    const revokedTokens = (fetchSpy: ReturnType<typeof mockPendingRefresh>['fetchSpy']) => fetchSpy.mock.calls
+      .filter(([url]) => url === REVOCATION_URL)
+      .map(([, init]) => new URLSearchParams(String(init?.body)).get('token'));
 
     /** Lets the lock be granted and the request go out. */
     const requestSent = (fetchSpy: { mock: { calls: unknown[] } }) => vi.waitFor(() => expect(fetchSpy.mock.calls).toHaveLength(1));
@@ -461,6 +470,20 @@ describe('TokenManager — token storage', () => {
       expect(storedSession()).toBeUndefined();
       expect(renewingTab.getTokenInfo()).toBeUndefined();
       expect(otherTab.getTokenInfo()).toBeUndefined();
+    });
+
+    it('revokes the refresh token of an answer that arrives after another tab signed out', async () => {
+      const { fetchSpy, answer } = mockPendingRefresh();
+      const renewingTab = makeManager('localStorage');
+      renewingTab.setToken(EXPIRED_SESSION);
+      const renewal = renewingTab.getValidToken();
+      await requestSent(fetchSpy);
+
+      storeFromAnotherTab(undefined);
+      answer(renewedResponse());
+
+      await expect(renewal).rejects.toBeInstanceOf(AuthenticationError);
+      expect(revokedTokens(fetchSpy)).toEqual([RENEWED_SESSION.refreshToken]);
     });
 
     it('does not bring the session back when this tab signed out during the request', async () => {
@@ -505,6 +528,7 @@ describe('TokenManager — token storage', () => {
 
       await expect(renewal).resolves.toBe(newSession.token);
       expect(storedSession()?.refreshToken).toBe(newSession.refreshToken);
+      expect(revokedTokens(fetchSpy)).toEqual([]);
     });
   });
 

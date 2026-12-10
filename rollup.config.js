@@ -13,20 +13,6 @@ import path from 'path';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-// Custom plugin to rewrite import paths in .d.ts files
-// This normalizes core import paths to '../core/index' for cleaner output
-function rewriteDtsImports() {
-  return {
-    name: 'rewrite-dts-imports',
-    renderChunk(code) {
-      return code.replace(
-        /from ['"](?:(?:\.\.\/)+|@\/)core\/(?:types|uipath|index)['"]/g,
-        "from '../core/index'"
-      );
-    }
-  };
-}
-
 const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'));
 
 const allDependencies = [
@@ -302,7 +288,7 @@ const serviceEntries = [
 ];
 
 // Generate ESM, CJS, and DTS builds for each service entry
-serviceEntries.forEach(({ name, input, output }) => {
+serviceEntries.forEach(({ input, output }) => {
   // ESM bundle
   configs.push({
     input,
@@ -319,18 +305,11 @@ serviceEntries.forEach(({ name, input, output }) => {
     external: allDependencies
   });
 
-  // Type definitions
-  // Mark core types as external to avoid duplication (cleaner output, smaller files)
-  const isCore = name === 'core';
-  const dtsExternal = isCore ? [] : [/src\/core\//, /\.\.\/core/, /^@\/core/];
-
+  // Type definitions. Each file is self-contained, so it never points at a path outside the package
   configs.push({
     input,
     output: { file: `dist/${output}.d.ts`, format: 'es' },
-    plugins: isCore
-      ? [alias(aliasConfig), dts()]
-      : [alias(aliasConfig), dts(), rewriteDtsImports()],
-    external: dtsExternal
+    plugins: [alias(aliasConfig), dts()]
   });
 });
 

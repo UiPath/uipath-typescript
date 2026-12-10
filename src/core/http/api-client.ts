@@ -1,14 +1,21 @@
 import { Config } from '../config/config';
 import { ExecutionContext } from '../context/execution';
+import { createTraceparent, currentTraceContext } from '@/core/context/trace';
 import { RequestSpec } from '../../models/common/request-spec';
 import { TokenManager } from '../auth/token-manager';
 import { errorResponseParser } from '../errors/parser';
 import { ErrorFactory } from '../errors/error-factory';
 import { ServerError } from '../errors/server';
+import { ValidationError } from '../errors/validation';
 import { CONTENT_TYPES, RESPONSE_TYPES, TRACEPARENT, UIPATH_TRACEPARENT_ID } from '../../utils/constants/headers';
 import { toSearchParams } from '../../utils/http/params';
 import { fetchWithRetry } from '../../utils/http/fetch-with-retry';
 import { DEFAULT_API_CLIENT_RETRY, resolveRetryOptions } from '../../utils/http/retry-policy';
+import { buildRequestPath } from './request-path';
+
+export const PUBLIC_APP_UNSUPPORTED_CALL =
+  "This call isn't available in a public coded app. A public app can start processes, read their job output, " +
+  'insert and read entity records, and upload files to buckets.';
 
 export interface ApiClientConfig {
   headers?: Record<string, string>;
@@ -39,6 +46,9 @@ export class ApiClient {
    * @throws AuthenticationError if no token available or refresh fails
    */
   public async getValidToken(): Promise<string> {
+    if (this.config.appKey) {
+      throw new ValidationError({ message: PUBLIC_APP_UNSUPPORTED_CALL });
+    }
     return this.tokenManager.getValidToken();
   }
 
@@ -59,11 +69,8 @@ export class ApiClient {
     // Ensure path starts with a forward slash
     const normalizedPath = path.startsWith('/') ? path.substring(1) : path;
     
-    // Construct URL with org and tenant names
-    const url = new URL(
-      `${this.config.orgName}/${this.config.tenantName}/${normalizedPath}`,
-      this.config.baseUrl
-    ).toString();
+    // Throws for a tenant-scoped path without a tenant.
+    const url = new URL(buildRequestPath(this.config, normalizedPath), this.config.baseUrl).toString();
 
     const isFormData = options.body instanceof FormData;
     // FormData sets its own boundary header; GET/HEAD carry no body, and some
@@ -75,9 +82,8 @@ export class ApiClient {
     const isBodyless = isFormData || method === 'GET' || method === 'HEAD';
     const defaultHeaders = await this.getDefaultHeaders(!isBodyless);
 
-    const traceId = crypto.randomUUID().replace(/-/g, '');
-    const spanId = crypto.randomUUID().replace(/-/g, '').slice(0, 16);
-    const traceparentValue = `00-${traceId}-${spanId}-01`;
+    // Inside a traced session every call joins the session's trace; otherwise each call gets its own.
+    const traceparentValue = createTraceparent(currentTraceContext(this.executionContext));
 
     const headers: Record<string, string> = {
       ...defaultHeaders,

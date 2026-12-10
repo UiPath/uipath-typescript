@@ -4,8 +4,9 @@ import { SessionStore } from '../../utils/storage/session-store';
 import { LocalStore } from '@/utils/storage/local-store';
 import { NO_OP_STORE } from '../../utils/storage/no-op-store';
 import type { KeyValueStore } from '../../utils/storage/key-value-store';
+import { IDENTITY_ENDPOINTS } from '@/utils/constants/endpoints';
 import { AuthToken, TokenInfo } from './types';
-import { AUTH_STORAGE_KEYS, TOKEN_EXPIRY_BUFFER_MS, TOKEN_REFRESH_LOCK_PREFIX } from './constants';
+import { AUTH_STORAGE_KEYS, NO_TOKEN_MESSAGE, OAUTH_REFRESH_TOKEN, TOKEN_EXPIRY_BUFFER_MS, TOKEN_REFRESH_LOCK_PREFIX } from './constants';
 import { getExpiryMs } from './token-expiry';
 import { hasOAuthConfig } from '../config/sdk-config';
 import { Config } from '../config/config';
@@ -107,7 +108,7 @@ export class TokenManager {
 
     if (!tokenInfo) {
       throw new AuthenticationError({
-        message: 'No authentication token available. Make sure to initialize the SDK first.'
+        message: NO_TOKEN_MESSAGE
       });
     }
 
@@ -336,6 +337,42 @@ export class TokenManager {
   }
 
   /**
+   * Asks Identity to revoke a refresh token, so it can no longer be used to get access tokens.
+   * Best effort: it never throws, and a failure is only logged.
+   * @param refreshToken The refresh token to revoke
+   */
+  public async revokeRefreshToken(refreshToken: string): Promise<void> {
+    if (!this.config.clientId) {
+      return;
+    }
+
+    const body = new URLSearchParams({
+      token: refreshToken,
+      token_type_hint: OAUTH_REFRESH_TOKEN,
+      client_id: this.config.clientId
+    });
+
+    try {
+      // No tracing headers: a custom header would trigger a CORS preflight, which Identity does not
+      // answer. `keepalive` lets the request outlive the page when an end-session redirect follows.
+      const response = await fetch(`${this.config.baseUrl}/${IDENTITY_ENDPOINTS.REVOCATION}`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded'
+        },
+        body: body.toString(),
+        keepalive: true
+      });
+
+      if (!response.ok) {
+        console.warn(`[UiPath SDK] Could not revoke the refresh token (HTTP ${response.status})`);
+      }
+    } catch (error) {
+      console.warn('[UiPath SDK] Could not revoke the refresh token', error);
+    }
+  }
+
+  /**
    * Internal method to perform the actual token refresh
    */
   private async _doRefreshToken(): Promise<AuthToken> {
@@ -361,7 +398,7 @@ export class TokenManager {
     }
 
     const body = new URLSearchParams({
-      grant_type: 'refresh_token',
+      grant_type: OAUTH_REFRESH_TOKEN,
       client_id: this.config.clientId,
       refresh_token: tokenInfo.refreshToken
     });
@@ -400,8 +437,14 @@ export class TokenManager {
       if (current) {
         return current;
       }
+      // The refresh token in the answer is revoked: where Identity issues a new one on every refresh,
+      // logout revoked only the one before it.
+      if (token.refresh_token) {
+        await this.revokeRefreshToken(token.refresh_token);
+      }
       throw new AuthenticationError({ message: 'The session ended while its token was being renewed' });
     }
+
     this.setToken({
       token: token.access_token,
       type: 'oauth',

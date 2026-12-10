@@ -18,14 +18,17 @@ const BLOCKING_STATUS_CODES: number[] = [HttpStatus.BAD_REQUEST, HttpStatus.FORB
 export class SessionLicense {
   readonly #apiClient: Pick<ApiClient, 'post'>;
   readonly #claims: KeyValueStore;
-  readonly #claimKey: string;
+  // Unset without a tenant: the Orchestrator license is per tenant.
+  readonly #claimKey?: string;
   #userId?: string;
   #acquisition?: Promise<void>;
 
   constructor(config: UiPathConfig, apiClient: Pick<ApiClient, 'post'>, claims: KeyValueStore) {
     this.#apiClient = apiClient;
     this.#claims = claims;
-    this.#claimKey = `${AUTH_STORAGE_KEYS.LICENSE_PREFIX}${config.baseUrl}/${config.orgName}/${config.tenantName}`;
+    if (config.tenantName) {
+      this.#claimKey = `${AUTH_STORAGE_KEYS.LICENSE_PREFIX}${config.baseUrl}/${config.orgName}/${config.tenantName}`;
+    }
   }
 
   onTokenChange(tokenInfo: TokenInfo | undefined): void {
@@ -39,8 +42,9 @@ export class SessionLicense {
 
   ensure(): Promise<void> {
     const userId = this.#userId;
-    if (!userId) return Promise.resolve();
-    this.#acquisition ??= this.#claims.read<string>(this.#claimKey) === userId ? Promise.resolve() : this.#acquire(userId);
+    const claimKey = this.#claimKey;
+    if (!userId || !claimKey) return Promise.resolve();
+    this.#acquisition ??= this.#claims.read<string>(claimKey) === userId ? Promise.resolve() : this.#acquire(userId);
     return this.#acquisition;
   }
 
@@ -65,10 +69,10 @@ export class SessionLicense {
   }
 
   #claim(userId: string): void {
-    if (this.#userId === userId) this.#claims.write(this.#claimKey, userId);
+    if (this.#claimKey && this.#userId === userId) this.#claims.write(this.#claimKey, userId);
   }
 
   #release(userId: string): void {
-    if (this.#claims.read<string>(this.#claimKey) === userId) this.#claims.remove(this.#claimKey);
+    if (this.#claimKey && this.#claims.read<string>(this.#claimKey) === userId) this.#claims.remove(this.#claimKey);
   }
 }

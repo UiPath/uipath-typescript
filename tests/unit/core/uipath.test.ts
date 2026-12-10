@@ -4,12 +4,14 @@ import type { TelemetryContext } from '@uipath/core-telemetry';
 import { UiPath } from '../../../src/core/uipath';
 import { UiPathConfig } from '../../../src/core/config/config';
 import { DEBUG_CONTEXT_KEY, ExecutionContext } from '../../../src/core/context/execution';
+import { TRACE_CONTEXT_KEY, currentTraceContext } from '@/core/context/trace';
 import { telemetryClient } from '../../../src/core/telemetry';
 import { SessionLicense } from '../../../src/core/licensing/session-license';
 import { AuthService } from '../../../src/core/auth/service';
 import { ApiClient } from '../../../src/core/http/api-client';
 import { MemoryStore } from '../../../src/utils/storage/memory-store';
 import type { TokenInfo } from '../../../src/core/auth/types';
+import { AuthenticationError } from '@/core/errors';
 import { getConfig, getContext, getTokenManager, getPrivateSDK } from '../../utils/setup';
 import { TEST_CONSTANTS } from '../../utils/constants/common';
 import { JOB_TEST_CONSTANTS } from '../../utils/constants/jobs';
@@ -18,8 +20,10 @@ import { functionContext } from '../../utils/function-context';
 
 // ===== MOCKING =====
 const mockTokenManagerDestroy = vi.fn();
+const mockGetValidToken = vi.fn();
 const mockTokenManager = {
   getToken: () => 'mock-access-token',
+  getValidToken: mockGetValidToken,
   hasValidToken: () => true,
   destroy: mockTokenManagerDestroy,
   onTokenChange: vi.fn(),
@@ -28,6 +32,7 @@ const mockTokenManager = {
 
 const mockLogout = vi.fn();
 const mockAuthenticate = vi.fn().mockResolvedValue(true);
+const mockAnnounceRestoredUrl = vi.fn();
 
 vi.mock('../../../src/core/auth/service', () => {
   const AuthService: any = vi.fn().mockImplementation(function () { return ({
@@ -36,6 +41,7 @@ vi.mock('../../../src/core/auth/service', () => {
     getToken: () => 'mock-access-token',
     authenticateWithSecret: vi.fn(),
     authenticate: mockAuthenticate,
+    announceRestoredUrl: mockAnnounceRestoredUrl,
     logout: mockLogout
   }); });
 
@@ -110,7 +116,6 @@ describe('UiPath Core', () => {
       const sdk = new UiPath({
         baseUrl: '',
         orgName: '',
-        tenantName: '',
         secret: ''
       } as any);
       await expect(sdk.initialize()).rejects.toThrow();
@@ -126,6 +131,54 @@ describe('UiPath Core', () => {
 
       const config = getConfig(sdk);
       expect(config.baseUrl).toBe('https://cloud.uipath.com');
+    });
+  });
+
+  describe('Public mode', () => {
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    const publicPage = {
+      baseUrl: TEST_CONSTANTS.BASE_URL,
+      orgName: TEST_CONSTANTS.ORGANIZATION_ID,
+      tenantName: TEST_CONSTANTS.TENANT_ID,
+      clientId: TEST_CONSTANTS.CLIENT_ID,
+      redirectUri: 'http://localhost:3000/callback',
+      scope: 'OR.Jobs',
+      appKey: 'uapp_key',
+    };
+
+    it('drops the OAuth credentials when an app key is present', () => {
+      const config = getConfig(new UiPath(publicPage));
+
+      expect(config.appKey).toBe('uapp_key');
+      expect(config.clientId).toBeUndefined();
+      expect(config.scope).toBeUndefined();
+    });
+
+    it('initializes without starting a sign-in', async () => {
+      mockAuthenticate.mockClear();
+      const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 204 }));
+      vi.stubGlobal('fetch', fetchMock);
+
+      const sdk = new UiPath(publicPage);
+      await sdk.initialize();
+
+      expect(mockAuthenticate).not.toHaveBeenCalled();
+      expect(sdk.isInitialized()).toBe(true);
+      expect(fetchMock).toHaveBeenCalledOnce();
+      expect(fetchMock.mock.calls[0][0]).toMatch(/\/integrations\/codedapp\/session$/);
+      expect(fetchMock.mock.calls[0][1]).toMatchObject({ method: 'POST', credentials: 'include' });
+    });
+
+    it('still initializes when opening the session fails, leaving it to the first call', async () => {
+      vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 503 })));
+
+      const sdk = new UiPath(publicPage);
+      await expect(sdk.initialize()).resolves.toBeUndefined();
+
+      expect(sdk.isInitialized()).toBe(true);
     });
   });
 
@@ -166,6 +219,70 @@ describe('UiPath Core', () => {
 
       sdk.setDebugContext(null);
       expect(context.get(DEBUG_CONTEXT_KEY)).toBeUndefined();
+    });
+  });
+
+  describe('Session tracing', () => {
+    const oauthConfig = {
+      baseUrl: TEST_CONSTANTS.BASE_URL,
+      orgName: TEST_CONSTANTS.ORGANIZATION_ID,
+      tenantName: TEST_CONSTANTS.TENANT_ID,
+      clientId: TEST_CONSTANTS.CLIENT_ID,
+      redirectUri: TEST_CONSTANTS.REDIRECT_URI,
+      scope: 'offline_access',
+    };
+
+    function openPage(): void {
+      mockPlatform.isBrowser = true;
+      vi.stubGlobal('window', { location: { search: '' } });
+    }
+
+    afterEach(() => {
+      mockPlatform.isBrowser = false;
+      vi.unstubAllGlobals();
+    });
+
+    it('sets no trace context unless the app turns session tracing on', () => {
+      openPage();
+      const sdk = new UiPath(oauthConfig);
+
+      expect(getContext(sdk).get(TRACE_CONTEXT_KEY)).toBeUndefined();
+      expect(getPrivateSDK(sdk).sessionTrace).toBeUndefined();
+    });
+
+    it('sets no trace context outside a browser', () => {
+      const sdk = new UiPath({ ...oauthConfig, sessionTracing: true });
+
+      expect(getContext(sdk).get(TRACE_CONTEXT_KEY)).toBeUndefined();
+      expect(getPrivateSDK(sdk).sessionTrace).toBeUndefined();
+    });
+
+    it('gives every call the session trace id when turned on', () => {
+      openPage();
+      const sdk = new UiPath({ ...oauthConfig, sessionTracing: true });
+
+      const session = getPrivateSDK(sdk).sessionTrace;
+      expect(session).toBeDefined();
+      expect(currentTraceContext(getContext(sdk))).toEqual({ traceId: session?.traceId });
+    });
+
+    it('keeps the same session when the SDK initializes again', async () => {
+      openPage();
+      const sdk = new UiPath({ ...oauthConfig, sessionTracing: true });
+      const before = getPrivateSDK(sdk).sessionTrace?.traceId;
+
+      await sdk.initialize();
+
+      expect(getPrivateSDK(sdk).sessionTrace?.traceId).toBe(before);
+      expect(currentTraceContext(getContext(sdk))?.traceId).toBe(before);
+    });
+
+    it('gives each SDK instance its own session', () => {
+      openPage();
+      const first = new UiPath({ ...oauthConfig, sessionTracing: true });
+      const second = new UiPath({ ...oauthConfig, sessionTracing: true });
+
+      expect(getPrivateSDK(second).sessionTrace?.traceId).not.toBe(getPrivateSDK(first).sessionTrace?.traceId);
     });
   });
 
@@ -391,6 +508,42 @@ describe('UiPath Core', () => {
 
       expect(secretSdk.isInitialized()).toBe(true);
       expect(oauthSdk.isInitialized()).toBe(false);
+    });
+  });
+
+  describe('getValidToken()', () => {
+    beforeEach(() => {
+      mockGetValidToken.mockReset();
+    });
+
+    it('should resolve with the token the token manager returns', async () => {
+      mockGetValidToken.mockResolvedValue(TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN);
+      const sdk = new UiPath({
+        baseUrl: TEST_CONSTANTS.BASE_URL,
+        orgName: TEST_CONSTANTS.ORGANIZATION_ID,
+        tenantName: TEST_CONSTANTS.TENANT_ID,
+        clientId: TEST_CONSTANTS.CLIENT_ID,
+        redirectUri: TEST_CONSTANTS.REDIRECT_URI,
+        scope: TEST_CONSTANTS.OAUTH_SCOPE
+      });
+
+      await expect(sdk.getValidToken()).resolves.toBe(TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN);
+      expect(mockGetValidToken).toHaveBeenCalledTimes(1);
+    });
+
+    it('should reject with the error the token manager raises', async () => {
+      const refreshRejected = new AuthenticationError({ message: TEST_CONSTANTS.ERROR_MESSAGE });
+      mockGetValidToken.mockRejectedValue(refreshRejected);
+      const sdk = new UiPath({
+        baseUrl: TEST_CONSTANTS.BASE_URL,
+        orgName: TEST_CONSTANTS.ORGANIZATION_ID,
+        tenantName: TEST_CONSTANTS.TENANT_ID,
+        clientId: TEST_CONSTANTS.CLIENT_ID,
+        redirectUri: TEST_CONSTANTS.REDIRECT_URI,
+        scope: TEST_CONSTANTS.OAUTH_SCOPE
+      });
+
+      await expect(sdk.getValidToken()).rejects.toBe(refreshRejected);
     });
   });
 
@@ -668,6 +821,25 @@ describe('UiPath Core', () => {
       expect(getContext(sdk).get(DEBUG_CONTEXT_KEY)).toEqual({ jobKey: JOB_TEST_CONSTANTS.JOB_KEY });
     });
 
+    it('announces the restored URL to routers only once the SDK is initialized and the jobKey applied', async () => {
+      const page = openPage(callbackSearch, DEBUG_SOURCE);
+      vi.mocked(AuthService.isInOAuthCallback).mockReturnValueOnce(true);
+      mockAuthenticate.mockImplementationOnce(async () => {
+        page.location.search = debugSearch;
+        return true;
+      });
+      const sdk = new UiPath(oauthConfig);
+      // What a router's guard or loader would see when it runs in response to the announcement.
+      let seenByRouter: { initialized: boolean; debugContext: unknown } | undefined;
+      mockAnnounceRestoredUrl.mockImplementationOnce(() => {
+        seenByRouter = { initialized: sdk.isInitialized(), debugContext: getContext(sdk).get(DEBUG_CONTEXT_KEY) };
+      });
+
+      await sdk.completeOAuth();
+
+      expect(seenByRouter).toEqual({ initialized: true, debugContext: { jobKey: JOB_TEST_CONSTANTS.JOB_KEY } });
+    });
+
     it('leaves the debug context unset when the sign-in restores no jobKey to the URL', async () => {
       openPage(callbackSearch, DEBUG_SOURCE);
       vi.mocked(AuthService.isInOAuthCallback).mockReturnValueOnce(true);
@@ -816,6 +988,14 @@ describe('UiPath Core', () => {
         tenantName: TEST_CONSTANTS.TENANT_ID,
         secret: TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN,
       });
+
+      expect(SessionLicense).not.toHaveBeenCalled();
+      expect(mockTokenManager.onTokenChange).not.toHaveBeenCalled();
+      expect(getPrivateSDK(sdk).sessionLicense).toBeUndefined();
+    });
+
+    it('should not subscribe a session license for a public app', () => {
+      const sdk = new UiPath({ ...oauthConfig, appKey: 'uapp_key' });
 
       expect(SessionLicense).not.toHaveBeenCalled();
       expect(mockTokenManager.onTokenChange).not.toHaveBeenCalled();

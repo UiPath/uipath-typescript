@@ -24,13 +24,13 @@ describeIntegration('Data Fabric Entities Query - Integration Tests', 'both', mo
 
   // In the original single-file suite the getAll block captured a fallback entity
   // id; that block now lives in entities-records.integration.test.ts, so resolve
-  // the fallback here. Transient sdk_* entities created by the concurrently
+  // the fallback here. Transient sdk* entities created by the concurrently
   // running schema file are skipped — they can be deleted mid-run.
   beforeAll(async () => {
     if (!getTestConfig().dataFabricTestEntityId) {
       const { entities } = getServices();
       const all = await entities.getAll();
-      testEntityId = all.find((e) => !e.name.startsWith('sdk_'))?.id ?? null;
+      testEntityId = all.find((e) => !e.name.startsWith('sdk'))?.id ?? null;
     }
   });
 
