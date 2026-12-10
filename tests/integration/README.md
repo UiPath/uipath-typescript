@@ -407,10 +407,13 @@ passes `'both'` and runs under both.
 | `DATA_FABRIC_TEST_JOIN_RELATED_ENTITY_NAME` | Related entity name to join in | (required for the join test) |
 | `DATA_FABRIC_TEST_JOIN_RELATED_FIELD_NAME` | Join key field on the related entity | (required for the join test) |
 | `IDENTITY_TEST_USER_ID` | GUID of the user whose platform settings are read and round-tripped; must be in the test PAT's organization | (required for the Platform tests) |
-| `INTEGRATION_SERVICE_TEST_CONNECTOR_KEY` | Connector key (e.g. `uipath-slack`) used by the Connectors, Elements and Execute tests | (required for those suites) |
-| `INTEGRATION_SERVICE_TEST_CONNECTION_ID` | Pre-existing connection id used by all four Integration Service suites; its folder also scopes the connection listings | (required for those suites) |
-| `INTEGRATION_SERVICE_TEST_OBJECT_NAME` | Object name that supports GET, used by the Elements and Execute tests | Required by Execute; Elements resolves one from the connector when unset |
-| `INTEGRATION_SERVICE_TEST_EVENT_OPERATION` | Event operation name for the Elements event tests | (required for the Elements suite) |
+| `INTEGRATION_SERVICE_TEST_CONNECTOR_KEY` | Connector key (e.g. `uipath-uipath-orchestrator`) used by the Connectors and Execute tests; the connector must support HTTP requests | (required for those suites) |
+| `INTEGRATION_SERVICE_TEST_CONNECTION_ID` | Pre-existing connection id used by the Connections, Connectors and Execute suites; its folder also scopes the connection listings | (required for those suites) |
+| `INTEGRATION_SERVICE_TEST_OBJECT_NAME` | Object name that supports GET with no parameters (e.g. `folders`), used by the Execute tests | (required for the Execute suite) |
+| `INTEGRATION_SERVICE_TEST_ELEMENTS_CONNECTOR_KEY` | Key of a connector that has events (e.g. `uipath-uipath-dataservice`), used by the Elements suite; may be the connector above | (required for the Elements suite) |
+| `INTEGRATION_SERVICE_TEST_ELEMENTS_CONNECTION_ID` | Pre-existing connection id on that connector | (required for the Elements suite) |
+| `INTEGRATION_SERVICE_TEST_ELEMENTS_OBJECT_NAME` | Object name the connector and the connection both expose (e.g. `GetEntityRecordById`) | Elements takes the first object listed when unset |
+| `INTEGRATION_SERVICE_TEST_ELEMENTS_EVENT_OPERATION` | Event operation name for the Elements event tests (e.g. `CREATED_V3`) | (required for the Elements suite) |
 | `INTEGRATION_SERVICE_TEST_V4_CONNECTOR_KEY` | Key of a connector that runs on the version 4 engine (e.g. `uipath-salesforce-slack`) | (required for the version 4 Execute tests) |
 | `INTEGRATION_SERVICE_TEST_V4_CONNECTION_ID` | Pre-existing connection id on that connector | (required for the version 4 Execute tests) |
 | `INTEGRATION_SERVICE_TEST_V4_SCRIPT_REF` | Script reference of a read-only activity on that connector (e.g. `ListChannels`) | (required for the version 4 Execute tests) |
