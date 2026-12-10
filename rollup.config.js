@@ -241,6 +241,11 @@ const serviceEntries = [
     output: 'folders/index'
   },
   {
+    name: 'form-triggers',
+    input: 'src/services/orchestrator/form-triggers/index.ts',
+    output: 'form-triggers/index'
+  },
+  {
     name: 'orchestrator-users',
     input: 'src/services/orchestrator/users/index.ts',
     output: 'orchestrator-users/index'

@@ -11,6 +11,7 @@ export * from './buckets';
 export * from './processes';
 export * from './assets';
 export * from './folders';
+export * from './form-triggers';
 export * from './orchestrator-users';
 export * from './queues';
 export * from './resources';

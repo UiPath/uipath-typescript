@@ -1,0 +1,52 @@
+import { track } from '@/core/telemetry';
+import { ServerError, ValidationError } from '@/core/errors';
+import { FormTriggerMap } from '@/models/orchestrator/form-triggers.constants';
+import type { RawFormTriggerSchema } from '@/models/orchestrator/form-triggers.internal-types';
+import type { FormTriggerServiceModel } from '@/models/orchestrator/form-triggers.models';
+import type { FormTriggerGetSchemaResponse } from '@/models/orchestrator/form-triggers.types';
+import { FORM_TRIGGER_ENDPOINTS } from '@/utils/constants/endpoints';
+import { pascalToCamelCaseKeys, transformData } from '@/utils/transform';
+import { GUID_REGEX } from '@/utils/validation/guid';
+import { BaseService } from '@/services/base';
+
+/**
+ * Service for reading published UiPath Form Triggers.
+ *
+ * This service is not folder-scoped — no folder headers are sent on requests.
+ */
+export class FormTriggerService extends BaseService implements FormTriggerServiceModel {
+  @track('FormTriggers.GetSchema')
+  async getSchema(formTriggerId: string): Promise<FormTriggerGetSchemaResponse> {
+    const trimmedId = formTriggerId?.trim();
+    if (!trimmedId || !GUID_REGEX.test(trimmedId)) {
+      throw new ValidationError({ message: 'FormTriggers.getSchema: formTriggerId must be a GUID.' });
+    }
+
+    const response = await this.get<Record<string, unknown>>(FORM_TRIGGER_ENDPOINTS.GET_SCHEMA(trimmedId));
+
+    const { '@odata.context': _odataContext, formDefinition, ...schema } =
+      pascalToCamelCaseKeys(response.data) as RawFormTriggerSchema;
+
+    return {
+      ...(transformData(schema, FormTriggerMap) as unknown as Omit<FormTriggerGetSchemaResponse, 'formDefinition'>),
+      entryPointPath: schema.entryPointPath ?? null,
+      inputArguments: schema.inputArguments ?? null,
+      // Parsed but not case-converted: the form's keys are its author's.
+      formDefinition: parseFormDefinition(formDefinition),
+    };
+  }
+}
+
+function parseFormDefinition(formDefinition: string): Record<string, unknown> {
+  try {
+    const parsed: unknown = JSON.parse(formDefinition);
+    if (parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed)) {
+      return parsed as Record<string, unknown>;
+    }
+  } catch (error) {
+    console.warn(error);
+  }
+  throw new ServerError({
+    message: 'Failed to parse the Form Trigger form definition as a JSON object', statusCode: 200,
+  });
+}
