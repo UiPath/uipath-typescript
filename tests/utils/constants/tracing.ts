@@ -41,7 +41,7 @@ export const TRACE_CONTEXT_TEST_CONSTANTS = {
   PROVIDER_ERROR_MESSAGE: 'tracer not ready',
   APP_ID: '9b2f6c1e-4d3a-4f7b-8a1c-2e5d7f9b0c3a',
   APP_VERSION: '1.2.0',
-  BAGGAGE: 'ref.id=9b2f6c1e-4d3a-4f7b-8a1c-2e5d7f9b0c3a;ref.type=codedapps;ref.v=1.2.0',
+  BAGGAGE: 'ref.id=9b2f6c1e-4d3a-4f7b-8a1c-2e5d7f9b0c3a;ref.type=apps;ref.v=1.2.0',
   API_BASE_URL: 'https://cloud.example.com',
   API_URL: 'https://cloud.example.com/test-org/test-tenant/orchestrator_/odata/Jobs',
   OTHER_ORIGIN_URL: 'https://other.example.net/odata/Jobs',

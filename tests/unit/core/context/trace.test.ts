@@ -135,19 +135,19 @@ describe('currentTraceContext baggage', () => {
 
 describe('referenceBaggage', () => {
   it('names the reference with its keys in alphabetical order', () => {
-    expect(referenceBaggage('codedapps', C.APP_ID, C.APP_VERSION)).toBe(C.BAGGAGE);
+    expect(referenceBaggage('apps', C.APP_ID, C.APP_VERSION)).toBe(C.BAGGAGE);
   });
 
   it('writes the id in lowercase and leaves out a missing version', () => {
-    expect(referenceBaggage('codedapps', C.APP_ID.toUpperCase())).toBe(`ref.id=${C.APP_ID};ref.type=codedapps`);
+    expect(referenceBaggage('apps', C.APP_ID.toUpperCase())).toBe(`ref.id=${C.APP_ID};ref.type=apps`);
   });
 
   it('leaves out a version that could break the header', () => {
-    expect(referenceBaggage('codedapps', C.APP_ID, '1.0;ref.id=x')).toBe(`ref.id=${C.APP_ID};ref.type=codedapps`);
+    expect(referenceBaggage('apps', C.APP_ID, '1.0;ref.id=x')).toBe(`ref.id=${C.APP_ID};ref.type=apps`);
   });
 
   it('returns nothing for an id that is not a UUID', () => {
-    expect(referenceBaggage('codedapps', 'my-app')).toBeUndefined();
+    expect(referenceBaggage('apps', 'my-app')).toBeUndefined();
   });
 });
 
