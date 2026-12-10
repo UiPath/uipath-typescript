@@ -22,6 +22,9 @@ export enum SpanType {
 /** Attribute that carries the span type from where a span is made to the exporter; not sent as an attribute. */
 export const SPAN_TYPE_ATTRIBUTE = 'uipath.span_type';
 
+/** Attribute that carries the server trace a span started in to the exporter; not sent as an attribute. */
+export const SPAN_TRACE_ATTRIBUTE = 'uipath.trace_id';
+
 /**
  * Attribute keys the tracer writes. The server owns the `app.`, `apps.`, `user.` and `visitor.`
  * prefixes. Keys are flat on the OpenTelemetry span; the `error.` pair is nested into one `error`
@@ -35,6 +38,11 @@ export const TRACE_ATTRIBUTES = {
   SESSION_TRACE_SEQUENCE: 'session.trace_sequence',
   /** Trace id of the session's trace before this one. */
   SESSION_PREVIOUS_TRACE_ID: 'session.previous_trace_id',
+  /**
+   * On a record filed in another trace than the one it started in, because that trace could no
+   * longer be written to: the trace its request named, where anything the server recorded for it sits.
+   */
+  SESSION_STARTED_IN_TRACE_ID: 'session.started_in_trace_id',
   SDK_VERSION: 'sdk.version',
   LIFECYCLE_EVENT: 'lifecycle.event',
   PAGE_PATH: 'page.path',
@@ -84,7 +92,8 @@ export const TRACE_LIMITS = {
   /**
    * Records written to one trace, the root included. A page left open keeps recording, and a trace
    * that only grows gets too large to store and to show, so past this the session carries on in a
-   * new trace that names this one.
+   * new trace that names this one. What had started in the full trace by then is still filed in
+   * it, so a trace ends a little over this.
    */
   MAX_RECORDS_PER_TRACE: 5_000,
   /** Kept under the server's 256 KB so the envelope never tips a batch over. */
@@ -97,6 +106,11 @@ export const TRACE_LIMITS = {
   MAX_NAME_LENGTH: 256,
   /** A click stays active while its SDK calls run, at most this long. */
   CLICK_MAX_ACTIVE_MS: 30_000,
+  /**
+   * How long a trace the session has left still takes the records that started in it: the longest
+   * a click runs, plus the time its last records wait for a batch.
+   */
+  TRACE_DRAIN_MAX_MS: 60_000,
   /** Query parameter names an app may list to keep on recorded page paths. */
   MAX_KEPT_QUERY_PARAM_NAMES: 20,
   /** Query parameters kept on one recorded page path. */
