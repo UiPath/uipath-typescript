@@ -15,29 +15,32 @@ Replit publishes an app as one of several deployment types. Two of them fit a co
 
 | Deployment type | Use it when |
 |---|---|
-| **Static** | The app was not created with Replit Agent. Replit serves the build output directly, with no server |
-| **Autoscale** | The app was created with Replit Agent. Replit does not offer Static deployments for those apps, so a small web server serves the build output |
+| **Static pages** | The app has no server. Replit builds it and serves the output directly. Static deployments run in North America only |
+| **Autoscale** | Static pages is not available for the app. Replit's documentation excludes apps created with Replit Agent from static deployments, so a small web server serves the build output instead |
 
-Select the type in the Publishing tool, under **Adjust settings → Deployment type**.
+Select the type under **Publish → Settings → Advanced settings → Deployment type**.
 
 ---
 
 ## Step 2: Configure the deployment
 
-=== "Static"
+=== "Static pages"
 
-    Set the build command, the folder to serve, and a rewrite that sends every route to `index.html`. In the `.replit` file:
+    1. Add the build command and a rewrite that sends every route to `index.html` to the `.replit` file at the root of the project:
 
-    ```toml title=".replit"
-    [deployment]
-    deploymentTarget = "static"
-    build = "npm run build -- --base=/"
-    publicDir = "dist"
+        ```toml title=".replit"
+        [deployment]
+        deploymentTarget = "static"
+        build = "npm run build -- --base=/"
+        publicDir = "dist"
 
-    [[deployment.rewrites]]
-    from = "/*"
-    to = "/index.html"
-    ```
+        [[deployment.rewrites]]
+        from = "/*"
+        to = "/index.html"
+        ```
+
+    2. Install the dependencies in the **Shell** with `npm ci`, if the app has not been run in the workspace yet.
+    3. In the publishing settings, under **Advanced settings**, set **Deployment type** to **Static pages** and **Public directory** to `dist`.
 
     A file that exists is served as is, so assets are not affected by the rewrite. Republish after you change these settings.
 
@@ -57,9 +60,12 @@ In both cases `--base=/` overrides `base: './'` from `vite.config.ts`. Leave it 
 
 ## Step 3: Publish
 
-1. Open the Publishing tool and select **Publish**.
-2. Accept the suggested `.replit.app` name or change it.
-3. Choose who can access the app: **Public**, **Password protected**, **Workspace only**, or **Invite only**.
+1. Select **Publish**.
+2. Under **Domain**, keep the suggested `.replit.app` name or change it.
+3. Under **Who can access your app**, choose the audience: **Public**, **Password protected**, **Workspace only**, or **Invite only**.
+4. Select **Publish**. Replit confirms that the project is live and shows its URL.
+
+With **Invite only**, Replit asks visitors to sign in to Replit before it serves the app, and UiPath sign-in works the same way after that. A team workspace may default to **Invite only**.
 
 Changes you make in the editor afterwards do not reach the published app until you publish again.
 
@@ -83,8 +89,8 @@ If you connect a custom domain, register that URL as well.
 
 ## Troubleshooting
 
-- **The Static deployment type is not offered.** The app was created with Replit Agent. Use an Autoscale deployment.
-- **404 when refreshing a route.** The rewrite is missing, or the app was not republished after it was added. With Autoscale, the server is not running in single-page mode (`-s`).
+- **Static pages is not offered as a deployment type.** Use an Autoscale deployment.
+- **404 when refreshing a route.** The rewrite is missing from `.replit`, or the app was not republished after it was added. With Autoscale, the server is not running in single-page mode (`-s`).
 - **Blank page on a nested route.** The build uses relative asset paths. See Step 2.
 - **Sign-in fails after the workspace was reopened.** The app is running on a development URL that has changed. Sign in from the published URL.
 
