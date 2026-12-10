@@ -36,17 +36,21 @@ Add `firebase.json` at the root of the app. It names the folder to serve and rew
 
 Firebase Hosting applies a rewrite only when no file exists at the requested path, so assets are not affected.
 
-Running `firebase init hosting` creates the same file when you choose `dist` as the public directory and select the single-page app option. It also writes `.firebaserc`, which records the project.
+Running `firebase init hosting` creates the same file when you choose `dist` as the public directory and select the single-page app option.
 
 ### Step 2: Deploy
+
+Create a Firebase project in the [Firebase console](https://console.firebase.google.com/) if you do not have one. Then sign in with the Firebase CLI, build, and deploy to that project:
 
 ```bash
 npm install -g firebase-tools
 firebase login
 
 npm run build -- --base=/
-firebase deploy --only hosting
+firebase deploy --only hosting --project <project-id>
 ```
+
+`--project` is not needed once `.firebaserc` records the project, which `firebase init hosting` and `firebase use --add` both do.
 
 `--base=/` overrides `base: './'` from `vite.config.ts`. Leave it out if the config already sets `base: '/'`. See [Build with an absolute base path](index.md#5-build-with-an-absolute-base-path).
 
