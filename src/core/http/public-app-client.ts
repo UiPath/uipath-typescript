@@ -3,8 +3,6 @@ import { errorResponseParser } from '../errors/parser';
 import { ServerError } from '../errors/server';
 import { CONTENT_TYPES } from '../../utils/constants/headers';
 
-// Public apps are always deployed, so they call the production environment. On 'default' the Apps service treats
-// the call as design time and skips caches such as the app token.
 const APPS_API_BASE = 'apps_/default/api/v1/production';
 
 const PUBLIC_ROUTE_PREFIX = 'integrations/codedapp/';
