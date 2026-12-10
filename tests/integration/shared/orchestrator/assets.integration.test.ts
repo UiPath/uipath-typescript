@@ -1,12 +1,61 @@
-import { describe, it, expect, beforeAll } from 'vitest';
-import { getServices, getTestConfig, describeIntegration, InitMode } from '../../config/unified-setup';
+import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { getServices, getTestConfig, getActiveAuth, describeIntegration, InitMode } from '@tests/integration/config/unified-setup';
+import { generateRandomString } from '@tests/integration/utils/helpers';
 import { isNotFoundError } from '../../../../src/core/errors';
 import { resource } from '@/resources';
+import { AssetValueScope, AssetValueType } from '@/models/orchestrator/assets.types';
 import type { AssetGetResponse } from '../../../../src/models/orchestrator/assets.types';
 
 const modes: InitMode[] = ['v0', 'v1'];
 
+// The SDK exposes no create or delete for assets, so the asset the update tests work on
+// is created and removed through the API directly.
+async function assetsRequest(method: 'POST' | 'DELETE', path: string, folderId: number, body?: object): Promise<Response> {
+  const config = getTestConfig();
+  const url = `${getActiveAuth().baseUrl}/${config.orgName}/${config.tenantName}/orchestrator_/odata/Assets${path}`;
+  return fetch(url, {
+    method,
+    headers: {
+      Authorization: `Bearer ${getActiveAuth().token}`,
+      'Content-Type': 'application/json',
+      'X-UIPATH-OrganizationUnitId': String(folderId),
+    },
+    body: body && JSON.stringify(body),
+  });
+}
+
 describeIntegration('Orchestrator Assets - Integration Tests', 'both', modes, () => {
+  // The update tests write a value and read it back. On an asset every run shares, another
+  // run's write lands between the two, so each cell updates a Text asset of its own.
+  let ownAssetName!: string;
+  let ownAssetId!: number;
+
+  beforeAll(async () => {
+    const config = getTestConfig();
+    // Without a folder the update tests report the missing configuration themselves
+    if (!config.folderId) return;
+
+    ownAssetName = `SdkIntegrationAsset${generateRandomString(8)}`;
+    const response = await assetsRequest('POST', '', Number(config.folderId), {
+      Name: ownAssetName,
+      ValueScope: AssetValueScope.Global,
+      ValueType: AssetValueType.Text,
+      StringValue: 'initial',
+    });
+    if (!response.ok) {
+      throw new Error(`Could not create a Text asset for the update tests (HTTP ${response.status})`);
+    }
+    ownAssetId = ((await response.json()) as { Id: number }).Id;
+  });
+
+  afterAll(async () => {
+    if (!ownAssetId) return;
+    const response = await assetsRequest('DELETE', `(${ownAssetId})`, Number(getTestConfig().folderId));
+    if (!response.ok) {
+      throw new Error(`Could not delete asset ${ownAssetName} (HTTP ${response.status})`);
+    }
+  });
+
   describe('getAll', () => {
     it('should retrieve all assets', async () => {
       const { assets } = getServices();
@@ -176,15 +225,15 @@ describeIntegration('Orchestrator Assets - Integration Tests', 'both', modes, ()
       }
       const folderId = Number(config.folderId);
 
-      // Find an existing Text-type asset in the folder so we can update it safely
+      // Update the Text asset this cell created, so no other run writes to it
       const allAssets = await assets.getAll({
         folderId,
         pageSize: 20,
-        filter: "ValueType eq 'Text'",
+        filter: `name eq '${ownAssetName}'`,
       });
 
       if (allAssets.items.length === 0) {
-        throw new Error('No Text-type assets available in the configured folder to exercise updateValueById');
+        throw new Error(`Asset ${ownAssetName}, created for this cell, is not listed in the configured folder`);
       }
 
       const target = allAssets.items[0];
@@ -268,10 +317,10 @@ describeIntegration('Orchestrator Assets - Integration Tests', 'both', modes, ()
       const allAssets = await assets.getAll({
         folderId,
         pageSize: 20,
-        filter: "ValueType eq 'Text'",
+        filter: `name eq '${ownAssetName}'`,
       });
       if (allAssets.items.length === 0) {
-        throw new Error('No Text-type assets available in the configured folder to exercise updateValue');
+        throw new Error(`Asset ${ownAssetName}, created for this cell, is not listed in the configured folder`);
       }
       target = allAssets.items[0];
       previousValue = target.value ?? '';

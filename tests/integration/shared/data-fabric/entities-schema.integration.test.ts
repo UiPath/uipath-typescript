@@ -748,14 +748,19 @@ describeIntegration('Data Fabric Entities Schema - Integration Tests', 'both', m
 
       const tenantOnly = await entities.getAll();
       const withFolders = await entities.getAll({ includeFolderEntities: true });
+      // Other runs delete their entities in this tenant between the two calls, so the
+      // superset check covers the tenant-level entities that are still listed afterwards
+      const stillListedIds = new Set((await entities.getAll()).map(e => e.id));
+      const stable = tenantOnly.filter(e => stillListedIds.has(e.id));
 
       expect(tenantOnly.length).toBeGreaterThan(0);
+      expect(stable.length).toBeGreaterThan(0);
       tenantOnly.forEach(e => {
         expect(!e.folderId || e.folderId === DATA_FABRIC_TENANT_FOLDER_ID).toBe(true);
       });
-      expect(withFolders.length).toBeGreaterThanOrEqual(tenantOnly.length);
+      expect(withFolders.length).toBeGreaterThanOrEqual(stable.length);
       const withFoldersIds = new Set(withFolders.map(e => e.id));
-      tenantOnly.forEach(e => expect(withFoldersIds.has(e.id)).toBe(true));
+      stable.forEach(e => expect(withFoldersIds.has(e.id)).toBe(true));
     });
   });
 
