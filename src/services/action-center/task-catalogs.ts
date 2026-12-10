@@ -1,3 +1,4 @@
+import { readyMadeService } from '@/services/ready-made-service';
 import { ValidationError } from '../../core/errors';
 import { track } from '../../core/telemetry';
 import { TaskCatalogMap } from '../../models/action-center/task-catalogs.constants';
@@ -157,3 +158,9 @@ export class TaskCatalogService extends FolderScopedService implements TaskCatal
     await this.post<void>(TASK_CATALOG_ENDPOINTS.UPDATE(current.id), body, { headers });
   }
 }
+
+/**
+ * Ready-made TaskCatalogs service. In a UiPath coded function, each call acts for the invocation
+ * that makes it; elsewhere, it uses the configuration that `new UiPath()` loads.
+ */
+export const taskCatalogs = /*#__PURE__*/ readyMadeService(TaskCatalogService);

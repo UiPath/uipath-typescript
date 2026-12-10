@@ -2,6 +2,7 @@
  * PlatformGroupService — manages an organization's local and built-in groups.
  */
 
+import { readyMadeService } from '@/services/ready-made-service';
 import { track } from '../../../core/telemetry';
 import { ValidationError } from '../../../core/errors';
 import type { IUiPath } from '../../../core/types';
@@ -255,3 +256,9 @@ export class PlatformGroupService extends BaseService implements PlatformGroupSe
     return data as unknown as PlatformGroupMember;
   }
 }
+
+/**
+ * Ready-made Groups service. In a UiPath coded function, each call acts for the invocation
+ * that makes it; elsewhere, it uses the configuration that `new UiPath()` loads.
+ */
+export const groups = /*#__PURE__*/ readyMadeService(PlatformGroupService);

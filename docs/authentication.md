@@ -119,9 +119,38 @@ To create a confidential app-scoped External App:
 
 ## Coded Functions
 
-A coded function receives its platform coordinates as the handler's `ctx`. Pass
-that straight to the SDK — it maps the context itself, so the handler names no
-credential fields and never touches the workload token:
+Inside a coded function, import a service's ready-made instance and call it.
+Each call acts for the invocation that makes it, with that invocation's org,
+tenant, folder and token, so the handler creates no client and passes no
+context:
+
+```typescript
+import { defineFunction } from '@uipath/coded-functions-js-sdk';
+import { entities } from '@uipath/uipath-typescript/entities';
+
+export default defineFunction({
+  name: 'list-entities',
+  handler: async () => {
+    const all = await entities.getAll();
+    return { entityCount: all.length };
+  },
+});
+```
+
+Each service module exports a ready-made instance of each of its services, named
+after the service in camelCase: `assets` beside `Assets`, `processInstances`
+beside `ProcessInstances`. The conversational agent module has none; create its
+services from an instance. A ready-made instance finds the invocation when a
+method runs, so it can be imported, and its methods destructured, at module
+scope. It reads the invocation the way `new UiPath(ctx)` reads the handler
+context, described below. Outside a coded function, such as in a script or a
+test, it uses the [environment contract](#server-side-and-scripts-environment-contract).
+
+### With your own instance
+
+To choose the client yourself, pass the handler's `ctx` to the SDK. It maps the
+context itself, so the handler names no credential fields and never touches the
+workload token:
 
 ```typescript
 import { defineFunction } from '@uipath/coded-functions-js-sdk';

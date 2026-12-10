@@ -28,9 +28,9 @@
  * @module
  */
 
-export { MaestroProcessesService as MaestroProcesses, MaestroProcessesService } from './processes';
-export { ProcessInstancesService as ProcessInstances, ProcessInstancesService } from './process-instances';
-export { ProcessIncidentsService as ProcessIncidents, ProcessIncidentsService } from './process-incidents';
+export { MaestroProcessesService as MaestroProcesses, MaestroProcessesService, maestroProcesses } from './processes';
+export { ProcessInstancesService as ProcessInstances, ProcessInstancesService, processInstances } from './process-instances';
+export { ProcessIncidentsService as ProcessIncidents, ProcessIncidentsService, processIncidents } from './process-incidents';
 
 export * from '../../../models/maestro/processes.types';
 export * from '../../../models/maestro/processes.models';

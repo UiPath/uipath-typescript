@@ -1,3 +1,4 @@
+import { readyMadeService } from '@/services/ready-made-service';
 import { track } from '@/core/telemetry';
 import { OntologyServiceModel } from '@/models/ontology/ontology.models';
 import { OntologyMap } from '@/models/ontology/ontology.constants';
@@ -184,3 +185,11 @@ export class OntologyService extends BaseService implements OntologyServiceModel
 function isFolderPath(path: string | undefined): path is string {
   return !!path && path !== '.';
 }
+
+/**
+ * Ready-made Ontologies service. In a UiPath coded function, each call acts for the invocation
+ * that makes it; elsewhere, it uses the configuration that `new UiPath()` loads.
+ *
+ * @experimental
+ */
+export const ontologies = /*#__PURE__*/ readyMadeService(OntologyService);

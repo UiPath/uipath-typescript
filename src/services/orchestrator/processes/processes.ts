@@ -1,3 +1,4 @@
+import { readyMadeService } from '@/services/ready-made-service';
 import { FolderScopedService } from '../../folder-scoped';
 import type { ProcessResource } from '@/resources';
 import { unpackFolderScopedHandle } from '@/utils/overrides/handles';
@@ -367,3 +368,9 @@ function resolveLegacyIdentity(
   }
   return { identity: {} };
 }
+
+/**
+ * Ready-made Processes service. In a UiPath coded function, each call acts for the invocation
+ * that makes it; elsewhere, it uses the configuration that `new UiPath()` loads.
+ */
+export const processes = /*#__PURE__*/ readyMadeService(ProcessService);

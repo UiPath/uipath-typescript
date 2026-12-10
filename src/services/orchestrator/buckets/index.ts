@@ -18,7 +18,7 @@
  * @module
  */
 
-export { BucketService as Buckets, BucketService } from './buckets';
+export { BucketService as Buckets, BucketService, buckets } from './buckets';
 
 export * from '../../../models/orchestrator/buckets.types';
 export * from '../../../models/orchestrator/buckets.models';

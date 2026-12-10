@@ -1,3 +1,4 @@
+import { readyMadeService } from '@/services/ready-made-service';
 import { FolderScopedService } from '../../folder-scoped';
 import { RawJobGetResponse, JobGetAllOptions, JobGetByIdOptions, JobStopOptions, JobResumeOptions, JobAttachmentGetResponse, JobLinkAttachmentOptions } from '../../../models/orchestrator/jobs.types';
 import { JobServiceModel, JobGetResponse, createJobWithMethods } from '../../../models/orchestrator/jobs.models';
@@ -351,3 +352,9 @@ export class JobService extends FolderScopedService implements JobServiceModel {
     );
   }
 }
+
+/**
+ * Ready-made Jobs service. In a UiPath coded function, each call acts for the invocation
+ * that makes it; elsewhere, it uses the configuration that `new UiPath()` loads.
+ */
+export const jobs = /*#__PURE__*/ readyMadeService(JobService);

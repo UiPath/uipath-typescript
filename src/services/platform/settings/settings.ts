@@ -2,6 +2,7 @@
  * PlatformSettingService — reads and writes a user's platform settings.
  */
 
+import { readyMadeService } from '@/services/ready-made-service';
 import { track } from '../../../core/telemetry';
 import { ValidationError } from '../../../core/errors';
 import type { IUiPath } from '../../../core/types';
@@ -96,3 +97,9 @@ export class PlatformSettingService extends BaseService implements PlatformSetti
     return transformData(response.data, PlatformSettingMap) as unknown as PlatformSetting[];
   }
 }
+
+/**
+ * Ready-made Settings service. In a UiPath coded function, each call acts for the invocation
+ * that makes it; elsewhere, it uses the configuration that `new UiPath()` loads.
+ */
+export const settings = /*#__PURE__*/ readyMadeService(PlatformSettingService);

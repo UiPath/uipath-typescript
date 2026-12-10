@@ -1,3 +1,4 @@
+import { readyMadeService } from '@/services/ready-made-service';
 import { MaestroProcessGetAllResponse, MaestroProcessGetAllOptions, ProcessIncidentGetResponse, ProcessGetTopRunCountResponse, ProcessGetTopFaultedCountResponse, ProcessGetTopDurationResponse, GetTopRunCountResponse, GetTopDurationResponse, ElementGetTopFailedCountResponse, IncidentTimelineResponse, InstanceStatusTimelineResponse, ElementStats, InstanceStats } from '../../../models/maestro';
 import type { RawElementGetTopFailedCountResponse, RawInstanceStats } from '../../../models/maestro/insights.internal-types';
 import { InstanceStatsMap } from '../../../models/maestro/insights.constants';
@@ -160,3 +161,9 @@ export class MaestroProcessesService extends BaseService implements MaestroProce
     return transformData(data, InstanceStatsMap) as unknown as InstanceStats;
   }
 }
+
+/**
+ * Ready-made MaestroProcesses service. In a UiPath coded function, each call acts for the invocation
+ * that makes it; elsewhere, it uses the configuration that `new UiPath()` loads.
+ */
+export const maestroProcesses = /*#__PURE__*/ readyMadeService(MaestroProcessesService);

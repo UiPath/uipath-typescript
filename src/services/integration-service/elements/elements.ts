@@ -1,3 +1,4 @@
+import { readyMadeService } from '@/services/ready-made-service';
 import { BaseService } from '../../base';
 import { track } from '../../../core/telemetry';
 import { ValidationError } from '../../../core/errors';
@@ -229,3 +230,9 @@ export class ElementsService extends BaseService implements ElementsServiceModel
     return response.data;
   }
 }
+
+/**
+ * Ready-made Elements service. In a UiPath coded function, each call acts for the invocation
+ * that makes it; elsewhere, it uses the configuration that `new UiPath()` loads.
+ */
+export const elements = /*#__PURE__*/ readyMadeService(ElementsService);

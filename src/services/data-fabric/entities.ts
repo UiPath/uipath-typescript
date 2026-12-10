@@ -1,3 +1,4 @@
+import { readyMadeService } from '@/services/ready-made-service';
 import { ValidationError } from '../../core/errors';
 import { BaseService } from '../base';
 import { type EntityResource, isEntityResource } from '@/resources';
@@ -1414,3 +1415,9 @@ export class EntityService extends BaseService implements EntityServiceModel {
   }
 
 }
+
+/**
+ * Ready-made Entities service. In a UiPath coded function, each call acts for the invocation
+ * that makes it; elsewhere, it uses the configuration that `new UiPath()` loads.
+ */
+export const entities = /*#__PURE__*/ readyMadeService(EntityService);

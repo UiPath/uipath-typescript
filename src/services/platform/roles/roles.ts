@@ -3,6 +3,7 @@
  * (Authorization service).
  */
 
+import { readyMadeService } from '@/services/ready-made-service';
 import { track } from '../../../core/telemetry';
 import { ValidationError } from '../../../core/errors';
 import type { IUiPath } from '../../../core/types';
@@ -473,3 +474,9 @@ export class PlatformRoleService extends BaseService implements PlatformRoleServ
     return transformData(normalized, PlatformRoleMap) as unknown as PlatformEffectiveRoleAssignment;
   }
 }
+
+/**
+ * Ready-made Roles service. In a UiPath coded function, each call acts for the invocation
+ * that makes it; elsewhere, it uses the configuration that `new UiPath()` loads.
+ */
+export const roles = /*#__PURE__*/ readyMadeService(PlatformRoleService);

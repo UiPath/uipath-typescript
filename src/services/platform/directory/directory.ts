@@ -3,6 +3,7 @@
  * membership questions.
  */
 
+import { readyMadeService } from '@/services/ready-made-service';
 import { track } from '../../../core/telemetry';
 import { ValidationError } from '../../../core/errors';
 import type { IUiPath } from '../../../core/types';
@@ -111,3 +112,9 @@ export class PlatformDirectoryService extends BaseService implements PlatformDir
     return transformData(wire, PlatformDirectoryGroupMap) as unknown as PlatformDirectoryGroup;
   }
 }
+
+/**
+ * Ready-made Directory service. In a UiPath coded function, each call acts for the invocation
+ * that makes it; elsewhere, it uses the configuration that `new UiPath()` loads.
+ */
+export const directory = /*#__PURE__*/ readyMadeService(PlatformDirectoryService);

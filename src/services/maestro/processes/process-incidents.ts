@@ -1,3 +1,4 @@
+import { readyMadeService } from '@/services/ready-made-service';
 import { BaseService } from '../../base';
 import { track } from '../../../core/telemetry';
 import { transformData } from '../../../utils/transform';
@@ -26,3 +27,9 @@ export class ProcessIncidentsService extends BaseService implements ProcessIncid
   }
 
 }
+
+/**
+ * Ready-made ProcessIncidents service. In a UiPath coded function, each call acts for the invocation
+ * that makes it; elsewhere, it uses the configuration that `new UiPath()` loads.
+ */
+export const processIncidents = /*#__PURE__*/ readyMadeService(ProcessIncidentsService);

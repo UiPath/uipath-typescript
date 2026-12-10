@@ -20,7 +20,7 @@
  * @module
  */
 
-export { ProcessService as Processes, ProcessService } from './processes';
+export { ProcessService as Processes, ProcessService, processes } from './processes';
 
 export * from '../../../models/orchestrator/processes.types';
 export * from '../../../models/orchestrator/processes.models';

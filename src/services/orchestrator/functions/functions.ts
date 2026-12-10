@@ -1,3 +1,4 @@
+import { readyMadeService } from '@/services/ready-made-service';
 import { FolderScopedService, escapeODataString } from '../../folder-scoped';
 import {
   FunctionGetAllOptions,
@@ -368,3 +369,9 @@ export function buildInvokeRoute(fn: {
   const processSlug = fn.processSlug?.replace(EDGE_SLASHES_RE, '');
   return processSlug ? `${processSlug}/${slug}` : slug;
 }
+
+/**
+ * Ready-made Functions service. In a UiPath coded function, each call acts for the invocation
+ * that makes it; elsewhere, it uses the configuration that `new UiPath()` loads.
+ */
+export const functions = /*#__PURE__*/ readyMadeService(FunctionService);

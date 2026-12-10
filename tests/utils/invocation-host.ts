@@ -1,0 +1,58 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
+import type { CodedFunctionPlatform } from '@/core/config/function-context';
+import type { HostInvocation } from '@/core/host/invocation';
+import { INVOCATION_TEST_CONSTANTS } from './constants/invocation';
+
+const HOST_KEY = Symbol.for(INVOCATION_TEST_CONSTANTS.HOST_KEY);
+const CLIENTS_KEY = Symbol.for(INVOCATION_TEST_CONSTANTS.CLIENTS_KEY);
+
+/** A platform other than the default test platform, for a second invocation. */
+export const OTHER_PLATFORM: CodedFunctionPlatform = {
+  baseUrl: INVOCATION_TEST_CONSTANTS.OTHER_BASE_URL,
+  orgId: INVOCATION_TEST_CONSTANTS.OTHER_ORG_ID,
+  tenantId: INVOCATION_TEST_CONSTANTS.OTHER_TENANT_ID,
+  folderKey: INVOCATION_TEST_CONSTANTS.OTHER_FOLDER_KEY,
+};
+
+/** One invocation of the test host, with a token a test may renew. */
+export interface TestInvocation {
+  readonly scope: HostInvocation;
+  accessToken: string | undefined;
+}
+
+export function testInvocation(
+  platform: CodedFunctionPlatform | null,
+  robotKey: string | null,
+  accessToken: string | undefined,
+): TestInvocation {
+  return {
+    scope: Object.freeze({
+      platform: platform && Object.freeze({ ...platform }),
+      robot: robotKey === null ? null : Object.freeze({ key: robotKey }),
+    }),
+    accessToken,
+  };
+}
+
+export interface TestHost {
+  run<T>(invocation: TestInvocation, fn: () => T): T;
+}
+
+/** Installs a test host that answers for the invocation each `run` call starts. */
+export function installTestHost(): TestHost {
+  const invocations = new AsyncLocalStorage<TestInvocation>();
+  const capabilities = new Map<string, unknown>([
+    ['invocation', { current: () => invocations.getStore()?.scope }],
+    ['auth', { accessToken: () => invocations.getStore()?.accessToken }],
+  ]);
+  Reflect.set(globalThis, HOST_KEY, {
+    capability: (name: string, major: number): unknown => (major === 1 ? capabilities.get(name) : undefined),
+  });
+  return { run: (invocation, fn) => invocations.run(invocation, fn) };
+}
+
+/** Removes the test host and drops the clients the SDK built, so each test starts with none. */
+export function uninstallTestHost(): void {
+  Reflect.deleteProperty(globalThis, HOST_KEY);
+  Reflect.deleteProperty(globalThis, CLIENTS_KEY);
+}

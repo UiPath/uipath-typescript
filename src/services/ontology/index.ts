@@ -17,7 +17,7 @@
  * @experimental
  */
 
-export { OntologyService as Ontologies } from './ontology';
+export { OntologyService as Ontologies, ontologies } from './ontology';
 
 export * from '@/models/ontology/ontology.types';
 export * from '@/models/ontology/ontology.models';

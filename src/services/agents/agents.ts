@@ -1,3 +1,4 @@
+import { readyMadeService } from '@/services/ready-made-service';
 import { BaseService } from '../base';
 import {
   AgentGetConsumptionTimelineOptions,
@@ -318,3 +319,9 @@ export class AgentService extends BaseService implements AgentServiceModel {
     return body;
   }
 }
+
+/**
+ * Ready-made Agents service. In a UiPath coded function, each call acts for the invocation
+ * that makes it; elsewhere, it uses the configuration that `new UiPath()` loads.
+ */
+export const agents = /*#__PURE__*/ readyMadeService(AgentService);

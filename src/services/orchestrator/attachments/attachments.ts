@@ -1,3 +1,4 @@
+import { readyMadeService } from '@/services/ready-made-service';
 import { ValidationError, ServerError, PayloadTooLargeError } from '@/core/errors';
 import { HttpHeaders } from '@/core/errors/constants';
 import { ErrorFactory } from '@/core/errors/error-factory';
@@ -272,3 +273,9 @@ export class AttachmentService extends BaseService implements AttachmentServiceM
     }
   }
 }
+
+/**
+ * Ready-made Attachments service. In a UiPath coded function, each call acts for the invocation
+ * that makes it; elsewhere, it uses the configuration that `new UiPath()` loads.
+ */
+export const attachments = /*#__PURE__*/ readyMadeService(AttachmentService);

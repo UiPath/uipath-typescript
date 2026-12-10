@@ -21,7 +21,7 @@
  * @module
  */
 
-export { PlatformUserService as Users } from './users';
+export { PlatformUserService as Users, users } from './users';
 
 // Models (types, response shapes)
 export * from '../../../models/platform/users.types';

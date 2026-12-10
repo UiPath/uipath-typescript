@@ -1,3 +1,4 @@
+import { readyMadeService } from '@/services/ready-made-service';
 import { track } from '../../../core/telemetry';
 import type { OrchestratorUserGetAllOptions, OrchestratorUserGetResponse } from '../../../models/orchestrator/users.types';
 import type { OrchestratorUserServiceModel } from '../../../models/orchestrator/users.models';
@@ -57,3 +58,9 @@ function transformOrchestratorUser(raw: RawOrchestratorUserDto): OrchestratorUse
   }
   return transformData(pascalToCamelCaseKeys(stripped), OrchestratorUserMap) as OrchestratorUserGetResponse;
 }
+
+/**
+ * Ready-made OrchestratorUsers service. In a UiPath coded function, each call acts for the invocation
+ * that makes it; elsewhere, it uses the configuration that `new UiPath()` loads.
+ */
+export const orchestratorUsers = /*#__PURE__*/ readyMadeService(OrchestratorUserService);

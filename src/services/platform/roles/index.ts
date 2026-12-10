@@ -22,7 +22,7 @@
  * @module
  */
 
-export { PlatformRoleService as Roles } from './roles';
+export { PlatformRoleService as Roles, roles } from './roles';
 
 // Models (types, response shapes)
 export * from '../../../models/platform/roles.types';

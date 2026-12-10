@@ -1,3 +1,4 @@
+import { readyMadeService } from '@/services/ready-made-service';
 import { CaseGetAllResponse, CaseGetAllOptions, CaseGetTopRunCountResponse, CaseGetTopFaultedCountResponse, CaseGetTopDurationResponse, GetTopRunCountResponse, GetTopDurationResponse, ElementGetTopFailedCountResponse, IncidentTimelineResponse, InstanceStatusTimelineResponse, ElementStats, InstanceStats } from '../../../models/maestro';
 import type { RawElementGetTopFailedCountResponse, RawInstanceStats } from '../../../models/maestro/insights.internal-types';
 import { InstanceStatsMap } from '../../../models/maestro/insights.constants';
@@ -200,3 +201,9 @@ export class CasesService extends BaseService implements CasesServiceModel {
     return packageId;
   }
 }
+
+/**
+ * Ready-made Cases service. In a UiPath coded function, each call acts for the invocation
+ * that makes it; elsewhere, it uses the configuration that `new UiPath()` loads.
+ */
+export const cases = /*#__PURE__*/ readyMadeService(CasesService);

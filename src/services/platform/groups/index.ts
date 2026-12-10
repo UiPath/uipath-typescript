@@ -21,7 +21,7 @@
  * @module
  */
 
-export { PlatformGroupService as Groups } from './groups';
+export { PlatformGroupService as Groups, groups } from './groups';
 
 // Models (types, response shapes)
 export * from '../../../models/platform/groups.types';

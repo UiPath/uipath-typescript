@@ -1,3 +1,4 @@
+import { readyMadeService } from '@/services/ready-made-service';
 import { BaseService } from '../../../base';
 import {
   DecisionCreateInput,
@@ -125,3 +126,9 @@ export class DecisionsService extends BaseService implements DecisionsServiceMod
     };
   }
 }
+
+/**
+ * Ready-made Decisions service. In a UiPath coded function, each call acts for the invocation
+ * that makes it; elsewhere, it uses the configuration that `new UiPath()` loads.
+ */
+export const decisions = /*#__PURE__*/ readyMadeService(DecisionsService);

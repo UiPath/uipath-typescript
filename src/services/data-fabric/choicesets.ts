@@ -1,3 +1,4 @@
+import { readyMadeService } from '@/services/ready-made-service';
 import { BaseService } from '../base';
 import { ChoiceSetServiceModel } from '../../models/data-fabric/choicesets.models';
 import {
@@ -202,3 +203,8 @@ export class ChoiceSetService extends BaseService implements ChoiceSetServiceMod
   }
 }
 
+/**
+ * Ready-made ChoiceSets service. In a UiPath coded function, each call acts for the invocation
+ * that makes it; elsewhere, it uses the configuration that `new UiPath()` loads.
+ */
+export const choiceSets = /*#__PURE__*/ readyMadeService(ChoiceSetService);

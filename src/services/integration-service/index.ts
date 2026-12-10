@@ -37,9 +37,9 @@
  */
 
 // Export services with cleaner names alongside the internal *Service names
-export { ConnectorsService as Connectors, ConnectorsService } from './connectors/connectors';
-export { ConnectionsService as Connections, ConnectionsService } from './connections/connections';
-export { ElementsService as Elements, ElementsService } from './elements/elements';
+export { ConnectorsService as Connectors, ConnectorsService, connectors } from './connectors/connectors';
+export { ConnectionsService as Connections, ConnectionsService, connections } from './connections/connections';
+export { ElementsService as Elements, ElementsService, elements } from './elements/elements';
 export { execute } from './execution/execution';
 export { executeActivity } from './execution/activity';
 export { executeHttp } from './execution/http-request';

@@ -1,3 +1,4 @@
+import { readyMadeService } from '@/services/ready-made-service';
 import { track } from '@/core/telemetry';
 import { ValidationError } from '@/core/errors';
 import type {
@@ -69,3 +70,9 @@ export class FolderService extends BaseService implements FolderServiceModel {
     return folder;
   }
 }
+
+/**
+ * Ready-made Folders service. In a UiPath coded function, each call acts for the invocation
+ * that makes it; elsewhere, it uses the configuration that `new UiPath()` loads.
+ */
+export const folders = /*#__PURE__*/ readyMadeService(FolderService);

@@ -21,7 +21,7 @@
  * @module
  */
 
-export { FunctionService as Functions } from './functions';
+export { FunctionService as Functions, functions } from './functions';
 
 export * from '../../../models/orchestrator/functions.types';
 export * from '../../../models/orchestrator/functions.models';

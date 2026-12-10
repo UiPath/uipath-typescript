@@ -1,3 +1,4 @@
+import { readyMadeService } from '@/services/ready-made-service';
 import { BaseService } from '../../base';
 import {
   FeedbackResponse,
@@ -161,3 +162,9 @@ export class FeedbackService extends BaseService implements FeedbackServiceModel
     );
   }
 }
+
+/**
+ * Ready-made Feedback service. In a UiPath coded function, each call acts for the invocation
+ * that makes it; elsewhere, it uses the configuration that `new UiPath()` loads.
+ */
+export const feedback = /*#__PURE__*/ readyMadeService(FeedbackService);

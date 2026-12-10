@@ -1,3 +1,4 @@
+import { readyMadeService } from '@/services/ready-made-service';
 import { track } from '../../../core/telemetry';
 import type { ExtractionResult } from '../../../models/document-understanding/framework/results.types';
 import type { OrchestratorDuModuleServiceModel } from '../../../models/orchestrator/orchestrator-du-module.models';
@@ -59,3 +60,9 @@ export class OrchestratorDuModuleService extends BaseService implements Orchestr
     return response.data;
   }
 }
+
+/**
+ * Ready-made OrchestratorDuModule service. In a UiPath coded function, each call acts for the invocation
+ * that makes it; elsewhere, it uses the configuration that `new UiPath()` loads.
+ */
+export const orchestratorDuModule = /*#__PURE__*/ readyMadeService(OrchestratorDuModuleService);

@@ -22,8 +22,8 @@
  * @module
  */
 
-export { CasesService as Cases, CasesService } from './cases';
-export { CaseInstancesService as CaseInstances, CaseInstancesService } from './case-instances';
+export { CasesService as Cases, CasesService, cases } from './cases';
+export { CaseInstancesService as CaseInstances, CaseInstancesService, caseInstances } from './case-instances';
 
 export * from '../../../models/maestro/cases.types';
 export * from '../../../models/maestro/cases.models';

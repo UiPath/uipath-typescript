@@ -2,6 +2,7 @@
  * NotificationService — manages the current user's notification inbox.
  */
 
+import { readyMadeService } from '@/services/ready-made-service';
 import { track } from '../../core/telemetry';
 import { BaseService } from '../base';
 
@@ -144,3 +145,9 @@ export class NotificationService extends BaseService implements NotificationServ
     return { success: true, data: { notificationIds, read } };
   }
 }
+
+/**
+ * Ready-made Notifications service. In a UiPath coded function, each call acts for the invocation
+ * that makes it; elsewhere, it uses the configuration that `new UiPath()` loads.
+ */
+export const notifications = /*#__PURE__*/ readyMadeService(NotificationService);

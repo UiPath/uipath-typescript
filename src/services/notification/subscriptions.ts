@@ -2,6 +2,7 @@
  * SubscriptionService — manages the current user's notification preferences.
  */
 
+import { readyMadeService } from '@/services/ready-made-service';
 import { track } from '../../core/telemetry';
 import { BaseService } from '../base';
 
@@ -107,3 +108,9 @@ export class SubscriptionService extends BaseService implements SubscriptionServ
     return { success: true, data: { subscriptions } };
   }
 }
+
+/**
+ * Ready-made Subscriptions service. In a UiPath coded function, each call acts for the invocation
+ * that makes it; elsewhere, it uses the configuration that `new UiPath()` loads.
+ */
+export const subscriptions = /*#__PURE__*/ readyMadeService(SubscriptionService);

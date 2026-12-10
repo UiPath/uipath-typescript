@@ -287,22 +287,41 @@ const serviceEntries = [
   }
 ];
 
+// Ready-made services load the core module when first called. Every other entry imports the core
+// bundle for it, so no service bundle carries its own copy of core.
+const coreEntry = 'src/core/index.ts';
+const coreModule = path.resolve(__dirname, coreEntry);
+
+const coreImport = (input, output, extension) => {
+  if (input === coreEntry) {
+    return { external: allDependencies, paths: {} };
+  }
+
+  const fromOutput = path.posix.relative(path.posix.dirname(`dist/${output}`), 'dist/core/index');
+  return {
+    external: (id) => allDependencies.includes(id) || id === coreModule,
+    paths: { [coreModule]: `${fromOutput}.${extension}` }
+  };
+};
+
 // Generate ESM, CJS, and DTS builds for each service entry
 serviceEntries.forEach(({ input, output }) => {
   // ESM bundle
+  const esm = coreImport(input, output, 'mjs');
   configs.push({
     input,
-    output: { file: `dist/${output}.mjs`, format: 'es', inlineDynamicImports: true },
+    output: { file: `dist/${output}.mjs`, format: 'es', inlineDynamicImports: true, paths: esm.paths },
     plugins: createPlugins(false),
-    external: allDependencies
+    external: esm.external
   });
 
   // CommonJS bundle
+  const cjs = coreImport(input, output, 'cjs');
   configs.push({
     input,
-    output: { file: `dist/${output}.cjs`, format: 'cjs', exports: 'named', inlineDynamicImports: true },
+    output: { file: `dist/${output}.cjs`, format: 'cjs', exports: 'named', inlineDynamicImports: true, paths: cjs.paths },
     plugins: createPlugins(false),
-    external: allDependencies
+    external: cjs.external
   });
 
   // Type definitions. Each file is self-contained, so it never points at a path outside the package

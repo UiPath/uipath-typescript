@@ -32,3 +32,4 @@ export * from './case-app';
 export * from './case-explore';
 export * from './decisions';
 export * from './ontology';
+export * from './invocation';

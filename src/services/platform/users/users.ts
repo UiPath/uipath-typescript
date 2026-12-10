@@ -2,6 +2,7 @@
  * PlatformUserService — lists, reads, and updates an organization's users.
  */
 
+import { readyMadeService } from '@/services/ready-made-service';
 import { track } from '../../../core/telemetry';
 import { ValidationError } from '../../../core/errors';
 import type { IUiPath } from '../../../core/types';
@@ -194,3 +195,9 @@ export class PlatformUserService extends BaseService implements PlatformUserServ
     return createPlatformUserWithMethods(data as unknown as RawPlatformUserGetResponse, this);
   }
 }
+
+/**
+ * Ready-made Users service. In a UiPath coded function, each call acts for the invocation
+ * that makes it; elsewhere, it uses the configuration that `new UiPath()` loads.
+ */
+export const users = /*#__PURE__*/ readyMadeService(PlatformUserService);

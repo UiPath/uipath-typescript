@@ -1,3 +1,4 @@
+import { readyMadeService } from '@/services/ready-made-service';
 import { FolderScopedService } from '../../folder-scoped';
 import type { QueueResource } from '@/resources';
 import { unpackFolderScopedHandle } from '@/utils/overrides/handles';
@@ -435,3 +436,9 @@ export class QueueService extends FolderScopedService implements QueueServiceMod
     return response.data.Name;
   }
 }
+
+/**
+ * Ready-made Queues service. In a UiPath coded function, each call acts for the invocation
+ * that makes it; elsewhere, it uses the configuration that `new UiPath()` loads.
+ */
+export const queues = /*#__PURE__*/ readyMadeService(QueueService);

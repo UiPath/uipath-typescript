@@ -28,7 +28,7 @@
  * @module
  */
 
-export { PlatformSettingService as Settings } from './settings';
+export { PlatformSettingService as Settings, settings } from './settings';
 
 // Models (types, response shapes)
 export * from '../../../models/platform/settings.types';

@@ -1,3 +1,4 @@
+import { readyMadeService } from '@/services/ready-made-service';
 import { BaseService } from '../../base';
 import type { IUiPath } from '../../../core/types';
 import {
@@ -706,3 +707,9 @@ export class CaseInstancesService extends BaseService implements CaseInstancesSe
     }
   }
 }
+
+/**
+ * Ready-made CaseInstances service. In a UiPath coded function, each call acts for the invocation
+ * that makes it; elsewhere, it uses the configuration that `new UiPath()` loads.
+ */
+export const caseInstances = /*#__PURE__*/ readyMadeService(CaseInstancesService);

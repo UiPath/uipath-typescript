@@ -19,7 +19,7 @@
  * @module
  */
 
-export { AgentService as Agents } from './agents';
+export { AgentService as Agents, agents } from './agents';
 
 export * from '../../models/agents/agents.types';
 export * from '../../models/agents/agents.models';
