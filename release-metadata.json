@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "sdkVersion": "1.8.7",
+  "sdkVersion": "1.8.8",
   "services": [
     {
       "name": "AgentMemory",
