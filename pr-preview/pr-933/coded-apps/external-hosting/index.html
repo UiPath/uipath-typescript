@@ -4857,7 +4857,7 @@
 </code></pre></div>
 <p>Two things follow:</p>
 <ul>
-<li><strong><code>uipath.json</code> must be present when the host builds the app.</strong> If the host builds from your Git repository, commit the file. It holds no secrets: a non-confidential client ID is safe to publish.</li>
+<li><strong><code>uipath.json</code> must be present when the host builds the app.</strong> If the host builds from your Git repository, commit the file. It holds no secrets: a non-confidential client ID is safe to publish. The <a href="https://github.com/UiPath/uipath-typescript/tree/main/samples/react-vite-starter">React + Vite starter</a> lists <code>uipath.json</code> in <code>.gitignore</code>, so remove that entry first.</li>
 <li><strong>The values are fixed at build time.</strong> After you edit <code>uipath.json</code>, rebuild and redeploy.</li>
 </ul>
 <h3 id="3-register-the-redirect-url">3. Register the redirect URL<a class="headerlink" href="#3-register-the-redirect-url" title="Permanent link">&para;</a></h3>

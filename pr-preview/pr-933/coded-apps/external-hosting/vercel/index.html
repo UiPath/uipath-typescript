@@ -2726,10 +2726,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#step-1-serve-indexhtml-for-every-route" class="md-nav__link">
+  <a href="#step-1-add-verceljson" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Step 1: Serve index.html for every route
+        Step 1: Add vercel.json
       
     </span>
   </a>
@@ -2737,10 +2737,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#step-2-set-the-build" class="md-nav__link">
+  <a href="#step-2-make-uipathjson-part-of-the-build" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Step 2: Set the build
+        Step 2: Make uipath.json part of the build
       
     </span>
   </a>
@@ -4588,10 +4588,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#step-1-serve-indexhtml-for-every-route" class="md-nav__link">
+  <a href="#step-1-add-verceljson" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Step 1: Serve index.html for every route
+        Step 1: Add vercel.json
       
     </span>
   </a>
@@ -4599,10 +4599,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#step-2-set-the-build" class="md-nav__link">
+  <a href="#step-2-make-uipathjson-part-of-the-build" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Step 2: Set the build
+        Step 2: Make uipath.json part of the build
       
     </span>
   </a>
@@ -4681,27 +4681,28 @@
 </div>
 <p>To build the app in v0 and deploy it to UiPath instead, see <a href="../../../ai-app-builders/vercel/">App Builder Integrations → Vercel (v0)</a>.</p>
 <hr />
-<h2 id="step-1-serve-indexhtml-for-every-route">Step 1: Serve <code>index.html</code> for every route<a class="headerlink" href="#step-1-serve-indexhtml-for-every-route" title="Permanent link">&para;</a></h2>
-<p>Add a <code>vercel.json</code> at the project root:</p>
+<h2 id="step-1-add-verceljson">Step 1: Add <code>vercel.json</code><a class="headerlink" href="#step-1-add-verceljson" title="Permanent link">&para;</a></h2>
+<p>Add a <code>vercel.json</code> at the project root. It sets the build and serves <code>index.html</code> for every route:</p>
 <div class="highlight"><span class="filename">vercel.json</span><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="p">{</span>
 <a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">  </span><span class="nt">&quot;$schema&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;https://openapi.vercel.sh/vercel.json&quot;</span><span class="p">,</span>
-<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">  </span><span class="nt">&quot;rewrites&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
-<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="w">    </span><span class="p">{</span>
-<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="w">      </span><span class="nt">&quot;source&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;/(.*)&quot;</span><span class="p">,</span>
-<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="w">      </span><span class="nt">&quot;destination&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;/index.html&quot;</span>
-<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="w">    </span><span class="p">}</span>
-<a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="w">  </span><span class="p">]</span>
-<a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="p">}</span>
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">  </span><span class="nt">&quot;buildCommand&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;npm run build -- --base=/&quot;</span><span class="p">,</span>
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="w">  </span><span class="nt">&quot;outputDirectory&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;dist&quot;</span><span class="p">,</span>
+<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="w">  </span><span class="nt">&quot;rewrites&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="w">    </span><span class="p">{</span>
+<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="w">      </span><span class="nt">&quot;source&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;/(.*)&quot;</span><span class="p">,</span>
+<a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="w">      </span><span class="nt">&quot;destination&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;/index.html&quot;</span>
+<a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="w">    </span><span class="p">}</span>
+<a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a><span class="w">  </span><span class="p">]</span>
+<a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a><span class="p">}</span>
 </code></pre></div>
-<p>Vercel serves a file when one exists at the requested path, so assets are not affected.</p>
-<hr />
-<h2 id="step-2-set-the-build">Step 2: Set the build<a class="headerlink" href="#step-2-set-the-build" title="Permanent link">&para;</a></h2>
-<p>Vercel detects Vite and fills in the build command and the output directory. In the project's build settings, check that:</p>
 <ul>
-<li><strong>Output Directory</strong> is <code>dist</code>.</li>
-<li><strong>Build Command</strong> produces an absolute base path. If <code>vite.config.ts</code> keeps <code>base: './'</code> for UiPath hosting, set the command to <code>npm run build -- --base=/</code>. See <a href="../#5-build-with-an-absolute-base-path">Build with an absolute base path</a>.</li>
+<li><code>buildCommand</code> overrides <code>base: './'</code> from <code>vite.config.ts</code> with an absolute base path. Leave <code>--base=/</code> out if the config already sets <code>base: '/'</code>. See <a href="../#5-build-with-an-absolute-base-path">Build with an absolute base path</a>.</li>
+<li><code>rewrites</code> only applies when no file exists at the requested path, so assets are not affected.</li>
 </ul>
-<p><code>uipath.json</code> must be in the project Vercel builds from. With a Git-connected project, commit it.</p>
+<p>You can set the build command and output directory in the project's build settings instead of in this file.</p>
+<hr />
+<h2 id="step-2-make-uipathjson-part-of-the-build">Step 2: Make <code>uipath.json</code> part of the build<a class="headerlink" href="#step-2-make-uipathjson-part-of-the-build" title="Permanent link">&para;</a></h2>
+<p>Vercel builds the app from the files it receives, so <code>uipath.json</code> must be among them. Commit it, and make sure <code>.gitignore</code> does not list it.</p>
 <hr />
 <h2 id="step-3-deploy">Step 3: Deploy<a class="headerlink" href="#step-3-deploy" title="Permanent link">&para;</a></h2>
 <div class="tabbed-set tabbed-alternate" data-tabs="1:3"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><input id="__tabbed_1_3" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">From v0</label><label for="__tabbed_1_2">From Git</label><label for="__tabbed_1_3">From the CLI</label></div>
