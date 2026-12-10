@@ -4879,13 +4879,12 @@ beside <code>ProcessInstances</code>. The conversational agent module has none; 
 services from an instance. A ready-made instance finds the invocation when a
 method runs, so it can be imported, and its methods destructured, at module
 scope. It reads the invocation the way <code>new UiPath(ctx)</code> reads the handler
-context, described below. Outside an invocation, such as in a script or a test,
-and on a function host that provides no invocation, it uses the
-<a href="#server-side-and-scripts-environment-contract">environment contract</a>.</p>
+context, described below. Outside a coded function, such as in a script or a
+test, it uses the <a href="#server-side-and-scripts-environment-contract">environment contract</a>.</p>
 <h3 id="with-your-own-instance">With your own instance<a class="headerlink" href="#with-your-own-instance" title="Permanent link">&para;</a></h3>
-<p>To choose the client yourself, or to run on any function host, pass the
-handler's <code>ctx</code> to the SDK. It maps the context itself, so the handler names no
-credential fields and never touches the workload token:</p>
+<p>To choose the client yourself, pass the handler's <code>ctx</code> to the SDK. It maps the
+context itself, so the handler names no credential fields and never touches the
+workload token:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">defineFunction</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s1">&#39;@uipath/coded-functions-js-sdk&#39;</span><span class="p">;</span>
 <a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">UiPath</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s1">&#39;@uipath/uipath-typescript/core&#39;</span><span class="p">;</span>
 <a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">Entities</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s1">&#39;@uipath/uipath-typescript/entities&#39;</span><span class="p">;</span>

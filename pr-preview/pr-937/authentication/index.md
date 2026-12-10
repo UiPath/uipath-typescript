@@ -136,11 +136,11 @@ export default defineFunction({
 });
 ```
 
-Each service module exports a ready-made instance of each of its services, named after the service in camelCase: `assets` beside `Assets`, `processInstances` beside `ProcessInstances`. The conversational agent module has none; create its services from an instance. A ready-made instance finds the invocation when a method runs, so it can be imported, and its methods destructured, at module scope. It reads the invocation the way `new UiPath(ctx)` reads the handler context, described below. Outside an invocation, such as in a script or a test, and on a function host that provides no invocation, it uses the [environment contract](#server-side-and-scripts-environment-contract).
+Each service module exports a ready-made instance of each of its services, named after the service in camelCase: `assets` beside `Assets`, `processInstances` beside `ProcessInstances`. The conversational agent module has none; create its services from an instance. A ready-made instance finds the invocation when a method runs, so it can be imported, and its methods destructured, at module scope. It reads the invocation the way `new UiPath(ctx)` reads the handler context, described below. Outside a coded function, such as in a script or a test, it uses the [environment contract](#server-side-and-scripts-environment-contract).
 
 ### With your own instance
 
-To choose the client yourself, or to run on any function host, pass the handler's `ctx` to the SDK. It maps the context itself, so the handler names no credential fields and never touches the workload token:
+To choose the client yourself, pass the handler's `ctx` to the SDK. It maps the context itself, so the handler names no credential fields and never touches the workload token:
 
 ```
 import { defineFunction } from '@uipath/coded-functions-js-sdk';
