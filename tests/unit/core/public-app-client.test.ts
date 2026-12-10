@@ -6,7 +6,7 @@ const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
 describe('PublicAppClient', () => {
-  const routes = 'https://alpha.api.uipath.com/my-org/apps_/default/api/v1/default/integrations/codedapp';
+  const routes = 'https://alpha.api.uipath.com/my-org/apps_/default/api/v1/production/integrations/codedapp';
   let fetchMock: ReturnType<typeof vi.fn>;
   let client: PublicAppClient;
 
