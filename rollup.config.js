@@ -18,6 +18,9 @@ const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 
 const allDependencies = [
   ...Object.keys(pkg.dependencies || {}),
   ...Object.keys(pkg.optionalDependencies || {}),
+  ...Object.entries(pkg.peerDependenciesMeta || {})   // Optional peers - installed by the consumer, never bundled
+    .filter(([, meta]) => meta.optional)
+    .map(([name]) => name),
   ...builtins                                     // Node.js built-in modules - part of Node.js core, no installation needed (crypto, fs, path, etc.)
 ];
 

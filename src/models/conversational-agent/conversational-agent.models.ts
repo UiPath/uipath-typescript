@@ -13,6 +13,12 @@ import type { ConnectionStatus } from '@/core/websocket';
  * natural language interactions with UiPath automation. Discover agents, create conversations,
  * and stream real-time responses over WebSocket. [UiPath Conversational Agents Guide](https://docs.uipath.com/agents/automation-cloud/latest/user-guide/conversational-agents)
  *
+ * This module requires `socket.io-client`, which you install alongside the SDK:
+ *
+ * ```bash
+ * npm install @uipath/uipath-typescript socket.io-client
+ * ```
+ *
  * Prerequisites: Initialize the SDK first - see [Getting Started](/uipath-typescript/getting-started/#import-initialize)
  *
  * ## How It Works
