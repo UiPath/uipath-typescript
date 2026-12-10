@@ -11,7 +11,7 @@ export const TRACE_ENDPOINTS = {
 export const TRACE_SESSION_HEADER = 'X-UiPath-Trace-Session';
 
 /** How the reference hierarchy names a coded app: the `ref.type` of the baggage entry. The one place this value is set. */
-export const TRACE_REFERENCE_TYPE = 'codedapps';
+export const TRACE_REFERENCE_TYPE = 'apps';
 
 /** Span types the tracer writes. */
 export const SPAN_TYPES = {
