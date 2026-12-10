@@ -37,23 +37,36 @@ Add an `amplify.jsonc` file at the root of the app, with the build settings and 
 
 ### Step 2: Deploy
 
-Amplify is driven from the AWS CLI v2, through the `aws amplifygen3` commands. From the app folder:
+=== "Console"
 
-```bash
-aws amplifygen3 deploy --env production
-```
+    1. In the AWS Amplify console, select **Create app**, and then **Continue with .zip upload**.
+    2. Upload a zip of the project with `amplify.jsonc` at its root. Leave `node_modules` and `dist` out.
+    3. Keep **Build** selected, so that Amplify builds the source with the settings from `amplify.jsonc`.
+    4. Select **Create and deploy**.
 
-See [Getting started](https://docs.aws.amazon.com/amplify/latest/userguide/getting-started.html) in the AWS Amplify User Guide for the first-time setup. `deploy` targets the `preview` environment unless you pass `--env production`. To build in your own pipeline and upload the result, run `aws amplifygen3 deploy --prebuilt --env production`. You can also connect a GitHub or GitLab repository, in which case the production branch deploys to `production` and every other branch to `preview`.
+    Amplify deploys to the `production` environment and shows the app's domain.
+
+=== "AWS CLI"
+
+    Amplify is driven from the AWS CLI v2, through the `aws amplifygen3` commands. From the app folder:
+
+    ```bash
+    aws amplifygen3 deploy --env production
+    ```
+
+    `deploy` targets the `preview` environment unless you pass `--env production`. To build in your own pipeline and upload the result, run `aws amplifygen3 deploy --prebuilt --env production`. See [Getting started](https://docs.aws.amazon.com/amplify/latest/userguide/getting-started.html) in the AWS Amplify User Guide for the first-time setup.
+
+You can also connect a GitHub or GitLab repository, in which case the production branch deploys to `production` and every other branch to `preview`.
 
 ### Step 3: Register the redirect URL
 
-Use the URL printed by the deploy. The production URL has the form:
+Use the domain shown after the deploy. The production URL has the form:
 
 ```text
 https://<app-name>.amplify.app
 ```
 
-Register it on the non-confidential external application, with and without a trailing slash, and use it as the app's `redirectUri`. If another app already has the name, Amplify adds a suffix, so copy the URL from the deploy output.
+Register it on the non-confidential external application, with and without a trailing slash, and use it as the app's `redirectUri`. If another app already has the name, Amplify adds a suffix, so copy the URL from the console or the deploy output.
 
 !!! warning "Preview environments"
     A preview deployment has its own URL, such as `https://preview-xxxx--<app-name>.amplify.app`. Sign-in works there only if that URL is registered as a redirect URL.
@@ -64,12 +77,12 @@ Register it on the non-confidential external application, with and without a tra
 
 ### Step 1: Add the rewrite rule
 
-In the Amplify console, open **Hosting → Rewrites and redirects → Manage redirects** and add the single-page app rule:
+A new app starts with one rule that serves `index.html` for unknown paths with a `404` status. Replace it with a `200` rewrite: in the Amplify console, open **Hosting → Rewrites and redirects → Manage redirects** and set the rules to:
 
 ```json
 [
   {
-    "source": "</^[^.]+$|\.(?!(css|gif|ico|jpg|js|png|txt|svg|woff|woff2|ttf|map|json|webp)$)([^.]+$)/>",
+    "source": "</^[^.]+$|\\.(?!(css|gif|ico|jpg|js|png|txt|svg|woff|woff2|ttf|map|json|webp)$)([^.]+$)/>",
     "status": "200",
     "target": "/index.html",
     "condition": null
@@ -77,7 +90,7 @@ In the Amplify console, open **Hosting → Rewrites and redirects → Manage red
 ]
 ```
 
-It rewrites every path to `index.html` except paths that end in one of the listed file extensions.
+It rewrites every path to `index.html` except paths that end in one of the listed file extensions. The backslash is doubled because the editor takes JSON: with a single backslash it rejects the rule with `Bad escaped character in JSON`.
 
 ### Step 2: Set the build
 
@@ -101,7 +114,7 @@ frontend:
 
 `uipath.json` must be committed, because Amplify builds from the repository.
 
-To deploy without Git, build locally, zip the contents of `dist` (not the folder itself), and upload the archive with **Create new app → Deploy without Git**.
+To deploy without Git, build locally with `npm run build -- --base=/`, zip the contents of `dist` (not the folder itself), and upload the archive with **Deploy an app → Deploy without Git → Drag and drop**. The branch name you enter there becomes the first part of the URL.
 
 ### Step 3: Register the redirect URL
 
