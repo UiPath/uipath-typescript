@@ -4692,22 +4692,24 @@
 </thead>
 <tbody>
 <tr>
-<td><strong>Static</strong></td>
-<td>The app was not created with Replit Agent. Replit serves the build output directly, with no server</td>
+<td><strong>Static pages</strong></td>
+<td>The app has no server. Replit builds it and serves the output directly. Static deployments run in North America only</td>
 </tr>
 <tr>
 <td><strong>Autoscale</strong></td>
-<td>The app was created with Replit Agent. Replit does not offer Static deployments for those apps, so a small web server serves the build output</td>
+<td>Static pages is not available for the app. Replit's documentation excludes apps created with Replit Agent from static deployments, so a small web server serves the build output instead</td>
 </tr>
 </tbody>
 </table>
-<p>Select the type in the Publishing tool, under <strong>Adjust settings → Deployment type</strong>.</p>
+<p>Select the type under <strong>Publish → Settings → Advanced settings → Deployment type</strong>.</p>
 <hr />
 <h2 id="step-2-configure-the-deployment">Step 2: Configure the deployment<a class="headerlink" href="#step-2-configure-the-deployment" title="Permanent link">&para;</a></h2>
-<div class="tabbed-set tabbed-alternate" data-tabs="1:2"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">Static</label><label for="__tabbed_1_2">Autoscale</label></div>
+<div class="tabbed-set tabbed-alternate" data-tabs="1:2"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">Static pages</label><label for="__tabbed_1_2">Autoscale</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
-<p>Set the build command, the folder to serve, and a rewrite that sends every route to <code>index.html</code>. In the <code>.replit</code> file:</p>
+<ol type="1">
+<li>
+<p>Add the build command and a rewrite that sends every route to <code>index.html</code> to the <code>.replit</code> file at the root of the project:</p>
 <div class="highlight"><span class="filename">.replit</span><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="k">[deployment]</span>
 <a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="n">deploymentTarget</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;static&quot;</span>
 <a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="n">build</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;npm run build -- --base=/&quot;</span>
@@ -4717,6 +4719,12 @@
 <a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="n">from</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;/*&quot;</span>
 <a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="n">to</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;/index.html&quot;</span>
 </code></pre></div>
+</li>
+<li>
+<p>Install the dependencies in the <strong>Shell</strong> with <code>npm ci</code>, if the app has not been run in the workspace yet.</p>
+</li>
+<li>In the publishing settings, under <strong>Advanced settings</strong>, set <strong>Deployment type</strong> to <strong>Static pages</strong> and <strong>Public directory</strong> to <code>dist</code>.</li>
+</ol>
 <p>A file that exists is served as is, so assets are not affected by the rewrite. Republish after you change these settings.</p>
 </div>
 <div class="tabbed-block">
@@ -4731,10 +4739,12 @@
 <hr />
 <h2 id="step-3-publish">Step 3: Publish<a class="headerlink" href="#step-3-publish" title="Permanent link">&para;</a></h2>
 <ol type="1">
-<li>Open the Publishing tool and select <strong>Publish</strong>.</li>
-<li>Accept the suggested <code>.replit.app</code> name or change it.</li>
-<li>Choose who can access the app: <strong>Public</strong>, <strong>Password protected</strong>, <strong>Workspace only</strong>, or <strong>Invite only</strong>.</li>
+<li>Select <strong>Publish</strong>.</li>
+<li>Under <strong>Domain</strong>, keep the suggested <code>.replit.app</code> name or change it.</li>
+<li>Under <strong>Who can access your app</strong>, choose the audience: <strong>Public</strong>, <strong>Password protected</strong>, <strong>Workspace only</strong>, or <strong>Invite only</strong>.</li>
+<li>Select <strong>Publish</strong>. Replit confirms that the project is live and shows its URL.</li>
 </ol>
+<p>With <strong>Invite only</strong>, Replit asks visitors to sign in to Replit before it serves the app, and UiPath sign-in works the same way after that. A team workspace may default to <strong>Invite only</strong>.</p>
 <p>Changes you make in the editor afterwards do not reach the published app until you publish again.</p>
 <hr />
 <h2 id="step-4-register-the-redirect-url">Step 4: Register the redirect URL<a class="headerlink" href="#step-4-register-the-redirect-url" title="Permanent link">&para;</a></h2>
@@ -4750,8 +4760,8 @@
 <hr />
 <h2 id="troubleshooting">Troubleshooting<a class="headerlink" href="#troubleshooting" title="Permanent link">&para;</a></h2>
 <ul>
-<li><strong>The Static deployment type is not offered.</strong> The app was created with Replit Agent. Use an Autoscale deployment.</li>
-<li><strong>404 when refreshing a route.</strong> The rewrite is missing, or the app was not republished after it was added. With Autoscale, the server is not running in single-page mode (<code>-s</code>).</li>
+<li><strong>Static pages is not offered as a deployment type.</strong> Use an Autoscale deployment.</li>
+<li><strong>404 when refreshing a route.</strong> The rewrite is missing from <code>.replit</code>, or the app was not republished after it was added. With Autoscale, the server is not running in single-page mode (<code>-s</code>).</li>
 <li><strong>Blank page on a nested route.</strong> The build uses relative asset paths. See Step 2.</li>
 <li><strong>Sign-in fails after the workspace was reopened.</strong> The app is running on a development URL that has changed. Sign in from the published URL.</li>
 </ul>
