@@ -41,7 +41,7 @@ If you also deploy the app to UiPath, build that package with `npm run build -- 
 1. Select **Publish** in the top right.
 2. In the **Publish your project** menu, select **Publish** again.
 
-The first publish creates a random `bolt.host` address. You can rename it from the same menu.
+Bolt builds the project and reports **Your site is live** with a generated `bolt.host` address. You can rename it from the same menu.
 
 Changes you make afterwards are not applied to the published site. To publish them, open the **Publish** menu and select **Update**.
 

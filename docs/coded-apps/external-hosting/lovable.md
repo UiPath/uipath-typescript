@@ -35,8 +35,8 @@ If you also deploy the app to UiPath, build that package with `npm run build -- 
 ## Step 3: Publish
 
 1. Select **Publish** in the top-right corner of the editor.
-2. Accept the suggested `lovable.app` address or change the subdomain.
-3. Publish.
+2. Under **Website URL**, keep the suggested `lovable.app` address or change the subdomain.
+3. Select **Publish**. Lovable confirms with **Your website is live** and the URL.
 
 The live site is a snapshot of the last publish. To ship later changes, select **Publish**, and then **Publish changes**.
 
@@ -56,7 +56,7 @@ Changing the subdomain moves the site to a new address, so register the new URL 
 Custom domains are available on Lovable's paid plans. When a custom domain is set as primary, the `lovable.app` address redirects to it, so register the custom domain as the redirect URL.
 
 !!! warning "The editor preview is a different URL"
-    The preview you open from the editor runs on its own URL and requires a Lovable sign-in. Sign in to the app from the published URL.
+    The preview in the editor runs on its own URL, of the form `https://id-preview--<project-id>.lovable.app`, and requires a Lovable sign-in. Sign in to the app from the published URL.
 
 ---
 
