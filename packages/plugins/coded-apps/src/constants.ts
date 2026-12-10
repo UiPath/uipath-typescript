@@ -101,7 +101,7 @@ export const MESSAGES = {
   CONFIG_PARSE_ERROR: (path: string, error: unknown) => `❌ Failed to parse ${path}: ${error}`,
 
   // SDK dependency
-  SDK_NOT_INSTALLED: `❌ SDK package "@uipath/uipath-typescript" is not installed. Run: npm install @uipath/uipath-typescript`,
+  SDK_NOT_INSTALLED: `⚠️  SDK package "@uipath/uipath-typescript" is not in package.json, so this app cannot call UiPath services. If it needs to, run: npm install @uipath/uipath-typescript`,
   PACKAGE_JSON_NOT_FOUND: `❌ No package.json found in project root`,
   PACKAGE_JSON_READ_ERROR: (error: unknown) => `❌ Failed to read package.json: ${error}`,
 

@@ -1,5 +1,9 @@
-import { describe, it, expect } from 'vitest'
-import { validateConfig } from '../src/core/config-reader'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { readConfig, validateConfig } from '../src/core/config-reader'
+import { MESSAGES } from '../src/constants'
 
 const fullConfig = {
   clientId: 'my-client',
@@ -73,5 +77,53 @@ describe('validateConfig', () => {
       expect(result.warnings).toEqual([])
       expect(result.errors).toEqual([])
     })
+  })
+})
+
+describe('readConfig in dev mode, by the SDK dependency', () => {
+  let dir: string
+
+  beforeEach(() => {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'coded-apps-config-'))
+    vi.spyOn(process, 'cwd').mockReturnValue(dir)
+    fs.writeFileSync(path.join(dir, 'uipath.json'), JSON.stringify(fullConfig))
+  })
+  afterEach(() => {
+    vi.restoreAllMocks()
+    fs.rmSync(dir, { recursive: true, force: true })
+  })
+
+  const writePackageJson = (pkg: unknown): void => {
+    fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify(pkg))
+  }
+
+  it('warns and still reads the config when package.json does not list the SDK', () => {
+    writePackageJson({ dependencies: { react: '19.0.0' } })
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    vi.spyOn(console, 'log').mockImplementation(() => {})
+    expect(readConfig({ isDev: true })).toEqual(fullConfig)
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining(MESSAGES.SDK_NOT_INSTALLED))
+  })
+
+  it('does not warn when the SDK is a dependency or a dev dependency', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    vi.spyOn(console, 'log').mockImplementation(() => {})
+    writePackageJson({ dependencies: { '@uipath/uipath-typescript': '1.3.10' } })
+    readConfig({ isDev: true })
+    writePackageJson({ devDependencies: { '@uipath/uipath-typescript': '1.3.10' } })
+    readConfig({ isDev: true })
+    expect(warn).not.toHaveBeenCalled()
+  })
+
+  it('still fails when package.json cannot be parsed', () => {
+    fs.writeFileSync(path.join(dir, 'package.json'), '{ not json')
+    expect(() => readConfig({ isDev: true })).toThrow(/Failed to read package.json/)
+  })
+
+  it('does not look at package.json outside dev mode', () => {
+    vi.spyOn(console, 'log').mockImplementation(() => {})
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    readConfig({ isDev: false })
+    expect(warn).not.toHaveBeenCalled()
   })
 })
