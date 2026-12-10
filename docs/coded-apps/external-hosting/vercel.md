@@ -9,13 +9,15 @@ To build the app in v0 and deploy it to UiPath instead, see [App Builder Integra
 
 ---
 
-## Step 1: Serve `index.html` for every route
+## Step 1: Add `vercel.json`
 
-Add a `vercel.json` at the project root:
+Add a `vercel.json` at the project root. It sets the build and serves `index.html` for every route:
 
 ```json title="vercel.json"
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "buildCommand": "npm run build -- --base=/",
+  "outputDirectory": "dist",
   "rewrites": [
     {
       "source": "/(.*)",
@@ -25,18 +27,16 @@ Add a `vercel.json` at the project root:
 }
 ```
 
-Vercel serves a file when one exists at the requested path, so assets are not affected.
+- `buildCommand` overrides `base: './'` from `vite.config.ts` with an absolute base path. Leave `--base=/` out if the config already sets `base: '/'`. See [Build with an absolute base path](index.md#5-build-with-an-absolute-base-path).
+- `rewrites` only applies when no file exists at the requested path, so assets are not affected.
+
+You can set the build command and output directory in the project's build settings instead of in this file.
 
 ---
 
-## Step 2: Set the build
+## Step 2: Make `uipath.json` part of the build
 
-Vercel detects Vite and fills in the build command and the output directory. In the project's build settings, check that:
-
-- **Output Directory** is `dist`.
-- **Build Command** produces an absolute base path. If `vite.config.ts` keeps `base: './'` for UiPath hosting, set the command to `npm run build -- --base=/`. See [Build with an absolute base path](index.md#5-build-with-an-absolute-base-path).
-
-`uipath.json` must be in the project Vercel builds from. With a Git-connected project, commit it.
+Vercel builds the app from the files it receives, so `uipath.json` must be among them. Commit it, and make sure `.gitignore` does not list it.
 
 ---
 

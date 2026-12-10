@@ -86,7 +86,7 @@ await sdk.initialize()
 
 Two things follow:
 
-- **`uipath.json` must be present when the host builds the app.** If the host builds from your Git repository, commit the file. It holds no secrets: a non-confidential client ID is safe to publish.
+- **`uipath.json` must be present when the host builds the app.** If the host builds from your Git repository, commit the file. It holds no secrets: a non-confidential client ID is safe to publish. The [React + Vite starter](https://github.com/UiPath/uipath-typescript/tree/main/samples/react-vite-starter) lists `uipath.json` in `.gitignore`, so remove that entry first.
 - **The values are fixed at build time.** After you edit `uipath.json`, rebuild and redeploy.
 
 ### 3. Register the redirect URL
