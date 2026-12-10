@@ -101,6 +101,12 @@ Open that URL and sign in to see the finished app:
 
 ---
 
+## Hosting on Vercel instead
+
+v0's **Publish** button deploys the app to Vercel instead of UiPath, on the project's `vercel.app` domain. The app works the same way there, with a few changes to its configuration: the full `uipath.json`, a registered redirect URL, and an absolute base path. See [External Hosting → Vercel](../coded-apps/external-hosting/vercel.md).
+
+---
+
 ## Troubleshooting
 
 - **Env var not found in terminal** — confirm `UIPATH_CLIENT_ID`/`UIPATH_CLIENT_SECRET` are set for the environment your terminal runs in, then re-open the terminal.
@@ -122,4 +128,5 @@ Common to all builders:
 - [Coded Apps → Getting Started](../coded-apps/getting-started.md)
 - [Coded Apps → CLI Reference](../coded-apps/cli-reference.md)
 - [CI/CD: GitHub Actions](../coded-apps/ci-cd-github-actions.md)
+- [External Hosting → Vercel](../coded-apps/external-hosting/vercel.md)
 - [Authentication](../authentication.md)

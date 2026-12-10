@@ -245,7 +245,7 @@ await sdk.initialize()
 ```
 
 !!! tip "Tip: Overriding the redirect URI"
-    By default, the SDK reads `redirectUri` from the `<meta name="uipath:redirect-uri">` tag. You can also compute it at runtime, which is useful when the same app is reachable at multiple URLs (for example, orgs whose name contains `_` are also reachable at the hyphen form, or apps served from both a self-hosted URL and `uipath.host`):
+    By default, the SDK reads `redirectUri` from the `<meta name="uipath:redirect-uri">` tag. You can also compute it at runtime, which is useful when the same app is reachable at multiple URLs (for example, orgs whose name contains `_` are also reachable at the hyphen form, or apps served from both `uipath.host` and an [external host](external-hosting/index.md)):
 
     ```typescript
     import { UiPath } from '@uipath/uipath-typescript/core'
@@ -292,6 +292,8 @@ Refer to [CLI Reference](cli-reference.md) for details.
     - Site types and naming: Coded app sites are published under `https://<orgname>.uipath.host/<appname>`. This provides a predictable, account-scoped URL scheme.
 
 To deploy the app as part of a solution instead, see [Deploy with Solutions](#deploy-with-solutions).
+
+To host the app outside UiPath, on Vercel, Replit, Bolt, Lovable, Azure, AWS or Google Cloud, see [External Hosting](external-hosting/index.md).
 
 ## Deploy with Solutions
 
