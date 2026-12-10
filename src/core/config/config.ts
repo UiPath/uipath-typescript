@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { TokenStorage } from './sdk-config';
 
 export const ConfigSchema = z.object({
   baseUrl: z.string().url().default('https://cloud.uipath.com'),
@@ -11,6 +12,7 @@ export const ConfigSchema = z.object({
   scope: z.string().optional(),
   enforceSso: z.boolean().optional(),
   appKey: z.string().optional(),
+  tokenStorage: z.enum(['sessionStorage', 'localStorage']).optional(),
 });
 
 export type Config = z.infer<typeof ConfigSchema>;
@@ -26,6 +28,7 @@ interface ConfigOptions {
   scope?: string;
   enforceSso?: boolean;
   appKey?: string;
+  tokenStorage?: TokenStorage;
 }
 
 export class UiPathConfig {
@@ -40,6 +43,7 @@ export class UiPathConfig {
   public readonly scope?: string;
   public readonly enforceSso?: boolean;
   public readonly appKey?: string;
+  public readonly tokenStorage?: TokenStorage;
 
   constructor(options: ConfigOptions) {
     this.baseUrl = options.baseUrl;
@@ -52,6 +56,7 @@ export class UiPathConfig {
     this.scope = options.scope;
     this.enforceSso = options.enforceSso;
     this.appKey = options.appKey;
+    this.tokenStorage = options.tokenStorage;
   }
 }
 
