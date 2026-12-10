@@ -9,7 +9,7 @@ import { resource } from '@/resources';
 const modes: InitMode[] = ['v1'];
 const EXECUTE_ATTEMPTS = 3;
 const EXECUTE_RETRY_DELAY_MS = 2000;
-// Any path proves the round trip: the vendor's answer to it, even a 404, comes back unwrapped.
+// A path the vendor refuses proves the round trip: its 4xx comes back unwrapped.
 // Under /api because a vendor that serves a web app answers an unknown top-level path with a page.
 const HTTP_PROBE_PATH = '/api/__sdk_integration_probe__';
 
