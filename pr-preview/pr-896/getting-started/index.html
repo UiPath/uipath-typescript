@@ -453,6 +453,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Telemetry">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#disabling-telemetry" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Disabling telemetry
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -4391,6 +4408,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Telemetry">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#disabling-telemetry" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Disabling telemetry
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -4548,12 +4582,27 @@
 </div>
 </div>
 <h2 id="telemetry"><strong>Telemetry</strong><a class="headerlink" href="#telemetry" title="Permanent link">&para;</a></h2>
-<p>To improve the developer experience, the SDK collects basic usage data about method invocations. For details on UiPath’s privacy practices, see our <a href="https://www.uipath.com/legal/privacy-policy">privacy policy</a>.</p>
+<p>To improve the developer experience, the SDK collects basic usage data about method invocations. Telemetry is enabled by default. For details on UiPath’s privacy practices, see our <a href="https://www.uipath.com/legal/privacy-policy">privacy policy</a>.</p>
+<h3 id="disabling-telemetry"><strong>Disabling telemetry</strong><a class="headerlink" href="#disabling-telemetry" title="Permanent link">&para;</a></h3>
+<div class="tabbed-set tabbed-alternate" data-tabs="4:2"><input checked="checked" id="__tabbed_4_1" name="__tabbed_4" type="radio" /><input id="__tabbed_4_2" name="__tabbed_4" type="radio" /><div class="tabbed-labels"><label for="__tabbed_4_1">Coded apps</label><label for="__tabbed_4_2">Node.js and Deno</label></div>
+<div class="tabbed-content">
+<div class="tabbed-block">
+<p>Set <code>UIPATH_APPS_TELEMETRY_DISABLED</code> to <code>true</code> in the <a href="../coded-apps/ci-cd-github-actions/#coded-app-inside-solution">deployment's environment variables</a>. For the dev server, add it to <code>.env.local</code> (needs <code>@uipath/coded-apps-dev</code> 1.0.0 or later).</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="nv">UIPATH_APPS_TELEMETRY_DISABLED</span><span class="o">=</span><span class="nb">true</span>
+</code></pre></div>
+</div>
+<div class="tabbed-block">
+<p>Set <code>UIPATH_TELEMETRY_DISABLED</code> to <code>true</code> in the process environment. The <a href="https://www.npmjs.com/package/@uipath/cli">UiPath CLI</a> reads the same variable. On Deno, allow it with <code>--allow-env=UIPATH_TELEMETRY_DISABLED</code>.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="nb">export</span><span class="w"> </span><span class="nv">UIPATH_TELEMETRY_DISABLED</span><span class="o">=</span><span class="nb">true</span>
+</code></pre></div>
+</div>
+</div>
+</div>
 <h2 id="vibe-coding"><strong>Vibe Coding</strong><a class="headerlink" href="#vibe-coding" title="Permanent link">&para;</a></h2>
 <p>The SDK is designed for rapid prototyping and development, making it perfect for vibe coding. Here are three ways to get started:</p>
 <h3 id="option-1-ai-agent-skills"><strong>Option 1: AI Agent Skills</strong><a class="headerlink" href="#option-1-ai-agent-skills" title="Permanent link">&para;</a></h3>
 <p>Install the agent skill in your AI agent of choice to build, deploy, and create coded apps:</p>
-<div class="tabbed-set tabbed-alternate" data-tabs="4:1"><input checked="checked" id="__tabbed_4_1" name="__tabbed_4" type="radio" /><div class="tabbed-labels"><label for="__tabbed_4_1">Install skill</label></div>
+<div class="tabbed-set tabbed-alternate" data-tabs="5:1"><input checked="checked" id="__tabbed_5_1" name="__tabbed_5" type="radio" /><div class="tabbed-labels"><label for="__tabbed_5_1">Install skill</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
 <p><div class="termy" data-termynal data-ty-macos data-ty-title="bash"><span class="termynal-comment" data-ty># install uipath cli </span><span data-ty="input" data-ty-prompt="$">npm install -g @uipath/cli</span><span data-ty></span><span class="termynal-comment" data-ty># install all uipath skills</span><span data-ty="input" data-ty-prompt="$">uip skills install</span><span data-ty></span></div></p>
@@ -4577,7 +4626,7 @@ See <a href="https://github.com/uipath/skills">UiPath Skills</a> and <a href="ht
 <p><img alt="Vibe Coding Demo" src="../assets/vibe-coding-demo.gif" /></p>
 <h3 id="option-3-copy-documentation-for-llms"><strong>Option 3: Copy Documentation for LLMs</strong><a class="headerlink" href="#option-3-copy-documentation-for-llms" title="Permanent link">&para;</a></h3>
 <p>Give your AI assistant complete context by copying our documentation:</p>
-<div class="tabbed-set tabbed-alternate" data-tabs="5:2"><input checked="checked" id="__tabbed_5_1" name="__tabbed_5" type="radio" /><input id="__tabbed_5_2" name="__tabbed_5" type="radio" /><div class="tabbed-labels"><label for="__tabbed_5_1">Copy Full Documentation</label><label for="__tabbed_5_2">Copy Individual Pages</label></div>
+<div class="tabbed-set tabbed-alternate" data-tabs="6:2"><input checked="checked" id="__tabbed_6_1" name="__tabbed_6" type="radio" /><input id="__tabbed_6_2" name="__tabbed_6" type="radio" /><div class="tabbed-labels"><label for="__tabbed_6_1">Copy Full Documentation</label><label for="__tabbed_6_2">Copy Individual Pages</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
 <p><strong>For Maximum Context:</strong></p>
