@@ -34,18 +34,18 @@ describeIntegration('Integration Service Elements - Integration Tests', 'user', 
     elements = service;
 
     const config = getTestConfig();
-    if (!config.integrationServiceTestConnectorKey) {
-      throw new Error('INTEGRATION_SERVICE_TEST_CONNECTOR_KEY must be set in .env.integration');
+    if (!config.integrationServiceTestElementsConnectorKey) {
+      throw new Error('INTEGRATION_SERVICE_TEST_ELEMENTS_CONNECTOR_KEY must be set in .env.integration');
     }
-    if (!config.integrationServiceTestConnectionId) {
-      throw new Error('INTEGRATION_SERVICE_TEST_CONNECTION_ID must be set in .env.integration');
+    if (!config.integrationServiceTestElementsConnectionId) {
+      throw new Error('INTEGRATION_SERVICE_TEST_ELEMENTS_CONNECTION_ID must be set in .env.integration');
     }
-    if (!config.integrationServiceTestEventOperation) {
-      throw new Error('INTEGRATION_SERVICE_TEST_EVENT_OPERATION must be set in .env.integration');
+    if (!config.integrationServiceTestElementsEventOperation) {
+      throw new Error('INTEGRATION_SERVICE_TEST_ELEMENTS_EVENT_OPERATION must be set in .env.integration');
     }
-    elementKey = config.integrationServiceTestConnectorKey;
-    connectionId = config.integrationServiceTestConnectionId;
-    eventOperation = config.integrationServiceTestEventOperation;
+    elementKey = config.integrationServiceTestElementsConnectorKey;
+    connectionId = config.integrationServiceTestElementsConnectionId;
+    eventOperation = config.integrationServiceTestElementsEventOperation;
     connection = resource.connection({ id: connectionId, connector: elementKey });
 
     // Use the env object name if set, else the first object listed.
@@ -53,14 +53,14 @@ describeIntegration('Integration Service Elements - Integration Tests', 'user', 
     if (objects.length === 0) {
       throw new Error(`Connector ${elementKey} has no objects — cannot exercise Elements tests.`);
     }
-    objectName = config.integrationServiceTestObjectName ?? objects[0].name;
+    objectName = config.integrationServiceTestElementsObjectName ?? objects[0].name;
 
     // A connection may expose fewer objects than its connector.
     instanceObjects = await elements.getInstanceObjects(connectionId, elementKey);
     if (instanceObjects.length === 0) {
       throw new Error(`Connection ${connectionId} exposes no objects — cannot exercise instance tests.`);
     }
-    instanceObjectName = config.integrationServiceTestObjectName ?? instanceObjects[0].name;
+    instanceObjectName = config.integrationServiceTestElementsObjectName ?? instanceObjects[0].name;
 
     eventObjects = await elements.getEventObjects(elementKey, eventOperation);
     if (eventObjects.length === 0) {
