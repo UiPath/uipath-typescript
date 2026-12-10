@@ -1,4 +1,4 @@
-import { Task, TaskCompleteResponse } from "./types";
+import { Task, TaskAction, TaskActionResponse, TaskCompleteResponse } from "./types";
 
 export enum ActionCenterEventNames {
   INIT = 'AC.init',
@@ -8,7 +8,28 @@ export enum ActionCenterEventNames {
   ERROR = 'AC.error',
   DISPLAYMESSAGE = 'AC.displayMessage',
   COMPLETERESPONSE = 'AC.completeResponse',
+  SAVE = 'AC.save',
+  FORWARD = 'AC.forward',
+  REASSIGN = 'AC.reassign',
+  UNASSIGN = 'AC.unassign',
+  TASKACTIONRESPONSE = 'AC.taskActionResponse',
+  TASKACTIONHOOKCOMPLETE = 'AC.taskActionHookComplete',
 }
+
+export const TASK_ACTION_EVENTS: Record<TaskAction, ActionCenterEventNames> = {
+  [TaskAction.Save]: ActionCenterEventNames.SAVE,
+  [TaskAction.Forward]: ActionCenterEventNames.FORWARD,
+  [TaskAction.Reassign]: ActionCenterEventNames.REASSIGN,
+  [TaskAction.Unassign]: ActionCenterEventNames.UNASSIGN,
+};
+
+export type TaskActionRequest = {
+  /** Action Center refuses the request if this no longer matches the task on screen. */
+  taskId: number;
+  hasPostActionHook: boolean;
+  /** SAVE only. */
+  data?: unknown;
+};
 
 /**
  * Task content as delivered by Action Center on the `LOADAPP` event. Carries
@@ -19,5 +40,5 @@ export type TaskWithCloudUserId = Task & { cloudUserId?: string };
 
 export type ActionCenterEventResponsePayload = {
   eventType: ActionCenterEventNames;
-  content: TaskWithCloudUserId | TaskCompleteResponse;
+  content: TaskWithCloudUserId | TaskCompleteResponse | TaskActionResponse;
 };
