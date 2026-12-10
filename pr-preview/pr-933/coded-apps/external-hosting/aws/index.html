@@ -4956,15 +4956,31 @@
 </code></pre></div>
 <p><code>spa_fallback</code> is served for any request that matches no built file. A request for a missing file with an extension, such as <code>/assets/old.js</code>, still returns a 404.</p>
 <h3 id="step-2-deploy">Step 2: Deploy<a class="headerlink" href="#step-2-deploy" title="Permanent link">&para;</a></h3>
+<div class="tabbed-set tabbed-alternate" data-tabs="1:2"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">Console</label><label for="__tabbed_1_2">AWS CLI</label></div>
+<div class="tabbed-content">
+<div class="tabbed-block">
+<ol type="1">
+<li>In the AWS Amplify console, select <strong>Create app</strong>, and then <strong>Continue with .zip upload</strong>.</li>
+<li>Upload a zip of the project with <code>amplify.jsonc</code> at its root. Leave <code>node_modules</code> and <code>dist</code> out.</li>
+<li>Keep <strong>Build</strong> selected, so that Amplify builds the source with the settings from <code>amplify.jsonc</code>.</li>
+<li>Select <strong>Create and deploy</strong>.</li>
+</ol>
+<p>Amplify deploys to the <code>production</code> environment and shows the app's domain.</p>
+</div>
+<div class="tabbed-block">
 <p>Amplify is driven from the AWS CLI v2, through the <code>aws amplifygen3</code> commands. From the app folder:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>aws<span class="w"> </span>amplifygen3<span class="w"> </span>deploy<span class="w"> </span>--env<span class="w"> </span>production
 </code></pre></div>
-<p>See <a href="https://docs.aws.amazon.com/amplify/latest/userguide/getting-started.html">Getting started</a> in the AWS Amplify User Guide for the first-time setup. <code>deploy</code> targets the <code>preview</code> environment unless you pass <code>--env production</code>. To build in your own pipeline and upload the result, run <code>aws amplifygen3 deploy --prebuilt --env production</code>. You can also connect a GitHub or GitLab repository, in which case the production branch deploys to <code>production</code> and every other branch to <code>preview</code>.</p>
+<p><code>deploy</code> targets the <code>preview</code> environment unless you pass <code>--env production</code>. To build in your own pipeline and upload the result, run <code>aws amplifygen3 deploy --prebuilt --env production</code>. See <a href="https://docs.aws.amazon.com/amplify/latest/userguide/getting-started.html">Getting started</a> in the AWS Amplify User Guide for the first-time setup.</p>
+</div>
+</div>
+</div>
+<p>You can also connect a GitHub or GitLab repository, in which case the production branch deploys to <code>production</code> and every other branch to <code>preview</code>.</p>
 <h3 id="step-3-register-the-redirect-url">Step 3: Register the redirect URL<a class="headerlink" href="#step-3-register-the-redirect-url" title="Permanent link">&para;</a></h3>
-<p>Use the URL printed by the deploy. The production URL has the form:</p>
+<p>Use the domain shown after the deploy. The production URL has the form:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>https://&lt;app-name&gt;.amplify.app
 </code></pre></div>
-<p>Register it on the non-confidential external application, with and without a trailing slash, and use it as the app's <code>redirectUri</code>. If another app already has the name, Amplify adds a suffix, so copy the URL from the deploy output.</p>
+<p>Register it on the non-confidential external application, with and without a trailing slash, and use it as the app's <code>redirectUri</code>. If another app already has the name, Amplify adds a suffix, so copy the URL from the console or the deploy output.</p>
 <div class="admonition warning">
 <p class="admonition-title">Preview environments</p>
 <p>A preview deployment has its own URL, such as <code>https://preview-xxxx--&lt;app-name&gt;.amplify.app</code>. Sign-in works there only if that URL is registered as a redirect URL.</p>
@@ -4972,17 +4988,17 @@
 <hr />
 <h2 id="amplify-hosting">Amplify Hosting<a class="headerlink" href="#amplify-hosting" title="Permanent link">&para;</a></h2>
 <h3 id="step-1-add-the-rewrite-rule">Step 1: Add the rewrite rule<a class="headerlink" href="#step-1-add-the-rewrite-rule" title="Permanent link">&para;</a></h3>
-<p>In the Amplify console, open <strong>Hosting → Rewrites and redirects → Manage redirects</strong> and add the single-page app rule:</p>
+<p>A new app starts with one rule that serves <code>index.html</code> for unknown paths with a <code>404</code> status. Replace it with a <code>200</code> rewrite: in the Amplify console, open <strong>Hosting → Rewrites and redirects → Manage redirects</strong> and set the rules to:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="p">[</span>
 <a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="w">  </span><span class="p">{</span>
-<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="w">    </span><span class="nt">&quot;source&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;&lt;/^[^.]+$|\.(?!(css|gif|ico|jpg|js|png|txt|svg|woff|woff2|ttf|map|json|webp)$)([^.]+$)/&gt;&quot;</span><span class="p">,</span>
+<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="w">    </span><span class="nt">&quot;source&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;&lt;/^[^.]+$|\\.(?!(css|gif|ico|jpg|js|png|txt|svg|woff|woff2|ttf|map|json|webp)$)([^.]+$)/&gt;&quot;</span><span class="p">,</span>
 <a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="w">    </span><span class="nt">&quot;status&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;200&quot;</span><span class="p">,</span>
 <a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="w">    </span><span class="nt">&quot;target&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;/index.html&quot;</span><span class="p">,</span>
 <a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="w">    </span><span class="nt">&quot;condition&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">null</span>
 <a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a><span class="w">  </span><span class="p">}</span>
 <a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a><span class="p">]</span>
 </code></pre></div>
-<p>It rewrites every path to <code>index.html</code> except paths that end in one of the listed file extensions.</p>
+<p>It rewrites every path to <code>index.html</code> except paths that end in one of the listed file extensions. The backslash is doubled because the editor takes JSON: with a single backslash it rejects the rule with <code>Bad escaped character in JSON</code>.</p>
 <h3 id="step-2-set-the-build">Step 2: Set the build<a class="headerlink" href="#step-2-set-the-build" title="Permanent link">&para;</a></h3>
 <p>For a Git-connected app, add <code>amplify.yml</code> at the root of the repository:</p>
 <div class="highlight"><span class="filename">amplify.yml</span><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="nt">version</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1</span>
@@ -5000,7 +5016,7 @@
 <a id="__codelineno-4-13" name="__codelineno-4-13" href="#__codelineno-4-13"></a><span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="s">&#39;**/*&#39;</span>
 </code></pre></div>
 <p><code>uipath.json</code> must be committed, because Amplify builds from the repository.</p>
-<p>To deploy without Git, build locally, zip the contents of <code>dist</code> (not the folder itself), and upload the archive with <strong>Create new app → Deploy without Git</strong>.</p>
+<p>To deploy without Git, build locally with <code>npm run build -- --base=/</code>, zip the contents of <code>dist</code> (not the folder itself), and upload the archive with <strong>Deploy an app → Deploy without Git → Drag and drop</strong>. The branch name you enter there becomes the first part of the URL.</p>
 <h3 id="step-3-register-the-redirect-url_1">Step 3: Register the redirect URL<a class="headerlink" href="#step-3-register-the-redirect-url_1" title="Permanent link">&para;</a></h3>
 <p>Each branch is served from its own URL:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>https://&lt;branch&gt;.&lt;app-id&gt;.amplifyapp.com
