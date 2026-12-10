@@ -18,15 +18,15 @@
     "@uipath/uipath-typescript": "1.7.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
-    "react-router-dom": "^7.18.2"
+    "react-router-dom": "^7.18.7"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.1",
     "@types/node": "^24.12.3",
     "@types/react": "^19.2.2",
     "@types/react-dom": "^19.2.2",
-    "@typescript-eslint/eslint-plugin": "^8.46.4",
-    "@typescript-eslint/parser": "^8.46.4",
+    "@typescript-eslint/eslint-plugin": "^8.74.0",
+    "@typescript-eslint/parser": "^8.74.0",
     "@uipath/coded-apps-dev": "^1.0.0-beta.1",
     "@uipath/du-validation-station-wc": "1.0.0-rc.1",
     "@vitejs/plugin-react": "^6.0.3",
