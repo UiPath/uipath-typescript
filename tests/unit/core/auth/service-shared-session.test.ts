@@ -18,6 +18,7 @@ vi.mock('@/utils/platform', () => ({
 
 const TOKEN_KEY = `${AUTH_STORAGE_KEYS.TOKEN_PREFIX}${TEST_CONSTANTS.CLIENT_ID}`;
 const HOUR_MS = 60 * 60 * 1000;
+const ROUTER_STATE = { idx: 0 };
 
 describe('AuthService with the session shared in local storage (browser)', () => {
   const sharedConfig: Config = {
@@ -38,8 +39,10 @@ describe('AuthService with the session shared in local storage (browser)', () =>
     replaceState = vi.fn();
     vi.stubGlobal('window', Object.assign(new EventTarget(), {
       location: { href: `${TEST_CONSTANTS.REDIRECT_URI}${search}`, search },
-      history: { replaceState },
+      history: { replaceState, state: ROUTER_STATE },
       document: {},
+      // Node has no PopStateEvent
+      PopStateEvent: Event,
     }));
   }
 
@@ -122,7 +125,22 @@ describe('AuthService with the session shared in local storage (browser)', () =>
 
       await service.authenticate(sharedConfig);
 
-      expect(replaceState).toHaveBeenCalledWith({}, '', returnTo);
+      expect(replaceState).toHaveBeenCalledWith(ROUTER_STATE, '', returnTo);
+    });
+
+    it('should announce the restored page once, so a router re-reads the address bar', async () => {
+      storeSessionFromAnotherTab();
+      storeSignInState(`${TEST_CONSTANTS.REDIRECT_URI}?jobKey=${JOB_TEST_CONSTANTS.JOB_KEY}`);
+      openPage('?code=auth-code&state=state');
+      const onPopState = vi.fn();
+      window.addEventListener('popstate', onPopState);
+      const service = new AuthService(sharedConfig, new ExecutionContext());
+      await service.authenticate(sharedConfig);
+
+      service.announceRestoredUrl();
+      service.announceRestoredUrl();
+
+      expect(onPopState).toHaveBeenCalledTimes(1);
     });
   });
 });

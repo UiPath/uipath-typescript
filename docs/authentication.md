@@ -90,7 +90,7 @@ const sdk = new UiPath({ tokenStorage: 'localStorage' });
 
     - The session stays on the device after the browser is closed, until `sdk.logout()` removes it. Closing the browser does not sign the user out, which matters on a shared computer.
     - Every tab on the origin can reach it, including other apps served from the same origin, such as other Coded Apps of the same organization.
-    - `sdk.logout()` removes it from this browser. A copy read earlier stays usable until its refresh token is used, revoked or expires.
+    - `sdk.logout()` removes it from this browser and asks UiPath to revoke its refresh token. An access token copied earlier stays usable until it expires.
 
     Use it only when you trust everything served from that origin.
 
