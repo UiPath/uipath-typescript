@@ -15,6 +15,7 @@ import { SDKInternalsRegistry } from './internals';
 import { loadFromMetaTags } from './config/runtime';
 import { loadFromEnvironment } from './config/environment';
 import {
+  accessTokenFromFunctionContext,
   configFromFunctionContext,
   folderKeyFromFunctionContext,
   isFunctionContext,
@@ -194,7 +195,9 @@ export class UiPath implements IUiPath {
     });
 
     const executionContext = new ExecutionContext();
-    this.#authService = new AuthService(internalConfig, executionContext);
+    const functionContext = this.#functionContext;
+    const readSecret = functionContext ? () => accessTokenFromFunctionContext(functionContext) : undefined;
+    this.#authService = new AuthService(internalConfig, executionContext, readSecret);
     this.#config = internalConfig;
 
     const tokenManager = this.#authService.getTokenManager();

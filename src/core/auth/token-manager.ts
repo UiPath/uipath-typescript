@@ -36,11 +36,13 @@ export class TokenManager {
    * @param executionContext The execution context
    * @param config The SDK configuration
    * @param isOAuth Whether this is an OAuth-based authentication
+   * @param readSecret Reads the current secret on each use; the stored secret applies while it returns undefined
    */
   constructor(
     private executionContext: ExecutionContext,
     private config: Config,
-    private isOAuth: boolean = false
+    private isOAuth: boolean = false,
+    private readonly readSecret?: () => string | undefined
   ) {
     if (isInActionCenter) {
       this.actionCenterTokenManager = new ActionCenterTokenManager(
@@ -98,7 +100,7 @@ export class TokenManager {
 
     // For secret-based tokens, they never expire
     if (tokenInfo.type === 'secret') {
-      return tokenInfo.token;
+      return this.readSecret?.() ?? tokenInfo.token;
     }
 
     // Renew a minute early only when the SDK can refresh; otherwise use the token until it actually expires.
@@ -211,6 +213,10 @@ export class TokenManager {
    * Gets just the token string
    */
   getToken(): string | undefined {
+    if (this.currentToken?.type === 'secret') {
+      return this.readSecret?.() ?? this.currentToken.token;
+    }
+
     return this.currentToken?.token;
   }
 

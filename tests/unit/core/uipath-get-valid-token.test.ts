@@ -3,8 +3,11 @@ import { UiPath } from '@/core/uipath';
 import { AuthenticationError } from '@/core/errors';
 import { TOKEN_EXPIRY_BUFFER_MS } from '@/core/auth/constants';
 import { IDENTITY_ENDPOINTS } from '@/utils/constants/endpoints';
+import { UiPathEnvVars } from '@/core/config/environment';
+import type { CodedFunctionRobot } from '@/core/config/function-context';
 import { TEST_CONSTANTS } from '@tests/utils/constants/common';
 import { clearContractEnv } from '@tests/utils/env-contract';
+import { functionContext } from '@tests/utils/function-context';
 
 // The auth service and token manager are the real ones here, so these tests cover the whole path
 // behind the public method. Only the network is replaced.
@@ -57,6 +60,27 @@ describe('UiPath.getValidToken()', () => {
 
     await expect(sdk.getValidToken()).resolves.toBe(TEST_CONSTANTS.CLIENT_SECRET);
     expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it('should return the token a function context holds at the time of each call', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch');
+    const robot: CodedFunctionRobot = { accessToken: TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN };
+    const sdk = new UiPath(functionContext({ robot }));
+
+    await expect(sdk.getValidToken()).resolves.toBe(TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN);
+
+    robot.accessToken = TEST_CONSTANTS.REFRESHED_ACCESS_TOKEN;
+
+    await expect(sdk.getValidToken()).resolves.toBe(TEST_CONSTANTS.REFRESHED_ACCESS_TOKEN);
+    expect(sdk.getToken()).toBe(TEST_CONSTANTS.REFRESHED_ACCESS_TOKEN);
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it('should return the environment token when the function context holds none', async () => {
+    process.env[UiPathEnvVars.ACCESS_TOKEN] = TEST_CONSTANTS.CLIENT_SECRET;
+    const sdk = new UiPath(functionContext({ robot: { accessToken: null } }));
+
+    await expect(sdk.getValidToken()).resolves.toBe(TEST_CONSTANTS.CLIENT_SECRET);
   });
 
   it('should return the current token without a request while no renewal is due', async () => {

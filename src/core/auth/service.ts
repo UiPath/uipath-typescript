@@ -22,7 +22,7 @@ export class AuthService {
   // Set when the sign-in callback changed the address bar and routers have not been told yet.
   private addressBarRestored = false;
 
-  constructor(config: Config, executionContext: ExecutionContext) {
+  constructor(config: Config, executionContext: ExecutionContext, readSecret?: () => string | undefined) {
     // Only use stored OAuth context when completing an active callback (URL has ?code=).
     // If stored context exists but we're NOT in a callback, it's stale from a
     // failed/abandoned flow (e.g. scope mismatch, invalid redirect URI) and must
@@ -38,7 +38,7 @@ export class AuthService {
 
     this.config = effectiveConfig;
     const isOAuth = hasOAuthConfig(effectiveConfig);
-    this.tokenManager = new TokenManager(executionContext, effectiveConfig, isOAuth);
+    this.tokenManager = new TokenManager(executionContext, effectiveConfig, isOAuth, readSecret);
 
     // Auto-load token from storage on initialization
     // This ensures isAuthenticated() returns true after page refresh if a valid token exists

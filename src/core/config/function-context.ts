@@ -72,7 +72,7 @@ export function isFunctionContext(
 export function configFromFunctionContext(
   context: CodedFunctionContext,
 ): PartialUiPathConfig | null {
-  const { platform, robot } = context;
+  const { platform } = context;
 
   // Ids go where names go and the token is the bearer value; baseUrl is reduced to its origin (org
   // and tenant are appended to it) and left out when it is not http(s), for the error to name.
@@ -81,7 +81,7 @@ export function configFromFunctionContext(
     baseUrl: baseUrl === undefined ? undefined : toHttpOrigin(baseUrl) ?? undefined,
     orgName: nonBlank(platform?.orgId),
     tenantName: nonBlank(platform?.tenantId),
-    secret: nonBlank(robot?.accessToken),
+    secret: accessTokenFromFunctionContext(context),
   };
 
   return Object.values(config).some(Boolean) ? config : null;
@@ -101,4 +101,9 @@ export function folderKeyFromFunctionContext(context: CodedFunctionContext): str
  */
 export function robotKeyFromFunctionContext(context: CodedFunctionContext): string | undefined {
   return nonBlank(context.robot?.key);
+}
+
+/** The access token off a coded-function context, or undefined when it is null, empty or whitespace. */
+export function accessTokenFromFunctionContext(context: CodedFunctionContext): string | undefined {
+  return nonBlank(context.robot?.accessToken);
 }
