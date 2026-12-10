@@ -1,20 +1,3 @@
-import { z } from 'zod';
-
-export const ConfigSchema = z.object({
-  baseUrl: z.string().url().default('https://cloud.uipath.com'),
-  orgName: z.string().min(1),
-  tenantName: z.string().min(1).optional(),
-  organizationId: z.string().optional(),
-  secret: z.string().optional(),
-  clientId: z.string().optional(),
-  redirectUri: z.string().url().optional(),
-  scope: z.string().optional(),
-  enforceSso: z.boolean().optional(),
-  appKey: z.string().optional(),
-});
-
-export type Config = z.infer<typeof ConfigSchema>;
-
 interface ConfigOptions {
   baseUrl: string;
   orgName: string;
@@ -56,3 +39,5 @@ export class UiPathConfig {
 }
 
 export type { ConfigOptions };
+
+export type Config = ConfigOptions;
