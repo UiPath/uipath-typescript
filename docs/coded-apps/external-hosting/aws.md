@@ -134,8 +134,11 @@ Use a private bucket as the origin and let CloudFront serve it over HTTPS. An S3
 
 ### Step 1: Create the bucket and the distribution
 
-1. Create an S3 bucket and keep public access blocked.
-2. Create a CloudFront distribution with the bucket as an **Amazon S3** origin and **origin access control** enabled. The console's recommended origin settings create the access control and update the bucket policy for you.
+1. Create an S3 bucket and keep **Block all public access** on.
+2. In the CloudFront console, select **Create distribution** and go through the wizard:
+    - **Get started.** Enter a name and keep **Single website configuration**.
+    - **Specify origin.** Choose **Amazon S3**, enter the bucket as the **S3 origin**, and keep **Allow private S3 bucket access to CloudFront** and **Use recommended origin settings** selected. CloudFront then writes the bucket policy that restricts the bucket to this distribution.
+    - **Enable security.** AWS WAF is selected by default and is billed separately. Choose **Do not enable security protections** if you do not need it.
 3. In the distribution's general settings, set **Default root object** to `index.html`.
 
 ### Step 2: Serve `index.html` for every route
@@ -172,6 +175,7 @@ Register the distribution's domain name on the non-confidential external applica
 - **The deploy succeeded but the live site did not change (AWS Amplify).** The deploy went to `preview`. Pass `--env production`.
 - **404 or "Access Denied" when refreshing a route.** The single-page fallback is missing: `spa_fallback` on AWS Amplify, the rewrite rule on Amplify Hosting, or the two custom error responses on CloudFront.
 - **The old version is still served after a deploy (CloudFront).** `index.html` is cached. Create an invalidation.
+- **`Your account must be verified before you can add new CloudFront resources`.** AWS has not finished verifying a new account. Contact AWS Support, as the message says, or use Amplify in the meantime.
 - **Blank page on a nested route.** The build uses relative asset paths. Build with `--base=/`.
 - **Sign-in fails on a branch or preview URL.** That URL is not registered as a redirect URL.
 

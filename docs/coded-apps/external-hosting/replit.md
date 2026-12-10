@@ -18,7 +18,7 @@ Replit publishes an app as one of several deployment types. Two of them fit a co
 | **Static pages** | The app has no server. Replit builds it and serves the output directly. Static deployments run in North America only |
 | **Autoscale** | Static pages is not available for the app. Replit's documentation excludes apps created with Replit Agent from static deployments, so a small web server serves the build output instead |
 
-Select the type under **Publish → Settings → Advanced settings → Deployment type**.
+Select the type under **Publish → Settings → Advanced settings → Deployment type**. Choose it before the first publish: changing the type later means unpublishing the app, which gives up its `replit.app` domain.
 
 ---
 
@@ -46,13 +46,30 @@ Select the type under **Publish → Settings → Advanced settings → Deploymen
 
 === "Autoscale"
 
-    Set the build command to `npm run build -- --base=/`, and the run command to a static file server that serves `dist` and answers unknown paths with `index.html`. For example, with the [`serve`](https://www.npmjs.com/package/serve) package:
+    1. Add a static file server to the project. This example uses the [`serve`](https://www.npmjs.com/package/serve) package:
 
-    ```bash
-    npx serve -s dist
-    ```
+        ```bash
+        npm install serve
+        ```
 
-    The server must listen on the port Replit exposes for the app.
+        Install it as a dependency. If it is not in the project, the deployment fails Replit's health check on `/` and the publish stops at the **Promote** step.
+
+    2. Set the build command, the run command, and the port in the `.replit` file at the root of the project:
+
+        ```toml title=".replit"
+        [deployment]
+        deploymentTarget = "autoscale"
+        build = "npm run build -- --base=/"
+        run = ["sh", "-c", "npx serve -s dist -l 5000"]
+
+        [[ports]]
+        localPort = 5000
+        externalPort = 80
+        ```
+
+        `-s` makes `serve` answer unknown paths with `index.html`, and `-l 5000` matches the port that `[[ports]]` exposes.
+
+    3. In the publishing settings, under **Advanced settings**, keep **Deployment type** set to **Autoscale**.
 
 In both cases `--base=/` overrides `base: './'` from `vite.config.ts`. Leave it out if the config already sets `base: '/'`. See [Build with an absolute base path](index.md#5-build-with-an-absolute-base-path).
 
@@ -91,6 +108,7 @@ If you connect a custom domain, register that URL as well.
 
 - **Static pages is not offered as a deployment type.** Use an Autoscale deployment.
 - **404 when refreshing a route.** The rewrite is missing from `.replit`, or the app was not republished after it was added. With Autoscale, the server is not running in single-page mode (`-s`).
+- **The publish fails at Promote with a health check error (Autoscale).** The server did not answer on `/` in time. Check that `serve` is installed in the project and that the port in the run command matches `[[ports]]`.
 - **Blank page on a nested route.** The build uses relative asset paths. See Step 2.
 - **Sign-in fails after the workspace was reopened.** The app is running on a development URL that has changed. Sign in from the published URL.
 
