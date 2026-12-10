@@ -93,10 +93,10 @@ ______________________________________________________________________
 
 ## Regenerate the lockfile after any dependency change
 
-The `.nupkg` ships the project's `package-lock.json`, and the production worker installs from it ([Lockfile](../deployment/#lockfile)). A stale lockfile fails the production install with errorCode 4801 on all routes, so `pack` checks that the lock matches `package.json` before it builds.
+The `.nupkg` ships a `package-lock.json` that `pack` writes from your installed `node_modules/`, and your functions run with the versions it pins ([Lockfile](../deployment/#lockfile)). Install after any `package.json` change, so the lock matches it; a lock that misses a declared dependency fails the production install with errorCode 4801 on all routes.
 
 ```
-npm install   # always run this before pack after any package.json change
+npm install
 uip functions pack
 ```
 
@@ -150,6 +150,10 @@ ______________________________________________________________________
 ## A function runs with limited permissions
 
 The function process starts in its package folder, where its code and `node_modules` are. It can read files anywhere, make network calls, read environment variables and access basic system information such as the host name or CPU count. It can write only to `os.tmpdir()`, a temp folder private to its job or server process. It cannot start other processes. A call outside these limits fails the function.
+
+### TLS session reuse (FTPS)
+
+In cloud jobs the runtime does not resume a TLS session on a second `node:tls` connection. An FTPS server that requires session reuse on the data connection rejects it with `425 ... TLS session resumption required`. Use SFTP for such a server. A local run on a newer runtime can succeed where the cloud job fails.
 
 ______________________________________________________________________
 
