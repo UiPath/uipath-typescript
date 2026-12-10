@@ -5027,8 +5027,13 @@
 <p>Use a private bucket as the origin and let CloudFront serve it over HTTPS. An S3 website endpoint on its own is not an option, because it does not support HTTPS.</p>
 <h3 id="step-1-create-the-bucket-and-the-distribution">Step 1: Create the bucket and the distribution<a class="headerlink" href="#step-1-create-the-bucket-and-the-distribution" title="Permanent link">&para;</a></h3>
 <ol type="1">
-<li>Create an S3 bucket and keep public access blocked.</li>
-<li>Create a CloudFront distribution with the bucket as an <strong>Amazon S3</strong> origin and <strong>origin access control</strong> enabled. The console's recommended origin settings create the access control and update the bucket policy for you.</li>
+<li>Create an S3 bucket and keep <strong>Block all public access</strong> on.</li>
+<li>In the CloudFront console, select <strong>Create distribution</strong> and go through the wizard:<ul>
+<li><strong>Get started.</strong> Enter a name and keep <strong>Single website configuration</strong>.</li>
+<li><strong>Specify origin.</strong> Choose <strong>Amazon S3</strong>, enter the bucket as the <strong>S3 origin</strong>, and keep <strong>Allow private S3 bucket access to CloudFront</strong> and <strong>Use recommended origin settings</strong> selected. CloudFront then writes the bucket policy that restricts the bucket to this distribution.</li>
+<li><strong>Enable security.</strong> AWS WAF is selected by default and is billed separately. Choose <strong>Do not enable security protections</strong> if you do not need it.</li>
+</ul>
+</li>
 <li>In the distribution's general settings, set <strong>Default root object</strong> to <code>index.html</code>.</li>
 </ol>
 <h3 id="step-2-serve-indexhtml-for-every-route">Step 2: Serve <code>index.html</code> for every route<a class="headerlink" href="#step-2-serve-indexhtml-for-every-route" title="Permanent link">&para;</a></h3>
@@ -5070,6 +5075,7 @@
 <li><strong>The deploy succeeded but the live site did not change (AWS Amplify).</strong> The deploy went to <code>preview</code>. Pass <code>--env production</code>.</li>
 <li><strong>404 or "Access Denied" when refreshing a route.</strong> The single-page fallback is missing: <code>spa_fallback</code> on AWS Amplify, the rewrite rule on Amplify Hosting, or the two custom error responses on CloudFront.</li>
 <li><strong>The old version is still served after a deploy (CloudFront).</strong> <code>index.html</code> is cached. Create an invalidation.</li>
+<li><strong><code>Your account must be verified before you can add new CloudFront resources</code>.</strong> AWS has not finished verifying a new account. Contact AWS Support, as the message says, or use Amplify in the meantime.</li>
 <li><strong>Blank page on a nested route.</strong> The build uses relative asset paths. Build with <code>--base=/</code>.</li>
 <li><strong>Sign-in fails on a branch or preview URL.</strong> That URL is not registered as a redirect URL.</li>
 </ul>

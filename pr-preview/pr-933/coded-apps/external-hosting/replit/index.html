@@ -4701,7 +4701,7 @@
 </tr>
 </tbody>
 </table>
-<p>Select the type under <strong>Publish → Settings → Advanced settings → Deployment type</strong>.</p>
+<p>Select the type under <strong>Publish → Settings → Advanced settings → Deployment type</strong>. Choose it before the first publish: changing the type later means unpublishing the app, which gives up its <code>replit.app</code> domain.</p>
 <hr />
 <h2 id="step-2-configure-the-deployment">Step 2: Configure the deployment<a class="headerlink" href="#step-2-configure-the-deployment" title="Permanent link">&para;</a></h2>
 <div class="tabbed-set tabbed-alternate" data-tabs="1:2"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">Static pages</label><label for="__tabbed_1_2">Autoscale</label></div>
@@ -4728,10 +4728,30 @@
 <p>A file that exists is served as is, so assets are not affected by the rewrite. Republish after you change these settings.</p>
 </div>
 <div class="tabbed-block">
-<p>Set the build command to <code>npm run build -- --base=/</code>, and the run command to a static file server that serves <code>dist</code> and answers unknown paths with <code>index.html</code>. For example, with the <a href="https://www.npmjs.com/package/serve"><code>serve</code></a> package:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>npx<span class="w"> </span>serve<span class="w"> </span>-s<span class="w"> </span>dist
+<ol type="1">
+<li>
+<p>Add a static file server to the project. This example uses the <a href="https://www.npmjs.com/package/serve"><code>serve</code></a> package:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>npm<span class="w"> </span>install<span class="w"> </span>serve
 </code></pre></div>
-<p>The server must listen on the port Replit exposes for the app.</p>
+<p>Install it as a dependency. If it is not in the project, the deployment fails Replit's health check on <code>/</code> and the publish stops at the <strong>Promote</strong> step.</p>
+</li>
+<li>
+<p>Set the build command, the run command, and the port in the <code>.replit</code> file at the root of the project:</p>
+<div class="highlight"><span class="filename">.replit</span><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="k">[deployment]</span>
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="n">deploymentTarget</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;autoscale&quot;</span>
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="n">build</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;npm run build -- --base=/&quot;</span>
+<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="n">run</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="s2">&quot;sh&quot;</span><span class="p">,</span><span class="w"> </span><span class="s2">&quot;-c&quot;</span><span class="p">,</span><span class="w"> </span><span class="s2">&quot;npx serve -s dist -l 5000&quot;</span><span class="p">]</span>
+<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a>
+<a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="k">[[ports]]</span>
+<a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="n">localPort</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">5000</span>
+<a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a><span class="n">externalPort</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">80</span>
+</code></pre></div>
+<p><code>-s</code> makes <code>serve</code> answer unknown paths with <code>index.html</code>, and <code>-l 5000</code> matches the port that <code>[[ports]]</code> exposes.</p>
+</li>
+<li>
+<p>In the publishing settings, under <strong>Advanced settings</strong>, keep <strong>Deployment type</strong> set to <strong>Autoscale</strong>.</p>
+</li>
+</ol>
 </div>
 </div>
 </div>
@@ -4749,8 +4769,8 @@
 <hr />
 <h2 id="step-4-register-the-redirect-url">Step 4: Register the redirect URL<a class="headerlink" href="#step-4-register-the-redirect-url" title="Permanent link">&para;</a></h2>
 <p>Register the published URL on the non-confidential external application, with and without a trailing slash, and use it as the app's <code>redirectUri</code>:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>https://&lt;app&gt;.replit.app
-<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>https://&lt;app&gt;.replit.app/
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>https://&lt;app&gt;.replit.app
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>https://&lt;app&gt;.replit.app/
 </code></pre></div>
 <p>If you connect a custom domain, register that URL as well.</p>
 <div class="admonition warning">
@@ -4762,6 +4782,7 @@
 <ul>
 <li><strong>Static pages is not offered as a deployment type.</strong> Use an Autoscale deployment.</li>
 <li><strong>404 when refreshing a route.</strong> The rewrite is missing from <code>.replit</code>, or the app was not republished after it was added. With Autoscale, the server is not running in single-page mode (<code>-s</code>).</li>
+<li><strong>The publish fails at Promote with a health check error (Autoscale).</strong> The server did not answer on <code>/</code> in time. Check that <code>serve</code> is installed in the project and that the port in the run command matches <code>[[ports]]</code>.</li>
 <li><strong>Blank page on a nested route.</strong> The build uses relative asset paths. See Step 2.</li>
 <li><strong>Sign-in fails after the workspace was reopened.</strong> The app is running on a development URL that has changed. Sign in from the published URL.</li>
 </ul>
