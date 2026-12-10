@@ -337,7 +337,7 @@ Also check the browser console for import/module errors and unexpected PascalCas
 
 ### When validation fails — fix loop
 
-E2E failures mean the implementation has a bug that unit tests missed. Do NOT skip or work around.
+E2E failures mean the implementation has a bug that unit tests missed. Don't skip or work around.
 
 | E2E Failure | Root cause location | Fix in |
 |-------------|---------------------|--------|
@@ -356,14 +356,14 @@ E2E failures mean the implementation has a bug that unit tests missed. Do NOT sk
 5. Restart: `npm run dev`
 6. Revalidate the specific check that failed
 
-Do NOT clean up until ALL checks pass. The app must survive failures so the fix loop can iterate without re-scaffolding.
+Don't clean up until all checks pass. The app must survive failures so the fix loop can iterate without re-scaffolding.
 
 ## Step 6: Clean Up
 
-**The calling skill controls when cleanup happens.** This section only describes what to delete — see the calling skill's own cleanup rules for when to run these commands. **NEVER clean up without checking the calling skill's cleanup policy first.**
+**The calling skill controls when cleanup happens.** This section only describes what to delete — see the calling skill's own cleanup rules for when to run these commands. **Never clean up without checking the calling skill's cleanup policy first.**
 
-- **`onboard-api`:** Clean up automatically after all checks pass. Do NOT clean up on failure.
-- **`sdk-verify` (standalone):** Do NOT clean up automatically. Ask the user for explicit confirmation first — they may want to inspect the app in the browser.
+- **`onboard-api`:** Clean up automatically after all checks pass. Don't clean up on failure.
+- **`sdk-verify` (standalone):** Don't clean up automatically. Ask the user for explicit confirmation first — they may want to inspect the app in the browser.
 
 Cleanup commands:
 
@@ -380,15 +380,15 @@ git checkout package.json
 
 ## Critical: SDK Initialization in E2E Apps
 
-**These three rules are non-negotiable.** Breaking any of them causes `"Invalid SDK instance"` errors that look like import/bundling bugs but are actually initialization bugs.
+Follow all three rules. Breaking any of them causes `"Invalid SDK instance"` errors that look like import/bundling bugs but are actually initialization bugs.
 
-### 1. Use `secret` field, NOT `auth: { type: 'pat', token }`
+### 1. Use `secret` field, not `auth: { type: 'pat', token }`
 
 ```typescript
 // CORRECT — triggers auto-initialize path, registers in SDKInternalsRegistry
 new UiPath({ baseUrl, orgName, tenantName, secret: 'rt_...' })
 
-// WRONG — does NOT register internals correctly for cross-subpath usage
+// WRONG — does not register internals correctly for cross-subpath usage
 new UiPath({ baseUrl, auth: { type: 'pat', token: 'rt_...' } })
 ```
 
