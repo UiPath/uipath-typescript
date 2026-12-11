@@ -4828,32 +4828,26 @@ provider and will be rejected by it.</p>
 <p>The client-credentials flow does <strong>not</strong> support refresh tokens. To refresh, request a new token directly using the External App's client-credentials.</p>
 </div>
 <h2 id="coded-functions">Coded Functions<a class="headerlink" href="#coded-functions" title="Permanent link">&para;</a></h2>
-<p>Ready-made services require a functions runtime that provides both <code>invocation@1</code>
-and <code>auth@1</code>. On an older runtime, <a href="#with-your-own-instance">create a client with the handler's
-context</a> and pass it to the service constructor.</p>
-<p>On a supported runtime, import a service's ready-made instance and call it.
-Each call acts for the invocation that makes it, with that invocation's org,
-tenant, folder and token, so the handler creates no client and passes no
-context:</p>
+<p>Construct a service without a client on a functions runtime that provides
+<code>invocation@1</code> and <code>auth@1</code>. Each method call uses the current invocation's
+organization, tenant, folder and token. You can construct the service at module
+scope, even when the runtime handles multiple invocations concurrently.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">defineFunction</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s1">&#39;@uipath/coded-functions-js-sdk&#39;</span><span class="p">;</span>
-<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">entities</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s1">&#39;@uipath/uipath-typescript/entities&#39;</span><span class="p">;</span>
+<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">Assets</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s1">&#39;@uipath/uipath-typescript/assets&#39;</span><span class="p">;</span>
 <a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a>
-<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="k">export</span><span class="w"> </span><span class="k">default</span><span class="w"> </span><span class="nx">defineFunction</span><span class="p">({</span>
-<a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="w">  </span><span class="nx">name</span><span class="o">:</span><span class="w"> </span><span class="s1">&#39;list-entities&#39;</span><span class="p">,</span>
-<a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="w">  </span><span class="nx">handler</span><span class="o">:</span><span class="w"> </span><span class="kt">async</span><span class="w"> </span><span class="p">()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
-<a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a><span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">all</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">await</span><span class="w"> </span><span class="nx">entities</span><span class="p">.</span><span class="nx">getAll</span><span class="p">();</span>
-<a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">entityCount</span><span class="o">:</span><span class="w"> </span><span class="kt">all.length</span><span class="w"> </span><span class="p">};</span>
-<a id="__codelineno-4-9" name="__codelineno-4-9" href="#__codelineno-4-9"></a><span class="w">  </span><span class="p">},</span>
-<a id="__codelineno-4-10" name="__codelineno-4-10" href="#__codelineno-4-10"></a><span class="p">});</span>
+<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="kd">const</span><span class="w"> </span><span class="nx">assets</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="nx">Assets</span><span class="p">();</span>
+<a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a>
+<a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="k">export</span><span class="w"> </span><span class="k">default</span><span class="w"> </span><span class="nx">defineFunction</span><span class="p">({</span>
+<a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a><span class="w">  </span><span class="nx">name</span><span class="o">:</span><span class="w"> </span><span class="s1">&#39;read-config&#39;</span><span class="p">,</span>
+<a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a><span class="w">  </span><span class="nx">handler</span><span class="o">:</span><span class="w"> </span><span class="kt">async</span><span class="w"> </span><span class="p">()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-4-9" name="__codelineno-4-9" href="#__codelineno-4-9"></a><span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">asset</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">await</span><span class="w"> </span><span class="nx">assets</span><span class="p">.</span><span class="nx">getByName</span><span class="p">(</span><span class="s1">&#39;Config&#39;</span><span class="p">);</span>
+<a id="__codelineno-4-10" name="__codelineno-4-10" href="#__codelineno-4-10"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">name</span><span class="o">:</span><span class="w"> </span><span class="kt">asset.name</span><span class="w"> </span><span class="p">};</span>
+<a id="__codelineno-4-11" name="__codelineno-4-11" href="#__codelineno-4-11"></a><span class="w">  </span><span class="p">},</span>
+<a id="__codelineno-4-12" name="__codelineno-4-12" href="#__codelineno-4-12"></a><span class="p">});</span>
 </code></pre></div>
-<p>Each service module exports a ready-made instance of each of its services, named
-after the service in camelCase: <code>assets</code> beside <code>Assets</code>, <code>processInstances</code>
-beside <code>ProcessInstances</code>. The conversational agent module has none; create its
-services from an instance. A ready-made instance finds the invocation when a
-method runs, so it can be imported, and its methods destructured, at module
-scope. It reads the invocation the way <code>new UiPath(ctx)</code> reads the handler
-context, described below. Outside a coded function, such as in a script or a
-test, it uses the <a href="#server-side-and-scripts-environment-contract">environment contract</a>.</p>
+<p>Outside a coded function, the service uses the <a href="#server-side-and-scripts-environment-contract">environment contract</a>.
+On an older runtime, <a href="#with-your-own-instance">create a client with the handler's context</a>
+and pass it to the constructor. Conversational Agent services also take an explicit client.</p>
 <p>The Integration Service functions <code>execute()</code>, <code>executeActivity()</code> and
 <code>executeHttp()</code> work the same way when you call them with the connection first
 and no instance, as <a href="../integration-service-execution/#in-a-coded-function">Integration Service Execution</a>
