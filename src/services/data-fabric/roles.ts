@@ -1,11 +1,11 @@
-import { NotFoundError, ServerError, ValidationError } from '../../core/errors';
-import { track } from '../../core/telemetry';
-import { DataFabricRoleServiceModel } from '../../models/data-fabric/roles.models';
+import { NotFoundError, ServerError, ValidationError } from '@/core/errors';
+import { track } from '@/core/telemetry';
+import { DataFabricRoleServiceModel } from '@/models/data-fabric/roles.models';
 import {
   DATA_FABRIC_ROLE_RECORD_SCOPE_KEYS,
   DATA_FABRIC_ROLE_RECORD_SCOPE_VALUES,
   DATA_FABRIC_ROLE_RIGHT_CODES,
-} from '../../models/data-fabric/roles.constants';
+} from '@/models/data-fabric/roles.constants';
 import {
   DataFabricRole,
   DataFabricRoleCreateOptions,
@@ -17,7 +17,7 @@ import {
   DataFabricRoleRight,
   DataFabricRoleType,
   DataFabricRoleUpdateOptions,
-} from '../../models/data-fabric/roles.types';
+} from '@/models/data-fabric/roles.types';
 import {
   DataFabricRoleWritePayload,
   RawDataFabricRoleCreateResponse,
@@ -25,11 +25,11 @@ import {
   RawDataFabricRoleGetResponse,
   RawDataFabricRoleRecordScope,
   RawDataFabricRoleRecordScopeKey,
-} from '../../models/data-fabric/roles.internal-types';
-import { FOLDER_KEY } from '../../utils/constants/headers';
-import { DATA_FABRIC_ENDPOINTS } from '../../utils/constants/endpoints';
-import { createHeaders } from '../../utils/http/headers';
-import { createParams } from '../../utils/http/params';
+} from '@/models/data-fabric/roles.internal-types';
+import { FOLDER_KEY } from '@/utils/constants/headers';
+import { DATA_FABRIC_ENDPOINTS } from '@/utils/constants/endpoints';
+import { createHeaders } from '@/utils/http/headers';
+import { createParams } from '@/utils/http/params';
 import { BaseService } from '../base';
 
 const ROLE_RIGHTS: readonly DataFabricRoleRight[] = Object.values(DataFabricRoleRight);
@@ -169,10 +169,11 @@ function toRoleResponse(raw: RawDataFabricRoleGetResponse): DataFabricRoleGetRes
 }
 
 function toRawDataPermission(permission: DataFabricRoleDataPermission): RawDataFabricRoleDataPermission {
-  if (!isRecord(permission) || typeof permission.entityId !== 'string' || !permission.entityId.trim()) {
+  const entityId = isRecord(permission) && typeof permission.entityId === 'string' ? permission.entityId.trim() : '';
+  if (!entityId) {
     throw new ValidationError({ message: 'Each Data Fabric role permission needs an entity ID.' });
   }
-  const { entityId, rights, recordScopes, fieldPermissions } = permission;
+  const { rights, recordScopes, fieldPermissions } = permission;
   if (!Array.isArray(rights) || rights.length === 0) {
     throw new ValidationError({ message: `Data Fabric role permission for entity ${entityId} needs at least one right.` });
   }
@@ -227,16 +228,20 @@ function toRawDataPermissions(dataPermissions: DataFabricRoleDataPermission[]): 
   return raw;
 }
 
-function requireRoleId(roleId: string): void {
-  if (typeof roleId !== 'string' || !roleId.trim()) {
+function requireRoleId(roleId: string): string {
+  const trimmedId = typeof roleId === 'string' ? roleId.trim() : '';
+  if (!trimmedId) {
     throw new ValidationError({ message: 'A Data Fabric role ID is required.' });
   }
+  return trimmedId;
 }
 
-function requireRoleName(name: string): void {
-  if (typeof name !== 'string' || !name.trim()) {
+function requireRoleName(name: string): string {
+  const trimmedName = typeof name === 'string' ? name.trim() : '';
+  if (!trimmedName) {
     throw new ValidationError({ message: 'A Data Fabric role name is required.' });
   }
+  return trimmedName;
 }
 
 /**
@@ -250,14 +255,13 @@ export class DataFabricRoleService extends BaseService implements DataFabricRole
 
   @track('DataFabricRoles.GetById')
   async getById(roleId: string, options: DataFabricRoleOptions = {}): Promise<DataFabricRoleGetResponse> {
-    requireRoleId(roleId);
-    return toRoleResponse(await this.fetchRawById(roleId, options.folderKey));
+    const id = requireRoleId(roleId);
+    return toRoleResponse(await this.fetchRawById(id, options.folderKey));
   }
 
   @track('DataFabricRoles.GetByName')
   async getByName(name: string, options: DataFabricRoleOptions = {}): Promise<DataFabricRoleGetResponse> {
-    requireRoleName(name);
-    const wanted = name.trim();
+    const wanted = requireRoleName(name);
     const roles = await this.fetchAll({ stats: false, folderKey: options.folderKey });
     const matches = roles.filter(role => role.name.trim().toLowerCase() === wanted.toLowerCase());
     const match = matches.length > 1 ? matches.find(role => role.name.trim() === wanted) : matches[0];
@@ -278,9 +282,9 @@ export class DataFabricRoleService extends BaseService implements DataFabricRole
     dataPermissions: DataFabricRoleDataPermission[],
     options: DataFabricRoleCreateOptions = {}
   ): Promise<string> {
-    requireRoleName(name);
+    const trimmedName = requireRoleName(name);
     const payload: DataFabricRoleWritePayload = {
-      name,
+      name: trimmedName,
       type: DataFabricRoleType.UserDefined,
       adminPermissions: [],
       dataPermissions: toRawDataPermissions(dataPermissions),
@@ -301,24 +305,22 @@ export class DataFabricRoleService extends BaseService implements DataFabricRole
 
   @track('DataFabricRoles.UpdateById')
   async updateById(roleId: string, options: DataFabricRoleUpdateOptions = {}): Promise<void> {
-    requireRoleId(roleId);
+    const id = requireRoleId(roleId);
     const { folderKey, name, dataPermissions } = options;
-    if (name !== undefined) {
-      requireRoleName(name);
-    }
+    const newName = name === undefined ? undefined : requireRoleName(name);
     const newDataPermissions = dataPermissions === undefined ? undefined : toRawDataPermissions(dataPermissions);
 
     // POST v2/Role/{id} replaces the whole role, so start from the current one.
-    const current = await this.fetchRawById(roleId, folderKey);
+    const current = await this.fetchRawById(id, folderKey);
     const payload: DataFabricRoleWritePayload = {
       id: current.id,
-      name: name ?? current.name,
+      name: newName ?? current.name,
       type: current.type,
       adminPermissions: current.adminPermissions,
       dataPermissions: newDataPermissions ?? current.dataPermissions,
     };
     await this.post(
-      DATA_FABRIC_ENDPOINTS.ROLES.BY_ID(roleId),
+      DATA_FABRIC_ENDPOINTS.ROLES.BY_ID(id),
       payload,
       { headers: createHeaders({ [FOLDER_KEY]: folderKey }) }
     );
@@ -326,9 +328,9 @@ export class DataFabricRoleService extends BaseService implements DataFabricRole
 
   @track('DataFabricRoles.DeleteById')
   async deleteById(roleId: string, options: DataFabricRoleOptions = {}): Promise<void> {
-    requireRoleId(roleId);
+    const id = requireRoleId(roleId);
     await this.delete(
-      DATA_FABRIC_ENDPOINTS.ROLES.BY_ID(roleId),
+      DATA_FABRIC_ENDPOINTS.ROLES.BY_ID(id),
       { headers: createHeaders({ [FOLDER_KEY]: options.folderKey }) }
     );
   }

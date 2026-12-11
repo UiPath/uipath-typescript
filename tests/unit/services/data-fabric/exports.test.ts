@@ -24,7 +24,7 @@ import {
   type DataFabricRoleOptions,
   type DataFabricRoleUpdateOptions,
   type DataFabricRoleServiceModel,
-} from '../../../../src/services/data-fabric';
+} from '@/services/data-fabric';
 
 describe('Data Fabric barrel exports', () => {
   it('should export roles and directory runtime values from the entities subpath barrel', () => {

@@ -1,21 +1,21 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { ApiClient } from '../../../../src/core/http/api-client';
-import { NotFoundError, ServerError, ValidationError } from '../../../../src/core/errors';
-import { DataFabricRoleService } from '../../../../src/services/data-fabric/roles';
+import { ApiClient } from '@/core/http/api-client';
+import { NotFoundError, ServerError, ValidationError } from '@/core/errors';
+import { DataFabricRoleService } from '@/services/data-fabric/roles';
 import {
   DataFabricRoleDataPermission,
   DataFabricRoleRecordScope,
   DataFabricRoleRight,
   DataFabricRoleType,
-} from '../../../../src/models/data-fabric/roles.types';
-import { DATA_FABRIC_ENDPOINTS } from '../../../../src/utils/constants/endpoints';
+} from '@/models/data-fabric/roles.types';
+import { DATA_FABRIC_ENDPOINTS } from '@/utils/constants/endpoints';
 import {
   createMockApiClient,
   createServiceTestDependencies,
-} from '../../../utils/setup';
-import { DATA_FABRIC_ROLE_TEST_CONSTANTS, TEST_CONSTANTS } from '../../../utils/constants';
+} from '@tests/utils/setup';
+import { DATA_FABRIC_ROLE_TEST_CONSTANTS, TEST_CONSTANTS } from '@tests/utils/constants';
 
-vi.mock('../../../../src/core/http/api-client');
+vi.mock('@/core/http/api-client');
 
 describe('DataFabricRoleService Unit Tests', () => {
   let rolesService: DataFabricRoleService;
@@ -209,6 +209,17 @@ describe('DataFabricRoleService Unit Tests', () => {
       expect(mockApiClient.get).not.toHaveBeenCalled();
     });
 
+    it('should send the trimmed role ID', async () => {
+      mockApiClient.get.mockResolvedValue(rawRole());
+
+      await rolesService.getById(`  ${C.ROLE_ID}  `);
+
+      expect(mockApiClient.get).toHaveBeenCalledWith(
+        DATA_FABRIC_ENDPOINTS.ROLES.BY_ID(C.ROLE_ID),
+        { headers: {} }
+      );
+    });
+
     it('should reject a response without dataPermissions', async () => {
       mockApiClient.get.mockResolvedValue({ id: C.ROLE_ID, name: C.ROLE_NAME, type: 'UserDefined' });
 
@@ -388,6 +399,23 @@ describe('DataFabricRoleService Unit Tests', () => {
       expect(mockApiClient.post).not.toHaveBeenCalled();
     });
 
+    it('should send the trimmed name and entity IDs', async () => {
+      mockApiClient.post.mockResolvedValue({ id: C.ROLE_ID });
+
+      await rolesService.create(`  ${C.ROLE_NAME}  `, [
+        { entityId: `  ${C.ENTITY_ID}  `, rights: [DataFabricRoleRight.Read] },
+      ]);
+
+      expect(mockApiClient.post).toHaveBeenCalledWith(
+        DATA_FABRIC_ENDPOINTS.ROLES.CREATE,
+        expect.objectContaining({
+          name: C.ROLE_NAME,
+          dataPermissions: [{ entityId: C.ENTITY_ID, permissions: [4], fieldPermissions: [] }],
+        }),
+        { headers: {} }
+      );
+    });
+
     it('should reject a create response without an ID', async () => {
       mockApiClient.post.mockResolvedValue({});
 
@@ -461,6 +489,23 @@ describe('DataFabricRoleService Unit Tests', () => {
       );
     });
 
+    it('should use the trimmed role ID and name', async () => {
+      mockApiClient.get.mockResolvedValue(rawRole());
+      mockApiClient.post.mockResolvedValue(undefined);
+
+      await rolesService.updateById(` ${C.ROLE_ID} `, { name: ` ${C.NEW_ROLE_NAME} ` });
+
+      expect(mockApiClient.get).toHaveBeenCalledWith(
+        DATA_FABRIC_ENDPOINTS.ROLES.BY_ID(C.ROLE_ID),
+        { headers: {} }
+      );
+      expect(mockApiClient.post).toHaveBeenCalledWith(
+        DATA_FABRIC_ENDPOINTS.ROLES.BY_ID(C.ROLE_ID),
+        expect.objectContaining({ name: C.NEW_ROLE_NAME }),
+        { headers: {} }
+      );
+    });
+
     it('should reject invalid input before reading the role', async () => {
       await expect(rolesService.updateById('')).rejects.toBeInstanceOf(ValidationError);
       await expect(rolesService.updateById(C.ROLE_ID, { name: ' ' })).rejects.toBeInstanceOf(ValidationError);
@@ -506,6 +551,17 @@ describe('DataFabricRoleService Unit Tests', () => {
       expect(mockApiClient.delete).toHaveBeenCalledWith(
         DATA_FABRIC_ENDPOINTS.ROLES.BY_ID(C.ROLE_ID),
         { headers: { 'X-UIPATH-FolderKey': C.FOLDER_KEY } }
+      );
+    });
+
+    it('should send the trimmed role ID', async () => {
+      mockApiClient.delete.mockResolvedValue(undefined);
+
+      await rolesService.deleteById(` ${C.ROLE_ID} `);
+
+      expect(mockApiClient.delete).toHaveBeenCalledWith(
+        DATA_FABRIC_ENDPOINTS.ROLES.BY_ID(C.ROLE_ID),
+        { headers: {} }
       );
     });
 

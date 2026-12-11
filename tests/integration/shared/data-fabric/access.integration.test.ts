@@ -3,11 +3,11 @@ import {
   getServices,
   describeIntegration,
   InitMode,
-} from '../../config/unified-setup';
-import { generateRandomString } from '../../utils/helpers';
-import { NotFoundError } from '../../../../src/core/errors';
-import { EntityType } from '../../../../src/models/data-fabric/entities.types';
-import { DataFabricRoleRight } from '../../../../src/models/data-fabric/roles.types';
+} from '@tests/integration/config/unified-setup';
+import { generateRandomString } from '@tests/integration/utils/helpers';
+import { NotFoundError } from '@/core/errors';
+import { EntityType } from '@/models/data-fabric/entities.types';
+import { DataFabricRoleRight } from '@/models/data-fabric/roles.types';
 
 const modes: InitMode[] = ['v0', 'v1'];
 
