@@ -252,7 +252,9 @@ The client-credentials flow does **not** support refresh tokens. To refresh, req
 
 ## Coded Functions
 
-Inside a coded function, import a service's ready-made instance and call it. Each call acts for the invocation that makes it, with that invocation's org, tenant, folder and token, so the handler creates no client and passes no context:
+Ready-made services require a functions runtime that provides both `invocation@1` and `auth@1`. On an older runtime, [create a client with the handler's context](#with-your-own-instance) and pass it to the service constructor.
+
+On a supported runtime, import a service's ready-made instance and call it. Each call acts for the invocation that makes it, with that invocation's org, tenant, folder and token, so the handler creates no client and passes no context:
 
 ```
 import { defineFunction } from '@uipath/coded-functions-js-sdk';
@@ -293,7 +295,7 @@ export default defineFunction({
 
 Construct the SDK **inside the handler**, once per invocation. A single instance hoisted to module scope would keep serving the org, tenant and token of whichever invocation created it.
 
-The constructor reads `ctx.platform` — `baseUrl`, reduced to its origin, and the `orgId` and `tenantId` GUIDs, which the platform accepts in place of names — and `ctx.robot.accessToken` as the bearer token. The instance reads the token again for every request, so a token renewed during the invocation applies from the next call. `ctx.platform.folderKey` is the fallback folder for a call that needs a folder and names none, such as a lookup by name, which runs against the invocation's folder. Integration Service calls are left unscoped: Integration Service rejects a connection outside the folder a call names, and the connection a function uses often lives in another folder. Explicit `folderId`, `folderKey` or `folderPath` options still win. On a local run, where `ctx.platform` is null, the constructor falls through to the environment contract below; when neither supplies a coordinate, the error names it.
+The constructor reads `ctx.platform` — `baseUrl`, reduced to its origin, and the `orgId` and `tenantId` GUIDs, which the platform accepts in place of names — and `ctx.robot.accessToken` as the bearer token. The instance reads the token again for every request, so a token renewed during the invocation applies from the next call. If the context token clears, the configured environment token is the fallback. Calling `sdk.updateToken()` selects the supplied token for this instance. `ctx.platform.folderKey` is the fallback folder for a call that needs a folder and names none, such as a lookup by name, which runs against the invocation's folder. Integration Service calls are left unscoped: Integration Service rejects a connection outside the folder a call names, and the connection a function uses often lives in another folder. Explicit `folderId`, `folderKey` or `folderPath` options still win. On a local run, where `ctx.platform` is null, the constructor falls through to the environment contract below; when neither supplies a coordinate, the error names it.
 
 ## Server-side and scripts (environment contract)
 
@@ -10950,7 +10952,7 @@ A vendor error status is returned as the result and is not retried, a 429 or 5xx
 
 ## In a Coded Function
 
-Call any of these functions with the connection first and no `UiPath` instance. Each call acts for the invocation that makes it, with that invocation's org, tenant and token. Outside a coded function, such as in a script or a test, a call without an instance uses the [environment contract](../authentication/#server-side-and-scripts-environment-contract).
+On a runtime that provides `invocation@1` and `auth@1`, call these functions with the connection first. On older runtimes, pass `new UiPath(ctx)` before the connection. Each call acts for the invocation that makes it, with that invocation's org, tenant and token. Outside a coded function, such as in a script or a test, a call without an instance uses the [environment contract](../authentication/#server-side-and-scripts-environment-contract).
 
 ```
 import { defineFunction } from '@uipath/coded-functions-js-sdk';

@@ -4828,7 +4828,10 @@ provider and will be rejected by it.</p>
 <p>The client-credentials flow does <strong>not</strong> support refresh tokens. To refresh, request a new token directly using the External App's client-credentials.</p>
 </div>
 <h2 id="coded-functions">Coded Functions<a class="headerlink" href="#coded-functions" title="Permanent link">&para;</a></h2>
-<p>Inside a coded function, import a service's ready-made instance and call it.
+<p>Ready-made services require a functions runtime that provides both <code>invocation@1</code>
+and <code>auth@1</code>. On an older runtime, <a href="#with-your-own-instance">create a client with the handler's
+context</a> and pass it to the service constructor.</p>
+<p>On a supported runtime, import a service's ready-made instance and call it.
 Each call acts for the invocation that makes it, with that invocation's org,
 tenant, folder and token, so the handler creates no client and passes no
 context:</p>
@@ -4880,7 +4883,9 @@ invocation created it.</p>
 <code>orgId</code> and <code>tenantId</code> GUIDs, which the platform accepts in place of names — and
 <code>ctx.robot.accessToken</code> as the bearer token. The instance reads the token again
 for every request, so a token renewed during the invocation applies from the
-next call. <code>ctx.platform.folderKey</code> is the
+next call. If the context token clears, the configured environment token is the
+fallback. Calling <code>sdk.updateToken()</code> selects the supplied token for this
+instance. <code>ctx.platform.folderKey</code> is the
 fallback folder for a call that needs a folder and names none, such as a lookup
 by name, which runs against the invocation's folder. Integration Service calls
 are left unscoped: Integration Service rejects a connection outside the folder a

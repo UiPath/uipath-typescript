@@ -122,7 +122,7 @@ A vendor error status is returned as the result and is not retried, a 429 or 5xx
 
 ## In a Coded Function
 
-Call any of these functions with the connection first and no `UiPath` instance. Each call acts for the invocation that makes it, with that invocation's org, tenant and token. Outside a coded function, such as in a script or a test, a call without an instance uses the [environment contract](../authentication/#server-side-and-scripts-environment-contract).
+On a runtime that provides `invocation@1` and `auth@1`, call these functions with the connection first. On older runtimes, pass `new UiPath(ctx)` before the connection. Each call acts for the invocation that makes it, with that invocation's org, tenant and token. Outside a coded function, such as in a script or a test, a call without an instance uses the [environment contract](../authentication/#server-side-and-scripts-environment-contract).
 
 ```
 import { defineFunction } from '@uipath/coded-functions-js-sdk';
