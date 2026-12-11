@@ -307,9 +307,9 @@ describe('DataFabricRoleService Unit Tests', () => {
     });
 
     it('should propagate API errors', async () => {
-      mockApiClient.get.mockRejectedValue(new Error(TEST_CONSTANTS.ERROR_MESSAGE));
+      mockApiClient.get.mockRejectedValue(new ServerError({ message: TEST_CONSTANTS.ERROR_MESSAGE }));
 
-      await expect(rolesService.getByName(C.ROLE_NAME)).rejects.toThrow(TEST_CONSTANTS.ERROR_MESSAGE);
+      await expect(rolesService.getByName(C.ROLE_NAME)).rejects.toBeInstanceOf(ServerError);
     });
   });
 
@@ -395,9 +395,9 @@ describe('DataFabricRoleService Unit Tests', () => {
     });
 
     it('should propagate API errors', async () => {
-      mockApiClient.post.mockRejectedValue(new Error(TEST_CONSTANTS.ERROR_MESSAGE));
+      mockApiClient.post.mockRejectedValue(new ServerError({ message: TEST_CONSTANTS.ERROR_MESSAGE }));
 
-      await expect(rolesService.create(C.ROLE_NAME, [])).rejects.toThrow(TEST_CONSTANTS.ERROR_MESSAGE);
+      await expect(rolesService.create(C.ROLE_NAME, [])).rejects.toBeInstanceOf(ServerError);
     });
   });
 
@@ -480,9 +480,9 @@ describe('DataFabricRoleService Unit Tests', () => {
 
     it('should propagate write errors', async () => {
       mockApiClient.get.mockResolvedValue(rawRole());
-      mockApiClient.post.mockRejectedValue(new Error(TEST_CONSTANTS.ERROR_MESSAGE));
+      mockApiClient.post.mockRejectedValue(new ServerError({ message: TEST_CONSTANTS.ERROR_MESSAGE }));
 
-      await expect(rolesService.updateById(C.ROLE_ID, { name: C.NEW_ROLE_NAME })).rejects.toThrow(TEST_CONSTANTS.ERROR_MESSAGE);
+      await expect(rolesService.updateById(C.ROLE_ID, { name: C.NEW_ROLE_NAME })).rejects.toBeInstanceOf(ServerError);
     });
   });
 

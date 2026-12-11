@@ -18,22 +18,29 @@ export interface DataFabricRole {
 }
 
 /**
+ * Options shared by the role methods.
+ *
  * @internal
  */
-export interface DataFabricRoleGetAllOptions {
-  /**
-   * Include role statistics in the response.
-   *
-   * Defaults to true to match the Data Fabric UI and CLI role-list flow.
-   */
-  stats?: boolean;
-
+export interface DataFabricRoleOptions {
   /**
    * Optional folder key for folder-aware Role V2 requests.
    *
    * Forwarded on the wire as the `X-UIPATH-FolderKey` header.
    */
   folderKey?: string;
+}
+
+/**
+ * @internal
+ */
+export interface DataFabricRoleGetAllOptions extends DataFabricRoleOptions {
+  /**
+   * Include role statistics in the response.
+   *
+   * Defaults to true to match the Data Fabric UI and CLI role-list flow.
+   */
+  stats?: boolean;
 }
 
 /**
@@ -91,20 +98,6 @@ export interface DataFabricRoleDataPermission {
    * Per-field rules. Omit for none.
    */
   fieldPermissions?: DataFabricRoleFieldPermission[];
-}
-
-/**
- * Options shared by the single-role methods.
- *
- * @internal
- */
-export interface DataFabricRoleOptions {
-  /**
-   * Optional folder key for folder-aware Role V2 requests.
-   *
-   * Forwarded on the wire as the `X-UIPATH-FolderKey` header.
-   */
-  folderKey?: string;
 }
 
 /**
