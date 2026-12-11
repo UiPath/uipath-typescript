@@ -3,7 +3,8 @@ import { errorResponseParser } from '../errors/parser';
 import { ServerError } from '../errors/server';
 import { CONTENT_TYPES } from '../../utils/constants/headers';
 
-const APPS_API_BASE = 'apps_/default/api/v1/default';
+/** Apps server API base, under the organization. */
+export const APPS_API_BASE = 'apps_/default/api/v1/default';
 
 const PUBLIC_ROUTE_PREFIX = 'integrations/codedapp/';
 

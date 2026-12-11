@@ -8,7 +8,7 @@ import { isBrowser } from '../../utils/platform';
  * (the configuration object has no such field; a coded function's context is
  * the other source), and `debugSource`, from `<meta name="uipath:debug-source">`.
  */
-export type MetaTagConfig = PartialUiPathConfig & { folderKey?: string; debugSource?: string };
+export type MetaTagConfig = PartialUiPathConfig & { folderKey?: string; debugSource?: string; appSystemName?: string };
 
 /**
  * Get the content of a meta tag by name.
@@ -40,6 +40,7 @@ export function loadFromMetaTags(): MetaTagConfig | null {
     folderKey: getMetaTagContent(UiPathMetaTags.FOLDER_KEY),
     debugSource: getMetaTagContent(UiPathMetaTags.DEBUG_SOURCE),
     appKey: getMetaTagContent(UiPathMetaTags.APP_KEY),
+    appSystemName: getMetaTagContent(UiPathMetaTags.APP_SYSTEM_NAME),
   };
 
   const hasAnyValue = Object.values(config).some(Boolean);

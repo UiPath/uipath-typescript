@@ -36,10 +36,25 @@ export interface TracingFields {
    * Gives the page one session trace: every SDK request carries its trace id, and every job the
    * app starts is linked to it. Off by default, and ignored outside a browser.
    *
-   * @experimental Session tracing is in preview — what a job start carries will change once the
-   * SDK writes trace records.
+   * In an app whose users sign in, the session is also recorded: page open and close, clicks and
+   * form submits (the element's tag and id, never its text), the SDK's requests (method, route
+   * and status, never ids or bodies) and job starts. The records go to UiPath under the
+   * signed-in user.
+   *
+   * @experimental Session tracing is in preview — what is recorded and what a job start carries
+   * may still change.
    */
   sessionTracing?: boolean;
+  /**
+   * Names of query parameters to keep on the page paths that session tracing records, such as
+   * `['tab', 'view']`. By default the query string is dropped, since it can hold what a user
+   * typed. A listed parameter is kept only when its value is a short plain word; an id, a number
+   * or anything else is recorded as `{id}`. Parameters that are not listed are never recorded.
+   * Has no effect unless `sessionTracing` is on.
+   *
+   * @experimental Session tracing is in preview — what is recorded may still change.
+   */
+  sessionTracingQueryParams?: string[];
 }
 
 // Configuration type that enforces either secret or complete OAuth fields

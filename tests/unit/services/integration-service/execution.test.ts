@@ -197,8 +197,8 @@ describe('execute', () => {
 
     const [, init] = fetchSpy.mock.calls[0];
     const expected = `00-${TRACE_CONTEXT_TEST_CONSTANTS.TRACE_ID}-${TRACE_CONTEXT_TEST_CONSTANTS.SPAN_ID}-01`;
-    expect(init.headers[TRACEPARENT]).toBe(expected);
     expect(init.headers[UIPATH_TRACEPARENT_ID]).toBe(expected);
+    expect(init.headers[TRACEPARENT]).toBeUndefined();
   });
 
   it('returns full envelope on non-2xx without throwing', async () => {
