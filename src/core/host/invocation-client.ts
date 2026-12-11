@@ -1,4 +1,5 @@
 import { AuthenticationError } from '../errors/authentication';
+import { ValidationError } from '../errors/validation';
 import type { IUiPath } from '@/core/types';
 import { UiPathEnvVars } from '@/core/config/environment';
 import type { CodedFunctionContext } from '@/core/config/function-context';
@@ -44,11 +45,11 @@ export async function invocationClient(): Promise<IUiPath> {
 
 function initialized(client: IUiPath): IUiPath {
   if (!client.isInitialized()) {
-    throw new Error(
-      `UiPath SDK configuration not found for this call. Set ${UiPathEnvVars.BASE_URL}, ${UiPathEnvVars.ORG_NAME}, ` +
-      `${UiPathEnvVars.TENANT_NAME} and ${UiPathEnvVars.ACCESS_TOKEN}, or create the service with an initialized ` +
-      'UiPath instance.'
-    );
+    throw new ValidationError({
+      message: `UiPath SDK configuration not found for this call. Set ${UiPathEnvVars.BASE_URL}, ${UiPathEnvVars.ORG_NAME}, ` +
+        `${UiPathEnvVars.TENANT_NAME} and ${UiPathEnvVars.ACCESS_TOKEN}, or create the service with an initialized ` +
+        'UiPath instance.',
+    });
   }
   return client;
 }

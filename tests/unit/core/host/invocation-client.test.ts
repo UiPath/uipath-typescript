@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthenticationError } from '@/core/errors/authentication';
+import { ValidationError } from '@/core/errors/validation';
 import { invocationClient } from '@/core/host/invocation-client';
 import { UiPathEnvVars } from '@/core/config/environment';
 import { TEST_CONSTANTS } from '@tests/utils/constants/common';
@@ -84,8 +85,10 @@ describe('invocationClient', () => {
     });
 
     it('should name the environment variables when nothing configures the call, and retry on the next call', async () => {
+      const missingConfig = invocationClient();
+      await expect(missingConfig).rejects.toBeInstanceOf(ValidationError);
       for (const variable of Object.values(UiPathEnvVars)) {
-        await expect(invocationClient()).rejects.toThrow(variable);
+        await expect(missingConfig).rejects.toThrow(variable);
       }
 
       configureEnvironment();
