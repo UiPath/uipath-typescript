@@ -134,7 +134,11 @@ invocation created it.
 
 The constructor reads `ctx.platform` — `baseUrl`, reduced to its origin, and the
 `orgId` and `tenantId` GUIDs, which the platform accepts in place of names — and
-`ctx.robot.accessToken` as the bearer token. `ctx.platform.folderKey` is the
+`ctx.robot.accessToken` as the bearer token. The instance reads the token again
+for every request, so a token renewed during the invocation applies from the
+next call. If the context token clears, the configured environment token is the
+fallback. Calling `sdk.updateToken()` selects the supplied token for this
+instance. `ctx.platform.folderKey` is the
 fallback folder for a call that needs a folder and names none, such as a lookup
 by name, which runs against the invocation's folder. Integration Service calls
 are left unscoped: Integration Service rejects a connection outside the folder a

@@ -763,7 +763,7 @@ describe('ProcessService Unit Tests', () => {
     });
 
     it('ignores runtime overrides on the { key } ProcessRef — keys are stable GUIDs, not overridable identities', async () => {
-      // Overrides are keyed by design-time names (PLT-92768) — asking the SDK to look up
+      // Overrides are keyed by design-time names — asking the SDK to look up
       // `process.<guid>` in the override table is a category error. Even when the table
       // happens to contain that key, the { key } branch bypasses the lookup and passes the
       // caller's key through to the wire.

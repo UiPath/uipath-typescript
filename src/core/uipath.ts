@@ -8,13 +8,14 @@ import { NO_TOKEN_MESSAGE } from './auth/constants';
 import { AuthenticationError } from './errors';
 import type { DebugContext } from '../models/common/types';
 import { PartialUiPathConfig, BaseConfig, TracingFields, hasOAuthConfig, hasSecretConfig, isPublicMode } from './config/sdk-config';
-import { normalizeBaseUrl, isCompleteConfig, compactConfig, missingConfigMessage, conflictingAuthMessage, hasRequiredBaseFields, type ResolvedConfig } from './config/config-utils';
+import { nonBlank, normalizeBaseUrl, isCompleteConfig, compactConfig, missingConfigMessage, conflictingAuthMessage, hasRequiredBaseFields, type ResolvedConfig } from './config/config-utils';
 import { PublicAppClient } from './http/public-app-client';
 import { telemetryClient, trackEvent } from './telemetry';
 import { SDKInternalsRegistry } from './internals';
 import { loadFromMetaTags } from './config/runtime';
 import { loadFromEnvironment } from './config/environment';
 import {
+  accessTokenFromFunctionContext,
   configFromFunctionContext,
   folderKeyFromFunctionContext,
   isFunctionContext,
@@ -174,6 +175,14 @@ export class UiPath implements IUiPath {
     }
   }
 
+  #functionTokenReader(): (() => string | undefined) | undefined {
+    const context = this.#functionContext;
+    if (!context) return undefined;
+
+    const fallbackSecret = nonBlank(loadFromEnvironment()?.secret);
+    return () => accessTokenFromFunctionContext(context) ?? fallbackSecret;
+  }
+
   #initializeWithConfig(config: ResolvedConfig): void {
     const publicMode = isPublicMode(config);
     const hasSecretAuth = hasSecretConfig(config);
@@ -260,7 +269,7 @@ export class UiPath implements IUiPath {
      * When an sdk call is made, the host passes the token to the sdk.
      */
     if (hasSecretAuth || isInActionCenter || hostEmbeddingOrigin) {
-      this.#authService.authenticateWithSecret(config.secret ?? '');
+      this.#authService.authenticateWithSecret(config.secret ?? '', this.#functionTokenReader());
       this.#markInitialized();
     }
   }

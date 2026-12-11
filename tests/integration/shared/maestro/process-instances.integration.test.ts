@@ -514,7 +514,7 @@ describeIntegration('Maestro Process Instances - getResponse - Integration Tests
           if (!isNotFoundError(error)) {
             throw error;
           }
-          console.warn('getResponse: instance not yet visible in PIMS, retrying...', error);
+          console.warn('getResponse: instance not yet visible, retrying...');
           await wait(5000);
         }
       }
