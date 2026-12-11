@@ -1,19 +1,12 @@
-/**
- * UiPath TypeScript SDK Telemetry
- *
- * Constructs the SDK's own `TelemetryClient` and binds the SDK-local
- * `track` / `trackEvent` to it. Each consumer of `@uipath/core-telemetry`
- * does this independently, so events carry their own consumer's identity
- * and tenant context.
- */
-
 import {
     createTrack,
     createTrackEvent,
     getOrCreateClient,
+    TelemetryClient,
 } from '@uipath/core-telemetry';
-import type { TelemetryContext } from '@uipath/core-telemetry';
+import type { TelemetryAttributes, TelemetryContext } from '@uipath/core-telemetry';
 
+import { currentInvocation, type HostInvocation } from '../host/invocation';
 import {
     CLOUD_ROLE_NAME,
     SDK_LOGGER_NAME,
@@ -22,21 +15,50 @@ import {
     SDK_VERSION,
 } from './constants';
 
-// Keyed by `CLOUD_ROLE_NAME` so every SDK subpath bundle resolves to the
-// same `TelemetryClient` instance at runtime. A single `initialize(...)`
-// from the `UiPath` constructor therefore wires up `@track` decorators
-// across every subpath bundle (`assets`, `feedback`, `tasks`, …).
 const sdkClient = getOrCreateClient(CLOUD_ROLE_NAME);
 
+// Independently bundled service subpaths must see the client initialized by core.
+// A completed invocation can be collected once its pending events have flushed.
+const CLIENTS_KEY: unique symbol = Symbol.for('@uipath/sdk-invocation-telemetry');
+type TelemetryStore = { [CLIENTS_KEY]?: WeakMap<HostInvocation, TelemetryClient> };
+
+function clientForCall(): TelemetryClient {
+    const invocation = currentInvocation();
+    if (!invocation) return sdkClient;
+
+    const store = globalThis as typeof globalThis & TelemetryStore;
+    const clients = store[CLIENTS_KEY] ??= new WeakMap();
+    let client = clients.get(invocation);
+    if (!client) {
+        client = new TelemetryClient();
+        clients.set(invocation, client);
+    }
+    return client;
+}
+
+// Decorators are created at module load. Resolve their destination when the
+// method runs, while the host can identify the invocation making the call.
+class InvocationAwareClient extends TelemetryClient {
+    override track(eventName: string, name?: string, attributes?: TelemetryAttributes): void {
+        clientForCall().track(eventName, name, attributes);
+    }
+
+    override getDefaultEventName(): string | undefined {
+        return clientForCall().getDefaultEventName();
+    }
+}
+
+const eventClient = new InvocationAwareClient();
+
 /** @internal */
-export const track = createTrack(sdkClient);
+export const track = createTrack(eventClient);
 /** @internal */
-export const trackEvent = createTrackEvent(sdkClient);
+export const trackEvent = createTrackEvent(eventClient);
 
 /** @internal */
 export const telemetryClient = {
     initialize(context?: TelemetryContext): void {
-        sdkClient.initialize({
+        clientForCall().initialize({
             sdkVersion: SDK_VERSION,
             serviceName: SDK_SERVICE_NAME,
             cloudRoleName: CLOUD_ROLE_NAME,
@@ -46,11 +68,7 @@ export const telemetryClient = {
         });
     },
 
-    /**
-     * Sets the authenticated user's id so every subsequently emitted event
-     * carries it as `CloudUserId`.
-     */
     setUserId(userId: string): void {
-        sdkClient.setUserId(userId);
+        clientForCall().setUserId(userId);
     },
 };

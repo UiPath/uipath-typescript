@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { AuthenticationError } from '@/core/errors/authentication';
 import { invocationClient } from '@/core/host/invocation-client';
 import { UiPathEnvVars } from '@/core/config/environment';
 import { TEST_CONSTANTS } from '@tests/utils/constants/common';
@@ -53,14 +54,15 @@ describe('invocationClient', () => {
       await expect(host.run(invocation, () => client.getValidToken())).resolves.toBe(TEST_CONSTANTS.REFRESHED_ACCESS_TOKEN);
     });
 
-    it('should keep a client called during another invocation on the token of its own', async () => {
+    it('should reject a client used outside its invocation even with an environment token', async () => {
+      configureEnvironment();
       const host = installTestHost();
       const first = testInvocation(TEST_PLATFORM, null, TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN);
       const second = testInvocation(OTHER_PLATFORM, null, INVOCATION_TEST_CONSTANTS.OTHER_ACCESS_TOKEN);
       const client = await host.run(first, invocationClient);
 
-      await expect(host.run(second, () => client.getValidToken())).resolves.toBe(TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN);
-      await expect(client.getValidToken()).resolves.toBe(TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN);
+      await expect(host.run(second, () => client.getValidToken())).rejects.toThrow(AuthenticationError);
+      await expect(client.getValidToken()).rejects.toThrow(AuthenticationError);
     });
   });
 

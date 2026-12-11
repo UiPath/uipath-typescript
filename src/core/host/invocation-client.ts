@@ -1,3 +1,4 @@
+import { AuthenticationError } from '../errors/authentication';
 import type { IUiPath } from '@/core/types';
 import { UiPathEnvVars } from '@/core/config/environment';
 import type { CodedFunctionContext } from '@/core/config/function-context';
@@ -60,7 +61,10 @@ function contextOf(invocation: HostInvocation): CodedFunctionContext {
       // Answered only within its own invocation, so a client kept past it never sends the token of
       // the invocation running now.
       get accessToken() {
-        return currentInvocation() === invocation ? invocationAccessToken() ?? null : null;
+        if (currentInvocation() !== invocation) {
+          throw new AuthenticationError({ message: 'This client belongs to a different or completed function invocation.' });
+        }
+        return invocationAccessToken() ?? null;
       },
     },
   };

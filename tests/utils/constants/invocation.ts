@@ -10,6 +10,7 @@ export const INVOCATION_TEST_CONSTANTS = {
   OTHER_TENANT_ID: 'other-tenant-id',
   OTHER_FOLDER_KEY: '0f0f0f0f-1234-4321-9876-abcdef123456',
   OTHER_ROBOT_KEY: 'other-robot-key',
+  OTHER_USER_ID: 'other-user-id',
   OTHER_ACCESS_TOKEN: 'other-access-token',
   ENVIRONMENT_ACCESS_TOKEN: 'environment-access-token',
 

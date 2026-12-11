@@ -119,7 +119,11 @@ To create a confidential app-scoped External App:
 
 ## Coded Functions
 
-Inside a coded function, import a service's ready-made instance and call it.
+Ready-made services require a functions runtime that provides both `invocation@1`
+and `auth@1`. On an older runtime, [create a client with the handler's
+context](#with-your-own-instance) and pass it to the service constructor.
+
+On a supported runtime, import a service's ready-made instance and call it.
 Each call acts for the invocation that makes it, with that invocation's org,
 tenant, folder and token, so the handler creates no client and passes no
 context:
