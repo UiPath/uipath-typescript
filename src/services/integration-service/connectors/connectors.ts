@@ -104,5 +104,7 @@ export class ConnectorsService extends BaseService implements ConnectorsServiceM
 /**
  * Ready-made Connectors service. In a UiPath coded function, each call acts for the invocation
  * that makes it; elsewhere, it uses the configuration that `new UiPath()` loads.
+ *
+ * @experimental
  */
 export const connectors = /*#__PURE__*/ readyMadeService(ConnectorsService);

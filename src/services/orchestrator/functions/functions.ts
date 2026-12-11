@@ -373,5 +373,7 @@ export function buildInvokeRoute(fn: {
 /**
  * Ready-made Functions service. In a UiPath coded function, each call acts for the invocation
  * that makes it; elsewhere, it uses the configuration that `new UiPath()` loads.
+ *
+ * @experimental
  */
 export const functions = /*#__PURE__*/ readyMadeService(FunctionService);

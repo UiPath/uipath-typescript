@@ -106,5 +106,7 @@ export class GovernanceService extends BaseService implements GovernanceServiceM
 /**
  * Ready-made Governance service. In a UiPath coded function, each call acts for the invocation
  * that makes it; elsewhere, it uses the configuration that `new UiPath()` loads.
+ *
+ * @experimental
  */
 export const governance = /*#__PURE__*/ readyMadeService(GovernanceService);

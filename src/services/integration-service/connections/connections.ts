@@ -71,5 +71,7 @@ export class ConnectionsService extends BaseService implements ConnectionsServic
 /**
  * Ready-made Connections service. In a UiPath coded function, each call acts for the invocation
  * that makes it; elsewhere, it uses the configuration that `new UiPath()` loads.
+ *
+ * @experimental
  */
 export const connections = /*#__PURE__*/ readyMadeService(ConnectionsService);

@@ -234,5 +234,7 @@ export class ElementsService extends BaseService implements ElementsServiceModel
 /**
  * Ready-made Elements service. In a UiPath coded function, each call acts for the invocation
  * that makes it; elsewhere, it uses the configuration that `new UiPath()` loads.
+ *
+ * @experimental
  */
 export const elements = /*#__PURE__*/ readyMadeService(ElementsService);
