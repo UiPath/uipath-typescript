@@ -44,6 +44,10 @@ await sdk.initialize();
 
 With OAuth sign-in, the SDK renews the access token about a minute before it expires, on the next request your app makes, so users stay signed in.
 
+The session ends only when UiPath rejects the refresh token, because it expired or was revoked. The request then fails with an `AuthenticationError`, and `sdk.initialize()` signs the user in again.
+
+A renewal that fails for a temporary reason (network, rate limit or server error) keeps the session, and the SDK tries again after a short pause. The request fails with a `NetworkError`, `RateLimitError` or `ServerError` and can be retried after a few seconds. While the current access token is still valid, the request does not fail at all.
+
 ### Enforcing sign-in through the organization's identity provider
 
 By default users see the UiPath account sign-in screen. Set `enforceSso: true` to send them
@@ -298,7 +302,7 @@ Call it before each request instead of keeping the result. It answers from memor
 
 The SDK renews the tokens of its own OAuth sign-in. A token you passed as `secret` is returned as it is: the SDK does not know when it expires and cannot renew it.
 
-`getValidToken()` rejects with an `AuthenticationError` when it cannot return a token, for example before sign-in or when the renewal failed. A renewal can fail for a temporary reason such as a network error, so retry before calling `sdk.initialize()` to sign in again.
+`getValidToken()` rejects with an `AuthenticationError` when the user has to sign in, for example before sign-in or once the session has ended. A renewal that fails for a temporary reason rejects with a `NetworkError`, `RateLimitError` or `ServerError` and can be retried after a few seconds.
 
 ### Available Auth Methods
 - `sdk.initialize()` - Start OAuth flow (auto completes also based on callback state)

@@ -91,7 +91,7 @@ export class BaseService {
    * Use this when you need to manually add Authorization headers (e.g., direct uploads).
    *
    * @returns Promise resolving to a valid access token string
-   * @throws AuthenticationError if no token is available or refresh fails
+   * @throws AuthenticationError if there is no session; NetworkError, RateLimitError or ServerError if a refresh fails temporarily
    */
   protected async getValidAuthToken(): Promise<string> {
     return this.#apiClient.getValidToken();

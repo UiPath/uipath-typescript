@@ -59,9 +59,9 @@ export interface IUiPath {
    * The SDK renews the tokens of its own OAuth sign-in. A token passed as `secret` is returned as it
    * is, and an app embedded in a UiPath host such as Action Center gets its token from the host.
    *
-   * Rejects with an `AuthenticationError` when it cannot return a token: the SDK is not signed in, or
-   * the renewal failed. A renewal can fail for a temporary reason such as a network error, so retry
-   * before calling `initialize()` to sign in again.
+   * Rejects with an `AuthenticationError` when the user has to sign in with `initialize()`. A renewal that
+   * fails for a temporary reason rejects with a `NetworkError`, `RateLimitError` or `ServerError` and can
+   * be retried after a few seconds.
    *
    * @returns Promise resolving to a valid access token
    *

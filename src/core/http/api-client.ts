@@ -43,7 +43,7 @@ export class ApiClient {
    * Used internally for API requests and exposed for services that need manual auth headers.
    *
    * @returns The valid token
-   * @throws AuthenticationError if no token available or refresh fails
+   * @throws AuthenticationError if there is no session; NetworkError, RateLimitError or ServerError if a refresh fails temporarily
    */
   public async getValidToken(): Promise<string> {
     if (this.config.appKey) {
