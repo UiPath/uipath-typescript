@@ -1,3 +1,4 @@
+import { invocationScoped } from '@/services/invocation-service';
 import { ValidationError } from '../../core/errors';
 import { BaseService } from '../base';
 import { type EntityResource, isEntityResource } from '@/resources';
@@ -208,6 +209,7 @@ function toEntityCloneJob(raw: RawEntityCloneJob): EntityCloneJob {
 /**
  * Service for interacting with the Data Fabric Entity API
  */
+@invocationScoped
 export class EntityService extends BaseService implements EntityServiceModel {
   @track('Entities.GetById')
   async getById(id: string, options?: EntityGetByIdOptions): Promise<EntityGetResponse> {

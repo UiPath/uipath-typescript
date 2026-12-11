@@ -1,3 +1,4 @@
+import { invocationScoped } from '@/services/invocation-service';
 import { MaestroProcessGetAllResponse, MaestroProcessGetAllOptions, ProcessIncidentGetResponse, ProcessGetTopRunCountResponse, ProcessGetTopFaultedCountResponse, ProcessGetTopDurationResponse, GetTopRunCountResponse, GetTopDurationResponse, ElementGetTopFailedCountResponse, IncidentTimelineResponse, InstanceStatusTimelineResponse, ElementStats, InstanceStats } from '../../../models/maestro';
 import type { RawElementGetTopFailedCountResponse, RawInstanceStats } from '../../../models/maestro/insights.internal-types';
 import { InstanceStatsMap } from '../../../models/maestro/insights.constants';
@@ -19,6 +20,7 @@ import { ProcessInstancesService } from './process-instances';
 /**
  * Service for interacting with Maestro Processes
  */
+@invocationScoped
 export class MaestroProcessesService extends BaseService implements MaestroProcessesServiceModel {
   private processInstancesService: ProcessInstancesService;
 
@@ -27,7 +29,10 @@ export class MaestroProcessesService extends BaseService implements MaestroProce
    *
    * @param instance - UiPath SDK instance providing authentication and configuration
    */
-  constructor(instance: IUiPath) {
+  constructor(instance: IUiPath);
+  /** When the client is omitted, each call uses the current invocation or environment. */
+  constructor(instance?: IUiPath);
+  constructor(instance?: IUiPath) {
     super(instance);
     this.processInstancesService = new ProcessInstancesService(instance);
   }

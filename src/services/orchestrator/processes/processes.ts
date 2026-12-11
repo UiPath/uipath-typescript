@@ -1,3 +1,4 @@
+import { invocationScoped } from '@/services/invocation-service';
 import { FolderScopedService } from '../../folder-scoped';
 import type { ProcessResource } from '@/resources';
 import { unpackFolderScopedHandle } from '@/utils/overrides/handles';
@@ -38,11 +39,15 @@ import { currentTraceContext, type TraceContext } from '@/core/context/trace';
 /**
  * Service for interacting with UiPath Orchestrator Processes API
  */
+@invocationScoped
 export class ProcessService extends FolderScopedService implements ProcessServiceModel {
   private readonly sessionLicense?: SessionLicense;
   private readonly executionContext: ExecutionContext;
 
-  constructor(instance: IUiPath) {
+  constructor(instance: IUiPath);
+  /** When the client is omitted, each call uses the current invocation or environment. */
+  constructor(instance?: IUiPath);
+  constructor(instance?: IUiPath) {
     super(instance);
     const { sessionLicense, context } = SDKInternalsRegistry.get(instance);
     this.sessionLicense = sessionLicense;

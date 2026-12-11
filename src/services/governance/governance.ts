@@ -1,3 +1,4 @@
+import { invocationScoped } from '@/services/invocation-service';
 import { BaseService } from '../base';
 import { ValidationError } from '../../core/errors';
 import { GOVERNANCE_ENDPOINTS } from '../../utils/constants/endpoints';
@@ -29,6 +30,7 @@ import {
 /**
  * Service for inspecting governance policy enforcement on the UiPath platform.
  */
+@invocationScoped
 export class GovernanceService extends BaseService implements GovernanceServiceModel {
   @track('Governance.GetPolicyTraces')
   async getPolicyTraces<T extends GovernancePolicyTraceGetAllOptions = GovernancePolicyTraceGetAllOptions>(

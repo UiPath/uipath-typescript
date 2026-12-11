@@ -3,6 +3,7 @@
  * membership questions.
  */
 
+import { invocationScoped } from '@/services/invocation-service';
 import { track } from '../../../core/telemetry';
 import { ValidationError } from '../../../core/errors';
 import type { IUiPath } from '../../../core/types';
@@ -34,6 +35,7 @@ import { createParams } from '../../../utils/http/params';
  * Service for looking up an organization's principals — users, groups, and
  * applications — and answering membership questions.
  */
+@invocationScoped
 export class PlatformDirectoryService extends BaseService implements PlatformDirectoryServiceModel {
   readonly #organizationIdResolver: OrganizationIdResolver;
 
@@ -42,7 +44,10 @@ export class PlatformDirectoryService extends BaseService implements PlatformDir
    *
    * @param instance - UiPath SDK instance providing authentication and configuration
    */
-  constructor(instance: IUiPath) {
+  constructor(instance: IUiPath);
+  /** When the client is omitted, each call uses the current invocation or environment. */
+  constructor(instance?: IUiPath);
+  constructor(instance?: IUiPath) {
     super(instance);
     // Identity keys on the organization GUID; resolved once per SDK instance and shared
     this.#organizationIdResolver = SDKInternalsRegistry.getOrganizationIdResolver(instance);

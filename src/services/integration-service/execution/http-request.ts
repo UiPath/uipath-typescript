@@ -9,10 +9,17 @@ import type {
   ExecuteHttpResult,
   ExecuteMethod,
 } from '@/models/integration-service/execution.types';
-import { CARRIER_METHOD, ConnectionRequestService, resolveCarrierRetry } from './connection-request';
+import { CARRIER_METHOD, ConnectionRequestService, clientAndArgs, resolveCarrierRetry } from './connection-request';
 import { unwrapProxyResponse } from './proxy-response';
 
 const RESOURCE_TYPE = 'Execution.executeHttp';
+
+type ExecuteHttpArgs = [
+  connection: string | ConnectionResource,
+  url: string,
+  method?: ExecuteMethod,
+  options?: ExecuteHttpOptions,
+];
 
 /** True for bytes or a form, which JSON cannot carry: serialized, they reach the vendor as `{}` or an index map. */
 function isBinaryBody(body: unknown): boolean {
@@ -204,12 +211,43 @@ export function executeHttp(
   method?: ExecuteMethod,
   options?: ExecuteHttpOptions,
 ): Promise<ExecuteHttpResult>;
-export async function executeHttp(
-  uipath: IUiPath,
+/**
+ * Send an HTTP request to a vendor API through a connection without passing a client. In a UiPath
+ * coded function, each call acts for the invocation that makes it; elsewhere, it uses the
+ * configuration that `new UiPath()` loads.
+ *
+ * @experimental
+ *
+ * /// warning
+ * Preview: This function is experimental and may change or be removed in future releases.
+ * ///
+ *
+ * Like the forms that take a client, this does not throw on non-2xx responses.
+ *
+ * @param connection - Connection GUID, or a handle created with `resource.connection()` from
+ *   `@uipath/uipath-typescript/resources`
+ * @param url - Vendor URL. A path such as `/v2/tickets` is resolved against the connection's base URL
+ * @param method - HTTP method to send to the vendor (defaults to `GET`)
+ * @param options - Headers, query params, body, folder scoping (`folderId` / `folderKey` /
+ *   `folderPath`), and robustness knobs (`retry`, `timeoutMs`, `signal`)
+ * @returns Promise resolving to an {@link ExecuteHttpResult}
+ *
+ * @example
+ * ```typescript
+ * import { executeHttp } from '@uipath/uipath-typescript/connections';
+ *
+ * const result = await executeHttp('<connectionId>', '/v2/tickets');
+ * ```
+ */
+export function executeHttp(
   connection: string | ConnectionResource,
   url: string,
-  method: ExecuteMethod = 'GET',
-  options: ExecuteHttpOptions = {},
+  method?: ExecuteMethod,
+  options?: ExecuteHttpOptions,
+): Promise<ExecuteHttpResult>;
+export async function executeHttp(
+  ...args: ExecuteHttpArgs | [IUiPath, ...ExecuteHttpArgs]
 ): Promise<ExecuteHttpResult> {
+  const [uipath, [connection, url, method = 'GET', options = {}]] = await clientAndArgs<ExecuteHttpArgs>(args);
   return new HttpRequestExecution(uipath).executeHttp(connection, url, method, options);
 }

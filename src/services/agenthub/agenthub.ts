@@ -1,3 +1,4 @@
+import { invocationScoped } from '@/services/invocation-service';
 import { track } from '../../core/telemetry';
 import { ValidationError } from '../../core/errors';
 import type {
@@ -15,6 +16,7 @@ import { BaseService } from '../base';
 /**
  * Service for AgentHub LLM gateway chat completions (non-streaming).
  */
+@invocationScoped
 export class AgentHubService extends BaseService implements AgentHubServiceModel {
   @track('AgentHub.CreateChatCompletion')
   async createChatCompletion(

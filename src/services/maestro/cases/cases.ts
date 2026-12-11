@@ -1,3 +1,4 @@
+import { invocationScoped } from '@/services/invocation-service';
 import { CaseGetAllResponse, CaseGetAllOptions, CaseGetTopRunCountResponse, CaseGetTopFaultedCountResponse, CaseGetTopDurationResponse, GetTopRunCountResponse, GetTopDurationResponse, ElementGetTopFailedCountResponse, IncidentTimelineResponse, InstanceStatusTimelineResponse, ElementStats, InstanceStats } from '../../../models/maestro';
 import type { RawElementGetTopFailedCountResponse, RawInstanceStats } from '../../../models/maestro/insights.internal-types';
 import { InstanceStatsMap } from '../../../models/maestro/insights.constants';
@@ -23,6 +24,7 @@ import { ServerError } from '@/core/errors';
 /**
  * Service for interacting with UiPath Maestro Cases
  */
+@invocationScoped
 export class CasesService extends BaseService implements CasesServiceModel {
   @track('Cases.GetAll')
   async getAll(options?: CaseGetAllOptions): Promise<CaseGetAllWithMethodsResponse[]> {

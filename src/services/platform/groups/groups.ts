@@ -2,6 +2,7 @@
  * PlatformGroupService — manages an organization's local and built-in groups.
  */
 
+import { invocationScoped } from '@/services/invocation-service';
 import { track } from '../../../core/telemetry';
 import { ValidationError } from '../../../core/errors';
 import type { IUiPath } from '../../../core/types';
@@ -46,6 +47,7 @@ import {
  * Groups are organization-scoped containers of users. Together with users they form
  * the basis of access management: put users in groups, then grant roles to the groups.
  */
+@invocationScoped
 export class PlatformGroupService extends BaseService implements PlatformGroupServiceModel {
   readonly #organizationIdResolver: OrganizationIdResolver;
 
@@ -54,7 +56,10 @@ export class PlatformGroupService extends BaseService implements PlatformGroupSe
    *
    * @param instance - UiPath SDK instance providing authentication and configuration
    */
-  constructor(instance: IUiPath) {
+  constructor(instance: IUiPath);
+  /** When the client is omitted, each call uses the current invocation or environment. */
+  constructor(instance?: IUiPath);
+  constructor(instance?: IUiPath) {
     super(instance);
     // Identity keys on the organization GUID; resolved once per SDK instance and shared
     this.#organizationIdResolver = SDKInternalsRegistry.getOrganizationIdResolver(instance);

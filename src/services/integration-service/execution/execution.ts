@@ -10,9 +10,16 @@ import {
   ExecuteOptions,
   ExecuteResult,
 } from '../../../models/integration-service/execution.types';
-import { ConnectionRequestService } from './connection-request';
+import { ConnectionRequestService, clientAndArgs } from './connection-request';
 
 const RESOURCE_TYPE = 'Execution.execute';
+
+type ExecuteArgs = [
+  connection: string | ConnectionResource,
+  objectName: string,
+  method?: ExecuteMethod,
+  options?: ExecuteOptions,
+];
 
 /**
  * Internal class so we can decorate `execute` with `@track`. Method decorators
@@ -196,12 +203,41 @@ export function execute(
   method?: ExecuteMethod,
   options?: ExecuteOptions,
 ): Promise<ExecuteResult>;
-export async function execute(
-  uipath: IUiPath,
+/**
+ * Execute an arbitrary HTTP operation against a connection without passing a client. In a UiPath
+ * coded function, each call acts for the invocation that makes it; elsewhere, it uses the
+ * configuration that `new UiPath()` loads.
+ *
+ * @experimental
+ *
+ * /// warning
+ * Preview: This function is experimental and may change or be removed in future releases.
+ * ///
+ *
+ * Like the forms that take a client, this does not throw on non-2xx responses.
+ *
+ * @param connection - Connection GUID, or a handle created with `resource.connection()` from
+ *   `@uipath/uipath-typescript/resources`
+ * @param objectName - Connector object name (e.g. `tickets`, `messages`)
+ * @param method - HTTP method (defaults to `GET`)
+ * @param options - Body, query params, folder scoping (`folderId` / `folderKey` / `folderPath`),
+ *   and robustness knobs (`retry`, `timeoutMs`, `signal`)
+ * @returns Promise resolving to an {@link ExecuteResult}
+ *
+ * @example
+ * ```typescript
+ * import { execute } from '@uipath/uipath-typescript/connections';
+ *
+ * const result = await execute('<connectionId>', 'tickets', 'GET');
+ * ```
+ */
+export function execute(
   connection: string | ConnectionResource,
   objectName: string,
-  method: ExecuteMethod = 'GET',
-  options: ExecuteOptions = {},
-): Promise<ExecuteResult> {
+  method?: ExecuteMethod,
+  options?: ExecuteOptions,
+): Promise<ExecuteResult>;
+export async function execute(...args: ExecuteArgs | [IUiPath, ...ExecuteArgs]): Promise<ExecuteResult> {
+  const [uipath, [connection, objectName, method = 'GET', options = {}]] = await clientAndArgs<ExecuteArgs>(args);
   return new Execution(uipath).execute(connection, objectName, method, options);
 }

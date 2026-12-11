@@ -1,3 +1,4 @@
+import { invocationScoped } from '@/services/invocation-service';
 import { BaseService } from '../../base';
 import { track } from '../../../core/telemetry';
 import { resolveFolderScope } from '../folder-scope';
@@ -30,6 +31,7 @@ import { resolveConnectionTarget, withConnectionFolder } from '@/services/integr
  * const allConnections = await connections.getAll();
  * ```
  */
+@invocationScoped
 export class ConnectionsService extends BaseService implements ConnectionsServiceModel {
   @track('Connections.GetAll')
   async getAll(options?: ConnectionGetAllOptions): Promise<ConnectionGetResponse[]> {

@@ -1,0 +1,152 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Assets, AssetService } from '@/services/orchestrator/assets';
+import { CaseInstances } from '@/services/maestro/cases';
+import { UiPath } from '@/core/uipath';
+import { ValidationError } from '@/core/errors/validation';
+import { UiPathEnvVars } from '@/core/config/environment';
+import type { CodedFunctionPlatform } from '@/core/config/function-context';
+import { FOLDER_KEY } from '@/utils/constants/headers';
+import { TEST_CONSTANTS } from '@tests/utils/constants/common';
+import { ASSET_TEST_CONSTANTS } from '@tests/utils/constants/assets';
+import { INVOCATION_TEST_CONSTANTS } from '@tests/utils/constants/invocation';
+import { clearContractEnv } from '@tests/utils/env-contract';
+import { TEST_PLATFORM, functionContext } from '@tests/utils/function-context';
+import { OTHER_PLATFORM, installTestHost, testInvocation, uninstallTestHost } from '@tests/utils/invocation-host';
+
+// The UiPath client, its auth and the transport are real here; only the network is replaced.
+
+interface SentRequest {
+  url: string;
+  authorization: string | null;
+  folderKey: string | null;
+}
+
+const FIRST_PLATFORM: CodedFunctionPlatform = { ...TEST_PLATFORM, folderKey: TEST_CONSTANTS.FOLDER_KEY };
+
+const sentTo = (platform: CodedFunctionPlatform, token: string): SentRequest => ({
+  url: expect.stringContaining(`${platform.baseUrl}/${platform.orgId}/${platform.tenantId}/`),
+  authorization: `Bearer ${token}`,
+  folderKey: platform.folderKey ?? null,
+});
+
+const assets = new Assets();
+
+describe('services constructed without a client', () => {
+  const requests: SentRequest[] = [];
+  let restoreEnv: () => void;
+
+  beforeEach(() => {
+    restoreEnv = clearContractEnv();
+    requests.length = 0;
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const request = new Request(input, init);
+      requests.push({
+        url: request.url,
+        authorization: request.headers.get(TEST_CONSTANTS.AUTHORIZATION_HEADER),
+        folderKey: request.headers.get(FOLDER_KEY),
+      });
+      const asset = { Id: ASSET_TEST_CONSTANTS.ASSET_ID, Name: ASSET_TEST_CONSTANTS.ASSET_NAME };
+      return new Response(JSON.stringify({ value: [asset] }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    }));
+  });
+
+  afterEach(() => {
+    uninstallTestHost();
+    restoreEnv();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it('should send each call with the coordinates, folder and token of the invocation that makes it', async () => {
+    const host = installTestHost();
+    const first = testInvocation(FIRST_PLATFORM, TEST_CONSTANTS.ROBOT_KEY, TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN);
+    const second = testInvocation(OTHER_PLATFORM, INVOCATION_TEST_CONSTANTS.OTHER_ROBOT_KEY, INVOCATION_TEST_CONSTANTS.OTHER_ACCESS_TOKEN);
+
+    const found = await Promise.all([
+      host.run(first, () => assets.getByName(ASSET_TEST_CONSTANTS.ASSET_NAME)),
+      host.run(second, () => assets.getByName(ASSET_TEST_CONSTANTS.ASSET_NAME)),
+    ]);
+
+    expect(found.map((asset) => asset.name)).toEqual([ASSET_TEST_CONSTANTS.ASSET_NAME, ASSET_TEST_CONSTANTS.ASSET_NAME]);
+    expect(requests).toHaveLength(2);
+    expect(requests).toContainEqual(sentTo(FIRST_PLATFORM, TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN));
+    expect(requests).toContainEqual(sentTo(OTHER_PLATFORM, INVOCATION_TEST_CONSTANTS.OTHER_ACCESS_TOKEN));
+  });
+
+  it('should keep an explicit client when called from another invocation', async () => {
+    const explicit = new Assets(new UiPath(functionContext({ platform: FIRST_PLATFORM })));
+    const host = installTestHost();
+    const other = testInvocation(OTHER_PLATFORM, null, INVOCATION_TEST_CONSTANTS.OTHER_ACCESS_TOKEN);
+
+    await host.run(other, () => explicit.getByName(ASSET_TEST_CONSTANTS.ASSET_NAME));
+
+    expect(requests).toEqual([sentTo(FIRST_PLATFORM, TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN)]);
+  });
+
+  it('should forward options to the service for the current invocation', async () => {
+    const cases = new CaseInstances(undefined, { useCaseAppRoutes: true });
+    const host = installTestHost();
+    const invocation = testInvocation(FIRST_PLATFORM, null, TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN);
+
+    await expect(host.run(invocation, () => cases.getAll())).rejects.toThrow(ValidationError);
+    expect(requests).toEqual([]);
+  });
+
+  it('should allow a subclass to call the service with super', async () => {
+    class ConfigAssets extends Assets {
+      getConfig() {
+        return super.getByName(ASSET_TEST_CONSTANTS.ASSET_NAME);
+      }
+    }
+    const configAssets = new ConfigAssets();
+    const host = installTestHost();
+    const invocation = testInvocation(FIRST_PLATFORM, null, TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN);
+
+    await host.run(invocation, () => configAssets.getConfig());
+
+    expect(requests).toEqual([sentTo(FIRST_PLATFORM, TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN)]);
+  });
+
+  it('should be an instance of its service class', () => {
+    expect(assets).toBeInstanceOf(AssetService);
+    expect(assets.constructor).toBe(Assets);
+  });
+
+  it('should let a test replace a method and restore it', async () => {
+    const replaced = vi.spyOn(assets, 'getByName').mockRejectedValue(new Error(INVOCATION_TEST_CONSTANTS.REPLACED_CALL_MESSAGE));
+
+    await expect(assets.getByName(ASSET_TEST_CONSTANTS.ASSET_NAME)).rejects.toThrow(INVOCATION_TEST_CONSTANTS.REPLACED_CALL_MESSAGE);
+    expect(requests).toEqual([]);
+
+    replaced.mockRestore();
+    const host = installTestHost();
+    await host.run(testInvocation(FIRST_PLATFORM, null, TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN), () =>
+      assets.getByName(ASSET_TEST_CONSTANTS.ASSET_NAME));
+
+    expect(requests).toEqual([sentTo(FIRST_PLATFORM, TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN)]);
+  });
+
+  it('should use the environment outside a coded function', async () => {
+    process.env[UiPathEnvVars.BASE_URL] = TEST_CONSTANTS.BASE_URL;
+    process.env[UiPathEnvVars.ORG_NAME] = TEST_CONSTANTS.ORGANIZATION_ID;
+    process.env[UiPathEnvVars.TENANT_NAME] = TEST_CONSTANTS.TENANT_ID;
+    process.env[UiPathEnvVars.ACCESS_TOKEN] = INVOCATION_TEST_CONSTANTS.ENVIRONMENT_ACCESS_TOKEN;
+
+    await assets.getByName(ASSET_TEST_CONSTANTS.ASSET_NAME, { folderKey: TEST_CONSTANTS.FOLDER_KEY });
+
+    expect(requests).toEqual([sentTo(FIRST_PLATFORM, INVOCATION_TEST_CONSTANTS.ENVIRONMENT_ACCESS_TOKEN)]);
+  });
+
+  it('should reject a call that nothing configures', async () => {
+    await expect(assets.getByName(ASSET_TEST_CONSTANTS.ASSET_NAME)).rejects.toThrow(UiPathEnvVars.ACCESS_TOKEN);
+    expect(requests).toEqual([]);
+  });
+
+  it('should reject a call in an invocation without coordinates, naming the variables that could supply them', async () => {
+    const host = installTestHost();
+
+    await expect(host.run(testInvocation(null, null, undefined), () => assets.getByName(ASSET_TEST_CONSTANTS.ASSET_NAME)))
+      .rejects.toThrow(UiPathEnvVars.BASE_URL);
+    expect(requests).toEqual([]);
+  });
+});

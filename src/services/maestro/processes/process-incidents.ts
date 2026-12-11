@@ -1,3 +1,4 @@
+import { invocationScoped } from '@/services/invocation-service';
 import { BaseService } from '../../base';
 import { track } from '../../../core/telemetry';
 import { transformData } from '../../../utils/transform';
@@ -11,6 +12,7 @@ import type { ProcessIncidentsServiceModel } from '../../../models/maestro/proce
 /**
  * Service class for Maestro Process Incidents
  */
+@invocationScoped
 export class ProcessIncidentsService extends BaseService implements ProcessIncidentsServiceModel {
   @track('ProcessIncidents.getAll')
   async getAll(): Promise<ProcessIncidentGetAllResponse[]> {

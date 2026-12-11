@@ -19,6 +19,16 @@ import { resource } from '@/resources';
 import { OVERRIDE_TEST_CONSTANTS } from '@tests/utils/constants/overrides';
 import { TRACE_CONTEXT_KEY } from '@/core/context/trace';
 import { TRACE_CONTEXT_TEST_CONSTANTS } from '@tests/utils/constants/tracing';
+import { UiPathEnvVars } from '@/core/config/environment';
+import { INVOCATION_TEST_CONSTANTS } from '@tests/utils/constants/invocation';
+import {
+  OTHER_PLATFORM,
+  installTestHost,
+  sentFor,
+  sentRequests,
+  testInvocation,
+  uninstallTestHost,
+} from '@tests/utils/invocation-host';
 
 const OBJECT_NAME = 'tickets';
 const OVERRIDE_KEY = Symbol.for(OVERRIDE_TEST_CONSTANTS.CHANNEL_KEY);
@@ -531,6 +541,73 @@ describe('execute', () => {
 
       const [, init] = fetchSpy.mock.calls[0];
       expect(init.headers[FOLDER_KEY]).toBe(IS_TEST_CONSTANTS.FOLDER_KEY);
+    });
+  });
+
+  describe('without a client', () => {
+    let restoreEnv: () => void;
+
+    beforeEach(() => {
+      restoreEnv = clearContractEnv();
+      fetchSpy.mockImplementation(async () => buildResponse({ body: '[]' }));
+    });
+
+    afterEach(() => {
+      uninstallTestHost();
+      restoreEnv();
+    });
+
+    it('sends each call with the coordinates and token of the invocation that makes it', async () => {
+      const host = installTestHost();
+      const first = testInvocation(TEST_PLATFORM, TEST_CONSTANTS.ROBOT_KEY, TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN);
+      const second = testInvocation(OTHER_PLATFORM, INVOCATION_TEST_CONSTANTS.OTHER_ROBOT_KEY, INVOCATION_TEST_CONSTANTS.OTHER_ACCESS_TOKEN);
+
+      await host.run(first, () => execute(IS_TEST_CONSTANTS.CONNECTION_ID, OBJECT_NAME));
+      await host.run(second, () => execute(IS_TEST_CONSTANTS.CONNECTION_ID, OBJECT_NAME));
+
+      expect(sentRequests(fetchSpy)).toEqual([
+        sentFor(TEST_PLATFORM, TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN, `/elements_/v3/element/instances/${IS_TEST_CONSTANTS.CONNECTION_ID}/${OBJECT_NAME}`),
+        sentFor(OTHER_PLATFORM, INVOCATION_TEST_CONSTANTS.OTHER_ACCESS_TOKEN, `/elements_/v3/element/instances/${IS_TEST_CONSTANTS.CONNECTION_ID}/${OBJECT_NAME}`),
+      ]);
+    });
+
+    it('sends the method and options that follow the connection a handle declares', async () => {
+      const host = installTestHost();
+      const handle = resource.connection({ id: IS_TEST_CONSTANTS.CONNECTION_ID, connector: IS_TEST_CONSTANTS.CONNECTOR_KEY });
+
+      await host.run(testInvocation(TEST_PLATFORM, null, TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN), () =>
+        execute(handle, OBJECT_NAME, 'POST', { body: { subject: 'New' } }));
+
+      const [url, init] = fetchSpy.mock.calls[0];
+      expect(url).toContain(`/elements_/v3/element/instances/${IS_TEST_CONSTANTS.CONNECTION_ID}/${OBJECT_NAME}`);
+      expect(init.method).toBe('POST');
+      expect(init.body).toBe('{"subject":"New"}');
+    });
+
+    it('rejects an empty connection id with a ValidationError', async () => {
+      const host = installTestHost();
+
+      await expect(host.run(testInvocation(TEST_PLATFORM, null, TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN), () => execute('', OBJECT_NAME)))
+        .rejects.toThrow(ValidationError);
+      expect(fetchSpy).not.toHaveBeenCalled();
+    });
+
+    it('uses the environment outside a coded function', async () => {
+      process.env[UiPathEnvVars.BASE_URL] = TEST_CONSTANTS.BASE_URL;
+      process.env[UiPathEnvVars.ORG_NAME] = TEST_CONSTANTS.ORGANIZATION_ID;
+      process.env[UiPathEnvVars.TENANT_NAME] = TEST_CONSTANTS.TENANT_ID;
+      process.env[UiPathEnvVars.ACCESS_TOKEN] = INVOCATION_TEST_CONSTANTS.ENVIRONMENT_ACCESS_TOKEN;
+
+      await execute(IS_TEST_CONSTANTS.CONNECTION_ID, OBJECT_NAME);
+
+      expect(sentRequests(fetchSpy)).toEqual([
+        sentFor(TEST_PLATFORM, INVOCATION_TEST_CONSTANTS.ENVIRONMENT_ACCESS_TOKEN, `/elements_/v3/element/instances/${IS_TEST_CONSTANTS.CONNECTION_ID}/${OBJECT_NAME}`),
+      ]);
+    });
+
+    it('rejects a call that nothing configures', async () => {
+      await expect(execute(IS_TEST_CONSTANTS.CONNECTION_ID, OBJECT_NAME)).rejects.toThrow(UiPathEnvVars.ACCESS_TOKEN);
+      expect(fetchSpy).not.toHaveBeenCalled();
     });
   });
 });

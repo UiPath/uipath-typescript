@@ -1,6 +1,6 @@
 # Integration Service Execution
 
-Functions that run an operation through an Integration Service connection. Integration Service adds the connection's authentication, so the vendor's key or token stays out of your code. Import them from `@uipath/uipath-typescript/connections` and pass a `UiPath` instance as the first argument.
+Functions that run an operation through an Integration Service connection. Integration Service adds the connection's authentication, so the vendor's key or token stays out of your code. Import them from `@uipath/uipath-typescript/connections` and pass a `UiPath` instance as the first argument. In a coded function, [start with the connection](#in-a-coded-function) instead.
 
 | Function | Description |
 |----------|-------------|
@@ -118,3 +118,22 @@ if (result.ok) {
 An object `body` is sent as JSON. For any other format, pass a string (or a `URLSearchParams` for URL-encoded form parameters) and set the matching `Content-Type` header. Bytes, a `Blob` and a `FormData` are refused with a `ValidationError`.
 
 A vendor error status is returned as the result and is not retried, a 429 or 5xx included. `retry` covers only a failure of the Integration Service call that carries the request.
+
+## In a Coded Function
+
+On a runtime that provides `invocation@1` and `auth@1`, call these functions with the connection first. On older runtimes, pass `new UiPath(ctx)` before the connection. Each call acts for the invocation that makes it, with that invocation's org, tenant and token. Outside a coded function, such as in a script or a test, a call without an instance uses the [environment contract](authentication.md#server-side-and-scripts-environment-contract).
+
+```typescript
+import { defineFunction } from '@uipath/coded-functions-js-sdk';
+import { execute } from '@uipath/uipath-typescript/connections';
+
+export default defineFunction({
+  name: 'open-tickets',
+  handler: async () => {
+    const result = await execute('<connectionId>', 'tickets', 'GET', {
+      queryParams: { status: 'open' },
+    });
+    return { ok: result.ok, status: result.status };
+  },
+});
+```

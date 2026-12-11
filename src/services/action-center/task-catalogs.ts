@@ -1,3 +1,4 @@
+import { invocationScoped } from '@/services/invocation-service';
 import { ValidationError } from '../../core/errors';
 import { track } from '../../core/telemetry';
 import { TaskCatalogMap } from '../../models/action-center/task-catalogs.constants';
@@ -22,6 +23,7 @@ import { FolderScopedService } from '../folder-scoped';
 /**
  * Service for interacting with UiPath Action Center task catalogs.
  */
+@invocationScoped
 export class TaskCatalogService extends FolderScopedService implements TaskCatalogServiceModel {
   @track('TaskCatalogs.GetAll')
   async getAll<T extends TaskCatalogGetAllOptions = TaskCatalogGetAllOptions>(

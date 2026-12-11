@@ -1,3 +1,4 @@
+import { invocationScoped } from '@/services/invocation-service';
 import { ValidationError } from '../../core/errors';
 import { track } from '../../core/telemetry';
 import { DEFAULT_TASK_EXPAND, TaskMap, TaskSchemaMap, TaskStatusMap } from '../../models/action-center/tasks.constants';
@@ -44,6 +45,7 @@ import { FolderScopedService } from '../folder-scoped';
 /**
  * Service for interacting with UiPath Tasks API
  */
+@invocationScoped
 export class TaskService extends FolderScopedService implements TaskServiceModel {
   // Task objects call these for the task they describe: they already hold its type and keys.
   private readonly boundOperations: TaskBoundOperations = {
@@ -608,4 +610,4 @@ export class TaskService extends FolderScopedService implements TaskServiceModel
     
     return processedOptions as T;
   }
-} 
+}

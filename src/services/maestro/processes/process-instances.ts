@@ -1,3 +1,4 @@
+import { invocationScoped } from '@/services/invocation-service';
 import { BaseService } from '../../base';
 import {
   ProcessInstanceGetResponse,
@@ -31,6 +32,7 @@ import { track } from '../../../core/telemetry';
 import { ElementExecutionsApiResponse, TraceSpan } from '../../../models/maestro/process-instances.internal-types';
 
 
+@invocationScoped
 export class ProcessInstancesService extends BaseService implements ProcessInstancesServiceModel {
   @track('ProcessInstances.GetAll')
   async getAll<T extends ProcessInstanceGetAllWithPaginationOptions = ProcessInstanceGetAllWithPaginationOptions>(

@@ -1,3 +1,4 @@
+import { invocationScoped } from '@/services/invocation-service';
 import { track } from '../../../core/telemetry';
 import type { OrchestratorUserGetAllOptions, OrchestratorUserGetResponse } from '../../../models/orchestrator/users.types';
 import type { OrchestratorUserServiceModel } from '../../../models/orchestrator/users.models';
@@ -16,6 +17,7 @@ import { BaseService } from '../../base';
  *
  * This service is tenant-level — no folder headers are sent on requests.
  */
+@invocationScoped
 export class OrchestratorUserService extends BaseService implements OrchestratorUserServiceModel {
   @track('OrchestratorUsers.GetAll')
   async getAll<T extends OrchestratorUserGetAllOptions = OrchestratorUserGetAllOptions>(

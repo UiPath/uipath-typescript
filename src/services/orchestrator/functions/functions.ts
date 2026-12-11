@@ -1,3 +1,4 @@
+import { invocationScoped } from '@/services/invocation-service';
 import { FolderScopedService, escapeODataString } from '../../folder-scoped';
 import {
   FunctionGetAllOptions,
@@ -61,13 +62,17 @@ const EXTERNAL_REFERENCE_RE =
 /**
  * Service for discovering and invoking UiPath Coded Functions
  */
+@invocationScoped
 export class FunctionService extends FolderScopedService implements FunctionServiceModel {
   /** Folder ID → folder key (GUID); folder keys are immutable, so cache hits stay valid. */
   private readonly folderKeyCache = new Map<number, string>();
   private readonly sessionLicense?: SessionLicense;
   private readonly executionContext: ExecutionContext;
 
-  constructor(instance: IUiPath) {
+  constructor(instance: IUiPath);
+  /** When the client is omitted, each call uses the current invocation or environment. */
+  constructor(instance?: IUiPath);
+  constructor(instance?: IUiPath) {
     super(instance);
     const { sessionLicense, context } = SDKInternalsRegistry.get(instance);
     this.sessionLicense = sessionLicense;

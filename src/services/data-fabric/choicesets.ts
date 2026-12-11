@@ -1,3 +1,4 @@
+import { invocationScoped } from '@/services/invocation-service';
 import { BaseService } from '../base';
 import { ChoiceSetServiceModel } from '../../models/data-fabric/choicesets.models';
 import {
@@ -27,6 +28,7 @@ import { PaginationHelpers } from '../../utils/pagination/helpers';
 import { CHOICESET_VALUES_PAGINATION, ENTITY_OFFSET_PARAMS, HTTP_METHODS } from '../../utils/constants/common';
 import { ValidationError, NotFoundError } from '../../core/errors';
 
+@invocationScoped
 export class ChoiceSetService extends BaseService implements ChoiceSetServiceModel {
   @track('Choicesets.GetAll')
   async getAll(options?: ChoiceSetGetAllOptions): Promise<ChoiceSetGetAllResponse[]> {
@@ -201,4 +203,3 @@ export class ChoiceSetService extends BaseService implements ChoiceSetServiceMod
     return match.name;
   }
 }
-

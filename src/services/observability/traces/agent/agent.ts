@@ -1,3 +1,4 @@
+import { invocationScoped } from '@/services/invocation-service';
 import { BaseService } from '../../../base';
 import {
   AgentTraceFilterOptions,
@@ -75,6 +76,7 @@ const transformGovernanceDecision = (row: RawAgentGovernanceDecisionGetResponse)
 /**
  * Service for retrieving UiPath Agent trace metrics.
  */
+@invocationScoped
 export class AgentTracesService extends BaseService implements AgentTracesServiceModel {
   @track('AgentTraces.GetErrorsTimeline')
   async getErrorsTimeline(

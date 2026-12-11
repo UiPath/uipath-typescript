@@ -5,7 +5,18 @@ import { FOLDER_KEY, TRACEPARENT, UIPATH_TRACEPARENT_ID } from '@/utils/constant
 import { resource } from '@/resources';
 import { createServiceTestDependencies } from '@tests/utils/setup';
 import { IS_TEST_CONSTANTS } from '@tests/utils/constants/integration-service';
-import { HTTP_TEST_CONSTANTS } from '@tests/utils/constants';
+import { HTTP_TEST_CONSTANTS, TEST_CONSTANTS } from '@tests/utils/constants';
+import { clearContractEnv } from '@tests/utils/env-contract';
+import { TEST_PLATFORM } from '@tests/utils/function-context';
+import { INVOCATION_TEST_CONSTANTS } from '@tests/utils/constants/invocation';
+import {
+  OTHER_PLATFORM,
+  installTestHost,
+  sentFor,
+  sentRequests,
+  testInvocation,
+  uninstallTestHost,
+} from '@tests/utils/invocation-host';
 import { OVERRIDE_TEST_CONSTANTS } from '@tests/utils/constants/overrides';
 
 const OVERRIDE_KEY = Symbol.for(OVERRIDE_TEST_CONSTANTS.CHANNEL_KEY);
@@ -322,6 +333,43 @@ describe('executeHttp', () => {
       expect(fetchSpy).toHaveBeenCalledTimes(1);
       expect(result.status).toBe(HTTP_TEST_CONSTANTS.STATUS_SERVICE_UNAVAILABLE);
       expect(result.isVendorError).toBe(true);
+    });
+  });
+
+  describe('without a client', () => {
+    let restoreEnv: () => void;
+
+    beforeEach(() => {
+      restoreEnv = clearContractEnv();
+      fetchSpy.mockImplementation(async () => carrierResponse(vendorSuccess()));
+    });
+
+    afterEach(() => {
+      uninstallTestHost();
+      restoreEnv();
+    });
+
+    it('sends each call with the coordinates and token of the invocation that makes it', async () => {
+      const host = installTestHost();
+      const first = testInvocation(TEST_PLATFORM, TEST_CONSTANTS.ROBOT_KEY, TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN);
+      const second = testInvocation(OTHER_PLATFORM, INVOCATION_TEST_CONSTANTS.OTHER_ROBOT_KEY, INVOCATION_TEST_CONSTANTS.OTHER_ACCESS_TOKEN);
+
+      await host.run(first, () => executeHttp(IS_TEST_CONSTANTS.CONNECTION_ID, IS_TEST_CONSTANTS.VENDOR_PATH));
+      await host.run(second, () => executeHttp(IS_TEST_CONSTANTS.CONNECTION_ID, IS_TEST_CONSTANTS.VENDOR_PATH));
+
+      expect(sentRequests(fetchSpy)).toEqual([
+        sentFor(TEST_PLATFORM, TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN, PASSTHROUGH_PATH),
+        sentFor(OTHER_PLATFORM, INVOCATION_TEST_CONSTANTS.OTHER_ACCESS_TOKEN, PASSTHROUGH_PATH),
+      ]);
+    });
+
+    it('sends the method and options that follow the connection', async () => {
+      const host = installTestHost();
+
+      await host.run(testInvocation(TEST_PLATFORM, null, TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN), () =>
+        executeHttp(IS_TEST_CONSTANTS.CONNECTION_ID, IS_TEST_CONSTANTS.VENDOR_PATH, 'POST', { body: { subject: 'New' } }));
+
+      expect(sentBody()).toEqual({ method: 'POST', url: IS_TEST_CONSTANTS.VENDOR_PATH, body: '{"subject":"New"}' });
     });
   });
 });

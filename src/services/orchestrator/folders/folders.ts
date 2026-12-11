@@ -1,3 +1,4 @@
+import { invocationScoped } from '@/services/invocation-service';
 import { track } from '@/core/telemetry';
 import { ValidationError } from '@/core/errors';
 import type {
@@ -21,6 +22,7 @@ import { BaseService } from '@/services/base';
  *
  * This service is not folder-scoped — no folder headers are sent on requests.
  */
+@invocationScoped
 export class FolderService extends BaseService implements FolderServiceModel {
   @track('Folders.GetAll')
   async getAll<T extends FolderGetAllOptions = FolderGetAllOptions>(

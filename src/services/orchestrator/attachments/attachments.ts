@@ -1,3 +1,4 @@
+import { invocationScoped } from '@/services/invocation-service';
 import { ValidationError, ServerError, PayloadTooLargeError } from '@/core/errors';
 import { HttpHeaders } from '@/core/errors/constants';
 import { ErrorFactory } from '@/core/errors/error-factory';
@@ -31,6 +32,7 @@ import {
 import { BaseService } from '../../../services/base';
 import { BucketMap } from '../../../models/orchestrator/buckets.constants';
 
+@invocationScoped
 export class AttachmentService extends BaseService implements AttachmentServiceModel {
   @track('Attachments.GetById')
   async getById(id: string, options: AttachmentGetByIdOptions = {}): Promise<AttachmentResponse> {

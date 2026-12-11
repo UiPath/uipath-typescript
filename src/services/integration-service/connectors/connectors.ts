@@ -1,3 +1,4 @@
+import { invocationScoped } from '@/services/invocation-service';
 import { BaseService } from '../../base';
 import { track } from '../../../core/telemetry';
 import { ValidationError } from '../../../core/errors';
@@ -35,6 +36,7 @@ import { ConnectionGetResponse } from '../../../models/integration-service/conne
  * const allConnectors = await connectors.getAll();
  * ```
  */
+@invocationScoped
 export class ConnectorsService extends BaseService implements ConnectorsServiceModel {
   @track('Connectors.GetAll')
   async getAll(options?: ConnectorGetAllOptions): Promise<ConnectorGetResponse[]> {

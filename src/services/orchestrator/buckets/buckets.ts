@@ -1,3 +1,4 @@
+import { invocationScoped } from '@/services/invocation-service';
 import { FolderScopedService } from '../../folder-scoped';
 import type { BucketResource } from '@/resources';
 import { unpackFolderScopedHandle } from '@/utils/overrides/handles';
@@ -39,6 +40,7 @@ import { PaginationType } from '../../../utils/pagination/internal-types';
 import { track } from '../../../core/telemetry';
 import { resolveRefToId, type ResolvedRef } from '../../../utils/validation/resolve-ref';
 
+@invocationScoped
 export class BucketService extends FolderScopedService implements BucketServiceModel {
   @track('Buckets.GetById')
   async getById(id: number, folderId: number, options: BucketGetByIdOptions = {}): Promise<BucketGetResponse> {

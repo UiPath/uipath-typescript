@@ -252,16 +252,13 @@ export class UiPath implements IUiPath {
     // Initialize telemetry with SDK configuration.
     telemetryClient.initialize({
       baseUrl: config.baseUrl,
-      orgId: this.#metaOrgId,
-      tenantId: this.#metaTenantId,
+      orgId: nonBlank(this.#functionContext?.platform?.orgId) ?? this.#metaOrgId,
+      tenantId: nonBlank(this.#functionContext?.platform?.tenantId) ?? this.#metaTenantId,
       orgName: config.orgName,
       tenantName: config.tenantName,
       clientId: hasOAuthAuth ? config.clientId : undefined,
       redirectUri: hasOAuthAuth ? config.redirectUri : undefined
     });
-
-    // Track SDK initialization
-    trackEvent('Sdk.Auth');
 
     /** Auto-initialize for secret-based auth, Action Center, and generic host-embedded apps.
      * When viewed in Action Center or embedded in a UiPath host frame via the UIP protocol,
@@ -272,6 +269,8 @@ export class UiPath implements IUiPath {
       this.#authService.authenticateWithSecret(config.secret ?? '', this.#functionTokenReader());
       this.#markInitialized();
     }
+
+    trackEvent('Sdk.Auth');
   }
 
   /**

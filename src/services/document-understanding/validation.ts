@@ -1,3 +1,4 @@
+import { invocationScoped } from '@/services/invocation-service';
 import { track } from '../../core/telemetry';
 import { ValidationError } from '../../core/errors';
 import type {
@@ -48,6 +49,7 @@ function shallowCamelCaseEnvelope(data: object): Record<string, unknown> {
 /**
  * Service for the Document Understanding validation-station flow.
  */
+@invocationScoped
 export class DocumentUnderstanding
   extends BaseService
   implements DuValidationServiceModel

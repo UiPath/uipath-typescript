@@ -108,9 +108,40 @@ To create a confidential app-scoped External App:
 
 ## Coded Functions
 
-A coded function receives its platform coordinates as the handler's `ctx`. Pass
-that straight to the SDK — it maps the context itself, so the handler names no
-credential fields and never touches the workload token:
+Construct a service without a client on a functions runtime that provides
+`invocation@1` and `auth@1`. Each method call uses the current invocation's
+organization, tenant, folder and token. You can construct the service at module
+scope, even when the runtime handles multiple invocations concurrently.
+
+```typescript
+import { defineFunction } from '@uipath/coded-functions-js-sdk';
+import { Assets } from '@uipath/uipath-typescript/assets';
+
+const assets = new Assets();
+
+export default defineFunction({
+  name: 'read-config',
+  handler: async () => {
+    const asset = await assets.getByName('Config');
+    return { name: asset.name };
+  },
+});
+```
+
+Outside a coded function, the service uses the [environment contract](#server-side-and-scripts-environment-contract).
+On an older runtime, [create a client with the handler's context](#with-your-own-instance)
+and pass it to the constructor. Conversational Agent services also take an explicit client.
+
+The Integration Service functions `execute()`, `executeActivity()` and
+`executeHttp()` work the same way when you call them with the connection first
+and no instance, as [Integration Service Execution](integration-service-execution.md#in-a-coded-function)
+shows.
+
+### With your own instance
+
+To choose the client yourself, pass the handler's `ctx` to the SDK. It maps the
+context itself, so the handler names no credential fields and never touches the
+workload token:
 
 ```typescript
 import { defineFunction } from '@uipath/coded-functions-js-sdk';

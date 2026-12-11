@@ -7,6 +7,7 @@ import { fetchWithRetry } from '@/utils/http/fetch-with-retry';
 import { resolveRetryOptions, DEFAULT_API_CLIENT_RETRY } from '@/utils/http/retry-policy';
 import type { ConnectionResource, ResolvedConnection } from '@/resources';
 import type { IUiPath } from '@/core/types';
+import { invocationClient } from '@/core/host/invocation-client';
 import type { UiPathConfig } from '@/core/config/config';
 import type { ExecutionContext } from '@/core/context/execution';
 import { createTraceparent, currentTraceContext } from '@/core/context/trace';
@@ -50,6 +51,34 @@ export function resolveConnectorKey(
   connectorKey: string | undefined,
 ): string | undefined {
   return connectorKey ?? (typeof connection === 'string' ? undefined : connection.connector);
+}
+
+/** The arguments of a connector call that follow its client, starting with the connection. */
+type ConnectionCallArgs = [connection: string | ConnectionResource, ...rest: unknown[]];
+
+/**
+ * The client a connector call runs on, and the arguments that follow it. A call that starts with
+ * its connection runs on the client of the current call.
+ *
+ * @internal
+ */
+export async function clientAndArgs<Args extends ConnectionCallArgs>(
+  args: Args | [IUiPath, ...Args],
+): Promise<[IUiPath, Args]> {
+  if (startsWithConnection(args)) {
+    return [await invocationClient(), args];
+  }
+
+  const [client, ...rest] = args;
+  return [client, rest];
+}
+
+function startsWithConnection<Args extends ConnectionCallArgs>(args: Args | [IUiPath, ...Args]): args is Args {
+  const first: unknown = args[0];
+  return (
+    typeof first === 'string' ||
+    (typeof first === 'object' && first !== null && 'kind' in first && first.kind === 'connection')
+  );
 }
 
 /**
