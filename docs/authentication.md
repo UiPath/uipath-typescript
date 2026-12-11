@@ -146,6 +146,11 @@ scope. It reads the invocation the way `new UiPath(ctx)` reads the handler
 context, described below. Outside a coded function, such as in a script or a
 test, it uses the [environment contract](#server-side-and-scripts-environment-contract).
 
+The Integration Service functions `execute()`, `executeActivity()` and
+`executeHttp()` work the same way when you call them with the connection first
+and no instance, as [Integration Service Execution](integration-service-execution.md#in-a-coded-function)
+shows.
+
 ### With your own instance
 
 To choose the client yourself, pass the handler's `ctx` to the SDK. It maps the

@@ -22,6 +22,15 @@ import {
   NEXT_PAGE_TOKEN_HEADER,
 } from '@/services/integration-service/execution/pagination';
 import { OVERRIDE_TEST_CONSTANTS } from '@tests/utils/constants/overrides';
+import { INVOCATION_TEST_CONSTANTS } from '@tests/utils/constants/invocation';
+import {
+  OTHER_PLATFORM,
+  installTestHost,
+  sentFor,
+  sentRequests,
+  testInvocation,
+  uninstallTestHost,
+} from '@tests/utils/invocation-host';
 
 const OBJECT_NAME = 'tickets';
 const OVERRIDE_KEY = Symbol.for(OVERRIDE_TEST_CONSTANTS.CHANNEL_KEY);
@@ -1046,6 +1055,45 @@ describe('executeActivity', () => {
       });
 
       expect(result.body).toBeInstanceOf(Uint8Array);
+    });
+  });
+
+  describe('without a client', () => {
+    let restoreEnv: () => void;
+
+    beforeEach(() => {
+      restoreEnv = clearContractEnv();
+      fetchSpy.mockImplementation(async () => buildResponse({ body: '[]' }));
+    });
+
+    afterEach(() => {
+      uninstallTestHost();
+      restoreEnv();
+    });
+
+    it('sends each call with the coordinates and token of the invocation that makes it', async () => {
+      const host = installTestHost();
+      const first = testInvocation(TEST_PLATFORM, TEST_CONSTANTS.ROBOT_KEY, TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN);
+      const second = testInvocation(OTHER_PLATFORM, INVOCATION_TEST_CONSTANTS.OTHER_ROBOT_KEY, INVOCATION_TEST_CONSTANTS.OTHER_ACCESS_TOKEN);
+
+      await host.run(first, () => executeActivity(IS_TEST_CONSTANTS.CONNECTION_ID, OBJECT_NAME));
+      await host.run(second, () => executeActivity(IS_TEST_CONSTANTS.CONNECTION_ID, OBJECT_NAME));
+
+      expect(sentRequests(fetchSpy)).toEqual([
+        sentFor(TEST_PLATFORM, TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN, `/elements_/v3/element/instances/${IS_TEST_CONSTANTS.CONNECTION_ID}/${OBJECT_NAME}`),
+        sentFor(OTHER_PLATFORM, INVOCATION_TEST_CONSTANTS.OTHER_ACCESS_TOKEN, `/elements_/v3/element/instances/${IS_TEST_CONSTANTS.CONNECTION_ID}/${OBJECT_NAME}`),
+      ]);
+    });
+
+    it('sends the method and options that follow the connection', async () => {
+      const host = installTestHost();
+
+      await host.run(testInvocation(TEST_PLATFORM, null, TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN), () =>
+        executeActivity(IS_TEST_CONSTANTS.CONNECTION_ID, OBJECT_NAME, 'POST', { body: { subject: 'New' } }));
+
+      const [, init] = fetchSpy.mock.calls[0];
+      expect(init.method).toBe('POST');
+      expect(init.body).toBe('{"subject":"New"}');
     });
   });
 });

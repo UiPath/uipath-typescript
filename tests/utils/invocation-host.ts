@@ -1,4 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
+import { expect, type vi } from 'vitest';
 import type { CodedFunctionPlatform } from '@/core/config/function-context';
 import type { HostInvocation } from '@/core/host/invocation';
 import { INVOCATION_TEST_CONSTANTS } from './constants/invocation';
@@ -55,4 +56,26 @@ export function installTestHost(): TestHost {
 export function uninstallTestHost(): void {
   Reflect.deleteProperty(globalThis, HOST_KEY);
   Reflect.deleteProperty(globalThis, CLIENTS_KEY);
+}
+
+/** Where a request went and the token it carried. */
+export interface SentRequest {
+  url: string;
+  authorization: string | null;
+}
+
+/** The requests a stubbed `fetch` received, in the order it received them. */
+export function sentRequests(fetchSpy: ReturnType<typeof vi.fn>): SentRequest[] {
+  return fetchSpy.mock.calls.map(([input, init]) => {
+    const request = new Request(input, init);
+    return { url: request.url, authorization: request.headers.get('Authorization') };
+  });
+}
+
+/** A request sent to `path` on the platform's tenant with `token`. */
+export function sentFor(platform: CodedFunctionPlatform, token: string, path: string): SentRequest {
+  return {
+    url: expect.stringContaining(`${platform.baseUrl}/${platform.orgId}/${platform.tenantId}${path}`),
+    authorization: `Bearer ${token}`,
+  };
 }
