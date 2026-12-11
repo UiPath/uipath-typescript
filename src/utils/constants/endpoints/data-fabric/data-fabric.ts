@@ -88,6 +88,10 @@ export const DATA_FABRIC_ENDPOINTS = {
   },
   ROLES: {
     GET_ALL: `${DATAFABRIC_BASE}/api/v2/Role`,
+    // Same URL as GET_ALL: POST creates a custom role.
+    CREATE: `${DATAFABRIC_BASE}/api/v2/Role`,
+    // GET reads, POST replaces the whole role, DELETE deletes; PUT and PATCH return 405.
+    BY_ID: (roleId: string) => `${DATAFABRIC_BASE}/api/v2/Role/${encodeURIComponent(roleId)}`,
   },
   DIRECTORY: {
     GET_ALL: `${DATAFABRIC_BASE}/api/Directory`,

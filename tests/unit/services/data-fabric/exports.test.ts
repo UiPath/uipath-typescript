@@ -3,6 +3,8 @@ import {
   DataFabricDirectoryEntityType,
   DataFabricDirectoryEntityTypeName,
   DataFabricDirectoryService,
+  DataFabricRoleRecordScope,
+  DataFabricRoleRight,
   DataFabricRoleService,
   DataFabricRoleType,
   type DataFabricDirectoryAssignOptions,
@@ -14,9 +16,15 @@ import {
   type DataFabricDirectoryListResponse,
   type DataFabricDirectoryServiceModel,
   type DataFabricRole,
+  type DataFabricRoleCreateOptions,
+  type DataFabricRoleDataPermission,
+  type DataFabricRoleFieldPermission,
   type DataFabricRoleGetAllOptions,
+  type DataFabricRoleGetResponse,
+  type DataFabricRoleOptions,
+  type DataFabricRoleUpdateOptions,
   type DataFabricRoleServiceModel,
-} from '../../../../src/services/data-fabric';
+} from '@/services/data-fabric';
 
 describe('Data Fabric barrel exports', () => {
   it('should export roles and directory runtime values from the entities subpath barrel', () => {
@@ -25,6 +33,8 @@ describe('Data Fabric barrel exports', () => {
     expect(DataFabricDirectoryEntityType.Group).toBe(1);
     expect(DataFabricDirectoryEntityTypeName.Group).toBe('Group');
     expect(DataFabricRoleType.System).toBe('System');
+    expect(DataFabricRoleRight.ReassignOwner).toBe('reassignOwner');
+    expect(DataFabricRoleRecordScope.Own).toBe('own');
   });
 
   it('should export roles and directory types usable in consumer signatures', () => {
@@ -56,6 +66,17 @@ describe('Data Fabric barrel exports', () => {
       principalId: entry.externalId,
       roleIds: [role.id],
     };
+    const fieldPermission: DataFabricRoleFieldPermission = { fieldId: 'field-id' };
+    const dataPermission: DataFabricRoleDataPermission = {
+      entityId: 'entity-id',
+      rights: [DataFabricRoleRight.Read],
+      recordScopes: { [DataFabricRoleRight.Read]: DataFabricRoleRecordScope.Own },
+      fieldPermissions: [fieldPermission],
+    };
+    const roleDetail: DataFabricRoleGetResponse = { ...role, dataPermissions: [dataPermission] };
+    const singleRoleOptions: DataFabricRoleOptions = { folderKey: 'folder-key' };
+    const createOptions: DataFabricRoleCreateOptions = singleRoleOptions;
+    const updateOptions: DataFabricRoleUpdateOptions = { name: 'Reviewer', dataPermissions: [dataPermission] };
     const directoryModel: DataFabricDirectoryServiceModel | undefined = undefined;
     const roleModel: DataFabricRoleServiceModel | undefined = undefined;
 
@@ -66,6 +87,9 @@ describe('Data Fabric barrel exports', () => {
     expect(roleOptions.stats).toBe(false);
     expect(listResponse.results[0]).toBe(entry);
     expect(assignmentResult.roleIds).toEqual([role.id]);
+    expect(roleDetail.dataPermissions[0]).toBe(dataPermission);
+    expect(createOptions.folderKey).toBe('folder-key');
+    expect(updateOptions.dataPermissions).toHaveLength(1);
     expect(directoryModel).toBeUndefined();
     expect(roleModel).toBeUndefined();
   });
