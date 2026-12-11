@@ -1,5 +1,6 @@
-import { CONTENT_TYPES, FOLDER_KEY } from '../../utils/constants/headers';
-import { TRACE_ENDPOINTS, TRACE_LIMITS, TRACE_RETRY, TRACE_SESSION_HEADER } from './constants';
+import { CONTENT_TYPES, FOLDER_KEY, UIPATH_TRACE_SESSION } from '../../utils/constants/headers';
+import { parseRetryAfter } from '../../utils/http/retry-policy';
+import { TRACE_ENDPOINTS, TRACE_LIMITS, TRACE_RETRY } from './constants';
 import type { SpanRecord } from './types';
 import { warnTracing } from './warn';
 
@@ -28,6 +29,8 @@ export interface TraceSenderOptions {
   onTraceId: (traceId: string | undefined, app?: TracedApp) => void;
   /** Whether the page is hidden, when a request may not outlive it unless sent with keepalive. */
   isHidden?: () => boolean;
+  /** Called once when sending stops for good, so whatever builds records can stop too. */
+  onStop?: () => void;
 }
 
 /** The deployed app a trace session belongs to, as the server named it. */
@@ -58,11 +61,11 @@ interface Sized {
 type SendResult =
   | { kind: 'ok'; body?: unknown }
   /** The server refused the content; sending it again cannot succeed. */
-  | { kind: 'drop' }
+  | { kind: 'drop'; status: number }
   /** The trace session is no longer accepted; a new one is needed. */
   | { kind: 'session' }
   /** Tracing is off for this app, or the app may not trace. */
-  | { kind: 'stop' }
+  | { kind: 'stop'; status: number }
   | { kind: 'retry'; retryAfterMs?: number };
 
 const encoder = new TextEncoder();
@@ -204,7 +207,15 @@ export class TraceSender {
     this.stop();
   }
 
+  /** The server refused tracing for this page: say why once, so an app that set `sessionTracing` can tell, then stop. */
+  private refused(status: number): void {
+    if (this.isStopped) return;
+    warnTracing('the server refused to record this session, so nothing more is recorded on this page', refusalReason(status));
+    this.stop();
+  }
+
   private stop(): void {
+    if (this.isStopped) return;
     this.isStopped = true;
     this.pending = [];
     this.pendingBytes = 0;
@@ -212,12 +223,17 @@ export class TraceSender {
     this.retryTimer = undefined;
     if (this.session) this.options.onTraceId(undefined);
     this.session = undefined;
+    try {
+      this.options.onStop?.();
+    } catch (error) {
+      warnTracing('could not stop recording', error);
+    }
   }
 
   /** Applies a failed send. Returns true when the loop may carry on with the next batch. */
   private settle(result: Exclude<SendResult, { kind: 'ok' }>, batch: Sized[]): boolean {
     if (result.kind === 'stop') {
-      this.stop();
+      this.refused(result.status);
       return false;
     }
     if (result.kind === 'drop') {
@@ -253,7 +269,7 @@ export class TraceSender {
     if (closing) {
       const result = await this.post(TRACE_ENDPOINTS.SPANS, session, [{ record: closing, bytes: sizeOf(closing) + PER_RECORD_OVERHEAD }]);
       if (result.kind === 'stop') {
-        this.stop();
+        this.refused(result.status);
         return false;
       }
       if (result.kind === 'retry') {
@@ -347,7 +363,7 @@ export class TraceSender {
     }
     // A refused session start is never a reason to start another straight away.
     if (result.kind === 'stop' || result.kind === 'drop') {
-      this.stop();
+      this.refused(result.status);
       return undefined;
     }
     this.attempts++;
@@ -375,11 +391,11 @@ export class TraceSender {
     }
     if (response.status === 401) return path === TRACE_ENDPOINTS.SPANS ? { kind: 'session' } : { kind: 'retry' };
     if (TRACE_RETRY.STATUS_CODES.includes(response.status)) {
-      return { kind: 'retry', retryAfterMs: retryAfterMs(response.headers.get('Retry-After')) };
+      return { kind: 'retry', retryAfterMs: parseRetryAfter(response.headers.get('Retry-After')) };
     }
     // 403: not a coded app's user token. 404: tracing is off. 409: the deployment is ambiguous.
-    if (response.status === 403 || response.status === 404 || response.status === 409) return { kind: 'stop' };
-    return { kind: 'drop' };
+    if (response.status === 403 || response.status === 404 || response.status === 409) return { kind: 'stop', status: response.status };
+    return { kind: 'drop', status: response.status };
   }
 
   /**
@@ -401,7 +417,7 @@ export class TraceSender {
       Authorization: `Bearer ${token}`,
       'Content-Type': CONTENT_TYPES.JSON,
       ...(this.options.folderKey ? { [FOLDER_KEY]: this.options.folderKey } : {}),
-      ...(session ? { [TRACE_SESSION_HEADER]: session.token } : {}),
+      ...(session ? { [UIPATH_TRACE_SESSION]: session.token } : {}),
     };
   }
 
@@ -419,13 +435,18 @@ function parseSession(body: unknown): TraceSession | undefined {
   return { traceId, token: sessionToken, ...(app ? { app } : {}) };
 }
 
-/** Reads `Retry-After`: a number of seconds, or an HTTP date. */
-function retryAfterMs(value: string | null): number | undefined {
-  if (!value) return undefined;
-  const seconds = Number(value);
-  if (Number.isFinite(seconds)) return Math.max(0, seconds * 1000);
-  const date = Date.parse(value);
-  return Number.isNaN(date) ? undefined : Math.max(0, date - Date.now());
+/** What a refusal means, for the warning. Only the status: the answer's body is never shown. */
+function refusalReason(status: number): string {
+  switch (status) {
+    case 403:
+      return '403: the signed-in token is not a coded app user token';
+    case 404:
+      return '404: session tracing is not turned on for this app or organization, or the app is not a deployed coded app';
+    case 409:
+      return '409: the server could not tell which deployed app this is; check that the page carries its app system name';
+    default:
+      return `${status}: the server did not accept the request`;
+  }
 }
 
 /** Shape of a session answer for a warning: never its values, which include the session token. */

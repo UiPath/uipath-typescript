@@ -150,6 +150,26 @@ export class ApiClient {
 
   }
 
+  async get<T>(path: string, options: RequestSpec = {}): Promise<T> {
+    return this.request<T>('GET', path, options);
+  }
+
+  async post<T>(path: string, data?: unknown, options: RequestSpec = {}): Promise<T> {
+    return this.request<T>('POST', path, { ...options, body: data });
+  }
+
+  async put<T>(path: string, data?: unknown, options: RequestSpec = {}): Promise<T> {
+    return this.request<T>('PUT', path, { ...options, body: data });
+  }
+
+  async patch<T>(path: string, data?: unknown, options: RequestSpec = {}): Promise<T> {
+    return this.request<T>('PATCH', path, { ...options, body: data });
+  }
+
+  async delete<T>(path: string, options: RequestSpec = {}): Promise<T> {
+    return this.request<T>('DELETE', path, options);
+  }
+
   /** Turns the response body into the result the caller asked for: nothing, a blob, XML text or parsed JSON. */
   private async readBody<T>(response: Response, headers: Record<string, string>, options: RequestSpec): Promise<T> {
     if (response.status === 204) {
@@ -184,25 +204,5 @@ export class ApiClient {
       }
       throw error;
     }
-  }
-
-  async get<T>(path: string, options: RequestSpec = {}): Promise<T> {
-    return this.request<T>('GET', path, options);
-  }
-
-  async post<T>(path: string, data?: unknown, options: RequestSpec = {}): Promise<T> {
-    return this.request<T>('POST', path, { ...options, body: data });
-  }
-
-  async put<T>(path: string, data?: unknown, options: RequestSpec = {}): Promise<T> {
-    return this.request<T>('PUT', path, { ...options, body: data });
-  }
-
-  async patch<T>(path: string, data?: unknown, options: RequestSpec = {}): Promise<T> {
-    return this.request<T>('PATCH', path, { ...options, body: data });
-  }
-
-  async delete<T>(path: string, options: RequestSpec = {}): Promise<T> {
-    return this.request<T>('DELETE', path, options);
   }
 }

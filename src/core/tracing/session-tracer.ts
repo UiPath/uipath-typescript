@@ -14,9 +14,10 @@ import type { SessionTrace } from '../context/session-trace';
 import { randomHex, referenceBaggage, type TraceContext, type TraceContextProvider } from '../context/trace';
 import { ClickWindow, describeTarget, watchClicks } from './click-window';
 import {
-  LIFECYCLE_EVENTS,
-  SESSION_STATUS,
-  SPAN_TYPES,
+  LifecycleEvent,
+  SessionEndReason,
+  SessionStatus,
+  SpanType,
   SPAN_TYPE_ATTRIBUTE,
   TRACE_ATTRIBUTES,
   TRACE_LIMITS,
@@ -26,11 +27,11 @@ import { pageKey, templatePage, templateRoute } from './route-template';
 import { watchRoutes } from './route-watch';
 import { TraceSender, type PendingRecord, type TracedApp } from './trace-sender';
 import type { JobStartInfo, SessionTracer, TracedCall, TracedCallOutcome, TracedJobStart } from './types';
+import { isBrowser } from '../../utils/platform';
 import { warnTracing } from './warn';
 
 const TRACER_NAME = 'uipath-ts-sdk-session';
 const ROOT_SPAN_NAME = 'App session';
-const END_REASONS = { PAGE_CLOSED: 'page closed', TRACE_FULL: 'continued in a new trace' } as const;
 
 /**
  * The span SDK the tracer builds its records with. Handed in rather than imported, so the module is
@@ -101,9 +102,11 @@ export class BrowserSessionTracer implements SessionTracer {
       folderKey: options.folderKey,
       appSystemName: options.appSystemName,
       rootRecord: () => this.rootRecord(),
-      closedRootRecord: () => this.rootRecord(new Date().toISOString(), END_REASONS.TRACE_FULL),
+      closedRootRecord: () => this.rootRecord(new Date().toISOString(), SessionEndReason.TRACE_FULL),
       onTraceId: (traceId, app) => this.onServerTraceId(traceId, app),
-      isHidden: () => typeof document !== 'undefined' && document.visibilityState === 'hidden',
+      isHidden: () => isBrowser && document.visibilityState === 'hidden',
+      // Nothing more can be sent, so nothing more is recorded: the page stops paying for records that are thrown away.
+      onStop: () => this.stopRecording(),
     });
 
     // The batch goes out on the interval, or at once when it is full. A record is under 1 KB, so a
@@ -143,7 +146,7 @@ export class BrowserSessionTracer implements SessionTracer {
 
   /** Starts listening to the page. Calling it again does nothing. */
   start(): void {
-    if (this.started || typeof document === 'undefined') return;
+    if (this.started || !isBrowser) return;
     this.started = true;
     this.guard(() => {
       this.stopWatching.push(
@@ -151,7 +154,7 @@ export class BrowserSessionTracer implements SessionTracer {
         listen(document, 'visibilitychange', () => this.onVisibilityChange()),
         listen(window, 'pagehide', () => this.close()),
       );
-      this.lifecycle(LIFECYCLE_EVENTS.OPENED);
+      this.lifecycle(LifecycleEvent.OPENED);
     });
     // On its own, so a page whose history cannot be watched still records everything else.
     this.guard(() => {
@@ -174,7 +177,7 @@ export class BrowserSessionTracer implements SessionTracer {
         {
           kind: SpanKind.CLIENT,
           attributes: {
-            [SPAN_TYPE_ATTRIBUTE]: SPAN_TYPES.HTTP_CALL,
+            [SPAN_TYPE_ATTRIBUTE]: SpanType.HTTP_CALL,
             [TRACE_ATTRIBUTES.HTTP_METHOD]: method,
             [TRACE_ATTRIBUTES.HTTP_ROUTE]: templateRoute(path),
           },
@@ -212,7 +215,7 @@ export class BrowserSessionTracer implements SessionTracer {
         `Start job${info.processName ? ` ${info.processName}` : ''}`.slice(0, TRACE_LIMITS.MAX_NAME_LENGTH),
         {
           attributes: {
-            [SPAN_TYPE_ATTRIBUTE]: SPAN_TYPES.JOB_START,
+            [SPAN_TYPE_ATTRIBUTE]: SpanType.JOB_START,
             ...(info.processName ? { [TRACE_ATTRIBUTES.JOB_PROCESS_NAME]: info.processName } : {}),
             ...(info.folderKey ? { [TRACE_ATTRIBUTES.JOB_FOLDER_KEY]: info.folderKey } : {}),
           },
@@ -236,6 +239,15 @@ export class BrowserSessionTracer implements SessionTracer {
       warnTracing('could not start the job start record', error);
       return undefined;
     }
+  }
+
+  /** Stops listening to the page and gives the page's history methods back. Records nothing after. */
+  private stopRecording(): void {
+    this.closed = true;
+    for (const stop of this.stopWatching.splice(0)) this.guard(stop);
+    this.guard(() => this.stopWatchingRoutes?.());
+    this.stopWatchingRoutes = undefined;
+    this.guard(() => this.clicks.stop());
   }
 
   /** Stops listening and sending. For tests and for an instance that is thrown away. */
@@ -284,7 +296,7 @@ export class BrowserSessionTracer implements SessionTracer {
       `${event.type} ${target}`.slice(0, TRACE_LIMITS.MAX_NAME_LENGTH),
       {
         attributes: {
-          [SPAN_TYPE_ATTRIBUTE]: SPAN_TYPES.CODED_EVENT,
+          [SPAN_TYPE_ATTRIBUTE]: SpanType.CODED_EVENT,
           [TRACE_ATTRIBUTES.EVENT_NAME]: event.type,
           [TRACE_ATTRIBUTES.EVENT_TARGET]: target,
           [TRACE_ATTRIBUTES.PAGE_PATH]: this.pagePath(),
@@ -294,7 +306,7 @@ export class BrowserSessionTracer implements SessionTracer {
     );
   }
 
-  private lifecycle(event: string): void {
+  private lifecycle(event: LifecycleEvent): void {
     if (this.closed) return;
     this.guard(() => {
       this.tracer
@@ -302,7 +314,7 @@ export class BrowserSessionTracer implements SessionTracer {
           `App ${event}`,
           {
             attributes: {
-              [SPAN_TYPE_ATTRIBUTE]: SPAN_TYPES.APP_LIFECYCLE,
+              [SPAN_TYPE_ATTRIBUTE]: SpanType.APP_LIFECYCLE,
               [TRACE_ATTRIBUTES.LIFECYCLE_EVENT]: event,
               [TRACE_ATTRIBUTES.PAGE_PATH]: this.pagePath(),
             },
@@ -330,11 +342,11 @@ export class BrowserSessionTracer implements SessionTracer {
     if (click) this.navigatingClicks.add(click);
     this.tracer
       .startSpan(
-        `App ${LIFECYCLE_EVENTS.NAVIGATED} ${path}`.slice(0, TRACE_LIMITS.MAX_NAME_LENGTH),
+        `App ${LifecycleEvent.NAVIGATED} ${path}`.slice(0, TRACE_LIMITS.MAX_NAME_LENGTH),
         {
           attributes: {
-            [SPAN_TYPE_ATTRIBUTE]: SPAN_TYPES.APP_LIFECYCLE,
-            [TRACE_ATTRIBUTES.LIFECYCLE_EVENT]: LIFECYCLE_EVENTS.NAVIGATED,
+            [SPAN_TYPE_ATTRIBUTE]: SpanType.APP_LIFECYCLE,
+            [TRACE_ATTRIBUTES.LIFECYCLE_EVENT]: LifecycleEvent.NAVIGATED,
             [TRACE_ATTRIBUTES.PAGE_PATH]: path,
             [TRACE_ATTRIBUTES.PAGE_PREVIOUS_PATH]: previousPath,
           },
@@ -348,10 +360,10 @@ export class BrowserSessionTracer implements SessionTracer {
     // The browser reports the page hidden right after it reports it going away; the session is over by then.
     if (this.closed) return;
     if (document.visibilityState !== 'hidden') {
-      this.lifecycle(LIFECYCLE_EVENTS.RESUMED);
+      this.lifecycle(LifecycleEvent.RESUMED);
       return;
     }
-    this.lifecycle(LIFECYCLE_EVENTS.HIDDEN);
+    this.lifecycle(LifecycleEvent.HIDDEN);
     // A hidden page may never run again, so what waits in the batch goes to the sender now.
     void this.provider.forceFlush().catch((error: unknown) => warnTracing('could not flush records as the page was hidden', error));
   }
@@ -369,19 +381,19 @@ export class BrowserSessionTracer implements SessionTracer {
         {
           id: randomHex(16),
           parentId: this.rootSpanId,
-          name: `App ${LIFECYCLE_EVENTS.CLOSED}`,
+          name: `App ${LifecycleEvent.CLOSED}`,
           startTime: now,
           endTime: now,
-          spanType: SPAN_TYPES.APP_LIFECYCLE,
+          spanType: SpanType.APP_LIFECYCLE,
           status: 'Ok',
-          attributes: { [TRACE_ATTRIBUTES.LIFECYCLE_EVENT]: LIFECYCLE_EVENTS.CLOSED, [TRACE_ATTRIBUTES.PAGE_PATH]: this.pagePath() },
+          attributes: { [TRACE_ATTRIBUTES.LIFECYCLE_EVENT]: LifecycleEvent.CLOSED, [TRACE_ATTRIBUTES.PAGE_PATH]: this.pagePath() },
         },
       ]);
     });
   }
 
   /** The session's root record: running, with no end time, until `endedAt` is given. */
-  private rootRecord(endedAt?: string, endReason: string = END_REASONS.PAGE_CLOSED): PendingRecord {
+  private rootRecord(endedAt?: string, endReason: SessionEndReason = SessionEndReason.PAGE_CLOSED): PendingRecord {
     const startTime = this.startedAt.toISOString();
     const { sequence, previousTraceId } = this.sender.link;
     return {
@@ -389,10 +401,10 @@ export class BrowserSessionTracer implements SessionTracer {
       name: ROOT_SPAN_NAME,
       startTime,
       ...(endedAt ? { endTime: endedAt } : {}),
-      spanType: SPAN_TYPES.APP_SESSION,
+      spanType: SpanType.APP_SESSION,
       status: endedAt ? 'Ok' : 'Running',
       attributes: {
-        [TRACE_ATTRIBUTES.SESSION_STATUS]: endedAt ? SESSION_STATUS.CLOSED : SESSION_STATUS.RUNNING,
+        [TRACE_ATTRIBUTES.SESSION_STATUS]: endedAt ? SessionStatus.CLOSED : SessionStatus.RUNNING,
         [TRACE_ATTRIBUTES.SESSION_ENTRY_PATH]: this.entryPath,
         [TRACE_ATTRIBUTES.SDK_VERSION]: this.sdkVersion,
         ...(sequence > 0 ? { [TRACE_ATTRIBUTES.SESSION_TRACE_SEQUENCE]: sequence } : {}),
@@ -451,7 +463,7 @@ function toRecord(span: ReadableSpan): PendingRecord {
     name: span.name,
     startTime: toIso(span.startTime),
     endTime: toIso(span.endTime),
-    spanType: typeof spanType === 'string' ? spanType : SPAN_TYPES.CODED_EVENT,
+    spanType: typeof spanType === 'string' ? spanType : SpanType.CODED_EVENT,
     status: span.status.code === SpanStatusCode.ERROR ? 'Error' : 'Ok',
     attributes: JSON.stringify(attributes).length <= TRACE_LIMITS.MAX_ATTRIBUTES_BYTES ? attributes : {},
   };
