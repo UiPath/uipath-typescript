@@ -1,3 +1,4 @@
+import { TRACE_LIMITS } from './constants';
 import { warnTracing } from './warn';
 
 /** What the click window tells its owner. */
@@ -159,7 +160,6 @@ function isChoice(target: EventTarget | null): boolean {
   return tag === 'input' && typeof element.type === 'string' && CHOICE_INPUT_TYPES.includes(element.type.toLowerCase());
 }
 
-const TARGET_MAX_LENGTH = 120;
 /**
  * What a user means to press. A click usually lands on something inside it, an icon or a text
  * span, which says nothing about what was pressed.
@@ -197,7 +197,7 @@ export function describeTarget(event: Event): string {
   else if (testId) description += `[data-testid=${testId}]`;
   else if (name) description += `[name=${name}]`;
   else if (label) description += `[aria-label=${label}]`;
-  return description.slice(0, TARGET_MAX_LENGTH);
+  return description.slice(0, TRACE_LIMITS.MAX_EVENT_TARGET_LENGTH);
 }
 
 function nearestControl(target: Partial<Element>): Partial<Element> {

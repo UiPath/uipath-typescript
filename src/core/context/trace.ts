@@ -1,5 +1,6 @@
 import { isRecord } from '@/utils/object';
 import { TRACEPARENT, UIPATH_TRACEBAGGAGE, UIPATH_TRACEPARENT_ID } from '@/utils/constants/headers';
+import { GUID_REGEX } from '@/utils/validation/guid';
 import type { ExecutionContext } from './execution';
 
 /**
@@ -31,7 +32,6 @@ const TRACE_ID_REGEX = /^(?!0{32}$)[0-9a-f]{32}$/;
 const SPAN_ID_REGEX = /^(?!0{16}$)[0-9a-f]{16}$/;
 /** One baggage entry: `key=value` pairs joined by `;`. Nothing that could end the header or start another entry. */
 const BAGGAGE_REGEX = /^[\w.]+=[\w.+-]+(;[\w.]+=[\w.+-]+){0,7}$/;
-const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const REFERENCE_VERSION_REGEX = /^[\w.+-]{1,64}$/;
 
 /**
@@ -65,7 +65,7 @@ export function currentTraceContext(context: Pick<ExecutionContext, 'get'>): Tra
  * undefined unless the id is a UUID, which is the only id the platform's reference hierarchy takes.
  */
 export function referenceBaggage(serviceType: string, referenceId: string, version?: string): string | undefined {
-  if (!UUID_REGEX.test(referenceId)) return undefined;
+  if (!GUID_REGEX.test(referenceId)) return undefined;
   const pairs = [`ref.id=${referenceId.toLowerCase()}`, `ref.type=${serviceType}`];
   if (version !== undefined && REFERENCE_VERSION_REGEX.test(version)) pairs.push(`ref.v=${version}`);
   const baggage = pairs.join(';');
