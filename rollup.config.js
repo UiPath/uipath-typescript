@@ -13,20 +13,6 @@ import path from 'path';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-// Custom plugin to rewrite import paths in .d.ts files
-// This normalizes core import paths to '../core/index' for cleaner output
-function rewriteDtsImports() {
-  return {
-    name: 'rewrite-dts-imports',
-    renderChunk(code) {
-      return code.replace(
-        /from ['"](?:(?:\.\.\/)+|@\/)core\/(?:types|uipath|index)['"]/g,
-        "from '../core/index'"
-      );
-    }
-  };
-}
-
 const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'));
 
 const allDependencies = [
@@ -155,6 +141,11 @@ const serviceEntries = [
     output: 'assets/index'
   },
   {
+    name: 'resources',
+    input: 'src/resources/index.ts',
+    output: 'resources/index'
+  },
+  {
     name: 'jobs',
     input: 'src/services/orchestrator/jobs/index.ts',
     output: 'jobs/index'
@@ -211,7 +202,7 @@ const serviceEntries = [
   },
   {
     name: 'document-understanding',
-    input: 'src/models/document-understanding/index.ts',
+    input: 'src/services/document-understanding/index.ts',
     output: 'document-understanding/index'
   },
   {
@@ -223,6 +214,11 @@ const serviceEntries = [
     name: 'agents',
     input: 'src/services/agents/index.ts',
     output: 'agents/index'
+  },
+  {
+    name: 'agenthub',
+    input: 'src/services/agenthub/index.ts',
+    output: 'agenthub/index'
   },
   {
     name: 'governance',
@@ -240,9 +236,19 @@ const serviceEntries = [
     output: 'functions/index'
   },
   {
-    name: 'platform',
-    input: 'src/services/platform/index.ts',
-    output: 'platform/index'
+    name: 'folders',
+    input: 'src/services/orchestrator/folders/index.ts',
+    output: 'folders/index'
+  },
+  {
+    name: 'orchestrator-users',
+    input: 'src/services/orchestrator/users/index.ts',
+    output: 'orchestrator-users/index'
+  },
+  {
+    name: 'settings',
+    input: 'src/services/platform/settings/index.ts',
+    output: 'settings/index'
   },
   {
     name: 'business-apps',
@@ -253,11 +259,36 @@ const serviceEntries = [
     name: 'users',
     input: 'src/services/platform/users/index.ts',
     output: 'users/index'
+  },
+  {
+    name: 'connections',
+    input: 'src/services/integration-service/index.ts',
+    output: 'connections/index'
+  },
+  {
+    name: 'roles',
+    input: 'src/services/platform/roles/index.ts',
+    output: 'roles/index'
+  },
+  {
+    name: 'groups',
+    input: 'src/services/platform/groups/index.ts',
+    output: 'groups/index'
+  },
+  {
+    name: 'directory',
+    input: 'src/services/platform/directory/index.ts',
+    output: 'directory/index'
+  },
+  {
+    name: 'ontologies',
+    input: 'src/services/ontology/index.ts',
+    output: 'ontologies/index'
   }
 ];
 
 // Generate ESM, CJS, and DTS builds for each service entry
-serviceEntries.forEach(({ name, input, output }) => {
+serviceEntries.forEach(({ input, output }) => {
   // ESM bundle
   configs.push({
     input,
@@ -274,18 +305,11 @@ serviceEntries.forEach(({ name, input, output }) => {
     external: allDependencies
   });
 
-  // Type definitions
-  // Mark core types as external to avoid duplication (cleaner output, smaller files)
-  const isCore = name === 'core';
-  const dtsExternal = isCore ? [] : [/src\/core\//, /\.\.\/core/, /^@\/core/];
-
+  // Type definitions. Each file is self-contained, so it never points at a path outside the package
   configs.push({
     input,
     output: { file: `dist/${output}.d.ts`, format: 'es' },
-    plugins: isCore
-      ? [alias(aliasConfig), dts()]
-      : [alias(aliasConfig), dts(), rewriteDtsImports()],
-    external: dtsExternal
+    plugins: [alias(aliasConfig), dts()]
   });
 });
 

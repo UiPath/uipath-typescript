@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, beforeAll, afterAll } from 'vitest';
-import { getServices, setupUnifiedTests, InitMode } from '../../config/unified-setup';
+import { getServices, describeIntegration, InitMode, getTestConfig } from '../../config/unified-setup';
 import { Feedback } from '../../../../src/services/agents/feedback';
 import { FeedbackStatus, FeedbackResponse } from '../../../../src/models/agents/feedback/feedback.types';
 import { registerResource } from '../../utils/cleanup';
@@ -7,9 +7,7 @@ import { generateRandomString } from '../../utils/helpers';
 
 const modes: InitMode[] = ['v1'];
 
-describe.each(modes)('Agent Feedback - Integration Tests [%s]', (mode) => {
-  setupUnifiedTests(mode);
-
+describeIntegration('Agent Feedback - Integration Tests', 'both', modes, () => {
   let feedback: Feedback;
 
   beforeEach(() => {
@@ -67,18 +65,53 @@ describe.each(modes)('Agent Feedback - Integration Tests [%s]', (mode) => {
   describe('getById', () => {
     let existingFeedbackId!: string;
     let existingFolderKey!: string;
+    let createdForGetById: string | undefined;
 
     beforeAll(async () => {
       feedback = getServices().feedback!;
-      const result = await feedback.getAll({ pageSize: 1 });
+      const configuredFolderKey = getTestConfig().folderKey;
+      if (!configuredFolderKey) {
+        throw new Error('INTEGRATION_TEST_FOLDER_KEY is not configured — cannot run getById tests.');
+      }
+
+      // getAll is tenant-wide, but getById is folder-authorized. Records created
+      // elsewhere (a personal workspace, another team's folder) return 403, so
+      // pick one that lives in the folder these tests own rather than whichever
+      // record happens to sort first.
+      const result = await feedback.getAll({ pageSize: 100 });
       if (result.items.length === 0) {
-        throw new Error('No feedback available for getById tests — create at least one feedback entry first');
+        throw new Error('No feedback in the tenant — cannot obtain a traceId for getById tests.');
       }
-      existingFeedbackId = result.items[0].id;
-      if (!result.items[0].folderKey) {
-        throw new Error('Feedback entry missing folderKey — cannot run getById tests');
+
+      existingFolderKey = configuredFolderKey;
+
+      // Reuse an entry from the test folder when one exists; otherwise create one,
+      // so the suite does not depend on another test having run first.
+      const accessible = result.items.find((item) => item.folderKey === configuredFolderKey);
+      if (accessible) {
+        existingFeedbackId = accessible.id;
+        return;
       }
-      existingFolderKey = result.items[0].folderKey;
+
+      const created = await feedback.submit(result.items[0].traceId, true, {
+        comment: 'getById fixture',
+        folderKey: configuredFolderKey,
+      });
+      existingFeedbackId = created.id;
+      createdForGetById = created.id;
+    });
+
+    afterAll(async () => {
+      if (createdForGetById) {
+        // Cleanup must not fail the suite — warn loudly instead. A leaked entry
+        // is benign here: the next run's beforeAll finds it in the test folder
+        // and reuses it as the fixture.
+        try {
+          await feedback.deleteById(createdForGetById, { folderKey: existingFolderKey });
+        } catch (error) {
+          console.warn(`Failed to delete getById fixture ${createdForGetById}:`, error);
+        }
+      }
     });
 
     it('should retrieve feedback by ID', async () => {
@@ -212,17 +245,22 @@ describe.each(modes)('Agent Feedback - Integration Tests [%s]', (mode) => {
     let folderKey!: string;
     const createdIds: string[] = [];
 
-    beforeAll(async () => {
-      feedback = getServices().feedback!;
-      const result = await feedback.getAll({ pageSize: 1 });
-      if (result.items.length === 0) {
-        throw new Error('No existing feedback — need at least one entry to obtain a valid traceId and folderKey');
+    beforeAll(() => {
+      const configuredFolderKey = getTestConfig().folderKey;
+      if (!configuredFolderKey) {
+        throw new Error('INTEGRATION_TEST_FOLDER_KEY is not configured — cannot run submit/update/delete tests.');
       }
-      if (!result.items[0].folderKey) {
-        throw new Error('Feedback entry missing folderKey — cannot run submit/update/delete tests');
+
+      // Pinned to a configured trace: Decisions writes land in the feedback list on
+      // trace IDs that have no spans, so the newest entry is not a usable source.
+      const configuredTraceId = getTestConfig().tracesTestTraceId;
+      if (!configuredTraceId) {
+        throw new Error('TRACES_TEST_TRACE_ID is not configured — cannot run submit/update/delete tests.');
       }
-      traceId = result.items[0].traceId;
-      folderKey = result.items[0].folderKey;
+
+      traceId = configuredTraceId;
+      // New entries go into the folder these tests own, so they stay accessible afterwards.
+      folderKey = configuredFolderKey;
     });
 
     afterAll(async () => {
@@ -273,4 +311,8 @@ describe.each(modes)('Agent Feedback - Integration Tests [%s]', (mode) => {
       createdIds.splice(createdIds.indexOf(created.id), 1);
     });
   });
+}, {
+  // llmopstenant_ answers take up to the 60 s gateway limit on the CI tenant, so the 30 s
+  // default fails healthy responses; 90 s covers one slow call plus a follow-up.
+  timeout: 90_000,
 });

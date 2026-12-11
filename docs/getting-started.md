@@ -129,9 +129,25 @@ The SDK supports two import patterns. Choose based on your SDK version.
 
 ## **Telemetry**
 
-To improve the developer experience, the SDK collects basic usage data about method invocations. For details on UiPath’s privacy practices, see our [privacy policy](https://www.uipath.com/legal/privacy-policy).
+To improve the developer experience, the SDK collects basic usage data about method invocations. Telemetry is enabled by default. For details on UiPath’s privacy practices, see our [privacy policy](https://www.uipath.com/legal/privacy-policy).
 
+### **Disabling telemetry**
 
+=== "Coded apps"
+
+    Set `UIPATH_APPS_TELEMETRY_DISABLED` to `true` in the [deployment's environment variables](coded-apps/ci-cd-github-actions.md#coded-app-inside-solution). For the dev server, add it to `.env.local` (needs `@uipath/coded-apps-dev` 1.0.0 or later).
+
+    ```bash
+    UIPATH_APPS_TELEMETRY_DISABLED=true
+    ```
+
+=== "Node.js and Deno"
+
+    Set `UIPATH_TELEMETRY_DISABLED` to `true` in the process environment. The [UiPath CLI](https://www.npmjs.com/package/@uipath/cli) reads the same variable. On Deno, allow it with `--allow-env=UIPATH_TELEMETRY_DISABLED`.
+
+    ```bash
+    export UIPATH_TELEMETRY_DISABLED=true
+    ```
 
 ## **Vibe Coding**
 

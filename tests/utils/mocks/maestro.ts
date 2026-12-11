@@ -6,7 +6,9 @@
 import { TEST_CONSTANTS } from '../constants/common';
 import { MAESTRO_TEST_CONSTANTS } from '../constants/maestro';
 import { createMockBaseResponse } from './core';
-import { SlaSummaryStatus, InstanceStatus } from '../../../src/models/maestro/case-instances.types';
+import { SlaSummaryStatus } from '../../../src/models/maestro/case-instances.types';
+import { InstanceStatus } from '@/models/maestro/common.types';
+import type { ProcessInstanceGetResponseResponse } from '@/models/maestro/process-instances.types';
 import type { SlaSummaryResponse, CaseInstanceStageSLAResponse, CaseInstanceStageSLAStage } from '../../../src/models/maestro/case-instances.types';
 import type { IncidentTimelineResponse, InstanceStatusTimelineResponse, GetTopRunCountResponse, GetTopDurationResponse } from '../../../src/models/maestro/insights.types';
 
@@ -168,6 +170,18 @@ export const createMockProcessVariables = (overrides: Partial<any> = {}) => {
  * @param overrides - Optional overrides for specific fields
  * @returns Mock operation response object
  */
+/**
+ * Creates a mock response for the route that returns an instance's response to the user who started it
+ * @param overrides - Optional overrides for specific fields
+ * @returns Mock instance response as the API sends it
+ */
+export const createMockProcessInstanceGetResponseResponse = (
+  overrides: Partial<ProcessInstanceGetResponseResponse> = {}
+): ProcessInstanceGetResponseResponse => createMockBaseResponse({
+  instanceStatus: InstanceStatus.RUNNING,
+  response: { ...MAESTRO_TEST_CONSTANTS.INSTANCE_RESPONSE },
+}, overrides);
+
 /**
  * Creates a mock Maestro operation response
  * @param overrides - Optional overrides for specific fields
@@ -409,6 +423,20 @@ export const createMockCaseSla = (overrides: Partial<any> = {}) => {
 };
 
 /**
+ * Creates a mock stage SLA rule as stored in Case JSON `slaRules`
+ * @param overrides - Optional overrides for specific fields
+ * @returns Mock default SLA rule
+ */
+export const createMockCaseSlaRule = (overrides: Partial<any> = {}) => {
+  return createMockCaseSla({
+    id: MAESTRO_TEST_CONSTANTS.SLA_RULE_DEFAULT_ID,
+    displayName: MAESTRO_TEST_CONSTANTS.SLA_RULE_DEFAULT_NAME,
+    expression: MAESTRO_TEST_CONSTANTS.SLA_RULE_DEFAULT_EXPRESSION,
+    ...overrides
+  });
+};
+
+/**
  * Creates a mock stage node for Case JSON
  * @param overrides - Optional overrides for specific fields
  * @returns Mock stage node with tasks and SLA
@@ -419,7 +447,7 @@ export const createMockCaseStageNode = (overrides: Partial<any> = {}) => {
     type: MAESTRO_TEST_CONSTANTS.NODE_TYPE_STAGE,
     data: {
       label: MAESTRO_TEST_CONSTANTS.CASE_STAGE_NAME,
-      sla: createMockCaseSla(),
+      slaRules: [createMockCaseSlaRule()],
       tasks: [[createMockCaseTask()]]
     }
   }, overrides);
@@ -431,7 +459,7 @@ export const createMockCaseStageNode = (overrides: Partial<any> = {}) => {
  * @param overrides - Optional overrides for specific fields
  * @returns Mock Case JSON response with stages configuration
  */
-export const createMockCaseJsonWithStages = (scenario?: 'empty' | 'no-tasks' | 'no-sla' | 'binding-task', overrides: Partial<any> = {}) => {
+export const createMockCaseJsonWithStages = (scenario?: 'empty' | 'no-tasks' | 'no-sla' | 'legacy-sla' | 'conditional-sla-only' | 'binding-task', overrides: Partial<any> = {}) => {
   switch (scenario) {
     case 'empty':
       return createMockBaseResponse({ nodes: [] }, overrides);
@@ -453,6 +481,32 @@ export const createMockCaseJsonWithStages = (scenario?: 'empty' | 'no-tasks' | '
         })]
       }, overrides);
     
+    case 'legacy-sla':
+      return createMockBaseResponse({
+        nodes: [createMockCaseStageNode({
+          data: {
+            label: MAESTRO_TEST_CONSTANTS.CASE_STAGE_NAME,
+            sla: createMockCaseSla(),
+            tasks: [[createMockCaseTask()]]
+          }
+        })]
+      }, overrides);
+
+    case 'conditional-sla-only':
+      return createMockBaseResponse({
+        nodes: [createMockCaseStageNode({
+          data: {
+            label: MAESTRO_TEST_CONSTANTS.CASE_STAGE_NAME,
+            slaRules: [createMockCaseSlaRule({
+              id: MAESTRO_TEST_CONSTANTS.SLA_RULE_CONDITIONAL_ID,
+              displayName: MAESTRO_TEST_CONSTANTS.SLA_RULE_CONDITIONAL_NAME,
+              expression: MAESTRO_TEST_CONSTANTS.SLA_RULE_CONDITIONAL_EXPRESSION
+            })],
+            tasks: [[createMockCaseTask()]]
+          }
+        })]
+      }, overrides);
+
     case 'binding-task':
       return createMockBaseResponse({
         nodes: [createMockCaseStageNode({

@@ -1,6 +1,6 @@
 {
     "name": "@uipath/uipath-typescript",
-    "version": "1.7.1",
+    "version": "1.8.8",
     "description": "UiPath TypeScript SDK",
     "license": "MIT",
     "keywords": [
@@ -66,6 +66,16 @@
                 "default": "./dist/assets/index.cjs"
             }
         },
+        "./resources": {
+            "import": {
+                "types": "./dist/resources/index.d.ts",
+                "default": "./dist/resources/index.mjs"
+            },
+            "require": {
+                "types": "./dist/resources/index.d.ts",
+                "default": "./dist/resources/index.cjs"
+            }
+        },
         "./jobs": {
             "import": {
                 "types": "./dist/jobs/index.d.ts",
@@ -114,6 +124,26 @@
             "require": {
                 "types": "./dist/processes/index.d.ts",
                 "default": "./dist/processes/index.cjs"
+            }
+        },
+        "./folders": {
+            "import": {
+                "types": "./dist/folders/index.d.ts",
+                "default": "./dist/folders/index.mjs"
+            },
+            "require": {
+                "types": "./dist/folders/index.d.ts",
+                "default": "./dist/folders/index.cjs"
+            }
+        },
+        "./orchestrator-users": {
+            "import": {
+                "types": "./dist/orchestrator-users/index.d.ts",
+                "default": "./dist/orchestrator-users/index.mjs"
+            },
+            "require": {
+                "types": "./dist/orchestrator-users/index.d.ts",
+                "default": "./dist/orchestrator-users/index.cjs"
             }
         },
         "./cases": {
@@ -206,6 +236,16 @@
                 "default": "./dist/agents/index.cjs"
             }
         },
+        "./agenthub": {
+            "import": {
+                "types": "./dist/agenthub/index.d.ts",
+                "default": "./dist/agenthub/index.mjs"
+            },
+            "require": {
+                "types": "./dist/agenthub/index.d.ts",
+                "default": "./dist/agenthub/index.cjs"
+            }
+        },
         "./governance": {
             "import": {
                 "types": "./dist/governance/index.d.ts",
@@ -236,14 +276,14 @@
                 "default": "./dist/functions/index.cjs"
             }
         },
-        "./platform": {
+        "./settings": {
             "import": {
-                "types": "./dist/platform/index.d.ts",
-                "default": "./dist/platform/index.mjs"
+                "types": "./dist/settings/index.d.ts",
+                "default": "./dist/settings/index.mjs"
             },
             "require": {
-                "types": "./dist/platform/index.d.ts",
-                "default": "./dist/platform/index.cjs"
+                "types": "./dist/settings/index.d.ts",
+                "default": "./dist/settings/index.cjs"
             }
         },
         "./business-apps": {
@@ -265,6 +305,56 @@
                 "types": "./dist/users/index.d.ts",
                 "default": "./dist/users/index.cjs"
             }
+        },
+        "./connections": {
+            "import": {
+                "types": "./dist/connections/index.d.ts",
+                "default": "./dist/connections/index.mjs"
+            },
+            "require": {
+                "types": "./dist/connections/index.d.ts",
+                "default": "./dist/connections/index.cjs"
+            }
+        },
+        "./roles": {
+            "import": {
+                "types": "./dist/roles/index.d.ts",
+                "default": "./dist/roles/index.mjs"
+            },
+            "require": {
+                "types": "./dist/roles/index.d.ts",
+                "default": "./dist/roles/index.cjs"
+            }
+        },
+        "./groups": {
+            "import": {
+                "types": "./dist/groups/index.d.ts",
+                "default": "./dist/groups/index.mjs"
+            },
+            "require": {
+                "types": "./dist/groups/index.d.ts",
+                "default": "./dist/groups/index.cjs"
+            }
+        },
+        "./directory": {
+            "import": {
+                "types": "./dist/directory/index.d.ts",
+                "default": "./dist/directory/index.mjs"
+            },
+            "require": {
+                "types": "./dist/directory/index.d.ts",
+                "default": "./dist/directory/index.cjs"
+            }
+        },
+        "./ontologies": {
+            "import": {
+                "types": "./dist/ontologies/index.d.ts",
+                "default": "./dist/ontologies/index.mjs"
+            },
+            "require": {
+                "types": "./dist/ontologies/index.d.ts",
+                "default": "./dist/ontologies/index.cjs"
+            }
         }
     },
     "files": [
@@ -279,14 +369,18 @@
         "build": "rollup -c",
         "build:watch": "rollup -c -w",
         "clean": "rimraf dist && rimraf node_modules && rimraf package-lock.json",
-        "docs:api": "typedoc && npm run docs:post-process && npm run docs:coded-action-app",
+        "docs:api": "typedoc && npm run docs:post-process && npm run docs:coded-action-app && npm run docs:js-functions && npm run docs:react-widgets",
         "docs:coded-action-app": "npm run docs --prefix packages/coded-action-app",
+        "docs:js-functions": "bash scripts/fetch-js-functions-docs.sh",
+        "docs:react-widgets": "node scripts/fetch-widget-docs.mjs",
         "docs:post-process": "node scripts/docs-post-process.mjs",
         "docs:validate": "typedoc --options typedoc.validation.json",
+        "check:dts": "node scripts/check-dts.mjs",
         "lint": "oxlint",
         "check:samples": "node scripts/check-samples.mjs",
         "typecheck": "tsc --noEmit",
         "release-metadata:gen": "node scripts/gen-release-metadata.mjs",
+        "api-surface": "node scripts/check-api-surface.mjs --base origin/main",
         "test": "vitest",
         "test:unit": "vitest run",
         "test:integration": "vitest --config vitest.integration.config.ts",
@@ -303,9 +397,6 @@
     "dependencies": {
         "@uipath/core-telemetry": "^1.0.0-beta.3",
         "socket.io-client": "^4.8.1"
-    },
-    "peerDependencies": {
-        "zod": "^4.2.1"
     },
     "devDependencies": {
         "@rollup/plugin-alias": "^6.0.0",

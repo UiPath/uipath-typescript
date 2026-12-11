@@ -1,5 +1,6 @@
 import { ValidationError } from '../../core/errors';
 import { BaseService } from '../base';
+import { type EntityResource, isEntityResource } from '@/resources';
 import { EntityServiceModel, EntityGetResponse, createEntityWithMethods } from '../../models/data-fabric/entities.models';
 import {
   EntityGetRecordsByIdOptions,
@@ -18,6 +19,8 @@ import {
   EntityUpdateResponse,
   EntityDeleteRecordsOptions,
   EntityDeleteResponse,
+  EntityUpsertOptions,
+  EntityUpsertResponse,
   EntityRecord,
   RawEntityGetResponse,
   FieldMetaData,
@@ -46,12 +49,20 @@ import {
   SqlType,
   FieldDisplayType,
   ReferenceType,
+  EntityClass,
+  EntityCreateExternalSource,
+  EntityCreateExternalField,
+  EntityCloneRequest,
+  EntityCloneJob,
+  EntityCloneJobState,
+  EntityCloneMode,
+  EntityCloneScopeType,
 } from '../../models/data-fabric/entities.types';
 import { PaginatedResponse, NonPaginatedResponse, HasPaginationOptions } from '../../utils/pagination/types';
 import { PaginationType } from '../../utils/pagination/internal-types';
 import { PaginationHelpers } from '../../utils/pagination/helpers';
 import { ENTITY_PAGINATION, ENTITY_OFFSET_PARAMS, HTTP_METHODS } from '../../utils/constants/common';
-import { DATA_FABRIC_ENDPOINTS, DATA_FABRIC_TENANT_FOLDER_ID } from '../../utils/constants/endpoints/data-fabric';
+import { DATA_FABRIC_ENDPOINTS, DATA_FABRIC_TENANT_FOLDER_ID } from '../../utils/constants/endpoints';
 import { FOLDER_KEY, RESPONSE_TYPES } from '../../utils/constants/headers';
 import { createHeaders } from '../../utils/http/headers';
 import { createParams } from '../../utils/http/params';
@@ -65,9 +76,12 @@ import {
   ENTITY_FIELD_CONSTRAINT_SPEC,
   ENTITY_TYPE_IDS,
   MAX_QUERY_JOINS,
+  EntityClassToIdMap,
 } from '../../models/data-fabric/entities.constants';
-import { FieldSchemaPayload, SqlFieldType, EntityFieldConstraint, ResolvedReferenceMeta, EntityJoinPayload } from '../../models/data-fabric/entities.internal-types';
+import { FieldSchemaPayload, SqlFieldType, EntityFieldConstraint, ResolvedReferenceMeta, EntityJoinPayload, FederatedUpsertParts, FederatedUpdateDeltas, RawEntityCloneJob } from '../../models/data-fabric/entities.internal-types';
 import { track } from '../../core/telemetry';
+import { PUBLIC_APP_ENDPOINTS } from '../../core/http/public-app-client';
+import { resolveOverride } from '../../utils/overrides/resolve-override';
 
 /** Wire values for join types on the name-based multi-entity query route. */
 const JOIN_TYPE_WIRE: Record<JoinType, EntityJoinPayload['type']> = {
@@ -94,10 +108,72 @@ function toWireJoin(join: EntityJoin, baseEntityName: string): EntityJoinPayload
   };
 }
 
+/** Name of the external object a Federated source reads from (wire shape). */
+function externalSourceObjectName(source: Record<string, unknown>): string | undefined {
+  return (source.externalObjectDetail as Record<string, unknown> | undefined)?.externalObjectName as string | undefined;
+}
+
+/** Internal column name of a Federated source field (wire shape uses `fieldDefinition`). */
+function externalSourceFieldName(field: Record<string, unknown>): string | undefined {
+  const def = field.fieldDefinition as Record<string, unknown> | undefined;
+  return (def?.name ?? def?.Name) as string | undefined;
+}
+
+/** External field name a Federated source field is mapped to (what joins reference). */
+function externalSourceMappedName(field: Record<string, unknown>): string | undefined {
+  const m = (field.externalFieldMappingDetail ?? field.ExternalFieldMappingDetail) as Record<string, unknown> | undefined;
+  return (m?.externalFieldName ?? m?.ExternalFieldName) as string | undefined;
+}
+
+/** Connection id that identifies a Federated source: a connector `connectionId`, or the
+ * `entityId` for a native (entity-backed) source (matching how joins carry it). */
+function sourceConnId(s: Record<string, unknown>): string | undefined {
+  const ext = s.externalConnectionDetail as Record<string, unknown> | undefined;
+  const nat = s.nativeConnectionDetail as Record<string, unknown> | undefined;
+  return (ext?.connectionId as string | undefined) ?? (nat?.entityId as string | undefined);
+}
+
+/**
+ * Carries an existing source forward for the upsert. The only reshaping the write needs
+ * is defaulting `fieldDisplayType`/`description` on each field definition: the GET omits
+ * them, but the upsert requires `fieldDisplayType` (a missing one fails the source's field
+ * validation and surfaces as a misleading join-dependency error). Server-managed identity
+ * fields round-trip harmlessly, so everything else is kept as-is.
+ */
+function carryForwardSource(source: Record<string, unknown>): Record<string, unknown> {
+  const fields = ((source.fields as Array<Record<string, unknown>> | undefined) ?? []).map(f => {
+    const fieldDefinition: Record<string, unknown> = { ...(f.fieldDefinition as Record<string, unknown> | undefined) };
+    if (fieldDefinition.fieldDisplayType === undefined && fieldDefinition.FieldDisplayType === undefined) {
+      fieldDefinition.fieldDisplayType = FieldDisplayType.Basic;
+    }
+    if (fieldDefinition.description === undefined && fieldDefinition.Description === undefined) {
+      fieldDefinition.description = '';
+    }
+    return { ...f, fieldDefinition };
+  });
+  return { ...source, fields };
+}
+
+/**
+ * Applies the runtime resource-overrides table to a design-time entity name. Data Fabric does
+ * not accept a `folderPath` header, so the redirect's `folderPath` field is intentionally ignored
+ * — only the redirected `name` is used. Unscoped `entity.<name>` publisher keys still match.
+ *
+ * Deliberately not named `resolveEntityName` to avoid colliding with the class-private async
+ * lookup `EntityService.resolveEntityName(id, folderKey)` (id → name via `GET_BY_ID`).
+ */
+function applyEntityNameOverride(entityName: string): string {
+  const override = resolveOverride('Entity', entityName);
+  return override?.name ?? entityName;
+}
+
 /**
  * Unwraps an {@link EntityRef} into the identifier and which Data Fabric route to hit.
  * Data Fabric exposes parallel by-id and by-name record/attachment routes, so a ref maps
  * to a direct endpoint switch — this is a synchronous check, not a lookup call.
+ *
+ * The `{name}` branch is routed through {@link applyEntityNameOverride} so a runtime override
+ * redirects the design-time entity name to the target before it becomes part of the URL.
  */
 function unwrapEntityRef(entityRef: EntityRef, callerLabel: string): { byId: boolean; identifier: string } {
   const { id, name } = (entityRef ?? {}) as { id?: string; name?: string };
@@ -110,11 +186,23 @@ function unwrapEntityRef(entityRef: EntityRef, callerLabel: string): { byId: boo
     return { byId: true, identifier: id };
   }
   if (name) {
-    return { byId: false, identifier: name };
+    return { byId: false, identifier: applyEntityNameOverride(name) };
   }
   throw new ValidationError({
     message: `${callerLabel}: entityRef must supply exactly one of 'id' or 'name'.`,
   });
+}
+
+/** Map the clone-job wire shape to the public type, renaming `createdAt` to `createdTime`. */
+function toEntityCloneJob(raw: RawEntityCloneJob): EntityCloneJob {
+  return {
+    jobId: raw.jobId,
+    state: raw.state as EntityCloneJobState,
+    createdTime: raw.createdAt,
+    failureReasonCode: raw.failureReasonCode,
+    failurePhase: raw.failurePhase,
+    failureMessage: raw.failureMessage,
+  };
 }
 
 /**
@@ -126,9 +214,12 @@ export class EntityService extends BaseService implements EntityServiceModel {
     return this.fetchEntityMetadata(DATA_FABRIC_ENDPOINTS.ENTITY.GET_BY_ID(id), options?.folderKey);
   }
 
+  getByName(entityName: string, options?: EntityGetByNameOptions): Promise<EntityGetResponse>;
+  getByName(entity: EntityResource, options?: EntityGetByNameOptions): Promise<EntityGetResponse>;
   @track('Entities.GetByName')
-  async getByName(entityName: string, options?: EntityGetByNameOptions): Promise<EntityGetResponse> {
-    return this.fetchEntityMetadata(DATA_FABRIC_ENDPOINTS.ENTITY.GET_BY_NAME(entityName), options?.folderKey);
+  async getByName(nameOrHandle: string | EntityResource, options?: EntityGetByNameOptions): Promise<EntityGetResponse> {
+    const entityName = isEntityResource(nameOrHandle) ? nameOrHandle.name : nameOrHandle;
+    return this.fetchEntityMetadata(DATA_FABRIC_ENDPOINTS.ENTITY.GET_BY_NAME(applyEntityNameOverride(entityName)), options?.folderKey);
   }
 
   @track('Entities.GetAllRecords')
@@ -152,7 +243,7 @@ export class EntityService extends BaseService implements EntityServiceModel {
       ? PaginatedResponse<EntityRecord>
       : NonPaginatedResponse<EntityRecord>
   > {
-    return this.getRecordsImpl<T>(false, entityName, options);
+    return this.getRecordsImpl<T>(false, this.publicApp ? entityName : applyEntityNameOverride(entityName), options);
   }
 
   @track('Entities.GetRecordById')
@@ -170,11 +261,18 @@ export class EntityService extends BaseService implements EntityServiceModel {
     recordId: string,
     options: EntityGetRecordByNameOptions = {}
   ): Promise<EntityRecord> {
-    return this.getRecordImpl(false, entityName, recordId, options);
+    return this.getRecordImpl(false, this.publicApp ? entityName : applyEntityNameOverride(entityName), recordId, options);
   }
 
   @track('Entities.InsertRecord')
   async insertRecord(entityRef: EntityRef, data: Record<string, any>, options: EntityInsertRecordOptions = {}): Promise<EntityInsertResponse> {
+    if (this.publicApp) {
+      const { name } = (entityRef ?? {}) as { name?: string };
+      if (!name) {
+        throw new ValidationError({ message: 'Entities.insertRecord: a public app reaches an entity by its binding name (`{ name }`), not by id.' });
+      }
+      return this.insertRecordImpl(false, name, data, options);
+    }
     const { byId, identifier } = unwrapEntityRef(entityRef, 'Entities.insertRecord');
     return this.insertRecordImpl(byId, identifier, data, options);
   }
@@ -217,6 +315,18 @@ export class EntityService extends BaseService implements EntityServiceModel {
     return this.updateRecordsImpl(true, id, data, options);
   }
 
+  @track('Entities.Upsert')
+  async upsert(
+    entityRef: EntityRef,
+    data: Record<string, any>,
+    options: EntityUpsertOptions = {}
+  ): Promise<EntityUpsertResponse> {
+    const { byId, identifier } = unwrapEntityRef(entityRef, 'Entities.upsert');
+    // The route is name-only, so an id ref costs a lookup.
+    const entityName = byId ? await this.resolveEntityName(identifier, options.folderKey) : identifier;
+    return this.upsertImpl(entityName, data, options);
+  }
+
   @track('Entities.DeleteRecords')
   async deleteRecords(entityRef: EntityRef, recordIds: string[], options: EntityDeleteRecordsOptions = {}): Promise<EntityDeleteResponse> {
     const { byId, identifier } = unwrapEntityRef(entityRef, 'Entities.deleteRecords');
@@ -241,18 +351,14 @@ export class EntityService extends BaseService implements EntityServiceModel {
 
   @track('Entities.GetAll')
   async getAll(options?: EntityGetAllOptions): Promise<EntityGetResponse[]> {
-    // folderKey is preferred over includeFolderEntities: when present, scope to that folder
-    // via the v1 endpoint + header. Only when no folderKey is given AND includeFolderEntities
-    // is explicitly true does the SDK switch to the v2 endpoint (returns tenant + folder
-    // entities together). Default (no options or includeFolderEntities omitted) stays on
-    // the v1 endpoint = tenant only.
-    const endpoint = !options?.folderKey && options?.includeFolderEntities
-      ? DATA_FABRIC_ENDPOINTS.ENTITY.GET_ALL_V2
-      : DATA_FABRIC_ENDPOINTS.ENTITY.GET_ALL;
+    // Tenant-only by default via the tenant-marker folder key (v3 has no other tenant filter);
+    // includeFolderEntities opts into cross-scope. folderKey wins over includeFolderEntities.
+    const folderKey = options?.folderKey
+      ?? (options?.includeFolderEntities ? undefined : DATA_FABRIC_TENANT_FOLDER_ID);
 
     const response = await this.get<RawEntityGetResponse[]>(
-      endpoint,
-      { headers: createHeaders({ [FOLDER_KEY]: options?.folderKey }) }
+      DATA_FABRIC_ENDPOINTS.ENTITY.GET_ALL,
+      { headers: createHeaders({ [FOLDER_KEY]: folderKey }) }
     );
     
     // Apply transformations
@@ -372,7 +478,24 @@ export class EntityService extends BaseService implements EntityServiceModel {
   @track('Entities.Create')
   async create(name: string, fields: EntityCreateFieldOptions[], options?: EntityCreateOptions): Promise<string> {
     const opts = options ?? {};
+    // entityClassId is only sent when a class is explicitly chosen — native creates
+    // stay byte-identical to the legacy shape (no discriminator).
+    let entityClassId: number | undefined;
+    if (opts.entityClass !== undefined) {
+      entityClassId = EntityClassToIdMap[opts.entityClass];
+      if (entityClassId === undefined) {
+        throw new ValidationError({
+          message: `entityClass '${opts.entityClass}' is not creatable. Use EntityClass.Native or EntityClass.Federated.`,
+        });
+      }
+    }
+    if (opts.entityClass === EntityClass.Federated && !opts.externalFields?.length) {
+      throw new ValidationError({
+        message: 'Federated entities require at least one external source in `externalFields`.',
+      });
+    }
     const fieldPayloads = await this.buildFieldsWithReferenceMeta(fields);
+    const externalFields = await this.buildExternalSourcesPayload(opts.externalFields);
     const payload = {
       ...(opts.description !== undefined && { description: opts.description }),
       displayName: opts.displayName ?? name,
@@ -382,7 +505,9 @@ export class EntityService extends BaseService implements EntityServiceModel {
         folderId: opts.folderKey ?? DATA_FABRIC_TENANT_FOLDER_ID,
         isRbacEnabled: opts.isRbacEnabled ?? false,
         isInsightsEnabled: opts.isAnalyticsEnabled ?? false,
-        externalFields: opts.externalFields ?? [],
+        externalFields,
+        ...(entityClassId !== undefined && { entityClassId }),
+        ...(opts.sourceJoinConditionDetails !== undefined && { sourceJoinConditionDetails: opts.sourceJoinConditionDetails }),
       },
     };
     const response = await this.post<string>(
@@ -391,6 +516,46 @@ export class EntityService extends BaseService implements EntityServiceModel {
       { headers: createHeaders({ [FOLDER_KEY]: opts.folderKey }) },
     );
     return response.data;
+  }
+
+  @track('Entities.Clone')
+  async clone(request: EntityCloneRequest): Promise<EntityCloneJob> {
+    const targetFolderKey = request.target?.scopeType === EntityCloneScopeType.Folder
+      ? request.target.folderKey?.trim()
+      : undefined;
+    if (!targetFolderKey) {
+      throw new ValidationError({
+        message: 'clone requires a folder-scoped target with a non-empty folderKey.',
+      });
+    }
+    if (!request.entityIds?.length) {
+      throw new ValidationError({
+        message: 'clone requires at least one entity id in entityIds.',
+      });
+    }
+    // The SDK surfaces the user-facing `folderKey`; the clone API wire shape expects `folderId`.
+    const sourceFolderKey = request.source?.folderKey?.trim();
+    const payload = {
+      source: {
+        scopeType: request.source.scopeType,
+        ...(sourceFolderKey && { folderId: sourceFolderKey }),
+      },
+      target: { scopeType: request.target.scopeType, folderId: targetFolderKey },
+      entityIds: request.entityIds,
+      options: { mode: request.options?.mode ?? EntityCloneMode.SchemaAndData },
+    };
+    const response = await this.post<RawEntityCloneJob>(DATA_FABRIC_ENDPOINTS.ENTITY.CLONE, payload);
+    return toEntityCloneJob(response.data);
+  }
+
+  @track('Entities.GetCloneJob')
+  async getCloneJob(jobId: string): Promise<EntityCloneJob> {
+    const trimmedJobId = jobId?.trim();
+    if (!trimmedJobId) {
+      throw new ValidationError({ message: 'getCloneJob requires a non-empty job id.' });
+    }
+    const response = await this.get<RawEntityCloneJob>(DATA_FABRIC_ENDPOINTS.ENTITY.CLONE_JOB(trimmedJobId));
+    return toEntityCloneJob(response.data);
   }
 
   @track('Entities.DeleteById')
@@ -404,12 +569,22 @@ export class EntityService extends BaseService implements EntityServiceModel {
   @track('Entities.UpdateById')
   async updateById(id: string, options?: EntityUpdateByIdOptions): Promise<void> {
     const opts = options ?? {};
-    const hasSchemaChanges = !!(opts.addFields?.length || opts.removeFields?.length || opts.updateFields?.length);
+    const hasFederatedChanges = !!(
+      opts.addExternalSources?.length ||
+      opts.removeExternalSources?.length ||
+      opts.addExternalFields?.length ||
+      opts.removeExternalFields?.length ||
+      opts.addSourceJoins?.length ||
+      opts.updateSourceJoin?.length ||
+      opts.replaceSourceJoins !== undefined ||
+      opts.updateExternalConnection?.length
+    );
+    const hasSchemaChanges = !!(opts.addFields?.length || opts.removeFields?.length || opts.updateFields?.length) || hasFederatedChanges;
     const hasMetadataChanges = opts.displayName !== undefined || opts.description !== undefined || opts.isRbacEnabled !== undefined;
 
     if (!hasSchemaChanges && !hasMetadataChanges) {
       throw new ValidationError({
-        message: 'updateById requires at least one change — pass addFields, removeFields, updateFields, displayName, description, or isRbacEnabled.',
+        message: 'updateById requires at least one change — pass addFields, removeFields, updateFields, displayName, description, isRbacEnabled, or a federated source/join delta (addExternalSources, removeExternalSources, addExternalFields, removeExternalFields, addSourceJoins, updateSourceJoin, replaceSourceJoins, updateExternalConnection).',
       });
     }
 
@@ -418,7 +593,7 @@ export class EntityService extends BaseService implements EntityServiceModel {
     }
     if (hasMetadataChanges) {
       await this.patch(
-        DATA_FABRIC_ENDPOINTS.ENTITY.UPDATE(id),
+        DATA_FABRIC_ENDPOINTS.ENTITY.UPDATE_METADATA(id),
         {
           ...(opts.displayName !== undefined && { displayName: opts.displayName }),
           ...(opts.description !== undefined && { description: opts.description }),
@@ -436,7 +611,7 @@ export class EntityService extends BaseService implements EntityServiceModel {
    * @param options - Field changes to apply
    * @private
    */
-  private async applySchemaUpdate(entityId: string, options: Pick<EntityUpdateByIdOptions, 'addFields' | 'removeFields' | 'updateFields' | 'folderKey'>): Promise<void> {
+  private async applySchemaUpdate(entityId: string, options: Pick<EntityUpdateByIdOptions, 'addFields' | 'removeFields' | 'updateFields' | 'folderKey'> & FederatedUpdateDeltas): Promise<void> {
     const folderHeaders = createHeaders({ [FOLDER_KEY]: options.folderKey });
     const entityResponse = await this.get<RawEntityGetResponse>(
       DATA_FABRIC_ENDPOINTS.ENTITY.GET_BY_ID(entityId),
@@ -444,9 +619,12 @@ export class EntityService extends BaseService implements EntityServiceModel {
     );
     const raw = entityResponse.data;
 
-    // Carry forward existing non-system fields from GET response (skip system/primary-key fields)
+    // Carry forward existing non-system fields from GET response (skip system/primary-key
+    // fields). Exclude external fields: on a Federated entity the GET flattens the external
+    // source fields into `fields` too (isExternalField=true); they belong only under
+    // `externalFields`, so reposting them here duplicates them and the upsert fails.
     let fields: FieldMetaData[] = (raw.fields ?? [])
-      .filter(f => !f.isSystemField && !f.isPrimaryKey);
+      .filter(f => !f.isSystemField && !f.isPrimaryKey && !f.isExternalField);
 
     // Filter out removed fields
     if (options.removeFields?.length) {
@@ -509,6 +687,11 @@ export class EntityService extends BaseService implements EntityServiceModel {
       newFields.push(...await this.buildFieldsWithReferenceMeta(options.addFields));
     }
 
+    // Carry forward (and, for Federated entities, translate + apply deltas to) the
+    // external sources and joins. Reposting the raw `externalFields` alone would drop
+    // the joins and class discriminator — the v3 upsert is a full-definition replace.
+    const federated = await this.buildFederatedUpsertParts(raw, options);
+
     await this.post(
       DATA_FABRIC_ENDPOINTS.ENTITY.UPSERT,
       {
@@ -523,7 +706,9 @@ export class EntityService extends BaseService implements EntityServiceModel {
           // `raw` is the untransformed GET response, so read the wire key `isInsightsEnabled`
           // directly (it is not on the public type, which exposes it as `isAnalyticsEnabled`).
           isInsightsEnabled: (raw as { isInsightsEnabled?: boolean }).isInsightsEnabled ?? false,
-          externalFields: raw.externalFields ?? [],
+          externalFields: federated.externalFields,
+          ...(federated.entityClassId !== undefined && { entityClassId: federated.entityClassId }),
+          ...(federated.sourceJoinConditionDetails !== undefined && { sourceJoinConditionDetails: federated.sourceJoinConditionDetails }),
         },
       },
       { headers: folderHeaders },
@@ -545,6 +730,150 @@ export class EntityService extends BaseService implements EntityServiceModel {
       { headers: createHeaders({ [FOLDER_KEY]: folderKey }) }
     );
     return transformData(response.data, EntityMap).name;
+  }
+
+  /**
+   * Translates a raw GET into the write-ready Federated parts, then applies any
+   * source/join deltas. Joins arrive as `sourceJoinCriterias` (object/field IDs) and
+   * are resolved to `sourceJoinConditionDetails` (object names + connection ids) using
+   * each source's `externalObjectDetail.id` → connection map. `joinType` passes through
+   * as-is (the API accepts both the string form and the numeric form).
+   */
+  private async buildFederatedUpsertParts(
+    raw: RawEntityGetResponse,
+    options: FederatedUpdateDeltas,
+  ): Promise<FederatedUpsertParts> {
+    // Carry forward current sources (only `fieldDisplayType`/`description` need defaulting).
+    let externalFields: Array<Record<string, unknown>> = (raw.externalFields ?? []).map(s => carryForwardSource({ ...s } as Record<string, unknown>));
+    let joins = this.translateSourceJoins(raw);
+    const entityClassId = raw.entityClass ? EntityClassToIdMap[raw.entityClass] : undefined;
+
+    // A source is identified by (object name, connection id) — object name alone is
+    // ambiguous, since an entity may have two sources with the same object name on
+    // different connections.
+    const findSource = (ref: { sourceObjectName: string; sourceConnectionId: string }): Record<string, unknown> | undefined =>
+      externalFields.find(s => externalSourceObjectName(s) === ref.sourceObjectName && sourceConnId(s) === ref.sourceConnectionId);
+    const notFound = (action: string, ref: { sourceObjectName: string; sourceConnectionId: string }): ValidationError =>
+      new ValidationError({ message: `Cannot ${action}: no source '${ref.sourceObjectName}' with connection '${ref.sourceConnectionId}' on the entity.` });
+
+    if (options.replaceSourceJoins !== undefined && (options.addSourceJoins?.length || options.updateSourceJoin?.length)) {
+      throw new ValidationError({ message: 'replaceSourceJoins sets the entity\'s complete join set, so it cannot be combined with addSourceJoins or updateSourceJoin.' });
+    }
+
+    if (options.addExternalSources?.length) {
+      externalFields.push(...await this.buildExternalSourcesPayload(options.addExternalSources));
+    }
+    if (options.removeExternalSources?.length) {
+      const removeKeys = new Set(options.removeExternalSources.map(r => `${r.sourceObjectName} ${r.sourceConnectionId}`));
+      externalFields = externalFields.filter(s => !removeKeys.has(`${externalSourceObjectName(s) ?? ''} ${sourceConnId(s) ?? ''}`));
+      joins = joins.filter(j =>
+        !removeKeys.has(`${j.sourceObjectName as string} ${j.sourceObjectConnectionId as string}`) &&
+        !removeKeys.has(`${j.relatedSourceObjectName as string} ${j.relatedSourceObjectConnectionId as string}`));
+    }
+    if (options.addExternalFields?.length) {
+      for (const add of options.addExternalFields) {
+        const src = findSource(add);
+        if (!src) throw notFound('add fields', add);
+        const builtFields = await this.buildExternalFieldsPayload(add.fields);
+        const existing = (src.fields as Array<Record<string, unknown>> | undefined) ?? [];
+        src.fields = [...existing, ...builtFields];
+      }
+    }
+    if (options.removeExternalFields?.length) {
+      for (const rem of options.removeExternalFields) {
+        const src = findSource(rem);
+        if (!src) throw notFound('remove fields', rem);
+        const drop = new Set(rem.fieldNames);
+        const all = (src.fields as Array<Record<string, unknown>> | undefined) ?? [];
+        const dropExternal = new Set(all.filter(f => drop.has(externalSourceFieldName(f) ?? '')).map(f => externalSourceMappedName(f) ?? ''));
+        src.fields = all.filter(f => !drop.has(externalSourceFieldName(f) ?? ''));
+        joins = joins.filter(j =>
+          !(j.sourceObjectName === rem.sourceObjectName && j.sourceObjectConnectionId === rem.sourceConnectionId && dropExternal.has(j.sourceJoinField as string)) &&
+          !(j.relatedSourceObjectName === rem.sourceObjectName && j.relatedSourceObjectConnectionId === rem.sourceConnectionId && dropExternal.has(j.relatedSourceJoinField as string)));
+      }
+    }
+    if (options.addSourceJoins?.length) {
+      joins.push(...options.addSourceJoins.map(j => ({ ...j } as Record<string, unknown>)));
+    }
+    if (options.replaceSourceJoins !== undefined) {
+      joins = options.replaceSourceJoins.map(j => ({ ...j } as Record<string, unknown>));
+    }
+
+    if (options.updateSourceJoin?.length) {
+      for (const up of options.updateSourceJoin) {
+        const join = joins.find(j =>
+          j.sourceObjectName === up.sourceObjectName && j.sourceObjectConnectionId === up.sourceConnectionId &&
+          j.relatedSourceObjectName === up.relatedSourceObjectName && j.relatedSourceObjectConnectionId === up.relatedSourceConnectionId);
+        if (!join) throw new ValidationError({ message: `Cannot update join: no join between '${up.sourceObjectName}' (${up.sourceConnectionId}) and '${up.relatedSourceObjectName}' (${up.relatedSourceConnectionId}).` });
+        if (up.sourceJoinField !== undefined) join.sourceJoinField = up.sourceJoinField;
+        if (up.relatedSourceJoinField !== undefined) join.relatedSourceJoinField = up.relatedSourceJoinField;
+      }
+    }
+    if (options.updateExternalConnection?.length) {
+      for (const swap of options.updateExternalConnection) {
+        const src = findSource(swap);
+        if (!src) throw notFound('replace connection', swap);
+        if (src.nativeConnectionDetail !== undefined) {
+          throw new ValidationError({ message: `Cannot replace connection: source '${swap.sourceObjectName}' is a native (entity-backed) source, not a connector source.` });
+        }
+        const existingConn = src.externalConnectionDetail as Record<string, unknown> | undefined;
+        src.externalConnectionDetail = {
+          ...existingConn,
+          connectionId: swap.newConnectionId,
+          ...(swap.newElementInstanceId !== undefined && { elementInstanceId: swap.newElementInstanceId }),
+          ...(swap.newFolderKey !== undefined && { folderKey: swap.newFolderKey }),
+          ...(swap.newConnectionName !== undefined && { connectionName: swap.newConnectionName }),
+        };
+        const oldConnId = swap.sourceConnectionId;
+        const newConnId = swap.newConnectionId;
+        for (const j of joins) {
+          if (j.sourceObjectName === swap.sourceObjectName && j.sourceObjectConnectionId === oldConnId) j.sourceObjectConnectionId = newConnId;
+          if (j.relatedSourceObjectName === swap.sourceObjectName && j.relatedSourceObjectConnectionId === oldConnId) j.relatedSourceObjectConnectionId = newConnId;
+        }
+      }
+    }
+
+    externalFields = externalFields.map(s => ({
+      ...s,
+      externalObjectDetail: { ...(s.externalObjectDetail as Record<string, unknown>), isPrimarySource: false },
+    }));
+
+    return {
+      externalFields,
+      ...(entityClassId !== undefined && { entityClassId }),
+      ...(joins.length > 0 && { sourceJoinConditionDetails: joins }),
+    };
+  }
+
+  /**
+   * Resolves read-shape `sourceJoinCriterias` (object/field IDs) into write-shape
+   * `sourceJoinConditionDetails` (object names + connection ids). The connection id for a
+   * source is its `externalConnectionDetail.connectionId` (external) or
+   * `nativeConnectionDetail.entityId` (a Native source referencing another UiPath entity).
+   */
+  private translateSourceJoins(raw: RawEntityGetResponse): Array<Record<string, unknown>> {
+    const byObjectId = new Map<string, { name?: string; connectionId?: string }>();
+    for (const source of raw.externalFields ?? []) {
+      const objectId = source.externalObjectDetail?.id;
+      if (!objectId) continue;
+      byObjectId.set(objectId, {
+        name: source.externalObjectDetail?.externalObjectName,
+        connectionId: source.externalConnectionDetail?.connectionId ?? source.nativeConnectionDetail?.entityId,
+      });
+    }
+    return (raw.sourceJoinCriterias ?? []).map(join => {
+      const src = byObjectId.get(join.sourceObjectId ?? '');
+      const related = byObjectId.get(join.relatedSourceObjectId ?? '');
+      return {
+        sourceObjectName: src?.name,
+        sourceJoinField: join.joinFieldName,
+        sourceObjectConnectionId: src?.connectionId,
+        joinType: join.joinType,
+        relatedSourceObjectName: related?.name,
+        relatedSourceJoinField: join.relatedSourceFieldName,
+        relatedSourceObjectConnectionId: related?.connectionId,
+      };
+    });
   }
 
   /**
@@ -642,6 +971,36 @@ export class EntityService extends BaseService implements EntityServiceModel {
   private async buildFieldsWithReferenceMeta(fields: EntityCreateFieldOptions[]): Promise<FieldSchemaPayload[]> {
     const metas = await Promise.all(fields.map(f => this.buildReferenceMeta(f)));
     return fields.map((f, i) => this.buildSchemaFieldPayload(f, metas[i]));
+  }
+
+  /** Builds the wire `fields` payload for a Federated source (field definition + mapping). */
+  private async buildExternalFieldsPayload(
+    fields?: EntityCreateExternalField[],
+  ): Promise<Array<Record<string, unknown>>> {
+    const list = fields ?? [];
+    const fieldDefs = await this.buildFieldsWithReferenceMeta(list.map(f => f.field));
+    return list.map((f, i) => ({
+      fieldDefinition: fieldDefs[i],
+      externalFieldMappingDetail: f.externalFieldMappingDetail,
+    }));
+  }
+
+  /**
+   * Builds the wire `externalFields` payload for a Federated entity. Each source's
+   * internal columns run through the same {@link buildFieldsWithReferenceMeta} pipeline
+   * as native fields (so `fieldDefinition` is identical to a native field), then pair
+   * with their external mapping and source connection/object details.
+   */
+  private async buildExternalSourcesPayload(
+    sources?: EntityCreateExternalSource[],
+  ): Promise<Array<Record<string, unknown>>> {
+    if (!sources?.length) return [];
+    return Promise.all(sources.map(async source => ({
+      fields: await this.buildExternalFieldsPayload(source.fields),
+      externalObjectDetail: source.externalObjectDetail,
+      ...(source.externalConnectionDetail !== undefined && { externalConnectionDetail: source.externalConnectionDetail }),
+      ...(source.nativeConnectionDetail !== undefined && { nativeConnectionDetail: source.nativeConnectionDetail }),
+    })));
   }
 
   // Choice-set targets resolve server-side by NAME (the API rejects cross-folder
@@ -857,7 +1216,9 @@ export class EntityService extends BaseService implements EntityServiceModel {
       serviceAccess: this.createPaginationServiceAccess(),
       getEndpoint: () => byId
         ? DATA_FABRIC_ENDPOINTS.ENTITY.GET_ENTITY_RECORDS(identifier)
-        : DATA_FABRIC_ENDPOINTS.ENTITY.GET_ENTITY_RECORDS_BY_NAME(identifier),
+        : this.publicApp
+          ? PUBLIC_APP_ENDPOINTS.ENTITY_RECORDS(identifier)
+          : DATA_FABRIC_ENDPOINTS.ENTITY.GET_ENTITY_RECORDS_BY_NAME(identifier),
       headers: createHeaders({ [FOLDER_KEY]: folderKey }),
       pagination: {
         paginationType: PaginationType.OFFSET,
@@ -883,7 +1244,9 @@ export class EntityService extends BaseService implements EntityServiceModel {
     const response = await this.get<EntityRecord>(
       byId
         ? DATA_FABRIC_ENDPOINTS.ENTITY.GET_RECORD_BY_ID(identifier, recordId)
-        : DATA_FABRIC_ENDPOINTS.ENTITY.GET_RECORD_BY_NAME(identifier, recordId),
+        : this.publicApp
+          ? PUBLIC_APP_ENDPOINTS.ENTITY_RECORD(identifier, recordId)
+          : DATA_FABRIC_ENDPOINTS.ENTITY.GET_RECORD_BY_NAME(identifier, recordId),
       { params, headers: createHeaders({ [FOLDER_KEY]: options.folderKey }) }
     );
     return response.data;
@@ -894,7 +1257,9 @@ export class EntityService extends BaseService implements EntityServiceModel {
     const response = await this.post<EntityInsertResponse>(
       byId
         ? DATA_FABRIC_ENDPOINTS.ENTITY.INSERT_BY_ID(identifier)
-        : DATA_FABRIC_ENDPOINTS.ENTITY.INSERT_BY_NAME(identifier),
+        : this.publicApp
+          ? PUBLIC_APP_ENDPOINTS.ENTITY_RECORDS(identifier)
+          : DATA_FABRIC_ENDPOINTS.ENTITY.INSERT_BY_NAME(identifier),
       data,
       { params, headers: createHeaders({ [FOLDER_KEY]: options.folderKey }) }
     );
@@ -931,6 +1296,21 @@ export class EntityService extends BaseService implements EntityServiceModel {
       byId
         ? DATA_FABRIC_ENDPOINTS.ENTITY.UPDATE_BY_ID(identifier)
         : DATA_FABRIC_ENDPOINTS.ENTITY.UPDATE_BY_NAME(identifier),
+      data,
+      { params, headers: createHeaders({ [FOLDER_KEY]: options.folderKey }) }
+    );
+    return response.data;
+  }
+
+  private async upsertImpl(
+    entityName: string,
+    data: Record<string, any>,
+    options: EntityUpsertOptions
+  ): Promise<EntityUpsertResponse> {
+    const params = createParams({ expansionLevel: options.expansionLevel });
+    // Returned as sent — the response is already camelCase.
+    const response = await this.post<EntityUpsertResponse>(
+      DATA_FABRIC_ENDPOINTS.ENTITY.UPSERT_RECORD_BY_NAME(entityName),
       data,
       { params, headers: createHeaders({ [FOLDER_KEY]: options.folderKey }) }
     );
@@ -984,9 +1364,7 @@ export class EntityService extends BaseService implements EntityServiceModel {
     }
     // folderKey is header-only; expansionLevel must be sent as a query param by PaginationHelpers.
     const { folderKey, expansionLevel, ...rest } = options ?? {};
-    // The multi-entity (joins) contract only exists on the name-based query route —
-    // the ID-based route silently drops the `joins` body key. When addressing by id, resolve
-    // the name (by name, it is already known); then translate each join to the wire shape.
+    // The v3 by-id route rejects joins; resolve the name and address by name for join queries.
     let getEndpoint = () => byId
       ? DATA_FABRIC_ENDPOINTS.ENTITY.QUERY_BY_ID(identifier)
       : DATA_FABRIC_ENDPOINTS.ENTITY.QUERY_BY_NAME(identifier);

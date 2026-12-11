@@ -32,8 +32,7 @@
  *   baseUrl: 'https://cloud.uipath.com',
  *   orgName: 'myorg',
  *   tenantName: 'mytenant',
- *   secret: 'your-api-secret',
- *   scope: 'OR.Users OR.Robots'
+ *   secret: 'your-api-secret'
  * });
  *
  * // No need to call initialize() for secret-based auth
@@ -44,13 +43,19 @@
  */
 
 export { UiPath } from './uipath';
-export type { UiPathSDKConfig } from './config/sdk-config';
+export type {
+  UiPathSDKConfig,
+  PartialUiPathConfig,
+  BaseConfig,
+  OAuthFields,
+} from './config/sdk-config';
 export type {
   CodedFunctionContext,
   CodedFunctionPlatform,
   CodedFunctionRobot,
 } from './config/function-context';
 export type { TokenInfo, LogoutOptions } from './auth/types';
+export type { DebugContext } from '../models/common/types';
 export * from './errors';
 
 // Pagination (common across all services)
@@ -65,6 +70,14 @@ export type {
   RetryOptions,
   BackoffStrategy,
 } from '../models/common/http.types';
+export type {
+  HttpMethod,
+  Headers,
+  QueryParams,
+  ResponseType,
+} from '../models/common/request-spec';
+
+export { trace } from '../utils/tracing/trace';
 
 // Export telemetry
 export * from './telemetry';

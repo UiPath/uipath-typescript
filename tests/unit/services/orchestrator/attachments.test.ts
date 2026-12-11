@@ -2,7 +2,10 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { AttachmentService } from '../../../../src/services/orchestrator/attachments';
 import { ApiClient } from '../../../../src/core/http/api-client';
-import { createMockRawAttachment } from '../../../utils/mocks/attachments';
+import {
+  createMockDownloadableAttachment,
+  createMockRawAttachment,
+} from '@tests/utils/mocks/attachments';
 import { createServiceTestDependencies, createMockApiClient } from '../../../utils/setup';
 import { createMockError } from '../../../utils/mocks/core';
 import { AttachmentGetByIdOptions } from '../../../../src/models/orchestrator/attachments.types';
@@ -10,7 +13,14 @@ import { ATTACHMENT_TEST_CONSTANTS } from '../../../utils/constants/attachments'
 import { TEST_CONSTANTS } from '../../../utils/constants/common';
 import { ORCHESTRATOR_ATTACHMENT_ENDPOINTS } from '../../../../src/utils/constants/endpoints';
 import { FOLDER_ID } from '../../../../src/utils/constants/headers';
-import { ValidationError, ServerError, AuthorizationError } from '../../../../src/core/errors';
+import {
+  ValidationError,
+  ServerError,
+  AuthorizationError,
+  NetworkError,
+  PayloadTooLargeError,
+  isPayloadTooLargeError,
+} from '@/core/errors';
 
 // ===== MOCKING =====
 vi.mock('../../../../src/core/http/api-client');
@@ -330,9 +340,6 @@ describe('AttachmentService Unit Tests', () => {
     });
 
     it('should throw when the content upload fails', async () => {
-      // Real Response — the parser reads the body via clone(), which a plain
-      // object literal cannot model, so a stub would route to the fallback path
-      // and never exercise parsing.
       fetchMock.mockResolvedValue(
         new Response(ATTACHMENT_TEST_CONSTANTS.XML_UPLOAD_ERROR_BODY, {
           status: 403,
@@ -346,9 +353,27 @@ describe('AttachmentService Unit Tests', () => {
         .catch((e: unknown) => e);
 
       expect(error).toBeInstanceOf(AuthorizationError);
-      // Storage's own body reaches the caller, so a failed upload is diagnosable
       expect((error as AuthorizationError).message).toBe(
         ATTACHMENT_TEST_CONSTANTS.ERROR_UPLOAD_FAILED
+      );
+    });
+
+    it('should keep the storage body out of the upload error', async () => {
+      const body = JSON.stringify({
+        message: `Signature mismatch for ${ATTACHMENT_TEST_CONSTANTS.BLOB_URI}`,
+      });
+      fetchMock.mockResolvedValue(
+        new Response(body, { status: 403, headers: { 'content-type': 'application/json' } })
+      );
+
+      const error = await attachmentService
+        .create(ATTACHMENT_TEST_CONSTANTS.ATTACHMENT_NAME, uploadBody)
+        .catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(AuthorizationError);
+      expect(error).toHaveProperty(
+        'message',
+        `Upload of attachment ${ATTACHMENT_TEST_CONSTANTS.ATTACHMENT_ID} failed`
       );
     });
 
@@ -362,6 +387,277 @@ describe('AttachmentService Unit Tests', () => {
           uploadBody
         )
       ).rejects.toThrow(ATTACHMENT_TEST_CONSTANTS.ERROR_ATTACHMENT_NOT_FOUND);
+    });
+  });
+
+  describe('downloadById', () => {
+    const { ATTACHMENT_ID, DOWNLOAD_CONTENT, DOWNLOAD_URI } = ATTACHMENT_TEST_CONSTANTS;
+    const contentLength = DOWNLOAD_CONTENT.length;
+    let fetchMock: ReturnType<typeof vi.fn<typeof fetch>>;
+
+    const contentResponse = (headers: Record<string, string> = {}) =>
+      new Response(DOWNLOAD_CONTENT, {
+        status: 200,
+        headers: { 'content-type': ATTACHMENT_TEST_CONSTANTS.DOWNLOAD_CONTENT_TYPE, ...headers },
+      });
+
+    const streamlessResponse = () =>
+      Object.defineProperty(contentResponse(), 'body', { value: null });
+
+    const sentHeaders = () => fetchMock.mock.calls[0][1]?.headers;
+
+    beforeEach(() => {
+      fetchMock = vi.fn<typeof fetch>().mockImplementation(async () => contentResponse());
+      vi.stubGlobal('fetch', fetchMock);
+      mockApiClient.get.mockResolvedValue(createMockDownloadableAttachment());
+    });
+
+    afterEach(() => {
+      vi.restoreAllMocks();
+      vi.unstubAllGlobals();
+    });
+
+    it('should return the attachment name and the exact bytes', async () => {
+      const bytes = new Uint8Array([0, 255, 10, 13, 128]);
+      fetchMock.mockResolvedValue(new Response(bytes));
+
+      const result = await attachmentService.downloadById(ATTACHMENT_ID);
+
+      expect(result.name).toBe(ATTACHMENT_TEST_CONSTANTS.ATTACHMENT_NAME);
+      expect(new Uint8Array(await result.content.arrayBuffer())).toEqual(bytes);
+      expect(fetchMock).toHaveBeenCalledWith(
+        DOWNLOAD_URI,
+        expect.objectContaining({ method: 'GET' })
+      );
+    });
+
+    it('should convert storage headers from key/value arrays', async () => {
+      mockApiClient.get.mockResolvedValue(
+        createMockDownloadableAttachment({
+          Headers: { Keys: ['x-ms-blob-type'], Values: ['BlockBlob'] },
+        })
+      );
+
+      await attachmentService.downloadById(ATTACHMENT_ID);
+
+      expect(sentHeaders()).toEqual({ 'x-ms-blob-type': 'BlockBlob' });
+    });
+
+    it('should send Authorization when the storage access requires auth', async () => {
+      mockApiClient.get.mockResolvedValue(createMockDownloadableAttachment({ RequiresAuth: true }));
+
+      await attachmentService.downloadById(ATTACHMENT_ID);
+
+      expect(sentHeaders()).toEqual({ Authorization: `Bearer ${TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN}` });
+    });
+
+    it('should not send Authorization when the storage access does not require auth', async () => {
+      await attachmentService.downloadById(ATTACHMENT_ID);
+
+      expect(sentHeaders()).toEqual({});
+    });
+
+    it('should reject an empty id without calling the API', async () => {
+      await expect(attachmentService.downloadById('')).rejects.toThrow(
+        ATTACHMENT_TEST_CONSTANTS.ERROR_ID_REQUIRED_DOWNLOAD
+      );
+
+      expect(mockApiClient.get).not.toHaveBeenCalled();
+    });
+
+    it.each([0, -1, 1.5])('should reject maxBytes %s without calling the API', async (maxBytes) => {
+      const error = await attachmentService
+        .downloadById(ATTACHMENT_ID, { maxBytes })
+        .catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(ValidationError);
+      expect(error).toHaveProperty('message', ATTACHMENT_TEST_CONSTANTS.ERROR_MAX_BYTES);
+      expect(mockApiClient.get).not.toHaveBeenCalled();
+    });
+
+    it('should reject a content-length above maxBytes and cancel the body', async () => {
+      const cancel = vi.fn();
+      fetchMock.mockResolvedValue(
+        new Response(new ReadableStream({ cancel }), { headers: { 'content-length': '11' } })
+      );
+
+      const error = await attachmentService
+        .downloadById(ATTACHMENT_ID, { maxBytes: 10 })
+        .catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(PayloadTooLargeError);
+      expect(isPayloadTooLargeError(error)).toBe(true);
+      expect(error).not.toBeInstanceOf(ServerError);
+      expect(error).toHaveProperty('message', `Attachment ${ATTACHMENT_ID} is larger than 10 bytes`);
+      expect(error).toHaveProperty('statusCode', undefined);
+      expect(cancel).toHaveBeenCalled();
+    });
+
+    it('should reject a body that grows above maxBytes and cancel the stream', async () => {
+      const cancel = vi.fn();
+      const endless = new ReadableStream<Uint8Array>({
+        pull: (controller) => controller.enqueue(new Uint8Array(4)),
+        cancel,
+      });
+      fetchMock.mockResolvedValue(new Response(endless));
+
+      await expect(
+        attachmentService.downloadById(ATTACHMENT_ID, { maxBytes: 10 })
+      ).rejects.toBeInstanceOf(PayloadTooLargeError);
+
+      expect(cancel).toHaveBeenCalled();
+    });
+
+    it('should accept a body of exactly maxBytes', async () => {
+      fetchMock.mockResolvedValue(contentResponse({ 'content-length': String(contentLength) }));
+
+      const result = await attachmentService.downloadById(ATTACHMENT_ID, { maxBytes: contentLength });
+
+      expect(await result.content.text()).toBe(DOWNLOAD_CONTENT);
+      expect(result.content.type).toBe(ATTACHMENT_TEST_CONSTANTS.DOWNLOAD_CONTENT_TYPE);
+    });
+
+    it('should apply the 100 MiB default limit', async () => {
+      const tooLong = ATTACHMENT_TEST_CONSTANTS.DEFAULT_MAX_BYTES + 1;
+      fetchMock.mockResolvedValue(contentResponse({ 'content-length': String(tooLong) }));
+
+      await expect(attachmentService.downloadById(ATTACHMENT_ID)).rejects.toThrow(
+        `larger than ${ATTACHMENT_TEST_CONSTANTS.DEFAULT_MAX_BYTES} bytes`
+      );
+    });
+
+    it.each([
+      ['application/xml', ATTACHMENT_TEST_CONSTANTS.XML_UPLOAD_ERROR_BODY],
+      ['application/json', JSON.stringify({ message: `Signature mismatch for ${DOWNLOAD_URI}` })],
+    ])('should map a storage 403 with an %s body to a typed error without the URI', async (contentType, body) => {
+      fetchMock.mockResolvedValue(
+        new Response(body, {
+          status: 403,
+          statusText: ATTACHMENT_TEST_CONSTANTS.ERROR_DOWNLOAD_FORBIDDEN,
+          headers: { 'content-type': contentType },
+        })
+      );
+
+      const error = await attachmentService.downloadById(ATTACHMENT_ID).catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(AuthorizationError);
+      expect((error as AuthorizationError).message).not.toContain(DOWNLOAD_URI);
+      expect(error).toHaveProperty('message', ATTACHMENT_TEST_CONSTANTS.ERROR_DOWNLOAD_FORBIDDEN);
+    });
+
+    it('should name the attachment when storage sends no status text', async () => {
+      fetchMock.mockResolvedValue(new Response(null, { status: 500 }));
+
+      const error = await attachmentService.downloadById(ATTACHMENT_ID).catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(ServerError);
+      expect(error).toHaveProperty('message', `Download of attachment ${ATTACHMENT_ID} failed`);
+    });
+
+    it('should discard a storage error body without reading it', async () => {
+      const pull = vi.fn();
+      const cancel = vi.fn();
+      const unread = new ReadableStream<Uint8Array>({ pull, cancel }, { highWaterMark: 0 });
+      fetchMock.mockResolvedValue(
+        new Response(unread, {
+          status: 500,
+          headers: { 'x-request-id': ATTACHMENT_TEST_CONSTANTS.STORAGE_REQUEST_ID },
+        })
+      );
+
+      const error = await attachmentService
+        .downloadById(ATTACHMENT_ID, { maxBytes: 10 })
+        .catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(ServerError);
+      expect(error).toHaveProperty('requestId', ATTACHMENT_TEST_CONSTANTS.STORAGE_REQUEST_ID);
+      expect(pull).not.toHaveBeenCalled();
+      expect(cancel).toHaveBeenCalled();
+    });
+
+    it.each([
+      ['content-length is above maxBytes', { 'content-length': '11' }],
+      ['the streamed body is above maxBytes', {}],
+    ])('should still report the size limit when cancelling fails and %s', async (_case, headers) => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const uncancellable = new ReadableStream<Uint8Array>({
+        pull: (controller) => controller.enqueue(new Uint8Array(11)),
+        cancel: () => Promise.reject(new Error(`cannot cancel ${DOWNLOAD_URI}`)),
+      });
+      fetchMock.mockResolvedValue(new Response(uncancellable, { headers }));
+
+      const error = await attachmentService
+        .downloadById(ATTACHMENT_ID, { maxBytes: 10 })
+        .catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(PayloadTooLargeError);
+      expect(error).toHaveProperty('message', `Attachment ${ATTACHMENT_ID} is larger than 10 bytes`);
+      expect(warn.mock.calls).toEqual([
+        [`Could not cancel the download of attachment ${ATTACHMENT_ID}`],
+      ]);
+    });
+
+    it('should throw ServerError when the download URI is missing', async () => {
+      mockApiClient.get.mockResolvedValue(createMockDownloadableAttachment({ Uri: undefined }));
+
+      const error = await attachmentService.downloadById(ATTACHMENT_ID).catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(ServerError);
+      expect(error).toHaveProperty('message', ATTACHMENT_TEST_CONSTANTS.ERROR_DOWNLOAD_URI_MISSING);
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it('should pass the signal to the metadata request and to the download', async () => {
+      const { signal } = new AbortController();
+
+      await attachmentService.downloadById(ATTACHMENT_ID, { signal });
+
+      expect(mockApiClient.get).toHaveBeenCalledWith(
+        ORCHESTRATOR_ATTACHMENT_ENDPOINTS.GET_BY_ID(ATTACHMENT_ID),
+        expect.objectContaining({ signal })
+      );
+      expect(fetchMock).toHaveBeenCalledWith(DOWNLOAD_URI, expect.objectContaining({ signal }));
+    });
+
+    it('should map a rejected fetch to a NetworkError without the URI', async () => {
+      fetchMock.mockRejectedValue(new TypeError(`request to ${DOWNLOAD_URI} failed`));
+
+      const error = await attachmentService.downloadById(ATTACHMENT_ID).catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(NetworkError);
+      expect(error).toHaveProperty('message', `Download of attachment ${ATTACHMENT_ID} failed`);
+    });
+
+    it.each([
+      ['AbortError', 'Request was aborted'],
+      ['TimeoutError', 'Request timed out'],
+    ])('should report a body read stopped by %s as such', async (errorName, expected) => {
+      const stopped = new DOMException('The operation was aborted due to timeout', errorName);
+      fetchMock.mockResolvedValue(
+        new Response(new ReadableStream({ pull: (controller) => controller.error(stopped) }))
+      );
+
+      const error = await attachmentService.downloadById(ATTACHMENT_ID).catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(NetworkError);
+      expect(error).toHaveProperty('message', expected);
+    });
+
+    it('should return the content when the runtime exposes no body stream', async () => {
+      fetchMock.mockResolvedValue(streamlessResponse());
+
+      const result = await attachmentService.downloadById(ATTACHMENT_ID);
+
+      expect(result.name).toBe(ATTACHMENT_TEST_CONSTANTS.ATTACHMENT_NAME);
+      expect(await result.content.text()).toBe(DOWNLOAD_CONTENT);
+    });
+
+    it('should enforce maxBytes when the runtime exposes no body stream', async () => {
+      fetchMock.mockResolvedValue(streamlessResponse());
+
+      await expect(
+        attachmentService.downloadById(ATTACHMENT_ID, { maxBytes: contentLength - 1 })
+      ).rejects.toBeInstanceOf(PayloadTooLargeError);
     });
   });
 });

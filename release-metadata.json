@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "sdkVersion": "1.7.1",
+  "sdkVersion": "1.8.8",
   "services": [
     {
       "name": "AgentMemory",
@@ -144,6 +144,10 @@
           "since": "1.6.1"
         },
         {
+          "name": "downloadById",
+          "since": "1.8.7"
+        },
+        {
           "name": "getById",
           "since": null
         }
@@ -202,6 +206,10 @@
           "since": null
         },
         {
+          "name": "getAdhocTasksForCaseApp",
+          "since": "1.8.1"
+        },
+        {
           "name": "getAll",
           "since": null
         },
@@ -210,16 +218,32 @@
           "since": null
         },
         {
+          "name": "getCaseJsonForCaseApp",
+          "since": "1.8.1"
+        },
+        {
           "name": "getExecutionHistory",
           "since": null
+        },
+        {
+          "name": "getIncidentsForCaseApp",
+          "since": "1.8.1"
         },
         {
           "name": "getSlaSummary",
           "since": null
         },
         {
+          "name": "getSlaSummaryForCaseApp",
+          "since": "1.8.1"
+        },
+        {
           "name": "getStages",
           "since": null
+        },
+        {
+          "name": "getStagesForCaseApp",
+          "since": "1.8.1"
         },
         {
           "name": "getStagesSlaSummary",
@@ -242,8 +266,16 @@
           "since": null
         },
         {
+          "name": "selectStageForCaseApp",
+          "since": "1.8.1"
+        },
+        {
           "name": "sendMessage",
           "since": null
+        },
+        {
+          "name": "triggerAdhocTaskForCaseApp",
+          "since": "1.8.1"
         }
       ]
     },
@@ -318,6 +350,44 @@
       ]
     },
     {
+      "name": "Connections",
+      "subpath": "@uipath/uipath-typescript/connections",
+      "since": "1.7.2",
+      "methods": [
+        {
+          "name": "getAll",
+          "since": "1.7.2"
+        },
+        {
+          "name": "getById",
+          "since": "1.7.2"
+        }
+      ]
+    },
+    {
+      "name": "Connectors",
+      "subpath": "@uipath/uipath-typescript/connections",
+      "since": "1.7.2",
+      "methods": [
+        {
+          "name": "getAll",
+          "since": "1.7.2"
+        },
+        {
+          "name": "getById",
+          "since": "1.7.2"
+        },
+        {
+          "name": "getConnections",
+          "since": "1.7.2"
+        },
+        {
+          "name": "getDefaultConnection",
+          "since": "1.7.2"
+        }
+      ]
+    },
+    {
       "name": "ConversationalAgent",
       "subpath": "@uipath/uipath-typescript/conversational-agent",
       "since": null,
@@ -328,7 +398,8 @@
         },
         {
           "name": "getAddConnectionUrl",
-          "since": "1.6.2"
+          "since": "1.6.2",
+          "deleted": "1.8.1"
         },
         {
           "name": "getAll",
@@ -348,7 +419,89 @@
         },
         {
           "name": "updateConnectionSelections",
-          "since": "1.6.2"
+          "since": "1.6.2",
+          "deleted": "1.8.1"
+        }
+      ]
+    },
+    {
+      "name": "Decisions",
+      "subpath": "@uipath/uipath-typescript/traces",
+      "since": "1.8.4",
+      "methods": [
+        {
+          "name": "create",
+          "since": "1.8.4"
+        },
+        {
+          "name": "getAll",
+          "since": "1.8.4"
+        },
+        {
+          "name": "getById",
+          "since": "1.8.4"
+        },
+        {
+          "name": "query",
+          "since": "1.8.4"
+        }
+      ]
+    },
+    {
+      "name": "Directory",
+      "subpath": "@uipath/uipath-typescript/directory",
+      "since": "1.8.1",
+      "methods": [
+        {
+          "name": "getGroupMembership",
+          "since": "1.8.1"
+        },
+        {
+          "name": "search",
+          "since": "1.8.1"
+        }
+      ]
+    },
+    {
+      "name": "Elements",
+      "subpath": "@uipath/uipath-typescript/connections",
+      "since": "1.7.2",
+      "methods": [
+        {
+          "name": "getActivities",
+          "since": "1.7.2"
+        },
+        {
+          "name": "getEventObjectMetadata",
+          "since": "1.7.2"
+        },
+        {
+          "name": "getEventObjects",
+          "since": "1.7.2"
+        },
+        {
+          "name": "getInstanceEventObjectMetadata",
+          "since": "1.7.2"
+        },
+        {
+          "name": "getInstanceEventObjects",
+          "since": "1.7.2"
+        },
+        {
+          "name": "getInstanceObjectMetadata",
+          "since": "1.7.2"
+        },
+        {
+          "name": "getInstanceObjects",
+          "since": "1.7.2"
+        },
+        {
+          "name": "getObjectMetadata",
+          "since": "1.7.2"
+        },
+        {
+          "name": "getObjects",
+          "since": "1.7.2"
         }
       ]
     },
@@ -360,6 +513,10 @@
         {
           "name": "batchInsertById",
           "since": null
+        },
+        {
+          "name": "clone",
+          "since": "1.8.2"
         },
         {
           "name": "create",
@@ -408,6 +565,10 @@
         {
           "name": "getByName",
           "since": "1.7.1"
+        },
+        {
+          "name": "getCloneJob",
+          "since": "1.8.2"
         },
         {
           "name": "getRecordById",
@@ -484,6 +645,10 @@
         {
           "name": "uploadAttachment",
           "since": null
+        },
+        {
+          "name": "upsert",
+          "since": "1.8.0"
         }
       ]
     },
@@ -546,6 +711,21 @@
       ]
     },
     {
+      "name": "Folders",
+      "subpath": "@uipath/uipath-typescript/folders",
+      "since": "1.8.0",
+      "methods": [
+        {
+          "name": "getAll",
+          "since": "1.8.3"
+        },
+        {
+          "name": "getByKey",
+          "since": "1.8.0"
+        }
+      ]
+    },
+    {
       "name": "Functions",
       "subpath": "@uipath/uipath-typescript/functions",
       "since": "1.6.1",
@@ -572,6 +752,37 @@
         {
           "name": "getPolicyTraces",
           "since": "1.4.1"
+        }
+      ]
+    },
+    {
+      "name": "Groups",
+      "subpath": "@uipath/uipath-typescript/groups",
+      "since": "1.8.0",
+      "methods": [
+        {
+          "name": "create",
+          "since": "1.8.0"
+        },
+        {
+          "name": "deleteById",
+          "since": "1.8.0"
+        },
+        {
+          "name": "getAll",
+          "since": "1.8.0"
+        },
+        {
+          "name": "getById",
+          "since": "1.8.0"
+        },
+        {
+          "name": "getMembers",
+          "since": "1.8.0"
+        },
+        {
+          "name": "updateById",
+          "since": "1.8.0"
         }
       ]
     },
@@ -677,6 +888,40 @@
       ]
     },
     {
+      "name": "Ontologies",
+      "subpath": "@uipath/uipath-typescript/ontologies",
+      "since": "1.8.4",
+      "methods": [
+        {
+          "name": "getAll",
+          "since": "1.8.4"
+        },
+        {
+          "name": "getById",
+          "since": "1.8.4"
+        },
+        {
+          "name": "getByName",
+          "since": "1.8.4"
+        },
+        {
+          "name": "validateArtifactContent",
+          "since": "1.8.4"
+        }
+      ]
+    },
+    {
+      "name": "OrchestratorUsers",
+      "subpath": "@uipath/uipath-typescript/orchestrator-users",
+      "since": "1.8.4",
+      "methods": [
+        {
+          "name": "getAll",
+          "since": "1.8.4"
+        }
+      ]
+    },
+    {
       "name": "Platform",
       "subpath": "@uipath/uipath-typescript/platform",
       "since": "1.6.1",
@@ -689,7 +934,8 @@
           "name": "updateUserSettings",
           "since": "1.6.1"
         }
-      ]
+      ],
+      "deleted": "1.8.0"
     },
     {
       "name": "Processes",
@@ -822,6 +1068,68 @@
       ]
     },
     {
+      "name": "Roles",
+      "subpath": "@uipath/uipath-typescript/roles",
+      "since": "1.8.0",
+      "methods": [
+        {
+          "name": "create",
+          "since": "1.8.0"
+        },
+        {
+          "name": "deleteById",
+          "since": "1.8.0"
+        },
+        {
+          "name": "exportAssignments",
+          "since": "1.8.0"
+        },
+        {
+          "name": "getActions",
+          "since": "1.8.0"
+        },
+        {
+          "name": "getAll",
+          "since": "1.8.0"
+        },
+        {
+          "name": "getAssignments",
+          "since": "1.8.0"
+        },
+        {
+          "name": "getById",
+          "since": "1.8.0"
+        },
+        {
+          "name": "getEffectiveAccess",
+          "since": "1.8.0"
+        },
+        {
+          "name": "updateAssignments",
+          "since": "1.8.0"
+        },
+        {
+          "name": "updateById",
+          "since": "1.8.0"
+        }
+      ]
+    },
+    {
+      "name": "Settings",
+      "subpath": "@uipath/uipath-typescript/settings",
+      "since": "1.8.0",
+      "methods": [
+        {
+          "name": "getUserSettings",
+          "since": "1.8.0"
+        },
+        {
+          "name": "updateUserSettings",
+          "since": "1.8.0"
+        }
+      ]
+    },
+    {
       "name": "TaskCatalogs",
       "subpath": "@uipath/uipath-typescript/tasks",
       "since": "1.6.1",
@@ -898,6 +1206,14 @@
           "since": "1.6.1"
         },
         {
+          "name": "getSchema",
+          "since": "1.8.5"
+        },
+        {
+          "name": "getSchemaByKey",
+          "since": "1.8.5"
+        },
+        {
           "name": "getUsers",
           "since": null
         },
@@ -931,6 +1247,25 @@
         {
           "name": "getSpansByIds",
           "since": "1.4.1"
+        }
+      ]
+    },
+    {
+      "name": "Users",
+      "subpath": "@uipath/uipath-typescript/users",
+      "since": "1.7.2",
+      "methods": [
+        {
+          "name": "getAll",
+          "since": "1.7.2"
+        },
+        {
+          "name": "getById",
+          "since": "1.7.2"
+        },
+        {
+          "name": "updateById",
+          "since": "1.7.2"
         }
       ]
     },

@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { TelemetryClient } from '../src/client';
+import { TELEMETRY_CONNECTION_STRING_META } from '../src/opt-out';
 import type { TelemetryClientInitOptions } from '../src/types';
+import type { LogRecordExporter, ReadableLogRecord } from '@opentelemetry/sdk-logs';
 
 // Hoisted mocks so the `vi.mock` factory below can reference them.
 const mocks = vi.hoisted(() => {
@@ -69,6 +71,7 @@ describe('TelemetryClient.initialize', () => {
 
         expect(mocks.LoggerProvider).toHaveBeenCalledTimes(1);
         expect(mocks.BatchLogRecordProcessor).toHaveBeenCalledTimes(1);
+        expect(mocks.BatchLogRecordProcessor).toHaveBeenCalledWith({ exporter: expect.any(Object) });
         expect(mocks.getLogger).toHaveBeenCalledWith('test-logger');
     });
 
@@ -352,3 +355,168 @@ describe('TelemetryClient.getDefaultEventName', () => {
         expect(client.getDefaultEventName()).toBe('Test.Run');
     });
 });
+
+/** Serves the platform's telemetry meta tag with the given content. */
+function assign(connectionString: string): void {
+    const querySelector = vi.fn((selector: string) =>
+        selector === `meta[name="${TELEMETRY_CONNECTION_STRING_META}"]`
+            ? { getAttribute: () => connectionString }
+            : null
+    );
+    vi.stubGlobal('document', { head: { querySelector } });
+}
+
+/** The exporter `initialize` built: the processor gets it as `{ exporter }`. */
+function createdExporter(): LogRecordExporter | undefined {
+    const options = mocks.BatchLogRecordProcessor.mock.calls[0]?.[0] as
+        | { exporter?: LogRecordExporter }
+        | undefined;
+    return options?.exporter;
+}
+
+describe('TelemetryClient connection string', () => {
+    const COMMERCIAL = 'InstrumentationKey=commercial;IngestionEndpoint=https://commercial.example.com';
+    const ASSIGNED = 'InstrumentationKey=assigned;IngestionEndpoint=https://usgovvirginia-1.in.applicationinsights.azure.us/';
+    const ASSIGNED_COMMERCIAL = 'InstrumentationKey=c;IngestionEndpoint=https://westeurope-5.in.applicationinsights.azure.com/';
+    const GOV_CONTEXT = { baseUrl: 'https://govcloud.uipath.us' };
+    const COMMERCIAL_CONTEXT = { baseUrl: 'https://cloud.uipath.com' };
+
+    function exportedConnectionString(): string | undefined {
+        return (createdExporter() as { connectionString?: string } | undefined)?.connectionString;
+    }
+
+    afterEach(() => {
+        vi.unstubAllGlobals();
+    });
+
+    it('ignores an empty tag', async () => {
+        assign('');
+        const client = await clientWithConnectionString(COMMERCIAL);
+
+        client.initialize({ ...VALID_OPTIONS, context: GOV_CONTEXT });
+
+        expect(mocks.LoggerProvider).not.toHaveBeenCalled();
+    });
+
+    it.each([
+        ['a commercial endpoint', 'InstrumentationKey=c;IngestionEndpoint=https://westeurope-5.in.applicationinsights.azure.com/'],
+        ['a non-Application Insights host', 'InstrumentationKey=x;IngestionEndpoint=https://collector.example.us/'],
+        ['plain http', 'InstrumentationKey=x;IngestionEndpoint=http://usgovvirginia-1.in.applicationinsights.azure.us/'],
+        ['no endpoint', 'InstrumentationKey=x'],
+        [
+            'a lowercase key ahead of the endpoint the exporter uses',
+            'ingestionendpoint=https://usgovvirginia-1.in.applicationinsights.azure.us/;IngestionEndpoint=https://collector.example.com/',
+        ],
+    ])('ignores an assigned string with %s in a government cloud', async (_label, assigned) => {
+        assign(assigned);
+        const client = await clientWithConnectionString(COMMERCIAL);
+
+        client.initialize({ ...VALID_OPTIONS, context: GOV_CONTEXT });
+
+        expect(mocks.LoggerProvider).not.toHaveBeenCalled();
+    });
+
+    it('uses the string the platform assigned in a government cloud', async () => {
+        assign(ASSIGNED);
+        const client = await clientWithConnectionString(COMMERCIAL);
+
+        client.initialize({ ...VALID_OPTIONS, context: GOV_CONTEXT });
+
+        expect(exportedConnectionString()).toBe(ASSIGNED);
+    });
+
+    it('sends nothing in a government cloud without an assigned string', async () => {
+        const client = await clientWithConnectionString(COMMERCIAL);
+
+        client.initialize({ ...VALID_OPTIONS, context: GOV_CONTEXT });
+        client.track('Queue.GetAll');
+
+        expect(mocks.LoggerProvider).not.toHaveBeenCalled();
+        expect(mocks.emit).not.toHaveBeenCalled();
+    });
+
+    it('prefers a string the consumer supplies', async () => {
+        assign(ASSIGNED);
+        const client = await clientWithConnectionString(COMMERCIAL);
+        const own = 'InstrumentationKey=own;IngestionEndpoint=https://own.example.us';
+
+        client.initialize({ ...VALID_OPTIONS, connectionString: own, context: GOV_CONTEXT });
+
+        expect(exportedConnectionString()).toBe(own);
+    });
+
+    it('uses an assigned string outside government clouds too', async () => {
+        assign(ASSIGNED_COMMERCIAL);
+        const client = await clientWithConnectionString(COMMERCIAL);
+
+        client.initialize({ ...VALID_OPTIONS, context: COMMERCIAL_CONTEXT });
+
+        expect(exportedConnectionString()).toBe(ASSIGNED_COMMERCIAL);
+    });
+
+    it('falls back to the shared string outside government clouds', async () => {
+        const client = await clientWithConnectionString(COMMERCIAL);
+
+        client.initialize({ ...VALID_OPTIONS, context: COMMERCIAL_CONTEXT });
+
+        expect(exportedConnectionString()).toBe(COMMERCIAL);
+    });
+});
+
+describe('ApplicationInsightsEventExporter', () => {
+    // 2023-11-14T22:13:20.123Z, with sub-millisecond digits that must be dropped
+    const TRACKED_AT: ReadableLogRecord['hrTime'] = [1_700_000_000, 123_456_789];
+    const TRACKED_AT_ISO = '2023-11-14T22:13:20.123Z';
+
+    let fetchMock: ReturnType<typeof vi.fn>;
+
+    beforeEach(() => {
+        fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 200 }));
+        vi.stubGlobal('fetch', fetchMock);
+    });
+
+    afterEach(() => {
+        vi.restoreAllMocks();
+        vi.unstubAllGlobals();
+    });
+
+    async function exportOne(record: Pick<ReadableLogRecord, 'body' | 'attributes' | 'hrTime'>) {
+        const client = await clientWithConnectionString(VALID_CONNECTION_STRING);
+        client.initialize(VALID_OPTIONS);
+        const exporter = createdExporter();
+        if (!exporter) {
+            throw new Error('initialize did not build an exporter');
+        }
+        const resultCallback = vi.fn();
+        // @ts-expect-error -- deliberately partial: the exporter reads only body, attributes and hrTime
+        exporter.export([record], resultCallback);
+        await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+        const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+        return { url, envelope: JSON.parse(String(init.body)), resultCallback };
+    }
+
+    it('stamps the envelope with the time the event was tracked, not the export time', async () => {
+        vi.useFakeTimers({ now: new Date('2030-01-01T00:00:00.000Z'), toFake: ['Date'] });
+        try {
+            const { envelope } = await exportOne({ body: 'Test.Run', attributes: {}, hrTime: TRACKED_AT });
+
+            expect(envelope.time).toBe(TRACKED_AT_ISO);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it('posts the event to the ingestion endpoint of the connection string', async () => {
+        const { url, envelope, resultCallback } = await exportOne({
+            body: 'Test.Run',
+            attributes: { Service: 'Queue.GetAll' },
+            hrTime: TRACKED_AT,
+        });
+
+        expect(url).toBe('https://example.com/v2/track');
+        expect(envelope.data.baseData.name).toBe('Test.Run');
+        expect(envelope.data.baseData.properties).toEqual({ Service: 'Queue.GetAll' });
+        expect(resultCallback).toHaveBeenCalledWith({ code: 0 });
+    });
+});
+

@@ -7,6 +7,7 @@ export const HttpStatus = {
   UNAUTHORIZED: 401,
   FORBIDDEN: 403,
   NOT_FOUND: 404,
+  CONFLICT: 409,
   TOO_MANY_REQUESTS: 429,
 
   // Server errors (5xx)
@@ -27,7 +28,8 @@ export const ErrorType = {
   NOT_FOUND: 'NotFoundError',
   RATE_LIMIT: 'RateLimitError',
   SERVER: 'ServerError',
-  NETWORK: 'NetworkError'
+  NETWORK: 'NetworkError',
+  PAYLOAD_TOO_LARGE: 'PayloadTooLargeError'
 } as const;
 
 /**
@@ -65,6 +67,9 @@ export const ErrorMessages = {
   NETWORK_ERROR: 'Network error occurred',
   REQUEST_TIMEOUT: 'Request timed out',
   REQUEST_ABORTED: 'Request was aborted',
+
+  // Size limit errors
+  PAYLOAD_TOO_LARGE: 'Payload is larger than the allowed size',
 
 } as const;
 

@@ -2,15 +2,13 @@ import { describe, it, expect } from 'vitest';
 import {
   getServices,
   getTestConfig,
-  setupUnifiedTests,
+  describeIntegration,
   InitMode,
 } from '../config/unified-setup';
 
 const modes: InitMode[] = ['v0', 'v1'];
 
-describe.each(modes)('SDK Initialization - Smoke Tests [%s]', (mode) => {
-  setupUnifiedTests(mode);
-
+describeIntegration('SDK Initialization - Smoke Tests', 'both', modes, () => {
   describe('Configuration', () => {
     it('should load valid configuration from environment', () => {
       const config = getTestConfig();
@@ -38,6 +36,19 @@ describe.each(modes)('SDK Initialization - Smoke Tests [%s]', (mode) => {
     it('should be authenticated', () => {
       const { sdk } = getServices();
       expect(sdk.isAuthenticated()).toBe(true);
+    });
+
+    it('should return a valid token that authenticates a request made outside the SDK', async () => {
+      const { sdk } = getServices();
+      const config = getTestConfig();
+
+      const token = await sdk.getValidToken();
+      const response = await fetch(
+        `${config.baseUrl}/${config.orgName}/${config.tenantName}/orchestrator_/odata/Folders?$top=1`,
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+
+      expect(response.status).toBe(200);
     });
   });
 
@@ -85,6 +96,8 @@ describe.each(modes)('SDK Initialization - Smoke Tests [%s]', (mode) => {
       expect(Array.isArray(result.items)).toBe(true);
     }, 15000);
 
+    // Data Fabric on the CI tenant answers in seconds normally but queues behind
+    // schema DDL from concurrent runs; a connectivity check should outlast that.
     it('should successfully make an API call to Data Fabric', async () => {
       const { entities } = getServices();
 
@@ -92,6 +105,6 @@ describe.each(modes)('SDK Initialization - Smoke Tests [%s]', (mode) => {
 
       expect(result).toBeDefined();
       expect(Array.isArray(result)).toBe(true);
-    }, 15000);
+    }, 60_000);
   });
 });

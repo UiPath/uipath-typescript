@@ -8,11 +8,14 @@
 !!! tip "Communicating with Action Center"
     To exchange task data with Action Center from within your app (receive the task, notify of changes, complete the task), use the [`@uipath/coded-action-app` SDK](../coded-action-app-sdk/getting-started.md).
 
+!!! tip "Start from a template"
+    The [Coded Action App starter](https://github.com/UiPath/uipath-typescript/tree/main/samples/coded-action-apps/react-vite-starter) is a blank React + Vite app with both SDKs installed, the task already loaded with `getTask()`, and a placeholder `action-schema.json`. Copy it with `npx degit UiPath/uipath-typescript/samples/coded-action-apps/react-vite-starter my-action-app`.
+
 ---
 
 ## Prerequisites
 
-- **Node.js** 20.x or higher
+- **Node.js** 20.19+ or 22.12+ (Vite 8)
 - **npm** 8.x or higher
 
 ## Install the CLI
@@ -26,7 +29,7 @@ $ uip tools install codedapp
 ```
 
 !!! info "Minimum versions"
-    Coded Action Apps requires **CLI version >= 0.9.0** and **codedapp tool version >= 0.9.0**.
+    Coded Action Apps requires **CLI version >= 0.9.0** and **codedapp tool version >= 0.9.0**. The `validate` and `delete` commands require **codedapp tool version >= 1.202.2**.
 
     Check your installed CLI version:
 
@@ -228,12 +231,13 @@ When deployed, the platform injects these config tags automatically — the plug
 ```
 
 ### 2. Add Action Center redirect uri in your external application
-Add redirect uri `https://cloud.uipath.com/<orgId>/<tenantId>/actions_` to the external application you are using in `uipath.json`. Ignore if it already exists.
-(It is added automatically the first time any coded action app using this external application is deployed.)
+Add redirect uri `https://<host>/<orgId>/<tenantId>/actions_` to the external application you are using in `uipath.json`, where `<host>` is the environment you sign in to (`cloud.uipath.com`, `alpha.uipath.com`, …).
+
+`<orgId>` and `<tenantId>` are the **GUIDs, not the org and tenant names shown in the browser address bar**. This entry is normally added the first time a coded action app using this external application is deployed, but confirm it is there — a missing or name-based entry fails with `invalid_request` / `Invalid redirect_uri`. To read the exact value your app sends, open it and copy `redirect_uri` from the `/identity_/connect/authorize` request in the browser's network tab.
 
 ### 3. Open Action Center Coded Action App Debug page
 Action Center offers a task-simulation experience for coded action apps running on localhost.
-Open `https://cloud.uipath.com/<orgName>/<tenantName>/actions_/debug/coded-action-app`.
+Open `https://<host>/<orgName>/<tenantName>/actions_/debug/coded-action-app` — this page addresses your org and tenant by **name**, unlike the redirect URI above.
 Fill in the details in the page and load the app.
 
 ![Coded Action App Local Development](../assets/Coded-action-app-local-development.png)
@@ -355,4 +359,4 @@ Refer to [CLI Reference](cli-reference.md) for details.
 
 ## Network requirements
 
-Coded action apps have the same network requirements as coded apps. [Coded Apps Network Requirements](../../coded-apps/getting-started/#network-requirements)
+Coded action apps have the same network requirements as coded apps. [Coded Apps Network Requirements](../coded-apps/getting-started.md#network-requirements)

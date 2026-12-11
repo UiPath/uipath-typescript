@@ -24,6 +24,7 @@ import {
     UNKNOWN,
     VERSION,
 } from './constants';
+import { INGESTION_ENDPOINT_RE, isGovernmentCloud, isTelemetryDisabled, platformConnectionString } from './opt-out';
 import {
     TelemetryAttributes,
     TelemetryClientInitOptions,
@@ -34,7 +35,11 @@ import {
 type ExportResultCallback = Parameters<LogRecordExporter['export']>[1];
 
 const INSTRUMENTATION_KEY_RE = /InstrumentationKey=([^;]+)/;
-const INGESTION_ENDPOINT_RE = /IngestionEndpoint=([^;]+)/;
+
+/** ISO 8601 string for an OpenTelemetry `[seconds, nanoseconds]` time. */
+function hrTimeToIsoString([seconds, nanoseconds]: ReadableLogRecord['hrTime']): string {
+    return new Date(seconds * 1000 + Math.floor(nanoseconds / 1e6)).toISOString();
+}
 
 /**
  * Application Insights ingestion payload shape (subset).
@@ -113,7 +118,9 @@ class ApplicationInsightsEventExporter implements LogRecordExporter {
 
         const payload: ApplicationInsightsEnvelope = {
             name: 'Microsoft.ApplicationInsights.Event',
-            time: new Date().toISOString(),
+            // The time the event was tracked, not the time of the export:
+            // `BatchLogRecordProcessor` hands records over seconds later.
+            time: hrTimeToIsoString(logRecord.hrTime),
             iKey: this.extractInstrumentationKey(),
             data: {
                 baseType: 'EventData',
@@ -212,12 +219,22 @@ export class TelemetryClient {
         this.telemetryContext = options.context;
 
         try {
-            // A consumer pointing at its own Application Insights resource
-            // supplies its own string; the shared one is the default.
-            const connectionString =
-                options.connectionString ?? CONNECTION_STRING;
+            // Checked before anything is built, so an opted-out host never
+            // creates the exporter and `track` stays a no-op.
+            if (isTelemetryDisabled()) {
+                return;
+            }
 
-            if (!this.isValidConnectionString(connectionString)) {
+            // A consumer's own string first, then the one the platform assigned
+            // the deployment. The shared string reports to commercial Azure, so
+            // a government cloud never falls back to it.
+            const government = isGovernmentCloud(options.context?.baseUrl);
+            const connectionString =
+                options.connectionString ??
+                platformConnectionString(government) ??
+                (government ? undefined : CONNECTION_STRING);
+
+            if (!connectionString || !this.isValidConnectionString(connectionString)) {
                 return;
             }
 
@@ -278,7 +295,7 @@ export class TelemetryClient {
             cloudRoleName: opts.cloudRoleName,
             cloudRoleInstance: opts.sdkVersion,
         });
-        const processor = new BatchLogRecordProcessor(exporter);
+        const processor = new BatchLogRecordProcessor({ exporter });
 
         this.logProvider = new LoggerProvider({
             processors: [processor],

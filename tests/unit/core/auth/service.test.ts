@@ -75,18 +75,20 @@ describe('AuthService', () => {
       expect(new URL(url).searchParams.get('acr_values')).toBe(`tenant:${TEST_CONSTANTS.GUID_ORG_ID}`);
     });
 
-    it('should ignore enforceSso and warn when orgName is not an org id', () => {
-      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-      try {
-        for (const orgName of [ TEST_CONSTANTS.ORGANIZATION_ID, TEST_CONSTANTS.INVALID_GUID_ORG_ID ]) {
-          const service = createService(orgName, { enforceSso: true });
-          const url = service.getAuthorizationUrl({ clientId, redirectUri, codeChallenge, scope });
-          expect(url).not.toContain('acr_values');
-        }
-        expect(warn).toHaveBeenCalledTimes(2);
-      } finally {
-        warn.mockRestore();
+    it('should emit acr_values with the org name when enforceSso is enabled and orgName is not an org id', () => {
+      for (const orgName of [ TEST_CONSTANTS.ORGANIZATION_ID, TEST_CONSTANTS.INVALID_GUID_ORG_ID ]) {
+        const service = createService(orgName, { enforceSso: true });
+        const url = service.getAuthorizationUrl({ clientId, redirectUri, codeChallenge, scope });
+        expect(new URL(url).searchParams.get('acr_values')).toBe(`tenantName:${orgName}`);
       }
+    });
+
+    // The routing layer only rewrites tenantName:<name> to tenant:<guid> when the
+    // authorize path carries no org segment; with one, SSO is silently skipped.
+    it('should keep the org out of the authorize path when enforceSso is enabled', () => {
+      const service = createService(TEST_CONSTANTS.ORGANIZATION_ID, { enforceSso: true });
+      const url = service.getAuthorizationUrl({ clientId, redirectUri, codeChallenge, scope });
+      expect(new URL(url).pathname).not.toContain(TEST_CONSTANTS.ORGANIZATION_ID);
     });
 
     it('should always request the openid scope automatically', () => {
@@ -99,6 +101,7 @@ describe('AuthService', () => {
 
   describe('logout', () => {
     afterEach(() => {
+      vi.restoreAllMocks();
       vi.unstubAllGlobals();
     });
 
@@ -120,6 +123,19 @@ describe('AuthService', () => {
     it('should clear authentication state without throwing when called with no options', () => {
       const service = createService(TEST_CONSTANTS.ORGANIZATION_ID);
       expect(() => service.logout()).not.toThrow();
+    });
+
+    it('should revoke the refresh token outside the browser as well', () => {
+      const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response(null, { status: 200 }));
+      const service = createService(TEST_CONSTANTS.ORGANIZATION_ID);
+      // A token the app injected: the SDK redeems its refresh token, so logout revokes it too.
+      service.updateToken({ token: 'access-token', type: 'oauth', refreshToken: 'injected-refresh-token' });
+
+      service.logout();
+
+      const [url, init] = fetchSpy.mock.calls[0];
+      expect(String(url)).toContain(IDENTITY_ENDPOINTS.REVOCATION);
+      expect(new URLSearchParams(String(init?.body)).get('token')).toBe('injected-refresh-token');
     });
   });
 

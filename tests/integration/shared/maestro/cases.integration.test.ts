@@ -1,12 +1,13 @@
 import { describe, it, expect } from 'vitest';
-import { getServices, setupUnifiedTests, InitMode } from '../../config/unified-setup';
+import { CaseExploreFilterKind, CaseExploreSortDirection } from '@/models/maestro/case-explore.types';
+import type { CaseExploreQuery } from '@/models/maestro/case-explore.types';
+import { CASE_EXPLORE_TEST_CONSTANTS as EXPLORE } from '@tests/utils/constants/case-explore';
+import { getServices, describeIntegration, InitMode } from '../../config/unified-setup';
 import { testGetTopRunCount, testGetInstanceStatusTimeline, testGetIncidentsTimeline, testGetElementStats, testGetInstanceStats } from '../../utils/helpers';
 
 const modes: InitMode[] = ['v0', 'v1'];
 
-describe.each(modes)('Maestro Cases - Integration Tests [%s]', (mode) => {
-  setupUnifiedTests(mode);
-
+describeIntegration('Maestro Cases - Integration Tests', 'both', modes, (_mode, authMode) => {
   describe('Case access and structure', () => {
     it('should instantiate cases service', async () => {
       const { cases } = getServices();
@@ -72,16 +73,16 @@ describe.each(modes)('Maestro Cases - Integration Tests [%s]', (mode) => {
     });
   });
 
-  // skip: insightsrtm_ endpoints do not support PAT auth — requires OAuth
-  describe.skip('getInstanceStatusTimeline', () => {
+  // insightsrtm_ rejects PAT — user-token cell only.
+  describe.skipIf(authMode !== 'user')('getInstanceStatusTimeline', () => {
     it('should retrieve instance status by date for case management', async () => {
       const { cases } = getServices();
       await testGetInstanceStatusTimeline(cases);
     });
   });
 
-  // skip: insightsrtm_ endpoints do not support PAT auth — requires OAuth
-  describe.skip('getIncidentsTimeline', () => {
+  // insightsrtm_ rejects PAT — user-token cell only.
+  describe.skipIf(authMode !== 'user')('getIncidentsTimeline', () => {
     it('should retrieve incident counts bucketed by time for case management', async () => {
       const { cases } = getServices();
       await testGetIncidentsTimeline(cases);
@@ -130,16 +131,16 @@ describe.each(modes)('Maestro Cases - Integration Tests [%s]', (mode) => {
     });
   });
 
-  // skip: insightsrtm_ endpoints do not support PAT auth — requires OAuth
-  describe.skip('getTopRunCount', () => {
+  // insightsrtm_ rejects PAT — user-token cell only.
+  describe.skipIf(authMode !== 'user')('getTopRunCount', () => {
     it('should retrieve top case processes by run count', async () => {
       const { cases } = getServices();
       await testGetTopRunCount(cases);
     });
   });
 
-  // skip: insightsrtm_ endpoints do not support PAT auth — requires OAuth
-  describe.skip('getTopFaultedCount', () => {
+  // insightsrtm_ rejects PAT — user-token cell only.
+  describe.skipIf(authMode !== 'user')('getTopFaultedCount', () => {
     it('should retrieve top case processes by failure count', async () => {
       const { cases } = getServices();
       const now = new Date();
@@ -162,8 +163,8 @@ describe.each(modes)('Maestro Cases - Integration Tests [%s]', (mode) => {
     });
   });
 
-  // skip: insightsrtm_ endpoints do not support PAT auth — requires OAuth
-  describe.skip('getTopElementFailedCount', () => {
+  // insightsrtm_ rejects PAT — user-token cell only.
+  describe.skipIf(authMode !== 'user')('getTopElementFailedCount', () => {
     it('should retrieve top elements by failure count for cases', async () => {
       const { cases } = getServices();
       const now = new Date();
@@ -186,8 +187,8 @@ describe.each(modes)('Maestro Cases - Integration Tests [%s]', (mode) => {
     });
   });
 
-  // skip: insightsrtm_ endpoints do not support PAT auth — requires OAuth
-  describe.skip('getTopExecutionDuration', () => {
+  // insightsrtm_ rejects PAT — user-token cell only.
+  describe.skipIf(authMode !== 'user')('getTopExecutionDuration', () => {
     it('should retrieve top case processes by duration', async () => {
       const { cases } = getServices();
       const now = new Date();
@@ -226,19 +227,90 @@ describe.each(modes)('Maestro Cases - Integration Tests [%s]', (mode) => {
     });
   });
 
-  // skip: insightsrtm_ endpoints do not support PAT auth — requires OAuth
-  describe.skip('getElementStats', () => {
+  // insightsrtm_ rejects PAT — user-token cell only.
+  describe.skipIf(authMode !== 'user')('getElementStats', () => {
     it('should retrieve element stats for a case', async () => {
       const { cases } = getServices();
       await testGetElementStats(cases, 'cases');
     });
   });
 
-  // skip: insightsrtm_ endpoints do not support PAT auth — requires OAuth
+  // insightsrtm_ rejects PAT — user-token cell only.
+  // TODO: unskip once the CI integration user holds Case view grants in the test tenant. Without them
+  // the explore query answers no rows, so every test here fails its own data guard.
+  describe.skip('explore', () => {
+    const CASE_ID_FIELD = EXPLORE.FIELD_CASE_ID;
+    const STATUS_FIELD = EXPLORE.FIELD_STATUS;
+    const COUNT_ID = EXPLORE.AGGREGATE_ID;
+    const latestCasesQuery: CaseExploreQuery = {
+      groupBy: [CASE_ID_FIELD, STATUS_FIELD],
+      filters: [[{ kind: CaseExploreFilterKind.Value, field: EXPLORE.FIELD_IS_LATEST, values: [EXPLORE.IS_LATEST] }]],
+      sort: [{ field: CASE_ID_FIELD, direction: CaseExploreSortDirection.Ascending }],
+    };
+
+    it('should return one row per group keyed by field id, without engine marker columns', async () => {
+      const { cases } = getServices();
+
+      const result = await cases.explore({ ...latestCasesQuery, limit: 5 });
+
+      expect(Array.isArray(result.items)).toBe(true);
+      if (result.items.length === 0) {
+        throw new Error('No case runs available to test explore');
+      }
+      expect(result.items.length).toBeLessThanOrEqual(5);
+      for (const row of result.items) {
+        expect(typeof row[CASE_ID_FIELD]).toBe('string');
+        expect(Object.keys(row).some(key => key.toLowerCase().startsWith('__uipath:'))).toBe(false);
+      }
+    });
+
+    it('should compute aggregates per group', async () => {
+      const { cases } = getServices();
+
+      const result = await cases.explore({
+        groupBy: [STATUS_FIELD],
+        aggregates: [{ id: COUNT_ID, measureRef: EXPLORE.MEASURE_CASE_COUNT }],
+        filters: latestCasesQuery.filters,
+        sort: [{ field: COUNT_ID, direction: CaseExploreSortDirection.Descending }],
+      });
+
+      if (result.items.length === 0) {
+        throw new Error('No case runs available to test explore aggregates');
+      }
+      for (const row of result.items) {
+        expect(Number(row[COUNT_ID])).toBeGreaterThan(0);
+      }
+    });
+
+    it('should page through results with a cursor', async () => {
+      const { cases } = getServices();
+
+      const first = await cases.explore(latestCasesQuery, { pageSize: 1 });
+
+      expect(first.items.length).toBeLessThanOrEqual(1);
+      expect(first.currentPage).toBe(1);
+      if (!first.hasNextPage || !first.nextCursor) {
+        throw new Error('Need at least two case runs to test explore pagination');
+      }
+
+      const second = await cases.explore(latestCasesQuery, { cursor: first.nextCursor });
+
+      expect(second.currentPage).toBe(2);
+      expect(second.items).toHaveLength(1);
+      expect(second.items[0][CASE_ID_FIELD]).not.toBe(first.items[0][CASE_ID_FIELD]);
+    });
+  });
+
+  // skip: the duration fields (minDurationMs onward) come back undefined — the
+  // tenant has no completed instances in the window to compute them from.
   describe.skip('getInstanceStats', () => {
     it('should retrieve instance stats for a case', async () => {
       const { cases } = getServices();
       await testGetInstanceStats(cases, 'cases');
     });
   });
+}, {
+  // insightsrtm_ (the Insights block) answers take up to the 60 s gateway limit on the CI tenant, so the 30 s
+  // default fails healthy responses; 90 s covers one slow call plus a follow-up.
+  timeout: 90_000,
 });

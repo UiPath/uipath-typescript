@@ -1,16 +1,20 @@
-import { describe, it, expect, afterAll } from 'vitest';
+import { describe, it, expect, afterAll, beforeAll } from 'vitest';
 import {
   getServices,
   getTestConfig,
-  setupUnifiedTests,
+  describeIntegration,
   InitMode,
 } from '../../config/unified-setup';
 import { registerResource } from '../../utils/cleanup';
+import { DATA_FABRIC_TENANT_FOLDER_ID } from '../../../../src/utils/constants/endpoints';
 import { awaitRecordVisible, createEntityAwaitingReady, generateRandomString } from '../../utils/helpers';
 import {
+  DataDirectionType,
+  EntityClass,
   EntityFieldDataType,
   EntityRecord,
   FieldDisplayType,
+  JoinType,
 } from '../../../../src/models/data-fabric/entities.types';
 
 // Schema management APIs (create/updateById/deleteById) shipped in the modular-SDK
@@ -20,8 +24,7 @@ import {
 // wiring stays covered by the records/query suites, which run dual-mode.
 const modes: InitMode[] = ['v1'];
 
-describe.each(modes)('Data Fabric Entities Schema - Integration Tests [%s]', (mode) => {
-  setupUnifiedTests(mode);
+describeIntegration('Data Fabric Entities Schema - Integration Tests', 'both', modes, () => {
 
   const createdEntityIds: string[] = [];
 
@@ -31,7 +34,7 @@ describe.each(modes)('Data Fabric Entities Schema - Integration Tests [%s]', (mo
   describe('create', () => {
     it('should create a new entity and return its ID', async () => {
       const { entities } = getServices();
-      const name = `sdk_test_${generateRandomString(8).toLowerCase()}`;
+      const name = `sdktest${generateRandomString(8).toLowerCase()}`;
 
       const entityId = await createEntityAwaitingReady(entities, name, [
         { name: 'title', displayName: 'Title', type: EntityFieldDataType.STRING, isRequired: true },
@@ -49,7 +52,7 @@ describe.each(modes)('Data Fabric Entities Schema - Integration Tests [%s]', (mo
 
       // 1. Create the target entity. The platform auto-adds a primary-key `Id`
       //    field we'll use as the FK target.
-      const targetName = `sdk_target_${stamp}`;
+      const targetName = `sdktarget${stamp}`;
       const targetId = await createEntityAwaitingReady(entities, targetName, [
         { name: 'label', type: EntityFieldDataType.STRING },
       ]);
@@ -63,7 +66,7 @@ describe.each(modes)('Data Fabric Entities Schema - Integration Tests [%s]', (mo
       }
 
       // 3. Create the source entity with a RELATIONSHIP field bound to target.Id
-      const sourceName = `sdk_source_${stamp}`;
+      const sourceName = `sdksource${stamp}`;
       const sourceId = await createEntityAwaitingReady(entities, sourceName, [
         { name: 'name', type: EntityFieldDataType.STRING },
         {
@@ -98,7 +101,7 @@ describe.each(modes)('Data Fabric Entities Schema - Integration Tests [%s]', (mo
   describe('updateById', () => {
     it('should update entity display name and description', async () => {
       const { entities } = getServices();
-      const name = `sdk_test_${generateRandomString(8).toLowerCase()}`;
+      const name = `sdktest${generateRandomString(8).toLowerCase()}`;
       const entityId = await createEntityAwaitingReady(entities, name, [], { displayName: `Original ${name}`, description: 'Original description' });
       createdEntityIds.push(entityId);
 
@@ -115,7 +118,7 @@ describe.each(modes)('Data Fabric Entities Schema - Integration Tests [%s]', (mo
 
     it('should add a new field to an existing entity', async () => {
       const { entities } = getServices();
-      const name = `sdk_test_${generateRandomString(8).toLowerCase()}`;
+      const name = `sdktest${generateRandomString(8).toLowerCase()}`;
       const entityId = await createEntityAwaitingReady(entities, name, [
         { name: 'baseField', type: EntityFieldDataType.STRING },
       ]);
@@ -132,7 +135,7 @@ describe.each(modes)('Data Fabric Entities Schema - Integration Tests [%s]', (mo
 
     it('should remove a field from an existing entity', async () => {
       const { entities } = getServices();
-      const name = `sdk_test_${generateRandomString(8).toLowerCase()}`;
+      const name = `sdktest${generateRandomString(8).toLowerCase()}`;
       const entityId = await createEntityAwaitingReady(entities, name, [
         { name: 'keepField', type: EntityFieldDataType.STRING },
         { name: 'removeMe', type: EntityFieldDataType.DECIMAL, decimalPrecision: 0 },
@@ -151,7 +154,7 @@ describe.each(modes)('Data Fabric Entities Schema - Integration Tests [%s]', (mo
 
     it('should update an existing field metadata', async () => {
       const { entities } = getServices();
-      const name = `sdk_test_${generateRandomString(8).toLowerCase()}`;
+      const name = `sdktest${generateRandomString(8).toLowerCase()}`;
       const entityId = await createEntityAwaitingReady(entities, name, [
         { name: 'updatableField', displayName: 'Original Name', type: EntityFieldDataType.STRING },
       ]);
@@ -177,7 +180,7 @@ describe.each(modes)('Data Fabric Entities Schema - Integration Tests [%s]', (mo
 
     it('should add, update, and remove fields in a single call', async () => {
       const { entities } = getServices();
-      const name = `sdk_test_${generateRandomString(8).toLowerCase()}`;
+      const name = `sdktest${generateRandomString(8).toLowerCase()}`;
       const entityId = await createEntityAwaitingReady(entities, name, [
         { name: 'toUpdate', displayName: 'Before Update', type: EntityFieldDataType.STRING },
         { name: 'toRemove', type: EntityFieldDataType.DECIMAL, decimalPrecision: 0 },
@@ -207,26 +210,339 @@ describe.each(modes)('Data Fabric Entities Schema - Integration Tests [%s]', (mo
       const updated = after.fields.find(f => f.name === 'toUpdate');
       expect(updated?.displayName).toBe('After Update');
     }, 90_000);
+
+    it('should enable analytics via isAnalyticsEnabled at create time', async () => {
+      const { entities } = getServices();
+      const name = `sdktest${generateRandomString(8).toLowerCase()}`;
+      const displayName = `SDK Analytics ${name}`;
+      // isInsightsEnabled is immutable after creation, so analytics must be set on create.
+      const entityId = await createEntityAwaitingReady(entities, name, [], { displayName, isAnalyticsEnabled: true });
+      createdEntityIds.push(entityId);
+
+      const created = await entities.getById(entityId);
+      expect(created.isAnalyticsEnabled).toBe(true);
+    }, 90_000);
+  });
+
+  // Skipped unless a live Integration Service connection fixture is configured (a federated
+  // entity requires a connector source), plus DataFabric.Schema.Write scope. Standard CI has
+  // neither. To run locally against a federated-capable tenant, set: DF_FED_CONNECTION_ID,
+  // DF_FED_ELEMENT_INSTANCE_ID, DF_FED_CONNECTOR_KEY, DF_FED_OBJECT, DF_FED_OBJECT_METHOD
+  // (the operations-catalog JSON string from `is resources describe <connector> <object>
+  // --operation List`), DF_FED_PRIMARY_KEY, DF_FED_FIELD (an external field name on the object).
+  // The join tests use a native entity created by the test as the second source, so they need no
+  // extra connector object. The connection-swap test also needs DF_FED_NEW_CONNECTION_ID and
+  // DF_FED_NEW_ELEMENT_INSTANCE_ID (a second connection on the same connector that exposes the object).
+  const federatedEnvReady = Boolean(
+    process.env.DF_FED_CONNECTION_ID &&
+      process.env.DF_FED_ELEMENT_INSTANCE_ID &&
+      process.env.DF_FED_CONNECTOR_KEY &&
+      process.env.DF_FED_OBJECT &&
+      process.env.DF_FED_OBJECT_METHOD &&
+      process.env.DF_FED_FIELD,
+  );
+  describe.skipIf(!federatedEnvReady)('updateById — federated source & join deltas', () => {
+    const entityFolderKey = getTestConfig().folderKey;
+    const conn = {
+      connectionId: process.env.DF_FED_CONNECTION_ID ?? '',
+      elementInstanceId: Number(process.env.DF_FED_ELEMENT_INSTANCE_ID ?? 0),
+      connectorKey: process.env.DF_FED_CONNECTOR_KEY ?? '',
+      connectorName: process.env.DF_FED_CONNECTOR_NAME ?? process.env.DF_FED_CONNECTOR_KEY ?? '',
+      folderKey: process.env.DF_FED_FOLDER_KEY ?? entityFolderKey,
+    };
+    const objectName = process.env.DF_FED_OBJECT ?? '';
+    const method = process.env.DF_FED_OBJECT_METHOD ?? '';
+    const primaryKey = process.env.DF_FED_PRIMARY_KEY ?? 'Id';
+    const externalField = process.env.DF_FED_FIELD ?? '';
+
+    async function createSingleSourceFederated(): Promise<string> {
+      const { entities } = getServices();
+      const name = `sdkfed${generateRandomString(8).toLowerCase()}`;
+      const id = await entities.create(name, [], {
+        folderKey: entityFolderKey,
+        entityClass: EntityClass.Federated,
+        externalFields: [
+          {
+            externalConnectionDetail: conn,
+            externalObjectDetail: { externalObjectName: objectName, primaryKey, isPrimarySource: true, method },
+            fields: [
+              {
+                field: { name: 'PkField', type: EntityFieldDataType.STRING },
+                externalFieldMappingDetail: { externalFieldName: primaryKey, externalFieldType: 'string', directionType: DataDirectionType.ReadOnly },
+              },
+            ],
+          },
+        ],
+      });
+      createdEntityIds.push(id);
+      return id;
+    }
+
+    it('should create a single-source federated entity with EntityClass.Federated', async () => {
+      const { entities } = getServices();
+      const id = await createSingleSourceFederated();
+
+      const got = await entities.getById(id, { folderKey: entityFolderKey });
+      expect(got.entityClass).toBe(EntityClass.Federated);
+      expect(got.externalFields?.length).toBe(1);
+    }, 90_000);
+
+    it('should add a field to an existing source and preserve the source', async () => {
+      const { entities } = getServices();
+      const id = await createSingleSourceFederated();
+
+      await entities.updateById(id, {
+        folderKey: entityFolderKey,
+        addExternalFields: [
+          {
+            sourceObjectName: objectName,
+            sourceConnectionId: conn.connectionId,
+            fields: [
+              {
+                field: { name: 'AddedField', type: EntityFieldDataType.STRING },
+                externalFieldMappingDetail: { externalFieldName: externalField, externalFieldType: 'string', directionType: DataDirectionType.ReadOnly },
+              },
+            ],
+          },
+        ],
+      });
+
+      const got = await entities.getById(id, { folderKey: entityFolderKey });
+      const source = got.externalFields?.find(s => s.externalObjectDetail?.externalObjectName === objectName);
+      const names = (source?.fields ?? []).map(f => f.fieldMetaData?.name);
+      expect(names).toContain('PkField');
+      expect(names).toContain('AddedField');
+    }, 90_000);
+
+    it('should remove a field from a source and keep the source and its other fields', async () => {
+      const { entities } = getServices();
+      const id = await createSingleSourceFederated();
+
+      // Add a second field, then remove it — a real removeExternalFields round-trip.
+      await entities.updateById(id, {
+        folderKey: entityFolderKey,
+        addExternalFields: [
+          {
+            sourceObjectName: objectName,
+            sourceConnectionId: conn.connectionId,
+            fields: [
+              {
+                field: { name: 'RemovableField', type: EntityFieldDataType.STRING },
+                externalFieldMappingDetail: { externalFieldName: externalField, externalFieldType: 'string', directionType: DataDirectionType.ReadOnly },
+              },
+            ],
+          },
+        ],
+      });
+      await entities.updateById(id, {
+        folderKey: entityFolderKey,
+        removeExternalFields: [{ sourceObjectName: objectName, sourceConnectionId: conn.connectionId, fieldNames: ['RemovableField'] }],
+      });
+
+      const got = await entities.getById(id, { folderKey: entityFolderKey });
+      const source = got.externalFields?.find(s => s.externalObjectDetail?.externalObjectName === objectName);
+      const names = (source?.fields ?? []).map(f => f.fieldMetaData?.name);
+      expect(got.externalFields?.length).toBe(1);
+      expect(names).toContain('PkField');
+      expect(names).not.toContain('RemovableField');
+    }, 90_000);
+
+    async function createNativeSource(): Promise<{ id: string; name: string }> {
+      const { entities } = getServices();
+      const name = `sdkfednative${generateRandomString(8).toLowerCase()}`;
+      const id = await createEntityAwaitingReady(
+        entities,
+        name,
+        [{ name: 'joinKey', type: EntityFieldDataType.STRING }],
+        { folderKey: entityFolderKey },
+      );
+      createdEntityIds.push(id);
+      return { id, name };
+    }
+
+    function nativeSourceOf(native: { id: string; name: string }) {
+      return {
+        nativeConnectionDetail: { entityId: native.id, folderKey: entityFolderKey ?? DATA_FABRIC_TENANT_FOLDER_ID },
+        externalObjectDetail: { externalObjectName: native.name, primaryKey: 'Id' },
+        fields: [
+          {
+            field: { name: 'NativeKey', type: EntityFieldDataType.STRING },
+            externalFieldMappingDetail: { externalFieldName: 'joinKey', externalFieldType: 'text', directionType: DataDirectionType.ReadOnly },
+          },
+        ],
+      };
+    }
+
+    function joinConnectorToNative(native: { id: string; name: string }) {
+      return {
+        sourceObjectName: objectName,
+        sourceJoinField: primaryKey,
+        sourceObjectConnectionId: conn.connectionId,
+        joinType: JoinType.LeftJoin,
+        relatedSourceObjectName: native.name,
+        relatedSourceJoinField: 'joinKey',
+        relatedSourceObjectConnectionId: native.id,
+      };
+    }
+
+    async function createJoinedFederated(): Promise<{ id: string; native: { id: string; name: string } }> {
+      const { entities } = getServices();
+      const id = await createSingleSourceFederated();
+      const native = await createNativeSource();
+      await entities.updateById(id, {
+        folderKey: entityFolderKey,
+        addExternalSources: [nativeSourceOf(native)],
+        addSourceJoins: [joinConnectorToNative(native)],
+      });
+      return { id, native };
+    }
+
+    it('should add a native source together with its join', async () => {
+      const { entities } = getServices();
+      const { id } = await createJoinedFederated();
+
+      const got = await entities.getById(id, { folderKey: entityFolderKey });
+      expect(got.externalFields?.length).toBe(2);
+      expect(got.sourceJoinCriterias?.length).toBe(1);
+    }, 180_000);
+
+    it('should change the primary source by replacing the join set', async () => {
+      const { entities } = getServices();
+      const { id, native } = await createJoinedFederated();
+
+      await entities.updateById(id, {
+        folderKey: entityFolderKey,
+        replaceSourceJoins: [
+          {
+            sourceObjectName: native.name,
+            sourceJoinField: 'joinKey',
+            sourceObjectConnectionId: native.id,
+            joinType: JoinType.LeftJoin,
+            relatedSourceObjectName: objectName,
+            relatedSourceJoinField: primaryKey,
+            relatedSourceObjectConnectionId: conn.connectionId,
+          },
+        ],
+      });
+
+      const got = await entities.getById(id, { folderKey: entityFolderKey });
+      expect(got.sourceJoinCriterias?.length).toBe(1);
+      const joinSource = got.externalFields?.find(s => s.externalObjectDetail?.id === got.sourceJoinCriterias?.[0].sourceObjectId);
+      expect(joinSource?.externalObjectDetail?.externalObjectName).toBe(native.name);
+    }, 180_000);
+
+    it('should remove the join when its source is removed', async () => {
+      const { entities } = getServices();
+      const { id, native } = await createJoinedFederated();
+
+      await entities.updateById(id, {
+        folderKey: entityFolderKey,
+        removeExternalSources: [{ sourceObjectName: native.name, sourceConnectionId: native.id }],
+      });
+
+      const got = await entities.getById(id, { folderKey: entityFolderKey });
+      expect(got.externalFields?.length).toBe(1);
+      expect(got.externalFields?.[0].externalObjectDetail?.externalObjectName).toBe(objectName);
+      expect(got.sourceJoinCriterias ?? []).toHaveLength(0);
+    }, 180_000);
+
+    it.skipIf(!process.env.DF_FED_NEW_CONNECTION_ID || !process.env.DF_FED_NEW_ELEMENT_INSTANCE_ID)(
+      'should point a connector source at another connection via updateExternalConnection',
+      async () => {
+        const { entities } = getServices();
+        const id = await createSingleSourceFederated();
+        const newConnectionId = process.env.DF_FED_NEW_CONNECTION_ID ?? '';
+
+        await entities.updateById(id, {
+          folderKey: entityFolderKey,
+          updateExternalConnection: [
+            {
+              sourceObjectName: objectName,
+              sourceConnectionId: conn.connectionId,
+              newConnectionId,
+              newElementInstanceId: Number(process.env.DF_FED_NEW_ELEMENT_INSTANCE_ID),
+            },
+          ],
+        });
+
+        const got = await entities.getById(id, { folderKey: entityFolderKey });
+        expect(got.externalFields?.[0].externalConnectionDetail?.connectionId).toBe(newConnectionId);
+      },
+      90_000,
+    );
+
+    // A second joinable field pair on the same two sources isn't available from the standard env vars.
+    it.todo('should change the join fields of an existing join via updateSourceJoin');
   });
 
   describe('sqlType constraint defaults', () => {
-    it('should create STRING field with default lengthLimit 200', async () => {
-      const { entities } = getServices();
-      const name = `sdk_str_${generateRandomString(8).toLowerCase()}`;
-      const entityId = await createEntityAwaitingReady(entities, name, [
-        { name: 'strField', type: EntityFieldDataType.STRING },
-      ]);
-      createdEntityIds.push(entityId);
+    // Read-only default/fixed-limit assertions share one entity created in
+    // beforeAll — cuts seven CreateEntity + SoftDeleteEntity DDL cycles down to
+    // one, easing the alpha entity SQL pool during CI runs. Custom-constraint
+    // and mutation tests below still use their own entities.
+    describe('default and fixed constraints (shared fixture entity)', () => {
+      let sharedEntity!: Awaited<ReturnType<ReturnType<typeof getServices>['entities']['getById']>>;
 
-      const entity = await entities.getById(entityId);
-      const field = entity.fields.find(f => f.name === 'strField');
-      expect(field).toBeDefined();
-      expect(field?.fieldDataType.lengthLimit).toBe(200);
-    }, 90_000);
+      beforeAll(async () => {
+        const { entities } = getServices();
+        const name = `sdkdefaults${generateRandomString(8).toLowerCase()}`;
+        const entityId = await createEntityAwaitingReady(entities, name, [
+          { name: 'strField', type: EntityFieldDataType.STRING },
+          { name: 'mlField', type: EntityFieldDataType.MULTILINE_TEXT },
+          { name: 'mlmaxField', type: EntityFieldDataType.MULTILINE_MAX },
+          { name: 'decField', type: EntityFieldDataType.DECIMAL },
+          { name: 'boolField', type: EntityFieldDataType.BOOLEAN },
+          { name: 'dateField', type: EntityFieldDataType.DATE },
+          { name: 'dtzField', type: EntityFieldDataType.DATETIME_WITH_TZ },
+        ]);
+        createdEntityIds.push(entityId);
+        sharedEntity = await entities.getById(entityId);
+      }, 90_000);
+
+      it('should create STRING field with default lengthLimit 200', () => {
+        const field = sharedEntity.fields.find(f => f.name === 'strField');
+        expect(field).toBeDefined();
+        expect(field?.fieldDataType.lengthLimit).toBe(200);
+      });
+
+      it('should create MULTILINE_TEXT field with default lengthLimit 200', () => {
+        const field = sharedEntity.fields.find(f => f.name === 'mlField');
+        expect(field?.fieldDataType.lengthLimit).toBe(200);
+      });
+
+      it('should create MULTILINE_MAX field with default lengthLimit 128 KB', () => {
+        const field = sharedEntity.fields.find(f => f.name === 'mlmaxField');
+        expect(field?.fieldDataType.name).toBe(EntityFieldDataType.MULTILINE_MAX);
+        expect(field?.fieldDataType.lengthLimit).toBe(128 * 1024);
+      });
+
+      it('should create DECIMAL field with correct default constraints', () => {
+        const field = sharedEntity.fields.find(f => f.name === 'decField');
+        expect(field?.fieldDataType.lengthLimit).toBe(1000);
+        expect(field?.fieldDataType.decimalPrecision).toBe(2);
+        expect(field?.fieldDataType.maxValue).toBe(1000000000000);
+        expect(field?.fieldDataType.minValue).toBe(-1000000000000);
+      });
+
+      it('should create BOOLEAN field with fixed lengthLimit 100', () => {
+        const field = sharedEntity.fields.find(f => f.name === 'boolField');
+        expect(field?.fieldDataType.lengthLimit).toBe(100);
+      });
+
+      it('should create DATE field with fixed lengthLimit 1000', () => {
+        const field = sharedEntity.fields.find(f => f.name === 'dateField');
+        expect(field?.fieldDataType.lengthLimit).toBe(1000);
+      });
+
+      it('should create DATETIME_WITH_TZ field with fixed lengthLimit 1000', () => {
+        const field = sharedEntity.fields.find(f => f.name === 'dtzField');
+        expect(field?.fieldDataType.lengthLimit).toBe(1000);
+      });
+    });
 
     it('should create STRING field with user-provided lengthLimit', async () => {
       const { entities } = getServices();
-      const name = `sdk_str_${generateRandomString(8).toLowerCase()}`;
+      const name = `sdkstr${generateRandomString(8).toLowerCase()}`;
       const entityId = await createEntityAwaitingReady(entities, name, [
         { name: 'strField', type: EntityFieldDataType.STRING, lengthLimit: 500 },
       ]);
@@ -237,52 +553,9 @@ describe.each(modes)('Data Fabric Entities Schema - Integration Tests [%s]', (mo
       expect(field?.fieldDataType.lengthLimit).toBe(500);
     }, 90_000);
 
-    it('should create MULTILINE_TEXT field with default lengthLimit 200', async () => {
-      const { entities } = getServices();
-      const name = `sdk_ml_${generateRandomString(8).toLowerCase()}`;
-      const entityId = await createEntityAwaitingReady(entities, name, [
-        { name: 'mlField', type: EntityFieldDataType.MULTILINE_TEXT },
-      ]);
-      createdEntityIds.push(entityId);
-
-      const entity = await entities.getById(entityId);
-      const field = entity.fields.find(f => f.name === 'mlField');
-      expect(field?.fieldDataType.lengthLimit).toBe(200);
-    }, 90_000);
-
-    it('should create MULTILINE_MAX field with default lengthLimit 128 KB', async () => {
-      const { entities } = getServices();
-      const name = `sdk_mlmax_${generateRandomString(8).toLowerCase()}`;
-      const entityId = await createEntityAwaitingReady(entities, name, [
-        { name: 'mlmaxField', type: EntityFieldDataType.MULTILINE_MAX },
-      ]);
-      createdEntityIds.push(entityId);
-
-      const entity = await entities.getById(entityId);
-      const field = entity.fields.find(f => f.name === 'mlmaxField');
-      expect(field?.fieldDataType.name).toBe(EntityFieldDataType.MULTILINE_MAX);
-      expect(field?.fieldDataType.lengthLimit).toBe(128 * 1024);
-    }, 90_000);
-
-    it('should create DECIMAL field with correct default constraints', async () => {
-      const { entities } = getServices();
-      const name = `sdk_dec_${generateRandomString(8).toLowerCase()}`;
-      const entityId = await createEntityAwaitingReady(entities, name, [
-        { name: 'decField', type: EntityFieldDataType.DECIMAL },
-      ]);
-      createdEntityIds.push(entityId);
-
-      const entity = await entities.getById(entityId);
-      const field = entity.fields.find(f => f.name === 'decField');
-      expect(field?.fieldDataType.lengthLimit).toBe(1000);
-      expect(field?.fieldDataType.decimalPrecision).toBe(2);
-      expect(field?.fieldDataType.maxValue).toBe(1000000000000);
-      expect(field?.fieldDataType.minValue).toBe(-1000000000000);
-    }, 90_000);
-
     it('should create DECIMAL field with user-provided constraints', async () => {
       const { entities } = getServices();
-      const name = `sdk_dec_${generateRandomString(8).toLowerCase()}`;
+      const name = `sdkdec${generateRandomString(8).toLowerCase()}`;
       const entityId = await createEntityAwaitingReady(entities, name, [
         {
           name: 'decField',
@@ -301,48 +574,9 @@ describe.each(modes)('Data Fabric Entities Schema - Integration Tests [%s]', (mo
       expect(field?.fieldDataType.minValue).toBe(-99999);
     }, 90_000);
 
-    it('should create BOOLEAN field with fixed lengthLimit 100', async () => {
-      const { entities } = getServices();
-      const name = `sdk_bit_${generateRandomString(8).toLowerCase()}`;
-      const entityId = await createEntityAwaitingReady(entities, name, [
-        { name: 'boolField', type: EntityFieldDataType.BOOLEAN },
-      ]);
-      createdEntityIds.push(entityId);
-
-      const entity = await entities.getById(entityId);
-      const field = entity.fields.find(f => f.name === 'boolField');
-      expect(field?.fieldDataType.lengthLimit).toBe(100);
-    }, 90_000);
-
-    it('should create DATE field with fixed lengthLimit 1000', async () => {
-      const { entities } = getServices();
-      const name = `sdk_date_${generateRandomString(8).toLowerCase()}`;
-      const entityId = await createEntityAwaitingReady(entities, name, [
-        { name: 'dateField', type: EntityFieldDataType.DATE },
-      ]);
-      createdEntityIds.push(entityId);
-
-      const entity = await entities.getById(entityId);
-      const field = entity.fields.find(f => f.name === 'dateField');
-      expect(field?.fieldDataType.lengthLimit).toBe(1000);
-    }, 90_000);
-
-    it('should create DATETIME_WITH_TZ field with fixed lengthLimit 1000', async () => {
-      const { entities } = getServices();
-      const name = `sdk_dtz_${generateRandomString(8).toLowerCase()}`;
-      const entityId = await createEntityAwaitingReady(entities, name, [
-        { name: 'dtzField', type: EntityFieldDataType.DATETIME_WITH_TZ },
-      ]);
-      createdEntityIds.push(entityId);
-
-      const entity = await entities.getById(entityId);
-      const field = entity.fields.find(f => f.name === 'dtzField');
-      expect(field?.fieldDataType.lengthLimit).toBe(1000);
-    }, 90_000);
-
     it('should allow updating STRING field lengthLimit without "Field type cannot be changed" error', async () => {
       const { entities } = getServices();
-      const name = `sdk_upd_${generateRandomString(8).toLowerCase()}`;
+      const name = `sdkupd${generateRandomString(8).toLowerCase()}`;
       const entityId = await createEntityAwaitingReady(entities, name, [
         { name: 'strField', type: EntityFieldDataType.STRING },
       ]);
@@ -366,7 +600,7 @@ describe.each(modes)('Data Fabric Entities Schema - Integration Tests [%s]', (mo
 
     it('should allow updating DECIMAL field constraints via updateById', async () => {
       const { entities } = getServices();
-      const name = `sdk_upddec_${generateRandomString(8).toLowerCase()}`;
+      const name = `sdkupddec${generateRandomString(8).toLowerCase()}`;
       const entityId = await createEntityAwaitingReady(entities, name, [
         { name: 'decField', type: EntityFieldDataType.DECIMAL },
       ]);
@@ -389,21 +623,6 @@ describe.each(modes)('Data Fabric Entities Schema - Integration Tests [%s]', (mo
       expect(updated?.fieldDataType.minValue).toBe(-9999);
     }, 90_000);
 
-    it('should apply default lengthLimit (200) when STRING lengthLimit is omitted, confirmed via GET', async () => {
-      const { entities } = getServices();
-      const name = `sdk_str_default_${generateRandomString(8).toLowerCase()}`;
-
-      const entityId = await createEntityAwaitingReady(entities, name, [
-        { name: 'strField', type: EntityFieldDataType.STRING },
-      ]);
-      createdEntityIds.push(entityId);
-
-      const entity = await entities.getById(entityId);
-      const field = entity.fields.find(f => f.name === 'strField');
-      // Default is applied client-side and round-trips through the API as 200
-      expect(field?.fieldDataType.lengthLimit).toBe(200);
-    }, 90_000);
-
   });
 
   // Custom user-defined RELATIONSHIP fields must follow the same expansion rules as
@@ -415,7 +634,7 @@ describe.each(modes)('Data Fabric Entities Schema - Integration Tests [%s]', (mo
       const stamp = generateRandomString(8).toLowerCase();
 
       // 1. Target entity with a user-defined string field we can assert on at L2+.
-      const targetId = await createEntityAwaitingReady(entities, `sdk_target_${stamp}`, [
+      const targetId = await createEntityAwaitingReady(entities, `sdktarget${stamp}`, [
         { name: 'label', type: EntityFieldDataType.STRING, isRequired: true },
       ]);
       createdEntityIds.push(targetId);
@@ -427,7 +646,7 @@ describe.each(modes)('Data Fabric Entities Schema - Integration Tests [%s]', (mo
       }
 
       // 2. Source entity with a RELATIONSHIP field bound to target.Id.
-      const sourceId = await createEntityAwaitingReady(entities, `sdk_source_${stamp}`, [
+      const sourceId = await createEntityAwaitingReady(entities, `sdksource${stamp}`, [
         { name: 'name', type: EntityFieldDataType.STRING },
         {
           name: 'parent',
@@ -475,7 +694,7 @@ describe.each(modes)('Data Fabric Entities Schema - Integration Tests [%s]', (mo
       for (const [level, rec] of [[1, l1], [2, l2], [3, l3]] as const) {
         expect(typeof rec.parent, `L${level} parent should be object`).toBe('object');
         expect(rec.parent, `L${level} parent should not be null`).not.toBeNull();
-        expect(rec.parent, `L${level} parent should carry target Id`).toHaveProperty('Id', targetRecordId);
+        expect(rec.parent.Id, `L${level} parent should carry target Id`).toBe(targetRecordId);
       }
 
       // L2 surfaces the user-defined `label` field from the target record.
@@ -494,7 +713,7 @@ describe.each(modes)('Data Fabric Entities Schema - Integration Tests [%s]', (mo
   describe('MULTILINE_MAX field lifecycle', () => {
     it('should preview on list and return the full value via getRecordById', async () => {
       const { entities } = getServices();
-      const name = `sdk_mlmax_life_${generateRandomString(8).toLowerCase()}`;
+      const name = `sdkmlmaxlife${generateRandomString(8).toLowerCase()}`;
 
       const entityId = await createEntityAwaitingReady(entities, name, [
         { name: 'body', type: EntityFieldDataType.MULTILINE_MAX },
@@ -523,11 +742,28 @@ describe.each(modes)('Data Fabric Entities Schema - Integration Tests [%s]', (mo
     }, 90_000);
   });
 
+  describe('getAll scope', () => {
+    it('should return only tenant-level entities by default and a superset with includeFolderEntities', async () => {
+      const { entities } = getServices();
+
+      const tenantOnly = await entities.getAll();
+      const withFolders = await entities.getAll({ includeFolderEntities: true });
+
+      expect(tenantOnly.length).toBeGreaterThan(0);
+      tenantOnly.forEach(e => {
+        expect(!e.folderId || e.folderId === DATA_FABRIC_TENANT_FOLDER_ID).toBe(true);
+      });
+      expect(withFolders.length).toBeGreaterThanOrEqual(tenantOnly.length);
+      const withFoldersIds = new Set(withFolders.map(e => e.id));
+      tenantOnly.forEach(e => expect(withFoldersIds.has(e.id)).toBe(true));
+    });
+  });
+
   describe('deleteById', () => {
     it('should delete an entity created for this test', async () => {
       const { entities } = getServices();
 
-      const name = `sdk_test_${generateRandomString(8).toLowerCase()}`;
+      const name = `sdktest${generateRandomString(8).toLowerCase()}`;
       const entityId = await createEntityAwaitingReady(entities, name, []);
 
       // Delete it immediately (not added to createdEntityIds so afterAll won't double-delete)
@@ -544,7 +780,7 @@ describe.each(modes)('Data Fabric Entities Schema - Integration Tests [%s]', (mo
     it('should call deleteById via bound method on entity', async () => {
       const { entities } = getServices();
 
-      const name = `sdk_test_${generateRandomString(8).toLowerCase()}`;
+      const name = `sdktest${generateRandomString(8).toLowerCase()}`;
       const entityId = await createEntityAwaitingReady(entities, name, []);
 
       const entity = await entities.getById(entityId);
@@ -571,7 +807,7 @@ describe.each(modes)('Data Fabric Entities Schema - Integration Tests [%s]', (mo
         // A RELATIONSHIP target cannot be deleted while a source entity still
         // references it, and Promise.all deletes in no particular order — so retry
         // the failures once after the first pass has removed the referencing
-        // sources. Swallowing that 400 silently used to leak one sdk_target_*
+        // sources. Swallowing that 400 silently used to leak one sdktarget*
         // entity per run.
         const deleteEntities = async (ids: string[], warnOnError = false): Promise<string[]> => {
           const results = await Promise.all(

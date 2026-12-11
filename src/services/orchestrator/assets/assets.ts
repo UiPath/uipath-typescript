@@ -1,7 +1,10 @@
 import { FolderScopedService } from '../../folder-scoped';
-import { AssetGetResponse, AssetGetAllOptions, AssetGetByIdOptions, AssetGetByKeyOptions, AssetGetByNameOptions, AssetNewValue, AssetRef, AssetUpdateValueByIdOptions, AssetUpdateValueOptions, AssetValueScope, AssetValueType } from '../../../models/orchestrator/assets.types';
+import { AssetGetResponse, AssetGetAllOptions, AssetGetByIdOptions, AssetGetByKeyOptions, AssetGetByNameOptions, AssetGetSecretValueOptions, AssetNewValue, AssetRef, AssetUpdateValueByIdOptions, AssetUpdateValueOptions, AssetValueScope, AssetValueType } from '@/models/orchestrator/assets.types';
 import { AssetServiceModel } from '../../../models/orchestrator/assets.models';
+import type { RawSecretAssetResponse } from '@/models/orchestrator/assets.internal-types';
 import { resolveRefToId } from '../../../utils/validation/resolve-ref';
+import type { AssetResource } from '@/resources';
+import { unpackFolderScopedHandle } from '@/utils/overrides/handles';
 import { addPrefixToKeys, pascalToCamelCaseKeys, transformData, transformOptions } from '../../../utils/transform';
 import { createHeaders } from '../../../utils/http/headers';
 import { FOLDER_ID } from '../../../utils/constants/headers';
@@ -14,7 +17,33 @@ import { PaginatedResponse, NonPaginatedResponse, HasPaginationOptions } from '.
 import { PaginationHelpers } from '../../../utils/pagination/helpers';
 import { PaginationType } from '../../../utils/pagination/internal-types';
 import { track } from '../../../core/telemetry';
-import { ValidationError } from '../../../core/errors';
+import { HttpStatus, NetworkError, ServerError, ValidationError, isAuthorizationError, isUiPathError } from '@/core/errors';
+import { ErrorFactory } from '@/core/errors/error-factory';
+
+/**
+ * Rebuilds a failed secret read without the text of the response. A parser message or a server
+ * message can hold part of the response, so only the error type, the HTTP status and the request
+ * ID are kept.
+ */
+function withoutResponseContent(error: unknown, assetName: string): Error {
+  // No response was read
+  if (error instanceof NetworkError) return error;
+
+  const { statusCode, requestId } = isUiPathError(error) ? error : ({} as { statusCode?: number; requestId?: string });
+  const failed = `Reading the secret value of asset '${assetName}' failed`;
+  if (statusCode !== undefined && statusCode >= HttpStatus.BAD_REQUEST) {
+    const hint = statusCode === HttpStatus.FORBIDDEN
+      ? ' Check that the robot can view assets in the folder. A job whose token can only read assets also needs "Expose value to API" turned on for the asset, which lets anyone who can view assets in the folder read the value through the API.'
+      : '';
+    return ErrorFactory.createFromHttpStatus(statusCode, {
+      message: `${failed} with HTTP ${statusCode}.${hint}`,
+      code: String(statusCode),
+      details: {},
+      requestId,
+    });
+  }
+  return new ServerError({ message: `${failed}.`, statusCode, requestId });
+}
 
 /**
  * Service for interacting with UiPath Orchestrator Assets API
@@ -75,15 +104,20 @@ export class AssetService extends FolderScopedService implements AssetServiceMod
     return transformedAsset;
   }
 
+  getByName(name: string, options?: AssetGetByNameOptions): Promise<AssetGetResponse>;
+  getByName(asset: AssetResource, options?: AssetGetByNameOptions): Promise<AssetGetResponse>;
   @track('Assets.GetByName')
-  async getByName(name: string, options: AssetGetByNameOptions = {}): Promise<AssetGetResponse> {
+  async getByName(nameOrHandle: string | AssetResource, options: AssetGetByNameOptions = {}): Promise<AssetGetResponse> {
+    const { name, options: effectiveOptions, overrideScope } = unpackFolderScopedHandle(nameOrHandle, options);
     const { result } = await this.getByNameLookup<AssetGetResponse, AssetGetResponse>(
       'Asset',
       ASSET_ENDPOINTS.GET_BY_FOLDER,
       name,
-      options,
+      effectiveOptions,
       (raw) => transformData(pascalToCamelCaseKeys(raw), AssetMap),
       AssetMap,
+      undefined,
+      overrideScope,
     );
     return result;
   }
@@ -99,6 +133,50 @@ export class AssetService extends FolderScopedService implements AssetServiceMod
       AssetMap,
     );
     return result;
+  }
+
+  getSecretValue(name: string, options?: AssetGetSecretValueOptions): Promise<string>;
+  getSecretValue(asset: AssetResource, options?: AssetGetSecretValueOptions): Promise<string>;
+  @track('Assets.GetSecretValue')
+  async getSecretValue(nameOrHandle: string | AssetResource, options: AssetGetSecretValueOptions = {}): Promise<string> {
+    const { name, options: effectiveOptions, overrideScope } = unpackFolderScopedHandle(nameOrHandle, options);
+
+    // Only a running job has a robot key, which the robot route needs.
+    const robotKey = this.config.robotKey;
+    if (!robotKey) {
+      throw new ValidationError({
+        message: 'Assets.getSecretValue needs the robot identity of a running job. Build the SDK from a coded function\'s ctx in a deployed run.',
+      });
+    }
+
+    const lookup = this.resolveNameLookup('Asset', name, effectiveOptions, undefined, 'Assets.getSecretValue', overrideScope);
+
+    const requestSpec = { headers: lookup.headers };
+
+    let response;
+    try {
+      // Robot route first, so a job whose token can use it gets the same answer as before. The read
+      // route does not find a name that holds a slash and skips a value bound to a machine, so it
+      // is asked only when the robot route refuses the token of the job.
+      response = await this.post<RawSecretAssetResponse>(
+        ASSET_ENDPOINTS.GET_ROBOT_ASSET_BY_NAME,
+        { robotKey, assetName: lookup.name },
+        requestSpec,
+      ).catch((error: unknown) => {
+        if (!isAuthorizationError(error)) throw error;
+        return this.get<RawSecretAssetResponse>(ASSET_ENDPOINTS.GET_VALUE_BY_NAME(lookup.name), requestSpec);
+      });
+    } catch (error) {
+      throw withoutResponseContent(error, lookup.name);
+    }
+
+    const value = response.data?.SecretValue;
+    if (typeof value !== 'string' || value === '') {
+      throw new ValidationError({
+        message: `Asset '${lookup.name}' returned no secret value. Check that it is a Secret asset and has a value.`,
+      });
+    }
+    return value;
   }
 
   @track('Assets.UpdateValue')

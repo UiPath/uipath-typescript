@@ -228,6 +228,31 @@ export const FEEDBACK_OFFSET_PARAMS = {
 };
 
 /**
+ * Folder pagination response shape constants
+ */
+export const FOLDER_PAGINATION = {
+  /** Field name for items in the folder list response */
+  ITEMS_FIELD: 'PageItems',
+
+  /** Field name for total count in the folder list response */
+  TOTAL_COUNT_FIELD: 'Count'
+};
+
+/**
+ * Folder OFFSET pagination parameter names (take/skip style)
+ */
+export const FOLDER_OFFSET_PARAMS = {
+  /** Folder page size parameter name */
+  PAGE_SIZE_PARAM: 'take',
+
+  /** Folder offset parameter name */
+  OFFSET_PARAM: 'skip',
+
+  /** Folder count parameter (not used) */
+  COUNT_PARAM: undefined
+};
+
+/**
  * Entity OFFSET pagination parameter names (limit/start style)
  */
 export const ENTITY_OFFSET_PARAMS = {
@@ -276,6 +301,28 @@ export const PROCESS_INSTANCE_TOKEN_PARAMS = {
   /** Process instance token parameter name */
   TOKEN_PARAM: 'nextPage'
 };
+
+/**
+ * Ontology pagination response shape constants
+ */
+export const ONTOLOGY_PAGINATION = {
+  ITEMS_FIELD: 'items',
+  TOTAL_COUNT_FIELD: 'total',
+};
+
+/**
+ * Ontology OFFSET pagination parameter names (1-based page number)
+ */
+export const ONTOLOGY_OFFSET_PARAMS = {
+  PAGE_SIZE_PARAM: 'limit',
+  OFFSET_PARAM: 'page',
+  COUNT_PARAM: undefined,
+};
+
+/**
+ * Largest page the ontology list route returns
+ */
+export const ONTOLOGY_MAX_PAGE_SIZE = 100;
 
 /**
  * Conversational Agent pagination constants for cursor-based pagination
@@ -329,3 +376,53 @@ export const IDENTITY_OFFSET_PARAMS = {
  * (non-paginated) path pages in chunks of this size.
  */
 export const IDENTITY_MAX_PAGE_SIZE = 1000;
+
+/**
+ * Authorization service pagination response shape constants (roles, role assignments)
+ */
+export const AUTHORIZATION_PAGINATION = {
+  /** Field name for items in authorization list responses */
+  ITEMS_FIELD: 'results',
+
+  /** Field name for total count in authorization list responses */
+  TOTAL_COUNT_FIELD: 'totalCount'
+};
+
+/**
+ * Authorization OFFSET pagination parameter names (skip-based, non-OData)
+ */
+export const AUTHORIZATION_OFFSET_PARAMS = {
+  /** Authorization page size parameter name */
+  PAGE_SIZE_PARAM: 'top',
+
+  /** Authorization offset parameter name */
+  OFFSET_PARAM: 'skip',
+
+  /** No count param — the response always carries totalCount */
+  COUNT_PARAM: undefined
+};
+
+/**
+ * Authorization roles maximum page size — the `roles` endpoint accepts `top`
+ * up to 1000. The fetch-all (non-paginated) path pages in chunks of this size.
+ */
+export const AUTHORIZATION_ROLES_MAX_PAGE_SIZE = 1000;
+
+/**
+ * Authorization role-assignments maximum page size — the API rejects `top`
+ * above 100 (live-verified: "Page size cannot be greater than 100!").
+ */
+export const AUTHORIZATION_ASSIGNMENTS_MAX_PAGE_SIZE = 100;
+
+/** Decisions list/query pagination response shape — an envelope, not a bare array. */
+export const DECISIONS_PAGINATION = {
+  ITEMS_FIELD: 'items',
+  TOTAL_COUNT_FIELD: 'totalCount'
+};
+
+/** Decisions OFFSET pagination parameter names (take/skip style). */
+export const DECISIONS_OFFSET_PARAMS = {
+  PAGE_SIZE_PARAM: 'take',
+  OFFSET_PARAM: 'skip',
+  COUNT_PARAM: undefined
+};

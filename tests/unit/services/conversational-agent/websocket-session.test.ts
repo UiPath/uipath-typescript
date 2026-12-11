@@ -5,6 +5,7 @@ import { WebSocketSession } from '@/services/conversational-agent/conversations/
 import { SDKInternalsRegistry } from '@/core/internals/registry';
 import { ConnectionStatus, LogLevel } from '@/core/websocket/types';
 import { WEBSOCKET_QUERY_PARAMS } from '@/utils/constants/headers';
+import { ValidationError } from '@/core/errors';
 import { TEST_CONSTANTS } from '@tests/utils/mocks';
 
 // ===== MOCKING =====
@@ -163,28 +164,34 @@ describe('WebSocketSession Unit Tests', () => {
       expect(options.query).not.toHaveProperty(WEBSOCKET_QUERY_PARAMS.CONVERSATIONAL_SURFACE_NAME);
       expect(options.query).not.toHaveProperty(WEBSOCKET_QUERY_PARAMS.CONVERSATIONAL_SURFACE_VERSION);
     });
+  });
 
-    it('should omit empty query params when orgName and tenantName are not set', () => {
-      const emptyConfig = {
-        baseUrl: TEST_CONSTANTS.BASE_URL
-      };
+  // ==================== Without a tenant ====================
+  describe('without a tenant', () => {
+    let tenantlessInstance: object;
 
-      const emptyInstance = {};
-      SDKInternalsRegistry.set(emptyInstance, {
-        config: emptyConfig as any,
+    beforeEach(() => {
+      tenantlessInstance = {};
+      SDKInternalsRegistry.set(tenantlessInstance, {
+        config: { baseUrl: TEST_CONSTANTS.BASE_URL, orgName: TEST_CONSTANTS.ORGANIZATION_ID } as any,
         context: mockContext as any,
         tokenManager: mockTokenManager as any
       });
+    });
 
-      const session = new WebSocketSession(emptyInstance as any);
+    it('should throw a ValidationError from connect() without opening a socket', () => {
+      const session = new WebSocketSession(tenantlessInstance as any);
 
-      session.connect();
+      expect(() => session.connect()).toThrow(ValidationError);
+      expect(io).not.toHaveBeenCalled();
+    });
 
-      expect(io).toHaveBeenCalledTimes(1);
-      const ioCall = (io as any).mock.calls[0];
-      const options = ioCall[1];
+    it('should reject getConnectedSocket() with a ValidationError without opening a socket', async () => {
+      const session = new WebSocketSession(tenantlessInstance as any);
 
-      expect(options.query).toEqual({});
+      await expect(session.getConnectedSocket()).rejects.toBeInstanceOf(ValidationError);
+      expect(io).not.toHaveBeenCalled();
+      expect(session.connectionStatus).toBe(ConnectionStatus.Disconnected);
     });
   });
 

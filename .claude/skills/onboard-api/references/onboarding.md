@@ -31,7 +31,7 @@ For the response structure as a whole:
 
 Different endpoints for the same service may need different transform pipelines — inspect each independently.
 
-> **Convention reference:** The 4-step transform pipeline (pascalToCamelCaseKeys, transformData, applyDataTransforms, createWithMethods), how to decide which steps apply, and field map mechanics are in `agent_docs/conventions.md` § Response transformation pipeline. Type reuse rules and NEVER rules for transforms are in `agent_docs/rules.md` § Types and § Transforms.
+> **Convention reference:** The 4-step transform pipeline (pascalToCamelCaseKeys, transformData, applyDataTransforms, createWithMethods), how to decide which steps apply, and field map mechanics are in `agent_docs/conventions.md` § Response transformation pipeline. Type reuse rules are in `agent_docs/conventions.md` § Type naming.
 
 ### Field filtering — what to drop
 
@@ -62,7 +62,7 @@ Not every API field belongs in the SDK. Drop fields that are:
 - **Mark JSON string fields** with "JSON string" in JSDoc so users know to `JSON.parse()` (e.g., `/** JSON string — parse with \`JSON.parse()\` */ inputArguments?: string`).
 - **String fields with known values** should be enums. If uncertain whether a field is a real enum or a server-side string conversion, check the backend source or ask the reviewer. Document when keeping as string intentionally.
 
-> **Convention reference:** Type naming patterns and reuse rules are in `agent_docs/conventions.md` § Type naming. NEVER rules for types are in `agent_docs/rules.md` § Types.
+> **Convention reference:** Type naming patterns and reuse rules are in `agent_docs/conventions.md` § Type naming.
 
 ### Structural transformation — when to reshape
 
@@ -267,4 +267,4 @@ async getIncidents() {
 
 The goal: **the developer should never have to extract an ID from a response object just to pass it right back to another method.** If the response has the data, the bound method should use it.
 
-> **Convention reference:** Method naming conventions (service-level vs bound), the read-only services list, and NEVER rules for binding are in `agent_docs/conventions.md` § Method attachment and `agent_docs/rules.md` § Method binding.
+> **Convention reference:** Method naming conventions (service-level vs bound), the read-only services list, and binding rules are in `agent_docs/conventions.md` § Method attachment.

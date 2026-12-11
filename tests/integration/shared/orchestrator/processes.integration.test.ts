@@ -1,12 +1,12 @@
-import { describe, it, expect } from 'vitest';
-import { getServices, getTestConfig, setupUnifiedTests, InitMode } from '../../config/unified-setup';
+import { describe, it, expect, beforeAll } from 'vitest';
+import { getServices, getTestConfig, describeIntegration, InitMode } from '../../config/unified-setup';
 import { isNotFoundError } from '../../../../src/core/errors';
+import { resource } from '@/resources';
+import type { ProcessGetResponse } from '@/models/orchestrator/processes.types';
 
 const modes: InitMode[] = ['v0', 'v1'];
 
-describe.each(modes)('Orchestrator Processes - Integration Tests [%s]', (mode) => {
-  setupUnifiedTests(mode);
-
+describeIntegration('Orchestrator Processes - Integration Tests', 'both', modes, () => {
   describe('getAll', () => {
     it('should retrieve all processes', async () => {
       const { processes } = getServices();
@@ -157,21 +157,80 @@ describe.each(modes)('Orchestrator Processes - Integration Tests [%s]', (mode) =
         expect(result[0].id).toBeDefined();
       }
     });
-  });
 
-  describe('getByName', () => {
-    it('should retrieve a process by name using folderKey', async () => {
+    it('should start a process using the ref-based { name } form', async () => {
       const { processes } = getServices();
       const config = getTestConfig();
 
-      expect(config.folderKey, 'INTEGRATION_TEST_FOLDER_KEY must be configured for getByName').toBeDefined();
+      const folderId = config.folderId ? Number(config.folderId) : undefined;
+      if (!folderId) {
+        throw new Error('INTEGRATION_TEST_FOLDER_ID must be configured to test the ref-based start');
+      }
 
+      // Pick an existing process so the { name } path exercises a real release. This proves the
+      // live API accepts `releaseName` (not just `releaseKey`) and that the ref dispatch reaches
+      // the wire.
+      const allProcesses = await processes.getAll({ folderId, pageSize: 1 });
+      if (allProcesses.items.length === 0) {
+        throw new Error('No processes available to test the ref-based { name } start');
+      }
+      const existing = allProcesses.items[0];
+
+      const result = await processes.start({ name: existing.name }, { folderId });
+
+      expect(result).toBeDefined();
+      expect(Array.isArray(result)).toBe(true);
+      if (result.length > 0) {
+        expect(result[0].id).toBeDefined();
+        expect(result[0].key).toBeDefined();
+      }
+    });
+
+    it('should start a process using the ref-based { key } form', async () => {
+      const { processes } = getServices();
+      const config = getTestConfig();
+
+      const processKey = config.orchestratorTestProcessKey;
+      const folderId = config.folderId ? Number(config.folderId) : undefined;
+      if (!processKey) {
+        throw new Error('ORCHESTRATOR_TEST_PROCESS_KEY must be configured to test the ref-based { key } start');
+      }
+      if (!folderId) {
+        throw new Error('INTEGRATION_TEST_FOLDER_ID must be configured');
+      }
+
+      const result = await processes.start({ key: processKey }, { folderId });
+
+      expect(result).toBeDefined();
+      expect(Array.isArray(result)).toBe(true);
+      if (result.length > 0) {
+        expect(result[0].id).toBeDefined();
+      }
+    });
+
+  });
+
+  describe('getByName', () => {
+    let existing!: ProcessGetResponse;
+
+    beforeAll(async () => {
+      const { processes } = getServices();
+      const config = getTestConfig();
+
+      // One real process in the folder gives every lookup below a name to resolve
       const allProcesses = await processes.getAll({
         folderId: config.folderId ? Number(config.folderId) : undefined,
         pageSize: 1,
       });
       expect(allProcesses.items.length, 'No processes available to test getByName').toBeGreaterThan(0);
-      const existing = allProcesses.items[0];
+      existing = allProcesses.items[0];
+    });
+
+    it('should retrieve a process by name using folderKey', async () => {
+      const { processes } = getServices();
+      const config = getTestConfig();
+
+      expect(config.folderKey, 'INTEGRATION_TEST_FOLDER_KEY must be configured for getByName').toBeDefined();
 
       const result = await processes.getByName(existing.name, { folderKey: config.folderKey });
 
@@ -187,14 +246,20 @@ describe.each(modes)('Orchestrator Processes - Integration Tests [%s]', (mode) =
 
       expect(config.folderPath, 'INTEGRATION_TEST_FOLDER_PATH must be configured for getByName').toBeDefined();
 
-      const allProcesses = await processes.getAll({
-        folderId: config.folderId ? Number(config.folderId) : undefined,
-        pageSize: 1,
-      });
-      expect(allProcesses.items.length, 'No processes available to test getByName').toBeGreaterThan(0);
-      const existing = allProcesses.items[0];
-
       const result = await processes.getByName(existing.name, { folderPath: config.folderPath });
+
+      expect(result).toBeDefined();
+      expect(result.id).toBe(existing.id);
+      expect(result.name).toBe(existing.name);
+    });
+
+    it('should retrieve a process by a uipath_resources.ts handle', async () => {
+      const { processes } = getServices();
+      const config = getTestConfig();
+
+      expect(config.folderPath, 'INTEGRATION_TEST_FOLDER_PATH must be configured for getByName').toBeDefined();
+
+      const result = await processes.getByName(resource.process({ name: existing.name, folderPath: config.folderPath }));
 
       expect(result).toBeDefined();
       expect(result.id).toBe(existing.id);
@@ -207,13 +272,7 @@ describe.each(modes)('Orchestrator Processes - Integration Tests [%s]', (mode) =
 
       expect(config.folderKey, 'INTEGRATION_TEST_FOLDER_KEY must be configured for getByName').toBeDefined();
 
-      const allProcesses = await processes.getAll({
-        folderId: config.folderId ? Number(config.folderId) : undefined,
-        pageSize: 1,
-      });
-      expect(allProcesses.items.length, 'No processes available to validate transform').toBeGreaterThan(0);
-
-      const result = await processes.getByName(allProcesses.items[0].name, { folderKey: config.folderKey });
+      const result = await processes.getByName(existing.name, { folderKey: config.folderKey });
 
       expect(result.createdTime).toBeDefined();
       expect(result.folderId).toBeDefined();

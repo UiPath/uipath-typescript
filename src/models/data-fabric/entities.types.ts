@@ -492,8 +492,29 @@ export interface EntityCreateOptions extends EntityFolderScopedOptions {
    * @experimental Analytics integration is in preview — the contract may change.
    */
   isAnalyticsEnabled?: boolean;
-  /** External field source definitions (default: empty) */
-  externalFields?: ExternalField[];
+  /**
+   * Product class of the entity (default: `Native`). Set to `Federated` to create a
+   * federated entity — a read-only view over one or more external/native sources.
+   * A Federated entity requires at least one source in `externalFields`.
+   *
+   * @experimental
+   */
+  entityClass?: EntityClass;
+  /**
+   * External source definitions — the connections, objects, and field mappings a
+   * Federated entity reads from. Required when `entityClass` is `Federated`; ignored
+   * for Native entities.
+   *
+   * @experimental
+   */
+  externalFields?: EntityCreateExternalSource[];
+  /**
+   * Cross-source joins for a multi-source Federated entity. Each entry joins two
+   * sources by object + field name; omit for a single-source Federated entity.
+   *
+   * @experimental
+   */
+  sourceJoinConditionDetails?: SourceJoinConditionDetail[];
 }
 
 /**
@@ -532,6 +553,145 @@ export interface EntityUpdateByIdOptions extends EntityFolderScopedOptions {
   description?: string;
   /** Whether role-based access control is enabled for this entity */
   isRbacEnabled?: boolean;
+
+  // ── Federated source/join deltas ──
+
+  /**
+   * External sources to add to a Federated entity (same shape as create's `externalFields`).
+   * A new source is not primary: it must be joined to the entity's join graph in the same
+   * call, with `addSourceJoins` (or `replaceSourceJoins`), or the backend rejects the update.
+   *
+   * @experimental
+   */
+  addExternalSources?: EntityCreateExternalSource[];
+  /**
+   * External sources to remove, each identified by object name + connection id. Joins that
+   * use a removed source are removed with it. A Federated entity has at least one source, so
+   * removing the last one needs a replacement source (`addExternalSources`) in the same call.
+   * The remaining sources must still form a valid join graph (the backend enforces this), so
+   * removing the primary source requires `replaceSourceJoins` to re-join them in the same call.
+   *
+   * @experimental
+   */
+  removeExternalSources?: FederatedSourceRef[];
+  /**
+   * Fields to add to an existing source (or one added in the same call), identified by object
+   * name + connection id. A field name must be unique across all sources of the entity.
+   *
+   * @experimental
+   */
+  addExternalFields?: EntityAddExternalFields[];
+  /**
+   * Fields to remove from a source, identified by object name + connection id, and by the
+   * field's name on the entity (`fieldDefinition.name`). A source must keep at least one
+   * field (the backend rejects a source with none): to swap all of a source's fields, remove
+   * them and add the new ones in the same call.
+   * Joins that use a removed field are removed with it.
+   *
+   * @experimental
+   */
+  removeExternalFields?: EntityRemoveExternalFields[];
+  /**
+   * Joins to add. Use it to connect a source added in the same call (`addExternalSources`)
+   * to the entity's primary source. A Federated entity with N sources has exactly N-1
+   * joins; the backend rejects any other number.
+   *
+   * Cannot be combined with `replaceSourceJoins`.
+   *
+   * @experimental
+   */
+  addSourceJoins?: SourceJoinConditionDetail[];
+  /**
+   * Change the join fields (`sourceJoinField` and/or `relatedSourceJoinField`) of an existing
+   * join, identified by both sides' object name + connection id. It cannot change which
+   * sources the join connects, its direction or its join type: to change the primary source,
+   * use `replaceSourceJoins`.
+   *
+   * Cannot be combined with `replaceSourceJoins`.
+   *
+   * @experimental
+   */
+  updateSourceJoin?: EntityUpdateSourceJoin[];
+  /**
+   * Replace the entity's whole set of joins with this list. This is the way to change the
+   * primary source: the primary source is the one every join starts from, so pass the
+   * complete new join set rooted at the new primary. Every non-primary source must be the
+   * related side of exactly one join.
+   *
+   * A join cannot be removed on its own, because every source except the primary has to stay
+   * joined. Pass the full set even if only some joins change. An empty list is valid only for
+   * an entity with a single source.
+   *
+   * Cannot be combined with `addSourceJoins` or `updateSourceJoin`.
+   *
+   * @experimental
+   */
+  replaceSourceJoins?: SourceJoinConditionDetail[];
+  /**
+   * Point a connector source at a different Integration Service connection, identified by
+   * object name + current connection id. The source keeps its object, fields and joins, and
+   * the joins that reference it are updated to the new connection id.
+   *
+   * The SDK does not check the new connection. The caller must make sure it belongs to the
+   * same connector and exposes the same object with every field the source maps. Native
+   * (entity-backed) sources cannot be changed this way.
+   *
+   * @experimental
+   */
+  updateExternalConnection?: EntityUpdateExternalConnection[];
+}
+
+/** Identifies one Federated source on the entity by its external object name plus the
+ * connection it reads from. Both are required: an object name alone is ambiguous, because a
+ * Federated entity may have two sources with the same object name on different connections.
+ * `sourceConnectionId` is a connector `connectionId`, or the `entityId` for a native
+ * (entity-backed) source. @experimental */
+export interface FederatedSourceRef {
+  /** Name of the source's external object (for a native source, the name of the referenced entity). */
+  sourceObjectName: string;
+  /** Connection the source reads from: an Integration Service `connectionId`, or the `entityId` for a native source. */
+  sourceConnectionId: string;
+}
+
+/** Fields to add to a Federated source, identified by object name + connection id. @experimental */
+export interface EntityAddExternalFields extends FederatedSourceRef {
+  /** Fields to map on the source. Each field's name on the entity must be unique across all sources. */
+  fields: EntityCreateExternalField[];
+}
+
+/** Fields to remove from a Federated source, identified by object name + connection id. @experimental */
+export interface EntityRemoveExternalFields extends FederatedSourceRef {
+  /** Names of the fields to remove, as they are named on the entity (`fieldDefinition.name`), not the external field names. */
+  fieldNames: string[];
+}
+
+/** Changes the join fields of an existing Federated cross-source join, identified by both
+ * sides' object name + connection id. Only the supplied fields change; the other is kept.
+ * The join's sources, direction and type cannot be changed here. @experimental */
+export interface EntityUpdateSourceJoin extends FederatedSourceRef {
+  /** Name of the related side's external object. Together with `relatedSourceConnectionId` it identifies the join. */
+  relatedSourceObjectName: string;
+  /** Connection of the related side: a `connectionId`, or the `entityId` for a native source. */
+  relatedSourceConnectionId: string;
+  /** New join field on the source object, as an external field name. Omit to keep the current one. */
+  sourceJoinField?: string;
+  /** New join field on the related object, as an external field name. Omit to keep the current one. */
+  relatedSourceJoinField?: string;
+}
+
+/** Replaces the connection a Federated connector source reads from. The source is
+ * identified by object name + current connection id. The connector and object stay the
+ * same; the connection id and, when supplied, its element instance id, folder key and
+ * name are swapped. @experimental */
+export interface EntityUpdateExternalConnection extends FederatedSourceRef {
+  /** Integration Service id of the connection the source should read from from now on. */
+  newConnectionId: string;
+  /** Element instance id of the new connection. Pass it together with `newConnectionId`: the old value belongs to the old connection. */
+  newElementInstanceId?: number;
+  /** Folder that owns the new connection. Pass it when it differs from the old connection's folder. */
+  newFolderKey?: string;
+  /** Display name of the new connection. */
+  newConnectionName?: string;
 }
 
 /**
@@ -627,6 +787,60 @@ export interface EntityUpdateResponse extends EntityOperationResponse {}
 export interface EntityDeleteResponse extends EntityOperationResponse {}
 
 /**
+ * Whether an upsert created a record or updated one that already existed.
+ */
+export enum EntityMultiEntityWriteOperation {
+  Insert = "Insert",
+  Update = "Update",
+}
+
+/**
+ * Write response of a node in request tree. Results follow the same structure as the request.
+ */
+export interface EntityMultiEntityWriteResponseNode {
+  /** Name of the entity */
+  entityName: string;
+  /** Record was created or updated */
+  op: EntityMultiEntityWriteOperation;
+  /** ID of the record. */
+  id: string;
+  /** Number of rows the write affected */
+  affectedRows: number;
+  /**
+   * `true` when an update changed nothing and only confirmed the row is there.
+   */
+  noOp: boolean;
+  /** The row's version after the write. */
+  version?: number;
+  /** Results for the child records nested under this one */
+  members: EntityMultiEntityWriteResponseNode[];
+}
+
+/**
+ * For an upsert transaction, results include the top-level record and its nested child results.
+ */
+export interface EntityMultiEntityWriteResponse extends EntityMultiEntityWriteResponseNode {
+  /** Total records written across every entity in the transaction */
+  totalRecordsAffected: number;
+}
+
+/**
+ * Response from upserting a record.
+ *
+ * The raw response also carries `children`, `cascadeDeletedChildren` and `deletedCount` for composite entities.
+ */
+export interface EntityUpsertResponse extends EntityRecord {
+  transaction?: EntityMultiEntityWriteResponse;
+}
+
+/**
+ * Options for upserting a record
+ */
+export interface EntityUpsertOptions extends EntityFolderScopedOptions {
+  expansionLevel?: number;
+}
+
+/**
  * Entity type enum
  */
 export enum EntityType {
@@ -634,6 +848,18 @@ export enum EntityType {
   ChoiceSet = "ChoiceSet",
   InternalEntity = "InternalEntity",
   SystemEntity = "SystemEntity",
+}
+
+/**
+ * Product classification of an entity.
+ */
+export enum EntityClass {
+  /** Native entity — data fully stored and managed within UiPath */
+  Native = "Native",
+  /** Federated entity — unified read-only view across UiPath and external sources. */
+  Federated = "Federated",
+  /** Case-family entity — read-only: returned by `getById`, not a valid value for `create`. */
+  Case = "Case",
 }
 
 /**
@@ -667,7 +893,7 @@ export enum FieldDisplayType {
 }
 
 /**
- * Data direction type for external fields
+ * Read/write direction for an external field.
  */
 export enum DataDirectionType {
   ReadOnly = "ReadOnly",
@@ -754,6 +980,8 @@ export interface ExternalObject {
   externalConnectionId: string;
   entityId?: string;
   isPrimarySource: boolean;
+  /** External access method for the object */
+  method?: string;
 }
 
 /**
@@ -770,6 +998,35 @@ export interface ExternalConnection {
 }
 
 /**
+ * Operator-level searchability metadata.
+ *
+ * @experimental
+ */
+export interface SearchabilityOperator {
+  searchableOperators?: string[];
+}
+
+/**
+ * Named-search searchability metadata.
+ *
+ * @experimental
+ */
+export interface SearchabilityNamedSearch {
+  searchableNames?: string[];
+}
+
+/**
+ * Field searchability metadata.
+ *
+ * @experimental
+ */
+export interface Searchability {
+  searchable: boolean;
+  supportsOperators?: SearchabilityOperator;
+  supportsNamedSearch?: SearchabilityNamedSearch;
+}
+
+/**
  * External field mapping
  */
 export interface ExternalFieldMapping {
@@ -780,6 +1037,12 @@ export interface ExternalFieldMapping {
   externalFieldType?: string;
   internalFieldId: string;
   directionType: DataDirectionType;
+  /** Field searchability metadata */
+  searchability?: Searchability;
+  /** Whether this external field is required for read operations */
+  isRequiredForRead?: boolean;
+  /** Whether this external field can be used for sorting */
+  sortable?: boolean;
 }
 
 /**
@@ -791,12 +1054,26 @@ export interface ExternalField {
 }
 
 /**
+ * Native connection detail — set for a Native source referencing another UiPath entity
+ * (Federated entities with Native sources). When present, `externalConnectionDetail` may be empty.
+ * @experimental
+ */
+export interface NativeConnectionDetail {
+  /** Id of the referenced native UiPath entity (the source to read from) */
+  entityId: string;
+  /** Folder that owns the referenced native entity */
+  folderKey: string;
+}
+
+/**
  * External source fields
  */
 export interface ExternalSourceFields {
   fields?: ExternalField[];
   externalObjectDetail?: ExternalObject;
   externalConnectionDetail?: ExternalConnection;
+  /** Set for a Native source (referencing another UiPath entity); see {@link NativeConnectionDetail}. @experimental */
+  nativeConnectionDetail?: NativeConnectionDetail;
 }
 
 /**
@@ -805,10 +1082,121 @@ export interface ExternalSourceFields {
 export interface SourceJoinCriteria {
   id: string;
   entityId: string;
+  /** Id of the source object on the owning side of the join */
+  sourceObjectId?: string;
   joinFieldName?: string;
   joinType: JoinType;
   relatedSourceObjectId?: string;
   relatedSourceFieldName?: string;
+}
+
+/**
+ * A join between two sources of a Federated entity, expressed by source object and field names.
+ * @experimental
+ */
+export interface SourceJoinConditionDetail {
+  /** Name of the object on the owning side of the join. The owning side of every join is the entity's primary source. */
+  sourceObjectName: string;
+  /** External field name on the source object that is matched. It must be mapped on the source. */
+  sourceJoinField: string;
+  /** Connection of the source object: an Integration Service `connectionId`, or the `entityId` for a native source. Identifies the source when two sources share an object name. */
+  sourceObjectConnectionId?: string;
+  /** How records are matched across the two sources. The backend stores every join as a left join, whatever value is passed. */
+  joinType: JoinType;
+  /** Name of the object on the related side of the join. */
+  relatedSourceObjectName: string;
+  /** External field name on the related object that is matched. It must be mapped on the related source. */
+  relatedSourceJoinField: string;
+  /** Connection of the related object: an Integration Service `connectionId`, or the `entityId` for a native source. */
+  relatedSourceObjectConnectionId?: string;
+}
+
+/**
+ * Connection an external source reads from.
+ * @experimental
+ */
+export interface EntityCreateExternalConnection {
+  /** Integration Service connection id. */
+  connectionId: string;
+  /** Element instance id of the connection, as Integration Service reports it. Without it the entity reads no rows. */
+  elementInstanceId?: number;
+  /** Folder that owns the connection. */
+  folderKey?: string;
+  /** Connector key (e.g. `uipath-salesforce`). */
+  connectorKey: string;
+  /** Connector display name. */
+  connectorName: string;
+  /** Connection display name. */
+  connectionName?: string;
+}
+
+/**
+ * External object (table) a source reads from.
+ * @experimental
+ */
+export interface EntityCreateExternalObject {
+  /** Name of the object on the external system (e.g. `Account`). */
+  externalObjectName: string;
+  /** Display name of the external object. */
+  externalObjectDisplayName?: string;
+  /** Primary key field on the external object (`Id` for a native source). */
+  primaryKey?: string;
+  /** Not used to pick the primary source: the backend derives it from the joins (the source every join starts from). */
+  isPrimarySource?: boolean;
+  /** Operations catalog of the object as a JSON string, as Integration Service describes it for the List operation. It carries the required List parameters the entity needs to read the object. Not used for a native source. */
+  method?: string;
+}
+
+/**
+ * Maps an external source field to its internal column.
+ * @experimental
+ */
+export interface EntityCreateExternalFieldMapping {
+  /** Name of the field on the external source (for a native source, the column name). Joins refer to a field by this name. */
+  externalFieldName: string;
+  /** Display name of the external source field. */
+  externalFieldDisplayName?: string;
+  /** Type of the field on the external source, as the source reports it (for example `string`). */
+  externalFieldType?: string;
+  /** Read-only vs read/write direction for this field. */
+  directionType: DataDirectionType;
+  /** Whether and how the field can be filtered, as the source reports it. Without it the field cannot be used in filters. */
+  searchability?: Searchability;
+  /** Whether the source needs this field's value to read the object at all (a required List parameter). */
+  isRequiredForRead?: boolean;
+  /** Whether the entity can be sorted on this field. */
+  sortable?: boolean;
+}
+
+/**
+ * A single field contributed by an external source on create: an internal column
+ * (defined exactly like a native field via {@link EntityCreateFieldOptions}) plus the
+ * mapping back to the external source field.
+ * @experimental
+ */
+export interface EntityCreateExternalField {
+  /** Internal column definition — same shape as a native create field. */
+  field: EntityCreateFieldOptions;
+  /** Mapping from the external source field to this internal column. */
+  externalFieldMappingDetail: EntityCreateExternalFieldMapping;
+}
+
+/**
+ * One source of a Federated entity on create — the connection and object it reads
+ * from, and the fields it contributes. Supply `externalConnectionDetail` for a truly
+ * external source, or `nativeConnectionDetail` for a source backed by another UiPath
+ * entity.
+ * @experimental
+ */
+export interface EntityCreateExternalSource {
+  /** Fields this source contributes to the federated entity. */
+  fields?: EntityCreateExternalField[];
+  /** The external object (table) this source reads from. Required — identifies the source table; no server default. */
+  externalObjectDetail: EntityCreateExternalObject;
+  /** Connection for a truly external source (Salesforce, SAP, ServiceNow, …). */
+  externalConnectionDetail?: EntityCreateExternalConnection;
+  /** Connection for a Native source referencing another UiPath entity. */
+  nativeConnectionDetail?: NativeConnectionDetail;
 }
 
 /**
@@ -818,10 +1206,18 @@ export interface RawEntityGetResponse {
   name: string;
   displayName: string;
   entityType: EntityType;
+  /** Numeric entity type identifier */
+  entityTypeId?: number;
+  /** Template discriminator — null for non-templated entities, set for templated ones */
+  templateName?: string;
+  /** Product classification: Native, Federated, or Case. @experimental */
+  entityClass?: EntityClass;
   description?: string;
   fields: FieldMetaData[];
   folderId?: string;
+  /** External source definitions — present only on Federated entities. @experimental */
   externalFields?: ExternalSourceFields[];
+  /** Cross-source join criteria — present only on Federated entities. @experimental */
   sourceJoinCriterias?: SourceJoinCriteria[];
   recordCount?: number;
   storageSizeInMB?: number;
@@ -839,4 +1235,72 @@ export interface RawEntityGetResponse {
   createdTime: string;
   updatedTime?: string;
   updatedBy?: string;
+}
+
+// ===== ENTITY CLONE =====
+
+/** Scope an entity clone reads from or writes to. Clone targets must be folder-scoped. */
+export enum EntityCloneScopeType {
+  Tenant = "Tenant",
+  Folder = "Folder",
+}
+
+/** What a clone copies: `SchemaAndData` (schema + rows + attachments, clean target) or `DataOnly` (rows into a pre-existing, schema-compatible, empty target). */
+export enum EntityCloneMode {
+  SchemaAndData = "SchemaAndData",
+  DataOnly = "DataOnly",
+}
+
+/** Lifecycle of a clone job. `Done`, `Failed`, `RolledBack`, and `RollbackFailed` are terminal. */
+export enum EntityCloneJobState {
+  Queued = "Queued",
+  Validating = "Validating",
+  SchemaCopying = "SchemaCopying",
+  DataCopying = "DataCopying",
+  FilesCopying = "FilesCopying",
+  Verifying = "Verifying",
+  Done = "Done",
+  Failed = "Failed",
+  RollingBack = "RollingBack",
+  RolledBack = "RolledBack",
+  RollbackFailed = "RollbackFailed",
+}
+
+/** Where a clone reads from. `folderKey` is required only when `scopeType` is `Folder`. */
+export interface EntityCloneSource {
+  scopeType: EntityCloneScopeType;
+  folderKey?: string | null;
+}
+
+/** Where a clone writes to. Always folder-scoped with a concrete `folderKey`. */
+export interface EntityCloneTarget {
+  scopeType: EntityCloneScopeType.Folder;
+  folderKey: string;
+}
+
+/** Clone tuning. `mode` defaults to `SchemaAndData` when omitted. */
+export interface EntityCloneOptions {
+  mode?: EntityCloneMode;
+}
+
+/** Request body for {@link EntityServiceModel.clone}. */
+export interface EntityCloneRequest {
+  /** Where to clone from. Tenant- or folder-scoped. */
+  source: EntityCloneSource;
+  /** Where to clone into. Always a folder. */
+  target: EntityCloneTarget;
+  /** Ids of the root entities/choicesets to clone; their full dependency closure is cloned alongside them, up to 1000 items total. */
+  entityIds: string[];
+  /** Clone options; defaults to `{ mode: 'SchemaAndData' }`. */
+  options?: EntityCloneOptions;
+}
+
+/** Clone job descriptor returned when a job is started and on each status poll. Failure fields are set only on failure. */
+export interface EntityCloneJob {
+  jobId: string;
+  state: EntityCloneJobState;
+  createdTime: string;
+  failureReasonCode?: string | null;
+  failurePhase?: string | null;
+  failureMessage?: string | null;
 }

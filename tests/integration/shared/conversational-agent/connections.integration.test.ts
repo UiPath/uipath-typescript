@@ -2,25 +2,27 @@ import { describe, it, expect, beforeAll } from 'vitest';
 import {
   getServices,
   getTestConfig,
-  setupUnifiedTests,
+  describeIntegration,
   InitMode,
 } from '../../config/unified-setup';
 import { ConversationalAgentService } from '../../../../src/services/conversational-agent';
 import type {
   AvailableConnectionsResponse,
 } from '../../../../src/models/conversational-agent';
-import { ConnectionState } from '../../../../src/models/conversational-agent';
+import { ConnectionState, ConnectionSessionStatus } from '../../../../src/models/conversational-agent';
 
 const modes: InitMode[] = ['v1'];
 
-// skip: CAS endpoints do not support PAT auth — requires OAuth.
-// To run locally: grab a bearer token from browser DevTools and set it as UIPATH_SECRET,
-// then change describe.skip.each to describe.each.
+// Skipped: CAS endpoints reject PAT auth, and the suite has not been verified
+// against a user token yet. The `'user'` requirement below already routes it to
+// UIPATH_USER_TOKEN — drop the `skip` option once it passes, rather than
+// hand-pasting a browser token into UIPATH_SECRET.
 // Requires CAS_TEST_AGENT_ID and CAS_TEST_FOLDER_ID env vars.
-describe.skip.each(modes)(
-  'Conversational Agent Connections - Integration Tests [%s]',
-  (mode) => {
-    setupUnifiedTests(mode);
+describeIntegration(
+  'Conversational Agent Connections - Integration Tests',
+  'user',
+  modes,
+  () => {
 
     let service!: ConversationalAgentService;
     let agentId!: number;
@@ -216,6 +218,58 @@ describe.skip.each(modes)(
       });
     });
 
+    describe('getConnectionAuthUrl', () => {
+      it('should return auth URL, sessionId, and expiresTime', async () => {
+        const connections = await service.getAvailableConnections(agentId, folderId);
+
+        const configurableItem = connections.find(
+          (item) => item.isConfigurable && item.connections.length > 0
+        );
+        if (!configurableItem) {
+          throw new Error(
+            'No configurable connector with connections — cannot test getConnectionAuthUrl.'
+          );
+        }
+
+        const result = await service.getConnectionAuthUrl(configurableItem.connectorKey);
+
+        expect(typeof result.authUrl).toBe('string');
+        expect(result.authUrl.length).toBeGreaterThan(0);
+        expect(typeof result.sessionId).toBe('string');
+        expect(result.sessionId.length).toBeGreaterThan(0);
+        expect(typeof result.expiresTime).toBe('number');
+        expect(result.expiresTime).toBeGreaterThan(Date.now());
+        // Wire field should be renamed
+        expect((result as any).expiresAt).toBeUndefined();
+      });
+    });
+
+    describe('getConnectionSessionStatus', () => {
+      it('should return session status for a valid sessionId', async () => {
+        const connections = await service.getAvailableConnections(agentId, folderId);
+
+        const configurableItem = connections.find(
+          (item) => item.isConfigurable && item.connections.length > 0
+        );
+        if (!configurableItem) {
+          throw new Error(
+            'No configurable connector with connections — cannot test getConnectionSessionStatus.'
+          );
+        }
+
+        // Start an auth session to get a valid sessionId
+        const auth = await service.getConnectionAuthUrl(configurableItem.connectorKey);
+        const result = await service.getConnectionSessionStatus(auth.sessionId);
+
+        const validStatuses = new Set<string>(Object.values(ConnectionSessionStatus));
+        expect(validStatuses.has(result.status)).toBe(true);
+        expect('connectionId' in result).toBe(true);
+        expect(typeof result.expiresTime).toBe('number');
+        // Wire field should be renamed
+        expect((result as any).expiresAt).toBeUndefined();
+      });
+    });
+
     describe('getAddConnectionUrl', () => {
       it('should return a URL or null for a connector item', async () => {
         const connections = await service.getAvailableConnections(
@@ -267,5 +321,6 @@ describe.skip.each(modes)(
         expect(url).toBeNull();
       });
     });
-  }
+  },
+  { skip: true },
 );

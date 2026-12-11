@@ -1,8 +1,12 @@
 import { FolderScopedService } from '../../folder-scoped';
+import type { ProcessResource } from '@/resources';
+import { unpackFolderScopedHandle } from '@/utils/overrides/handles';
 import { CollectionResponse, RequestOptions } from '../../../models/common/types';
 import {
   ProcessGetResponse,
   ProcessGetAllOptions,
+  ProcessRef,
+  ProcessStartRefOptions,
   ProcessStartRequest,
   ProcessStartResponse,
   ProcessGetByIdOptions,
@@ -13,7 +17,7 @@ import { ProcessServiceModel } from '../../../models/orchestrator/processes.mode
 import { addPrefixToKeys, pascalToCamelCaseKeys, transformData, transformRequest, transformOptions } from '../../../utils/transform';
 import { createHeaders } from '../../../utils/http/headers';
 import { ProcessMap } from '../../../models/orchestrator/processes.constants';
-import { FOLDER_ID } from '../../../utils/constants/headers';
+import { FOLDER_ID, JOB_KEY } from '../../../utils/constants/headers';
 import { PROCESS_ENDPOINTS } from '../../../utils/constants/endpoints';
 import { ODATA_PREFIX, ODATA_PAGINATION, ODATA_OFFSET_PARAMS } from '../../../utils/constants/common';
 import { PaginatedResponse, NonPaginatedResponse, HasPaginationOptions } from '../../../utils/pagination';
@@ -21,11 +25,30 @@ import { PaginationHelpers } from '../../../utils/pagination/helpers';
 import { PaginationType } from '../../../utils/pagination/internal-types';
 import { track } from '../../../core/telemetry';
 import { resolveFolderHeaders } from '../../../utils/folder/folder-headers';
+import { resolveOverride } from '../../../utils/overrides/resolve-override';
+import { ValidationError } from '../../../core/errors';
+import type { IUiPath } from '../../../core/types';
+import { SDKInternalsRegistry } from '../../../core/internals';
+import type { SessionLicense } from '../../../core/licensing/session-license';
+import { DEBUG_CONTEXT_KEY, ExecutionContext } from '../../../core/context/execution';
+import type { DebugContext } from '../../../models/common/types';
+import { PUBLIC_APP_ENDPOINTS, publicBindingKey } from '../../../core/http/public-app-client';
+import { currentTraceContext, type TraceContext } from '@/core/context/trace';
 
 /**
  * Service for interacting with UiPath Orchestrator Processes API
  */
 export class ProcessService extends FolderScopedService implements ProcessServiceModel {
+  private readonly sessionLicense?: SessionLicense;
+  private readonly executionContext: ExecutionContext;
+
+  constructor(instance: IUiPath) {
+    super(instance);
+    const { sessionLicense, context } = SDKInternalsRegistry.get(instance);
+    this.sessionLicense = sessionLicense;
+    this.executionContext = context;
+  }
+
   @track('Processes.GetAll')
   async getAll<T extends ProcessGetAllOptions = ProcessGetAllOptions>(
     options?: T
@@ -61,54 +84,130 @@ export class ProcessService extends FolderScopedService implements ProcessServic
     }, apiOptions) as any;
   }
 
+  start(processRef: ProcessRef, options?: ProcessStartRefOptions): Promise<ProcessStartResponse[]>;
   start(request: ProcessStartRequest, options?: ProcessStartOptions): Promise<ProcessStartResponse[]>;
   start(request: ProcessStartRequest, folderId: number, options?: RequestOptions): Promise<ProcessStartResponse[]>;
   @track('Processes.Start')
   async start(
-    request: ProcessStartRequest,
-    optionsOrFolderId?: ProcessStartOptions | number,
+    firstArg: ProcessRef | ProcessStartRequest,
+    optionsOrFolderId?: ProcessStartRefOptions | ProcessStartOptions | number,
     legacyOptions?: RequestOptions,
   ): Promise<ProcessStartResponse[]> {
-    // Normalize the two overload forms into a single internal shape.
+    // A ProcessRef declares exactly one of `name`/`key` and NEVER carries
+    // `processKey`/`processName`. That combination cleanly separates the ref
+    // form from the legacy `ProcessStartRequest` form at runtime.
+    const looksLikeRef = isProcessRef(firstArg);
+    const looksLikeLegacy = isLegacyStartRequest(firstArg);
+    if (!looksLikeRef && !looksLikeLegacy) {
+      throw new ValidationError({
+        message: 'Processes.start: first argument must be a ProcessRef (`{ name }` or `{ key }`) or a ProcessStartRequest (`{ processKey }` or `{ processName }`).',
+      });
+    }
+
     let folderId: number | undefined;
     let folderKey: string | undefined;
     let folderPath: string | undefined;
-    let queryOptions: RequestOptions;
+    let queryOptions: RequestOptions = {};
+    let startInfoExtras: Record<string, unknown> = {};
 
     if (typeof optionsOrFolderId === 'number') {
-      // Deprecated positional form: start(request, folderId, options?)
+      // Legacy positional form: start(request, folderId, options?)
       folderId = optionsOrFolderId;
       queryOptions = legacyOptions ?? {};
+    } else if (looksLikeRef) {
+      // Ref form: start(processRef, options?) — options combines folder scoping + startInfo fields
+      const { folderId: fid, folderKey: fkey, folderPath: fpath, expand, select, filter, orderby, ...restStartInfo } =
+        (optionsOrFolderId ?? {}) as ProcessStartRefOptions;
+      folderId = fid;
+      folderKey = fkey;
+      folderPath = fpath;
+      // Only carry OData keys the caller actually supplied — mirrors the two legacy branches'
+      // rest-spread shape and stops `addPrefixToKeys` from producing `$expand: undefined` etc.
+      // downstream `toSearchParams` filters undefined, so this is defence-in-depth against a
+      // future serializer that doesn't.
+      queryOptions = {
+        ...(expand !== undefined && { expand }),
+        ...(select !== undefined && { select }),
+        ...(filter !== undefined && { filter }),
+        ...(orderby !== undefined && { orderby }),
+      };
+      startInfoExtras = restStartInfo;
     } else {
-      // Preferred form: start(request, options?)
-      const { folderId: fid, folderKey: fkey, folderPath: fpath, ...rest } = optionsOrFolderId ?? {};
+      // Legacy form: start(request, options?)
+      const { folderId: fid, folderKey: fkey, folderPath: fpath, ...rest } =
+        (optionsOrFolderId ?? {}) as ProcessStartOptions;
       folderId = fid;
       folderKey = fkey;
       folderPath = fpath;
       queryOptions = rest;
     }
 
+    const toStartResponses = (data?: CollectionResponse<ProcessStartResponse>) =>
+      (data?.value ?? []).map(process => transformData(pascalToCamelCaseKeys(process) as ProcessStartResponse, ProcessMap));
+
+    if (this.publicApp) {
+      const name = looksLikeRef ? (firstArg as ProcessRef).name : (firstArg as ProcessStartRequest).processName;
+      if (!name) {
+        throw new ValidationError({
+          message: 'Processes.start: a public app starts a process by its binding name (`{ name }`), not by key.',
+        });
+      }
+      const inputArguments = looksLikeRef ? startInfoExtras.inputArguments : (firstArg as ProcessStartRequest).inputArguments;
+      const bindingKey = publicBindingKey(name, (firstArg as { folderPath?: string }).folderPath ?? folderPath);
+      const response = await this.post<CollectionResponse<ProcessStartResponse>>(PUBLIC_APP_ENDPOINTS.START_JOB(bindingKey), { inputArguments });
+      return toStartResponses(response.data);
+    }
+
+    // Resolve the effective identity + folderPath. Overrides apply to name/key on both the
+    // new ref form and the legacy processName/processKey path — matching Assets and Queues.
+    const identity = looksLikeRef
+      ? resolveProcessRefIdentity(firstArg as ProcessRef, folderPath)
+      : resolveLegacyIdentity(firstArg as ProcessStartRequest, folderPath);
+
     const headers = resolveFolderHeaders({
       folderId,
       folderKey,
-      folderPath,
-      resourceType: 'processes.start',
+      folderPath: identity.folderPath ?? folderPath,
+      resourceType: 'Processes.start',
       fallbackFolderKey: this.config.folderKey,
     });
 
-    // Transform SDK field names to API field names (e.g., processKey → releaseKey)
-    const apiRequest = transformRequest(request, ProcessMap);
+    // Orchestrator reads the parent job key on StartJobs alone, and not every backend's CORS allows
+    // the header, so it travels only on this request (JIT debug sub-jobs of the parent run).
+    // Action Center delivers the key with a token, so an app's first call must fetch one before the read.
+    await this.getValidAuthToken();
+    const debugContext = this.executionContext.get<DebugContext>(DEBUG_CONTEXT_KEY);
+    if (debugContext?.jobKey) {
+      headers[JOB_KEY] = debugContext.jobKey;
+    }
 
-    // Create the request object according to API spec
-    const requestBody = {
-      startInfo: apiRequest
-    };
+    // Build the startInfo shape. For the ref form we synthesize a ProcessStartRequest with just
+    // the resolved identity + the extra startInfo fields the caller passed via options.
+    const startInfoSdk: Record<string, unknown> = looksLikeRef
+      ? { ...startInfoExtras, ...identity.identity }
+      : { ...(firstArg as ProcessStartRequest), ...identity.identity };
+
+    // When a key→name override redirected the legacy `processKey` path, drop the caller's
+    // `processKey` from the wire body — otherwise the API receives both `ReleaseName` (from
+    // the override) AND an unrelated `ReleaseKey`, and its precedence rules pick one silently.
+    if (!looksLikeRef && (identity as { dropProcessKey?: boolean }).dropProcessKey) {
+      delete startInfoSdk.processKey;
+    }
+
+    const trace = currentTraceContext(this.executionContext);
+    if (trace) {
+      addTraceContext(startInfoSdk, trace);
+    }
+
+    const apiRequest = transformRequest(startInfoSdk, ProcessMap);
+    const requestBody = { startInfo: apiRequest };
 
     // Rewrite renamed SDK field names → API names inside OData strings,
     // then prefix all query parameter keys with '$' for OData.
     const apiFieldOptions = transformOptions(queryOptions, ProcessMap);
     const apiOptions = addPrefixToKeys(apiFieldOptions, ODATA_PREFIX, Object.keys(apiFieldOptions));
 
+    await this.sessionLicense?.ensure();
     const response = await this.post<CollectionResponse<ProcessStartResponse>>(
       PROCESS_ENDPOINTS.START_PROCESS,
       requestBody,
@@ -118,11 +217,7 @@ export class ProcessService extends FolderScopedService implements ProcessServic
       }
     );
 
-    const transformedProcess = response.data?.value.map(process =>
-      transformData(pascalToCamelCaseKeys(process) as ProcessStartResponse, ProcessMap)
-    );
-
-    return transformedProcess;
+    return toStartResponses(response.data);
   }
 
   @track('Processes.GetById')
@@ -134,27 +229,141 @@ export class ProcessService extends FolderScopedService implements ProcessServic
 
     const response = await this.get<ProcessGetResponse>(
       PROCESS_ENDPOINTS.GET_BY_ID(id),
-      { 
+      {
         headers,
         params: apiOptions
       }
     );
 
-    const transformedProcess = transformData(pascalToCamelCaseKeys(response.data) as ProcessGetResponse, ProcessMap);
-
-    return transformedProcess;
+    return transformData(pascalToCamelCaseKeys(response.data) as ProcessGetResponse, ProcessMap);
   }
 
+  getByName(name: string, options?: ProcessGetByNameOptions): Promise<ProcessGetResponse>;
+  getByName(process: ProcessResource, options?: ProcessGetByNameOptions): Promise<ProcessGetResponse>;
   @track('Processes.GetByName')
-  async getByName(name: string, options: ProcessGetByNameOptions = {}): Promise<ProcessGetResponse> {
+  async getByName(nameOrHandle: string | ProcessResource, options: ProcessGetByNameOptions = {}): Promise<ProcessGetResponse> {
+    const { name, options: effectiveOptions, overrideScope } = unpackFolderScopedHandle(nameOrHandle, options);
     const { result } = await this.getByNameLookup<ProcessGetResponse, ProcessGetResponse>(
       'Process',
       PROCESS_ENDPOINTS.GET_ALL,
       name,
-      options,
+      effectiveOptions,
       (raw) => transformData(pascalToCamelCaseKeys(raw), ProcessMap),
       ProcessMap,
+      undefined,
+      overrideScope,
     );
     return result;
   }
+}
+
+/**
+ * Links the started job to the session trace. App Insights correlation and the jobs-by-session
+ * filter read `parentOperationId`, a typed start field, so it is always set and keeps the caller's
+ * value. Robots, agents and Trace View read `traceId` and `parentSpanId`, which are written only
+ * while a span is active: without one the session has no record for the job to sit under, and the
+ * job keeps its own trace. When they are written both come from the session, so the job never
+ * names a parent span from another trace.
+ */
+function addTraceContext(startInfo: Record<string, unknown>, trace: TraceContext): void {
+  startInfo.parentOperationId ??= trace.traceId;
+  if (!trace.spanId) return;
+  startInfo.traceId = trace.traceId;
+  startInfo.parentSpanId = trace.spanId;
+}
+
+/**
+ * Discriminates a {@link ProcessRef} argument from a legacy `ProcessStartRequest`. Only refs
+ * carry `name` / `key`; only requests carry `processKey` / `processName`. Presence of either
+ * request field on the argument rules out the ref form.
+ */
+function isProcessRef(arg: unknown): boolean {
+  if (arg == null || typeof arg !== 'object') return false;
+  const obj = arg as Record<string, unknown>;
+  if ('processKey' in obj || 'processName' in obj) return false;
+  return 'name' in obj || 'key' in obj;
+}
+
+/**
+ * Resolves a {@link ProcessRef} into the wire identity the StartJobs body accepts. Both
+ * branches route through {@link resolveOverride} so a runtime redirect steers the wire
+ * identity AND the follow-up folderPath header. Returns the identity fragment plus the
+ * effective folderPath (populated only when an override applied a redirect).
+ */
+function resolveProcessRefIdentity(
+  processRef: ProcessRef,
+  folderPath: string | undefined,
+): { identity: Record<string, string>; folderPath?: string } {
+  // Value-based dispatch (not key presence) — `{ key: 'K', name: undefined }` is a common
+  // shape from callers doing `{...maybeName, key: 'K'}`, and it should route to the key
+  // branch cleanly instead of throwing about an empty name. Mirrors `resolve-ref.ts`.
+  const name = 'name' in processRef ? processRef.name : undefined;
+  const key = 'key' in processRef ? processRef.key : undefined;
+
+  if (name) {
+    const override = resolveOverride('Process', name, folderPath);
+    return {
+      identity: { processName: override?.name ?? name },
+      folderPath: override?.folderPath,
+    };
+  }
+  if (key) {
+    // Keys are stable GUIDs; overrides are keyed by design-time names (PLT-92768), so
+    // no lookup applies. Pass the caller's key through verbatim.
+    return { identity: { processKey: key } };
+  }
+  throw new ValidationError({
+    message: 'Processes.start: processRef must supply a non-empty `name` or `key`.',
+  });
+}
+
+/** True when the argument carries a legacy `ProcessStartRequest` identity field. */
+function isLegacyStartRequest(arg: unknown): boolean {
+  if (arg == null || typeof arg !== 'object') return false;
+  const obj = arg as Record<string, unknown>;
+  return 'processKey' in obj || 'processName' in obj;
+}
+
+/**
+ * Applies the runtime resource-overrides table to the legacy `ProcessStartRequest.processName`
+ * (or `.processKey`) fields, mirroring the behaviour on the new ref form. Returns the identity
+ * fragment to spread over the request + the redirect's folderPath when present.
+ *
+ * `dropProcessKey` signals the caller must strip `processKey` from the base request body — set
+ * only when a `{ processKey }` request is redirected to a name; without the strip the wire body
+ * would carry both `ReleaseName` (from the override) AND an unrelated `ReleaseKey`.
+ */
+function resolveLegacyIdentity(
+  request: ProcessStartRequest,
+  folderPath: string | undefined,
+): { identity: Record<string, string>; folderPath?: string; dropProcessKey?: boolean } {
+  if ((request as { processName?: string }).processName) {
+    const name = (request as { processName: string }).processName;
+    const override = resolveOverride('Process', name, folderPath);
+    if (override?.name) {
+      // A name→name override redirect must also strip any caller-supplied processKey — the
+      // stale key still points at the ORIGINAL process, so keeping it alongside the redirected
+      // ReleaseName sends an ambiguous body the server resolves against the caller's intent.
+      return {
+        identity: { processName: override.name },
+        folderPath: override?.folderPath,
+        dropProcessKey: true,
+      };
+    }
+    return { identity: {}, folderPath: override?.folderPath };
+  }
+  if ((request as { processKey?: string }).processKey) {
+    const key = (request as { processKey: string }).processKey;
+    const override = resolveOverride('Process', key, folderPath);
+    if (override?.name) {
+      // Key→name redirect: return the name and signal caller to drop the original processKey.
+      return {
+        identity: { processName: override.name },
+        folderPath: override?.folderPath,
+        dropProcessKey: true,
+      };
+    }
+    return { identity: {}, folderPath: override?.folderPath };
+  }
+  return { identity: {} };
 }

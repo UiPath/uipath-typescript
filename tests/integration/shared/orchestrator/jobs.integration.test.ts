@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { getServices, getTestConfig, setupUnifiedTests, InitMode } from '../../config/unified-setup';
+import { getServices, getTestConfig, getActiveAuth, describeIntegration, InitMode } from '../../config/unified-setup';
 import { generateRandomString } from '../../utils/helpers';
 import type { JobGetResponse } from '../../../../src/models/orchestrator/jobs.models';
 
@@ -18,9 +18,7 @@ function getJobsService() {
   return { jobs, folderId };
 }
 
-describe.each(modes)('Orchestrator Jobs - Integration Tests [%s]', (mode) => {
-  setupUnifiedTests(mode);
-
+describeIntegration('Orchestrator Jobs - Integration Tests', 'both', modes, () => {
   describe('getAll', () => {
     it('should retrieve all jobs', async () => {
       const { jobs, folderId } = getJobsService();
@@ -190,15 +188,15 @@ describe.each(modes)('Orchestrator Jobs - Integration Tests [%s]', (mode) => {
         throw new Error('INTEGRATION_TEST_FOLDER_ID is required for getOutput tests (GetByKey requires a folder ID).');
       }
 
-      // Find a successful job that might have output
+      // Find a job in a final state that might have output
       const result = await jobs.getAll({
         folderId,
         pageSize: 5,
-        filter: "State eq 'Successful'",
+        filter: "state eq 'Successful' or state eq 'Faulted' or state eq 'Stopped'",
       });
 
       if (result.items.length === 0) {
-        throw new Error('No successful jobs found in the test environment to test getOutput.');
+        throw new Error('No completed jobs (Successful/Faulted/Stopped) found in the test environment to test getOutput.');
       }
 
       const job = result.items[0];
@@ -362,13 +360,15 @@ describe.each(modes)('Orchestrator Jobs - Integration Tests [%s]', (mode) => {
 
     function orchestratorBaseUrl(): string {
       const config = getTestConfig();
-      return `${config.baseUrl}/${config.orgName}/${config.tenantName}/orchestrator_`;
+      return `${getActiveAuth().baseUrl}/${config.orgName}/${config.tenantName}/orchestrator_`;
     }
 
     function apiHeaders(): Record<string, string> {
-      const config = getTestConfig();
       return {
-        Authorization: `Bearer ${config.secret}`,
+        // Must match the credential this cell authenticates with: an attachment
+        // created by the external application is not readable by a user token,
+        // and vice versa.
+        Authorization: `Bearer ${getActiveAuth().token}`,
         'Content-Type': 'application/json',
         'X-UIPATH-OrganizationUnitId': String(attachmentFolderId),
       };

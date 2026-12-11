@@ -1,5 +1,8 @@
 import { FolderScopedService } from '../../folder-scoped';
+import type { BucketResource } from '@/resources';
+import { unpackFolderScopedHandle } from '@/utils/overrides/handles';
 import { ValidationError, HttpStatus } from '../../../core/errors';
+import { publicBindingKey } from '../../../core/http/public-app-client';
 import {
   BucketGetResponse,
   BucketGetAllOptions,
@@ -9,6 +12,7 @@ import {
   BucketGetReadUriOptions,
   BucketGetReadUriRequestOptions,
   BucketGetFileMetaDataWithPaginationOptions,
+  BucketRef,
   BucketUploadFileOptions,
   BucketUploadFileRequestOptions,
   BucketUploadResponse,
@@ -18,6 +22,7 @@ import {
   BucketFile,
   BucketDeleteFileOptions
 } from '../../../models/orchestrator/buckets.types';
+import { FolderScopingOnly } from '../../../models/common/types';
 import { BucketServiceModel } from '../../../models/orchestrator/buckets.models';
 import { pascalToCamelCaseKeys, addPrefixToKeys, transformData, transformOptions, arrayDictionaryToRecord } from '../../../utils/transform';
 import { filterUndefined } from '../../../utils/object';
@@ -32,6 +37,7 @@ import { PaginatedResponse, NonPaginatedResponse, HasPaginationOptions } from '.
 import { PaginationHelpers } from '../../../utils/pagination/helpers';
 import { PaginationType } from '../../../utils/pagination/internal-types';
 import { track } from '../../../core/telemetry';
+import { resolveRefToId, type ResolvedRef } from '../../../utils/validation/resolve-ref';
 
 export class BucketService extends FolderScopedService implements BucketServiceModel {
   @track('Buckets.GetById')
@@ -62,14 +68,20 @@ export class BucketService extends FolderScopedService implements BucketServiceM
     return pascalToCamelCaseKeys(response.data) as BucketGetResponse;
   }
 
+  getByName(name: string, options?: BucketGetByNameOptions): Promise<BucketGetResponse>;
+  getByName(bucket: BucketResource, options?: BucketGetByNameOptions): Promise<BucketGetResponse>;
   @track('Buckets.GetByName')
-  async getByName(name: string, options: BucketGetByNameOptions = {}): Promise<BucketGetResponse> {
+  async getByName(nameOrHandle: string | BucketResource, options: BucketGetByNameOptions = {}): Promise<BucketGetResponse> {
+    const { name, options: effectiveOptions, overrideScope } = unpackFolderScopedHandle(nameOrHandle, options);
     const { result } = await this.getByNameLookup<BucketGetResponse, BucketGetResponse>(
       'Bucket',
       BUCKET_ENDPOINTS.GET_BY_FOLDER,
       name,
-      options,
+      effectiveOptions,
       (raw) => pascalToCamelCaseKeys(raw) as BucketGetResponse,
+      undefined,
+      undefined,
+      overrideScope,
     );
     return result;
   }
@@ -105,6 +117,14 @@ export class BucketService extends FolderScopedService implements BucketServiceM
   }
 
   getFileMetaData<T extends BucketGetFileMetaDataWithPaginationOptions = BucketGetFileMetaDataWithPaginationOptions>(
+    bucketRef: BucketRef,
+    options?: T,
+  ): Promise<
+    T extends HasPaginationOptions<T>
+      ? PaginatedResponse<BlobItem>
+      : NonPaginatedResponse<BlobItem>
+  >;
+  getFileMetaData<T extends BucketGetFileMetaDataWithPaginationOptions = BucketGetFileMetaDataWithPaginationOptions>(
     bucketId: number,
     options?: T,
   ): Promise<
@@ -123,7 +143,7 @@ export class BucketService extends FolderScopedService implements BucketServiceM
   >;
   @track('Buckets.GetFileMetaData')
   async getFileMetaData<T extends BucketGetFileMetaDataWithPaginationOptions = BucketGetFileMetaDataWithPaginationOptions>(
-    bucketId: number,
+    bucketIdOrRef: number | BucketRef,
     optionsOrFolderId?: T | number,
     legacyOptions?: T,
   ): Promise<
@@ -131,10 +151,6 @@ export class BucketService extends FolderScopedService implements BucketServiceM
       ? PaginatedResponse<BlobItem>
       : NonPaginatedResponse<BlobItem>
   > {
-    if (!bucketId) {
-      throw new ValidationError({ message: 'bucketId is required for getFileMetaData' });
-    }
-
     // Normalize the two overload forms into a single internal shape.
     let folderId: number | undefined;
     let folderKey: string | undefined;
@@ -146,15 +162,25 @@ export class BucketService extends FolderScopedService implements BucketServiceM
       folderId = optionsOrFolderId;
       restOptions = (legacyOptions ?? {}) as Omit<T, 'folderId' | 'folderKey' | 'folderPath'>;
     } else {
-      // Preferred form: getFileMetaData(bucketId, options?)
+      // Preferred form: getFileMetaData(bucketRef, options?)
       const opts = optionsOrFolderId ?? ({} as T);
       ({ folderId, folderKey, folderPath, ...restOptions } = opts);
     }
 
+    const { id: bucketId, effectiveFolder } = await this.resolveBucketRef(
+      bucketIdOrRef,
+      { folderId, folderKey, folderPath },
+      'Buckets.getFileMetaData',
+    );
+
+    if (bucketId <= 0) {
+      throw new ValidationError({ message: 'Buckets.getFileMetaData: bucketId must be a positive number.' });
+    }
+
     const headers = resolveFolderHeaders({
-      folderId,
-      folderKey,
-      folderPath,
+      folderId: effectiveFolder.folderId ?? folderId,
+      folderKey: effectiveFolder.folderKey ?? folderKey,
+      folderPath: effectiveFolder.folderPath ?? folderPath,
       resourceType: 'Buckets.getFileMetaData',
       fallbackFolderKey: this.config.folderKey,
     });
@@ -186,6 +212,12 @@ export class BucketService extends FolderScopedService implements BucketServiceM
   }
 
   uploadFile(
+    bucketRef: BucketRef,
+    path: string,
+    content: Blob | Uint8Array<ArrayBuffer> | File,
+    options?: BucketUploadFileRequestOptions,
+  ): Promise<BucketUploadResponse>;
+  uploadFile(
     bucketId: number,
     path: string,
     content: Blob | Uint8Array<ArrayBuffer> | File,
@@ -194,33 +226,40 @@ export class BucketService extends FolderScopedService implements BucketServiceM
   uploadFile(options: BucketUploadFileOptions): Promise<BucketUploadResponse>;
   @track('Buckets.UploadFile')
   async uploadFile(
-    bucketIdOrOptions: number | BucketUploadFileOptions,
+    firstArg: number | BucketRef | BucketUploadFileOptions,
     path?: string,
     content?: Blob | Uint8Array<ArrayBuffer> | File,
     options?: BucketUploadFileRequestOptions,
   ): Promise<BucketUploadResponse> {
-    // Normalize the two overload forms into a single internal shape.
-    let bucketId: number;
+    // Discriminate the three overload forms.
+    let bucketIdOrRef: number | BucketRef;
     let resolvedPath: string;
     let resolvedContent: Blob | Uint8Array<ArrayBuffer> | File;
     let folderId: number | undefined;
     let folderKey: string | undefined;
     let folderPath: string | undefined;
 
-    if (bucketIdOrOptions !== null && typeof bucketIdOrOptions === 'object') {
+    const isDeprecatedOptionsForm =
+      firstArg !== null &&
+      typeof firstArg === 'object' &&
+      'bucketId' in (firstArg as Record<string, unknown>);
+
+    if (isDeprecatedOptionsForm) {
       // Deprecated options-only form: uploadFile({ bucketId, path, content, ... })
-      ({ bucketId, path: resolvedPath, content: resolvedContent, folderId, folderKey, folderPath } = bucketIdOrOptions);
+      const opts = firstArg as BucketUploadFileOptions;
+      bucketIdOrRef = opts.bucketId;
+      resolvedPath = opts.path;
+      resolvedContent = opts.content;
+      folderId = opts.folderId;
+      folderKey = opts.folderKey;
+      folderPath = opts.folderPath;
     } else {
-      // Preferred positional form: uploadFile(bucketId, path, content, options?)
-      bucketId = bucketIdOrOptions;
+      // Positional form: uploadFile(bucketRef | bucketId, path, content, options?)
+      bucketIdOrRef = firstArg as number | BucketRef;
       resolvedPath = path as string;
       resolvedContent = content as Blob | Uint8Array<ArrayBuffer> | File;
       const opts = options ?? ({} as BucketUploadFileRequestOptions);
       ({ folderId, folderKey, folderPath } = opts);
-    }
-
-    if (!bucketId) {
-      throw new ValidationError({ message: 'bucketId is required for uploadFile' });
     }
 
     if (!resolvedPath) {
@@ -231,10 +270,29 @@ export class BucketService extends FolderScopedService implements BucketServiceM
       throw new ValidationError({ message: 'content is required for uploadFile' });
     }
 
+    if (this.publicApp) {
+      const name = typeof bucketIdOrRef === 'object' ? bucketIdOrRef.name : undefined;
+      if (!name) {
+        throw new ValidationError({ message: 'Buckets.uploadFile: a public app uploads to a bucket by its binding name (`{ name }`), not by id.' });
+      }
+      const { path: storedPath } = await this.publicApp.uploadFile(publicBindingKey(name, (bucketIdOrRef as { folderPath?: string }).folderPath ?? folderPath), resolvedPath, resolvedContent);
+      return { success: true, statusCode: 200, path: storedPath };
+    }
+
+    const { id: bucketId, effectiveFolder } = await this.resolveBucketRef(
+      bucketIdOrRef,
+      { folderId, folderKey, folderPath },
+      'Buckets.uploadFile',
+    );
+
+    if (bucketId <= 0) {
+      throw new ValidationError({ message: 'Buckets.uploadFile: bucketId must be a positive number.' });
+    }
+
     const headers = resolveFolderHeaders({
-      folderId,
-      folderKey,
-      folderPath,
+      folderId: effectiveFolder.folderId ?? folderId,
+      folderKey: effectiveFolder.folderKey ?? folderKey,
+      folderPath: effectiveFolder.folderPath ?? folderPath,
       resourceType: 'Buckets.uploadFile',
       fallbackFolderKey: this.config.folderKey,
     });
@@ -255,6 +313,11 @@ export class BucketService extends FolderScopedService implements BucketServiceM
   }
 
   getReadUri(
+    bucketRef: BucketRef,
+    path: string,
+    options?: BucketGetReadUriRequestOptions,
+  ): Promise<BucketGetUriResponse>;
+  getReadUri(
     bucketId: number,
     path: string,
     options?: BucketGetReadUriRequestOptions,
@@ -262,12 +325,12 @@ export class BucketService extends FolderScopedService implements BucketServiceM
   getReadUri(options: BucketGetReadUriOptions): Promise<BucketGetUriResponse>;
   @track('Buckets.GetReadUri')
   async getReadUri(
-    bucketIdOrOptions: number | BucketGetReadUriOptions,
+    firstArg: number | BucketRef | BucketGetReadUriOptions,
     path?: string,
     options?: BucketGetReadUriRequestOptions,
   ): Promise<BucketGetUriResponse> {
-    // Normalize the two overload forms into a single internal shape.
-    let bucketId: number;
+    // Discriminate the three overload forms.
+    let bucketIdOrRef: number | BucketRef;
     let resolvedPath: string;
     let folderId: number | undefined;
     let folderKey: string | undefined;
@@ -275,10 +338,16 @@ export class BucketService extends FolderScopedService implements BucketServiceM
     let expiryInMinutes: number | undefined;
     let restOptions: Record<string, unknown>;
 
-    if (bucketIdOrOptions !== null && typeof bucketIdOrOptions === 'object') {
+    const isDeprecatedOptionsForm =
+      firstArg !== null &&
+      typeof firstArg === 'object' &&
+      'bucketId' in (firstArg as Record<string, unknown>);
+
+    if (isDeprecatedOptionsForm) {
       // Deprecated options-only form: getReadUri({ bucketId, path, ... })
-      const { bucketId: bid, path: p, expiryInMinutes: e, folderId: fid, folderKey: fkey, folderPath: fpath, ...rest } = bucketIdOrOptions;
-      bucketId = bid;
+      const opts = firstArg as BucketGetReadUriOptions;
+      const { bucketId: bid, path: p, expiryInMinutes: e, folderId: fid, folderKey: fkey, folderPath: fpath, ...rest } = opts;
+      bucketIdOrRef = bid;
       resolvedPath = p;
       expiryInMinutes = e;
       folderId = fid;
@@ -286,17 +355,31 @@ export class BucketService extends FolderScopedService implements BucketServiceM
       folderPath = fpath;
       restOptions = rest;
     } else {
-      // Preferred positional form: getReadUri(bucketId, path, options?)
-      bucketId = bucketIdOrOptions;
+      // Positional form: getReadUri(bucketRef | bucketId, path, options?)
+      bucketIdOrRef = firstArg as number | BucketRef;
       resolvedPath = path as string;
       const opts = options ?? ({} as BucketGetReadUriRequestOptions);
       ({ expiryInMinutes, folderId, folderKey, folderPath, ...restOptions } = opts);
     }
 
+    const { id: bucketId, effectiveFolder } = await this.resolveBucketRef(
+      bucketIdOrRef,
+      { folderId, folderKey, folderPath },
+      'Buckets.getReadUri',
+    );
+
+    if (bucketId <= 0) {
+      throw new ValidationError({ message: 'Buckets.getReadUri: bucketId must be a positive number.' });
+    }
+
+    if (!resolvedPath) {
+      throw new ValidationError({ message: 'path is required for getReadUri' });
+    }
+
     const headers = resolveFolderHeaders({
-      folderId,
-      folderKey,
-      folderPath,
+      folderId: effectiveFolder.folderId ?? folderId,
+      folderKey: effectiveFolder.folderKey ?? folderKey,
+      folderPath: effectiveFolder.folderPath ?? folderPath,
       resourceType: 'Buckets.getReadUri',
       fallbackFolderKey: this.config.folderKey,
     });
@@ -364,13 +447,6 @@ export class BucketService extends FolderScopedService implements BucketServiceM
     headers: Record<string, string>,
     queryOptions: Record<string, string | number | undefined> = {}
   ): Promise<BucketGetUriResponse> {
-    if (!bucketId) {
-      throw new ValidationError({ message: 'bucketId is required for getUri' });
-    }
-
-    if (!path) {
-      throw new ValidationError({ message: 'path is required for getUri' });
-    }
 
     // Filter out undefined values and build query params
     const queryParams = filterUndefined({
@@ -399,25 +475,47 @@ export class BucketService extends FolderScopedService implements BucketServiceM
     return transformedData;
   }
 
-  @track('Buckets.GetFiles')
-  async getFiles<T extends BucketGetFilesOptions = BucketGetFilesOptions>(
+  getFiles<T extends BucketGetFilesOptions = BucketGetFilesOptions>(
+    bucketRef: BucketRef,
+    options?: T
+  ): Promise<
+    T extends HasPaginationOptions<T>
+      ? PaginatedResponse<BucketFile>
+      : NonPaginatedResponse<BucketFile>
+  >;
+  getFiles<T extends BucketGetFilesOptions = BucketGetFilesOptions>(
     bucketId: number,
     options?: T
   ): Promise<
     T extends HasPaginationOptions<T>
       ? PaginatedResponse<BucketFile>
       : NonPaginatedResponse<BucketFile>
+  >;
+  @track('Buckets.GetFiles')
+  async getFiles<T extends BucketGetFilesOptions = BucketGetFilesOptions>(
+    bucketIdOrRef: number | BucketRef,
+    options?: T
+  ): Promise<
+    T extends HasPaginationOptions<T>
+      ? PaginatedResponse<BucketFile>
+      : NonPaginatedResponse<BucketFile>
   > {
-    if (!bucketId) {
-      throw new ValidationError({ message: 'bucketId is required for getFiles' });
-    }
-
     const { folderId, folderKey, folderPath, ...restOptions } = options ?? {} as BucketGetFilesOptions;
 
+    const { id: bucketId, effectiveFolder } = await this.resolveBucketRef(
+      bucketIdOrRef,
+      { folderId, folderKey, folderPath },
+      'Buckets.getFiles',
+    );
+
+    if (bucketId <= 0) {
+      throw new ValidationError({ message: 'Buckets.getFiles: bucketId must be a positive number.' });
+    }
+
     const headers = resolveFolderHeaders({
-      folderId,
-      folderKey,
-      folderPath,
+      folderId: effectiveFolder.folderId ?? folderId,
+      folderKey: effectiveFolder.folderKey ?? folderKey,
+      folderPath: effectiveFolder.folderPath ?? folderPath,
       resourceType: 'Buckets.getFiles',
       fallbackFolderKey: this.config.folderKey,
     });
@@ -448,20 +546,28 @@ export class BucketService extends FolderScopedService implements BucketServiceM
     }, { ...apiRestOptions, directory: '/', recursive: true }) as any;
   }
 
+  deleteFile(bucketRef: BucketRef, path: string, options?: BucketDeleteFileOptions): Promise<void>;
+  deleteFile(bucketId: number, path: string, options?: BucketDeleteFileOptions): Promise<void>;
   @track('Buckets.DeleteFile')
-  async deleteFile(bucketId: number, path: string, options?: BucketDeleteFileOptions): Promise<void> {
-    if (!bucketId) {
-      throw new ValidationError({ message: 'bucketId is required for deleteFile' });
-    }
-
+  async deleteFile(bucketIdOrRef: number | BucketRef, path: string, options?: BucketDeleteFileOptions): Promise<void> {
     if (!path) {
       throw new ValidationError({ message: 'path is required for deleteFile' });
     }
 
+    const { id: bucketId, effectiveFolder } = await this.resolveBucketRef(
+      bucketIdOrRef,
+      { folderId: options?.folderId, folderKey: options?.folderKey, folderPath: options?.folderPath },
+      'Buckets.deleteFile',
+    );
+
+    if (bucketId <= 0) {
+      throw new ValidationError({ message: 'Buckets.deleteFile: bucketId must be a positive number.' });
+    }
+
     const headers = resolveFolderHeaders({
-      folderId: options?.folderId,
-      folderKey: options?.folderKey,
-      folderPath: options?.folderPath,
+      folderId: effectiveFolder.folderId ?? options?.folderId,
+      folderKey: effectiveFolder.folderKey ?? options?.folderKey,
+      folderPath: effectiveFolder.folderPath ?? options?.folderPath,
       resourceType: 'Buckets.deleteFile',
       fallbackFolderKey: this.config.folderKey,
     });
@@ -498,6 +604,43 @@ export class BucketService extends FolderScopedService implements BucketServiceM
       path,
       headers,
       queryOptions
+    );
+  }
+
+  /**
+   * Resolves a `BucketRef | number` first-arg into a numeric bucket id + effective folder.
+   * Numeric `bucketId` inputs pass through unchanged; `BucketRef` variants delegate to the
+   * shared {@link resolveRefToId} helper. The `{ name }` branch routes through
+   * `getByNameLookup` so runtime overrides apply and any override-driven folder redirect is
+   * propagated back on `effectiveFolder`.
+   */
+  private async resolveBucketRef(
+    bucketIdOrRef: number | BucketRef | undefined,
+    folderScope: FolderScopingOnly,
+    callerLabel: string,
+  ): Promise<ResolvedRef<number>> {
+    // Numeric (including 0 / undefined / null) — pass through so the downstream
+    // `bucketId <= 0` guard in each file op emits its own tailored message.
+    if (bucketIdOrRef == null || typeof bucketIdOrRef === 'number') {
+      return { id: (bucketIdOrRef ?? 0) as number, effectiveFolder: {} };
+    }
+    return resolveRefToId<number>(
+      bucketIdOrRef,
+      {
+        byName: async (name) => {
+          const { result, effectiveFolder } = await this.getByNameLookup<BucketGetResponse, BucketGetResponse>(
+            'Bucket',
+            BUCKET_ENDPOINTS.GET_BY_FOLDER,
+            name,
+            folderScope,
+            (raw) => pascalToCamelCaseKeys(raw) as BucketGetResponse,
+            undefined,
+            callerLabel,
+          );
+          return { id: result.id, ...effectiveFolder };
+        },
+      },
+      callerLabel,
     );
   }
 }

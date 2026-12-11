@@ -15,22 +15,11 @@ Machine-executable setup, build, and test instructions for the UiPath TypeScript
 
 ## Environment Variables
 
-### Standard (injected by pipeline)
-
-| Variable | Description |
-|----------|-------------|
-| `GITHUB_TOKEN` | Referenced by this repo's `.npmrc` (`//npm.pkg.github.com/:_authToken=${GITHUB_TOKEN}`). All dependencies resolve from the public npm registry via `package-lock.json`, so the token value is never validated during install — it only needs to be set so npm can interpolate the `.npmrc`. Any non-empty value works for local dev. |
-
-### Project-specific
-
-None. Unit tests are fully mocked and need no credentials or external infrastructure. (Integration tests against a live UiPath tenant exist under `tests/integration/` but are not part of this loop.)
+None. All dependencies, including `@uipath/*`, resolve from the public npm registry, and unit tests are fully mocked and need no credentials or external infrastructure. (Integration tests against a live UiPath tenant exist under `tests/integration/` but are not part of this loop.)
 
 ## Setup
 
 ```bash
-# .npmrc interpolates ${GITHUB_TOKEN}; default it for local dev (pipeline injects the real one).
-export GITHUB_TOKEN="${GITHUB_TOKEN:-local-dev-placeholder}"
-
 # Install exact locked dependencies.
 npm ci --no-audit --no-fund
 ```
@@ -47,9 +36,9 @@ npm ls rollup vitest typescript --depth=0
 ## Build
 
 ```bash
-# The .d.ts bundling across ~20 subpath modules peaks above Node's default heap
-# cap on 7GB CI agents — grant 4GB explicitly to avoid an OOM abort.
-NODE_OPTIONS="--max-old-space-size=4096" npm run build
+# The .d.ts bundling across the subpath modules peaks above a 4GB heap — grant
+# 6GB, as the repo's CI does (coverage.yml, publish.yml), to avoid an OOM abort.
+NODE_OPTIONS="--max-old-space-size=6144" npm run build
 ```
 
 Runs rollup and emits ESM, CJS, UMD bundles and `.d.ts` files per module into `dist/`.
@@ -115,13 +104,9 @@ npm run typecheck
 
 ## Troubleshooting
 
-### `npm error Failed to replace env in config: ${GITHUB_TOKEN}`
-
-Older npm versions fail hard when `.npmrc` references an unset variable. Set it to any non-empty value: `export GITHUB_TOKEN=local-dev-placeholder`.
-
 ### Build aborts with `FatalProcessOutOfMemory` / `JavaScript heap out of memory`
 
-Node's default heap cap is below the build's peak memory on machines with ~7GB RAM (typical hosted CI agents). Re-run with an explicit 4GB heap: `NODE_OPTIONS="--max-old-space-size=4096" npm run build`.
+The build's peak heap is above both Node's default cap and 4GB. Re-run with the 6GB heap the repo's CI uses: `NODE_OPTIONS="--max-old-space-size=6144" npm run build`.
 
 ### `vitest: command not found` / `rollup: command not found`
 

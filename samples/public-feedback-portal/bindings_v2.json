@@ -1,0 +1,81 @@
+{
+  "version": "2.0",
+  "resources": [
+    {
+      "resource": "entity",
+      "key": "Feedback",
+      "value": {
+        "name": {
+          "defaultValue": "Feedback",
+          "isExpression": false,
+          "displayName": "Name"
+        },
+        "folderPath": {
+          "defaultValue": ".",
+          "isExpression": false,
+          "displayName": "Folder Path"
+        }
+      },
+      "metadata": {
+        "BindingsVersion": "2.2"
+      }
+    },
+    {
+      "resource": "entity",
+      "key": "Announcements",
+      "value": {
+        "name": {
+          "defaultValue": "Announcements",
+          "isExpression": false,
+          "displayName": "Name"
+        },
+        "folderPath": {
+          "defaultValue": ".",
+          "isExpression": false,
+          "displayName": "Folder Path"
+        }
+      },
+      "metadata": {
+        "BindingsVersion": "2.2"
+      }
+    },
+    {
+      "resource": "bucket",
+      "key": "FeedbackScreenshots.Shared",
+      "value": {
+        "name": {
+          "defaultValue": "FeedbackScreenshots",
+          "isExpression": false,
+          "displayName": "Name"
+        },
+        "folderPath": {
+          "defaultValue": "Shared",
+          "isExpression": false,
+          "displayName": "Folder Path"
+        }
+      },
+      "metadata": {
+        "BindingsVersion": "2.2"
+      }
+    },
+    {
+      "resource": "process",
+      "key": "TriageFeedback.Shared",
+      "value": {
+        "name": {
+          "defaultValue": "TriageFeedback",
+          "isExpression": false,
+          "displayName": "Name"
+        },
+        "folderPath": {
+          "defaultValue": "Shared",
+          "isExpression": false,
+          "displayName": "Folder Path"
+        }
+      },
+      "metadata": {
+        "BindingsVersion": "2.2"
+      }
+    }
+  ]
+}

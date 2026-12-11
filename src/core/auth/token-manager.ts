@@ -1,7 +1,12 @@
 import { ExecutionContext } from '../context/execution';
-import { isBrowser, isInActionCenter } from '../../utils/platform';
+import { isInActionCenter } from '../../utils/platform';
+import { SessionStore } from '../../utils/storage/session-store';
+import { NO_OP_STORE } from '../../utils/storage/no-op-store';
+import type { KeyValueStore } from '../../utils/storage/key-value-store';
+import { IDENTITY_ENDPOINTS } from '@/utils/constants/endpoints';
 import { AuthToken, TokenInfo } from './types';
-import { AUTH_STORAGE_KEYS } from './constants';
+import { AUTH_STORAGE_KEYS, NO_TOKEN_MESSAGE, OAUTH_REFRESH_TOKEN, TOKEN_EXPIRY_BUFFER_MS } from './constants';
+import { getExpiryMs } from './token-expiry';
 import { hasOAuthConfig } from '../config/sdk-config';
 import { Config } from '../config/config';
 import { AuthenticationError, HttpStatus } from '../errors';
@@ -22,6 +27,9 @@ export class TokenManager {
   private refreshPromise: Promise<AuthToken> | null = null;
   private readonly actionCenterTokenManager: ActionCenterTokenManager | null = null;
   private readonly embeddedTokenManager: EmbeddedTokenManager | null = null;
+  private readonly tokenChangeListeners: Array<(tokenInfo: TokenInfo | undefined) => void> = [];
+  private readonly debugJobKeyListeners: Array<(jobKey: string) => void> = [];
+  private readonly store: KeyValueStore = SessionStore.open() ?? NO_OP_STORE;
 
   /**
    * Creates a new TokenManager instance
@@ -35,7 +43,11 @@ export class TokenManager {
     private isOAuth: boolean = false
   ) {
     if (isInActionCenter) {
-      this.actionCenterTokenManager = new ActionCenterTokenManager(config, (tokenInfo) => this.setToken(tokenInfo));
+      this.actionCenterTokenManager = new ActionCenterTokenManager(
+        config,
+        (tokenInfo) => this.setToken(tokenInfo),
+        (jobKey) => this.debugJobKeyListeners.forEach(listener => listener(jobKey))
+      );
       this.isOAuth = false;
     } else if (hostEmbeddingOrigin) {
       this.embeddedTokenManager = new EmbeddedTokenManager(hostEmbeddingOrigin, config, tokenInfo => this.setToken(tokenInfo));
@@ -46,15 +58,17 @@ export class TokenManager {
   /**
    * Checks if a token is expired
    * @param tokenInfo The token info to check
+   * @param bufferMs Safety margin: the token is reported expired this many
+   *   milliseconds before its actual expiry. Defaults to 0 (exact expiry).
    * @returns true if the token is expired, false otherwise
    */
-  public isTokenExpired(tokenInfo?: TokenInfo): boolean {
+  public isTokenExpired(tokenInfo?: TokenInfo, bufferMs: number = 0): boolean {
     // If no token info or no expiration date, token is not expired
     if (!tokenInfo?.expiresAt) {
       return false;
     }
 
-    return new Date() >= tokenInfo.expiresAt;
+    return Date.now() >= getExpiryMs(tokenInfo.expiresAt) - bufferMs;
   }
 
   /**
@@ -69,7 +83,7 @@ export class TokenManager {
 
     if (!tokenInfo) {
       throw new AuthenticationError({
-        message: 'No authentication token available. Make sure to initialize the SDK first.'
+        message: NO_TOKEN_MESSAGE
       });
     }
 
@@ -87,8 +101,11 @@ export class TokenManager {
       return tokenInfo.token;
     }
 
+    // Renew a minute early only when the SDK can refresh; otherwise use the token until it actually expires.
+    const expiryBuffer = hasOAuthConfig(this.config) && tokenInfo.refreshToken ? TOKEN_EXPIRY_BUFFER_MS : 0;
+
     // If token is not expired, return it
-    if (!this.isTokenExpired(tokenInfo)) {
+    if (!this.isTokenExpired(tokenInfo, expiryBuffer)) {
       return tokenInfo.token;
     }
 
@@ -113,84 +130,60 @@ export class TokenManager {
   }
   
   /**
-   * Loads token from session storage if available
-   * @returns true if a valid token was loaded, false otherwise
+   * Loads token from session storage if available.
+   * An expired access token is still loaded while it has a refresh token, so it can be renewed instead of signing in again.
+   * @returns true if a token that has not expired was loaded, false otherwise
    */
   public loadFromStorage(): boolean {
     // Only OAuth tokens are stored in session storage
-    if (!isBrowser || !this.isOAuth) {
+    if (!this.isOAuth) {
       return false;
     }
-    
-    try {
-      const storedToken = sessionStorage.getItem(this._getStorageKey());
-      if (!storedToken) {
-        return false;
-      }
-      
-      const tokenInfo = this._parseTokenInfo(storedToken);
-      if (!tokenInfo) {
-        // Invalid token format, clear it
-        sessionStorage.removeItem(this._getStorageKey());
-        return false;
-      }
-      
-      // Check if token is expired
-      if (this.isTokenExpired(tokenInfo)) {
-        // Token expired, clear it
-        sessionStorage.removeItem(this._getStorageKey());
-        return false;
-      }
-      
-      // Valid token found, use it
-      this.currentToken = tokenInfo;
-      this._updateExecutionContext(tokenInfo);
-      return true;
-    } catch (error) {
-      console.warn('Failed to load token from session storage', error);
+
+    const tokenInfo = this._parseTokenInfo(this.store.read(this._getStorageKey()));
+    const isExpired = this.isTokenExpired(tokenInfo);
+    if (!tokenInfo || (isExpired && !tokenInfo.refreshToken)) {
+      this.store.remove(this._getStorageKey());
       return false;
     }
+
+    this.currentToken = tokenInfo;
+    this._updateExecutionContext(tokenInfo);
+    return !isExpired;
   }
-  
+
   /**
    * Parse and validate token info from storage
-   * @param storedToken JSON string from storage
+   * @param stored Value read from storage
    * @returns Valid TokenInfo or undefined if invalid
    */
-  private _parseTokenInfo(storedToken: string): TokenInfo | undefined {
-    try {
-      const parsed = JSON.parse(storedToken);
-      
-      // Basic validation
-      if (typeof parsed !== 'object' || !parsed) {
-        return undefined;
-      }
-      
-      if (typeof parsed.token !== 'string' || !parsed.token) {
-        return undefined;
-      }
-      
-      if (parsed.type !== 'secret' && parsed.type !== 'oauth') {
-        return undefined;
-      }
-      
-      const tokenInfo = parsed as TokenInfo;
-      
-      // Convert string date back to Date object
-      if (tokenInfo.expiresAt) {
-        tokenInfo.expiresAt = new Date(tokenInfo.expiresAt);
-        
-        // Verify it's a valid date
-        if (isNaN(tokenInfo.expiresAt.getTime())) {
-          return undefined;
-        }
-      }
-      
-      return tokenInfo;
-    } catch (error) {
-      console.warn('Failed to parse token info', error);
+  private _parseTokenInfo(stored: unknown): TokenInfo | undefined {
+    // Basic validation
+    if (typeof stored !== 'object' || !stored) {
       return undefined;
     }
+    
+    const parsed = stored as TokenInfo;
+    
+    if (typeof parsed.token !== 'string' || !parsed.token) {
+      return undefined;
+    }
+    
+    if (parsed.type !== 'secret' && parsed.type !== 'oauth') {
+      return undefined;
+    }
+    
+    // Convert string date back to Date object
+    if (parsed.expiresAt) {
+      parsed.expiresAt = new Date(parsed.expiresAt);
+      
+      // Verify it's a valid date
+      if (isNaN(parsed.expiresAt.getTime())) {
+        return undefined;
+      }
+    }
+    
+    return parsed;
   }
 
   /**
@@ -202,13 +195,8 @@ export class TokenManager {
     // Store token in execution context
     this._updateExecutionContext(tokenInfo);
     
-    // Store in session storage if in browser and this is an OAuth token
-    if (isBrowser && this.isOAuth) {
-      try {
-        sessionStorage.setItem(this._getStorageKey(), JSON.stringify(tokenInfo));
-      } catch (error) {
-        console.warn('Failed to store token in session storage', error);
-      }
+    if (this.isOAuth) {
+      this.store.write(this._getStorageKey(), tokenInfo);
     }
   }
 
@@ -258,28 +246,38 @@ export class TokenManager {
   }
 
   /**
+   * Registers a listener called with the current token, then whenever the
+   * token is set, loaded or cleared (with `undefined`).
+   */
+  onTokenChange(listener: (tokenInfo: TokenInfo | undefined) => void): void {
+    this.tokenChangeListeners.push(listener);
+    listener(this.currentToken);
+  }
+
+  /** Registers a listener for the debug job key an Action Center host sends with the token of a debug task. */
+  onDebugJobKey(listener: (jobKey: string) => void): void {
+    this.debugJobKeyListeners.push(listener);
+  }
+
+  /**
    * Clears the current token
    */
   clearToken(): void {
     this.currentToken = undefined;
-    this.executionContext.set('tokenInfo', undefined);
+    this._updateExecutionContext(undefined);
     
-    // Remove from session storage if this is an OAuth token
-    if (isBrowser && this.isOAuth) {
-      try {
-        sessionStorage.removeItem(this._getStorageKey());
-      } catch (error) {
-        console.warn('Failed to remove token from session storage', error);
-      }
+    if (this.isOAuth) {
+      this.store.remove(this._getStorageKey());
     }
   }
   
   /**
    * Updates execution context with token information
    */
-  private _updateExecutionContext(tokenInfo: TokenInfo): void {
+  private _updateExecutionContext(tokenInfo: TokenInfo | undefined): void {
     this.executionContext.set('tokenInfo', tokenInfo);
-    telemetryClient.setUserId(extractUserIdFromToken(tokenInfo.token));
+    if (tokenInfo) telemetryClient.setUserId(extractUserIdFromToken(tokenInfo.token));
+    this.tokenChangeListeners.forEach((listener) => listener(tokenInfo));
   }
 
   /**
@@ -308,6 +306,42 @@ export class TokenManager {
   }
 
   /**
+   * Asks Identity to revoke a refresh token, so it can no longer be used to get access tokens.
+   * Best effort: it never throws, and a failure is only logged.
+   * @param refreshToken The refresh token to revoke
+   */
+  public async revokeRefreshToken(refreshToken: string): Promise<void> {
+    if (!this.config.clientId) {
+      return;
+    }
+
+    const body = new URLSearchParams({
+      token: refreshToken,
+      token_type_hint: OAUTH_REFRESH_TOKEN,
+      client_id: this.config.clientId
+    });
+
+    try {
+      // No tracing headers: a custom header would trigger a CORS preflight, which Identity does not
+      // answer. `keepalive` lets the request outlive the page when an end-session redirect follows.
+      const response = await fetch(`${this.config.baseUrl}/${IDENTITY_ENDPOINTS.REVOCATION}`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded'
+        },
+        body: body.toString(),
+        keepalive: true
+      });
+
+      if (!response.ok) {
+        console.warn(`[UiPath SDK] Could not revoke the refresh token (HTTP ${response.status})`);
+      }
+    } catch (error) {
+      console.warn('[UiPath SDK] Could not revoke the refresh token', error);
+    }
+  }
+
+  /**
    * Internal method to perform the actual token refresh
    */
   private async _doRefreshToken(): Promise<AuthToken> {
@@ -327,7 +361,7 @@ export class TokenManager {
     }
 
     const body = new URLSearchParams({
-      grant_type: 'refresh_token',
+      grant_type: OAUTH_REFRESH_TOKEN,
       client_id: this.config.clientId,
       refresh_token: tokenInfo.refreshToken
     });
@@ -349,6 +383,17 @@ export class TokenManager {
     }
 
     const token = await response.json() as AuthToken;
+
+    // The session ended or was replaced while the request was in flight, by a logout or a new sign-in.
+    // The answer must not bring the old session back, and the refresh token in it is revoked: where
+    // Identity issues a new one on every refresh, logout revoked only the one before it.
+    if (this.currentToken?.refreshToken !== tokenInfo.refreshToken) {
+      if (token.refresh_token) {
+        await this.revokeRefreshToken(token.refresh_token);
+      }
+      throw new AuthenticationError({ message: 'The session ended while its token was being renewed' });
+    }
+
     this.setToken({
       token: token.access_token,
       type: 'oauth',

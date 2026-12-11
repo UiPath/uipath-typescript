@@ -1,6 +1,7 @@
 import { RequestOptions } from '../common/types';
-import { ProcessGetAllOptions, ProcessGetResponse, ProcessStartRequest, ProcessStartResponse, ProcessGetByIdOptions, ProcessGetByNameOptions, ProcessStartOptions } from './processes.types';
+import { ProcessGetAllOptions, ProcessGetResponse, ProcessRef, ProcessStartRefOptions, ProcessStartRequest, ProcessStartResponse, ProcessGetByIdOptions, ProcessGetByNameOptions, ProcessStartOptions } from './processes.types';
 import { PaginatedResponse, NonPaginatedResponse, HasPaginationOptions } from '../../utils/pagination';
+import type { ProcessResource } from '@/resources';
 
 /**
  * Service for managing and executing UiPath Automation Processes.
@@ -104,44 +105,79 @@ export interface ProcessServiceModel {
   getByName(name: string, options?: ProcessGetByNameOptions): Promise<ProcessGetResponse>;
 
   /**
-   * Starts a process with the specified configuration.
+   * Retrieves a single process declared in `uipath_resources.ts`.
    *
-   * Folder context can be supplied as `folderId`, `folderKey`, or `folderPath`
-   * inside the options.
+   * The handle's `folderPath` scopes the lookup. A folder option passed explicitly
+   * (`folderId` / `folderKey` / `folderPath`) takes precedence over the handle.
    *
-   * @param request - Process start configuration
-   * @param options - Folder scoping (`folderId` / `folderKey` / `folderPath`) and optional query parameters (`expand`, `select`, `filter`, `orderby`)
-   * @returns Promise resolving to array of started process instances
-   * {@link ProcessStartResponse}
+   * @param process - Handle created with `resource.process()` from `@uipath/uipath-typescript/resources`
+   * @param options - Optional folder override and query parameters
+   * @returns Promise resolving to a single {@link ProcessGetResponse}
    * @example
    * ```typescript
-   * // By folder ID
-   * await processes.start({ processKey: '<processKey>' }, { folderId: <folderId> });
+   * // uipath_resources.ts
+   * import { resource } from '@uipath/uipath-typescript/resources';
    *
-   * // By folder key (GUID)
-   * await processes.start({ processKey: '<processKey>' }, { folderKey: '5f6dadf1-3677-49dc-8aca-c2999dd4b3ba' });
+   * export class ProjectResources {
+   *   static readonly nightly = resource.process({ name: 'Nightly Sync', folderPath: 'Finance/Shared' });
+   * }
    *
-   * // By folder path
-   * await processes.start({ processKey: '<processKey>' }, { folderPath: 'Shared/Finance' });
-   *
-   * // Start by process name (instead of processKey)
-   * await processes.start({ processName: 'MyProcess' }, { folderId: <folderId> });
-   *
-   * // With additional options
-   * await processes.start({ processKey: '<processKey>' }, { folderId: <folderId>, expand: 'Robot' });
+   * // anywhere in the project
+   * await processes.getByName(ProjectResources.nightly);
    * ```
+   */
+  getByName(process: ProcessResource, options?: ProcessGetByNameOptions): Promise<ProcessGetResponse>;
+
+  /**
+   * Starts a process. First fetch the process via `processes.getAll()` or
+   * `processes.getByName()` to obtain a name or key to pass in `processRef`.
+   *
+   * Folder context and every startInfo field (`jobPriority`, `jobsCount`, `robotIds`,
+   * `inputArguments`, etc.) live in `options`. Runtime resource overrides apply on both
+   * `{ name }` and `{ key }` — a cross-folder redirect steers both the identity and the
+   * folder scoping to the override target.
+   *
+   * @param processRef - Process identifier — see the variants for their folder-scope requirements
+   * @param options - Folder scoping + startInfo fields + optional `expand` / `select` / `filter` / `orderby`
+   * @returns Promise resolving to an array of started process instances of {@link ProcessStartResponse}
+   *
+   * @example
+   * ```typescript
+   * import { JobPriority } from '@uipath/uipath-typescript/processes';
+   *
+   * // By process name + folder path
+   * await processes.start({ name: 'InvoiceReview' }, { folderPath: 'Shared/Live' });
+   *
+   * // By process key (GUID)
+   * await processes.start({ key: '5f6dadf1-3677-49dc-8aca-c2999dd4b3ba' }, { folderKey: '<folderKey>' });
+   *
+   * // With startInfo options
+   * await processes.start(
+   *   { name: 'InvoiceReview' },
+   *   { folderPath: 'Shared/Live', jobPriority: JobPriority.High, jobsCount: 3 },
+   * );
+   *
+   * // With expand to include related entities
+   * await processes.start(
+   *   { name: 'InvoiceReview' },
+   *   { folderPath: 'Shared/Live', expand: 'Robot,Machine' },
+   * );
+   * ```
+   */
+  start(processRef: ProcessRef, options?: ProcessStartRefOptions): Promise<ProcessStartResponse[]>;
+  /**
+   * Starts a process — legacy `ProcessStartRequest` form.
+   *
+   * @hidden
+   * @deprecated Use the ref-based form: `start(processRef, options?)`. See {@link ProcessRef}
+   * and {@link ProcessStartRefOptions} for the recommended shape.
    */
   start(request: ProcessStartRequest, options?: ProcessStartOptions): Promise<ProcessStartResponse[]>;
   /**
    * Starts a process — positional `folderId` form.
    *
-   * @deprecated Use the options-object form: `start(request, { folderId })`. See {@link ProcessStartOptions} for the supported options.
-   *
-   * @param request - Process start configuration
-   * @param folderId - Required folder ID (numeric)
-   * @param options - Optional request options
-   * @returns Promise resolving to array of started process instances
-   * {@link ProcessStartResponse}
+   * @hidden
+   * @deprecated Use the ref-based form: `start(processRef, { folderId })`. See {@link ProcessRef}.
    */
   start(request: ProcessStartRequest, folderId: number, options?: RequestOptions): Promise<ProcessStartResponse[]>;
 }
