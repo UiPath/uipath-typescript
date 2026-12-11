@@ -286,12 +286,16 @@ handler: async (input, ctx) => {
   ctx.job?.key                  // Orchestrator job key
   ctx.trace?.traceId            // platform trace id of the job
   ctx.trace?.parentSpanId       // span id the platform sent, if any
+  ctx.release?.key              // Orchestrator release key (a release is what the Orchestrator UI calls a process)
+  ctx.package?.id               // package id
+  ctx.package?.version          // package version the job was started with
+  ctx.function.name             // name of the function definition that runs, if it has one
   ctx.params                    // URL path params: { id: "INV-001" } for /invoices/:id
   ctx.headers                   // request headers, lowercase keys
 }
 ```
 
-`ctx.user` is `null` if the platform cannot identify the caller (e.g. unauthenticated local call). `ctx.robot`, `ctx.job` and `ctx.trace` are `null` on local runs. On serverless and on a Robot `ctx.trace` is always set, since both fall back to the job key when Orchestrator sends no trace id.
+`ctx.user` is `null` if the platform cannot identify the caller (e.g. unauthenticated local call). `ctx.robot`, `ctx.job`, `ctx.trace`, `ctx.release` and `ctx.package` are `null` on local runs. `ctx.release` and `ctx.package` are also `null` on a job without a release, such as a Studio Web debug run, and on a handler version that predates these fields. An offline Robot gets `ctx.package` without `ctx.release`. A served function whose package id or version is not ASCII gets a `null` `ctx.package`, because the handler cannot send it as a header. On serverless and on a Robot `ctx.trace` is always set, since both fall back to the job key when Orchestrator sends no trace id.
 
 A job has no caller, so there is no caller identity to read: on a job invocation `ctx.user?.sub` and `ctx.user?.accessToken` are both `undefined`. Guard on `ctx.user?.accessToken` rather than on `ctx.user` itself, and use `ctx.robot.accessToken` for a job's outbound calls.
 
@@ -1947,6 +1951,9 @@ interface HttpContext {
   platform: PlatformContext | null;
   job: JobInfo | null;
   trace: TraceInfo | null;
+  release: ReleaseInfo | null;
+  package: PackageInfo | null;
+  function: FunctionInfo;
   params: Record<string, string>;
   headers: Record<string, string>;
 }
@@ -1954,7 +1961,7 @@ interface HttpContext {
 
 ## JobContext
 
-A job-only function's handler receives a `JobContext`: `user`, `robot`, `platform`, `job` and `trace`, without `params` and `headers`.
+A job-only function's handler receives a `JobContext`: `user`, `robot`, `platform`, `job`, `trace`, `release`, `package` and `function`, without `params` and `headers`.
 
 ```
 import type { JobContext } from "@uipath/coded-functions-js-sdk";
@@ -2102,6 +2109,52 @@ const traceId = ctx.trace?.traceId ?? "local";
 
 Parent your own top-level spans under `parentSpanId`, as the Robot and the Python runtime do.
 
+## release and package
+
+The Orchestrator release this invocation runs under, and the package it runs from. A release is what the Orchestrator UI calls a process. Stamp these on your own telemetry to tell rows from different releases and package versions apart.
+
+| Invocation                                              | `ctx.release` | `ctx.package` |
+| ------------------------------------------------------- | ------------- | ------------- |
+| A job of a release, on serverless or a Robot            | Set           | Set           |
+| A job on an offline Robot                               | `null`        | Set           |
+| A job without a release, such as a Studio Web debug run | `null`        | `null`        |
+| Local `serve` and `run`                                 | `null`        | `null`        |
+
+Both are `null` on a handler version that predates these fields. A served function whose package id or version is not ASCII gets a `null` `ctx.package`, because the handler cannot send it as a header; a job of the same package gets it.
+
+### ReleaseInfo
+
+```
+interface ReleaseInfo {
+  key: string;  // Orchestrator release key (GUID), the key StartJobs takes
+}
+```
+
+### PackageInfo
+
+```
+interface PackageInfo {
+  id: string;       // package id, e.g. "invoice-functions"
+  version: string;  // package version the job was started with, e.g. "1.0.3"
+}
+```
+
+```
+const packageVersion = ctx.package?.version ?? "local";
+```
+
+## function
+
+The function definition this invocation runs. `ctx.function` is always set, on local `serve` and `run` too. `name` is `null` when the definition has no name or a blank one.
+
+### FunctionInfo
+
+```
+interface FunctionInfo {
+  name: string | null;  // the name given to defineFunction
+}
+```
+
 ## params
 
 Path parameters from `:param` segments in the function's `path`.
@@ -2122,7 +2175,7 @@ const type = ctx.headers["content-type"];
 
 ## Typing helper functions
 
-Import the context type when you split handler logic into typed helper functions. Type the helper's `ctx` as `JobContext` when it reads only `user`, `robot`, `platform`, `job` or `trace`, so HTTP and job-only handlers can both pass their context to it. Use `HttpContext` when it reads `params` or `headers`.
+Import the context type when you split handler logic into typed helper functions. Type the helper's `ctx` as `JobContext` when it reads only `user`, `robot`, `platform`, `job`, `trace`, `release`, `package` or `function`, so HTTP and job-only handlers can both pass their context to it. Use `HttpContext` when it reads `params` or `headers`.
 
 ```
 import type { JobContext } from "@uipath/coded-functions-js-sdk";
