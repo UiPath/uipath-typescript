@@ -84,6 +84,9 @@ export class CaseInstancesService extends BaseService implements CaseInstancesSe
    * @param instance - UiPath SDK instance providing authentication and configuration
    * @param options - Optional configuration (e.g. `useCaseAppRoutes` to authorize with Case persona grants)
    */
+  constructor(instance: IUiPath, options?: CaseInstancesOptions);
+  /** When the client is omitted, each call uses the current invocation or environment. */
+  constructor(instance?: IUiPath, options?: CaseInstancesOptions);
   constructor(instance?: IUiPath, options?: CaseInstancesOptions) {
     super(instance);
     this.taskService = new TaskService(instance);

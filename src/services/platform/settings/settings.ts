@@ -42,6 +42,9 @@ export class PlatformSettingService extends BaseService implements PlatformSetti
    *
    * @param instance - UiPath SDK instance providing authentication and configuration
    */
+  constructor(instance: IUiPath);
+  /** When the client is omitted, each call uses the current invocation or environment. */
+  constructor(instance?: IUiPath);
   constructor(instance?: IUiPath) {
     super(instance);
     // Identity scopes settings by organization GUID, not by the org name in the URL;

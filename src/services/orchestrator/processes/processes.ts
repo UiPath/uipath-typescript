@@ -44,6 +44,9 @@ export class ProcessService extends FolderScopedService implements ProcessServic
   private readonly sessionLicense?: SessionLicense;
   private readonly executionContext: ExecutionContext;
 
+  constructor(instance: IUiPath);
+  /** When the client is omitted, each call uses the current invocation or environment. */
+  constructor(instance?: IUiPath);
   constructor(instance?: IUiPath) {
     super(instance);
     const { sessionLicense, context } = SDKInternalsRegistry.get(instance);

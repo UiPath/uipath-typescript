@@ -56,6 +56,9 @@ export class PlatformGroupService extends BaseService implements PlatformGroupSe
    *
    * @param instance - UiPath SDK instance providing authentication and configuration
    */
+  constructor(instance: IUiPath);
+  /** When the client is omitted, each call uses the current invocation or environment. */
+  constructor(instance?: IUiPath);
   constructor(instance?: IUiPath) {
     super(instance);
     // Identity keys on the organization GUID; resolved once per SDK instance and shared

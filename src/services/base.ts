@@ -79,6 +79,9 @@ export class BaseService {
    * const entities = new Entities(sdk);
    * ```
    */
+  constructor(instance: IUiPath, headers?: Record<string, string>);
+  /** When the client is omitted, each call uses the current invocation or environment. */
+  constructor(instance?: IUiPath, headers?: Record<string, string>);
   constructor(instance?: IUiPath, headers?: Record<string, string>) {
     const { config, context, tokenManager, folderKey, metaFolderKey, robotKey, publicAppClient } = SDKInternalsRegistry.get(instance);
     this.#apiClient = new ApiClient(config, context, tokenManager, headers ? { headers } : {});

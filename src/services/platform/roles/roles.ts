@@ -88,6 +88,9 @@ export class PlatformRoleService extends BaseService implements PlatformRoleServ
    *
    * @param instance - UiPath SDK instance providing authentication and configuration
    */
+  constructor(instance: IUiPath);
+  /** When the client is omitted, each call uses the current invocation or environment. */
+  constructor(instance?: IUiPath);
   constructor(instance?: IUiPath) {
     super(instance);
     // The role write body needs the organization GUID; resolved once per SDK instance and shared
