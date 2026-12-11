@@ -1487,6 +1487,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#in-a-coded-function" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        In a Coded Function
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -4383,6 +4394,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#in-a-coded-function" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        In a Coded Function
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -4404,7 +4426,7 @@
 
 
 <h1 id="integration-service-execution">Integration Service Execution<a class="headerlink" href="#integration-service-execution" title="Permanent link">&para;</a></h1>
-<p>Functions that run an operation through an Integration Service connection. Integration Service adds the connection's authentication, so the vendor's key or token stays out of your code. Import them from <code>@uipath/uipath-typescript/connections</code> and pass a <code>UiPath</code> instance as the first argument.</p>
+<p>Functions that run an operation through an Integration Service connection. Integration Service adds the connection's authentication, so the vendor's key or token stays out of your code. Import them from <code>@uipath/uipath-typescript/connections</code> and pass a <code>UiPath</code> instance as the first argument. In a coded function, <a href="#in-a-coded-function">start with the connection</a> instead.</p>
 <table>
 <thead>
 <tr>
@@ -4521,6 +4543,21 @@
 <p><code>status</code>, <code>headers</code> and <code>body</code> on the result are the vendor's. <code>isVendorError</code> is <code>true</code> when the vendor answered with a non-2xx status, and <code>false</code> when the call failed before reaching the vendor.</p>
 <p>An object <code>body</code> is sent as JSON. For any other format, pass a string (or a <code>URLSearchParams</code> for URL-encoded form parameters) and set the matching <code>Content-Type</code> header. Bytes, a <code>Blob</code> and a <code>FormData</code> are refused with a <code>ValidationError</code>.</p>
 <p>A vendor error status is returned as the result and is not retried, a 429 or 5xx included. <code>retry</code> covers only a failure of the Integration Service call that carries the request.</p>
+<h2 id="in-a-coded-function">In a Coded Function<a class="headerlink" href="#in-a-coded-function" title="Permanent link">&para;</a></h2>
+<p>Call any of these functions with the connection first and no <code>UiPath</code> instance. Each call acts for the invocation that makes it, with that invocation's org, tenant and token. Outside a coded function, such as in a script or a test, a call without an instance uses the <a href="../authentication/#server-side-and-scripts-environment-contract">environment contract</a>.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">defineFunction</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s1">&#39;@uipath/coded-functions-js-sdk&#39;</span><span class="p">;</span>
+<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">execute</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s1">&#39;@uipath/uipath-typescript/connections&#39;</span><span class="p">;</span>
+<a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a>
+<a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a><span class="k">export</span><span class="w"> </span><span class="k">default</span><span class="w"> </span><span class="nx">defineFunction</span><span class="p">({</span>
+<a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a><span class="w">  </span><span class="nx">name</span><span class="o">:</span><span class="w"> </span><span class="s1">&#39;open-tickets&#39;</span><span class="p">,</span>
+<a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a><span class="w">  </span><span class="nx">handler</span><span class="o">:</span><span class="w"> </span><span class="kt">async</span><span class="w"> </span><span class="p">()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-6-7" name="__codelineno-6-7" href="#__codelineno-6-7"></a><span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">result</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">await</span><span class="w"> </span><span class="nx">execute</span><span class="p">(</span><span class="s1">&#39;&lt;connectionId&gt;&#39;</span><span class="p">,</span><span class="w"> </span><span class="s1">&#39;tickets&#39;</span><span class="p">,</span><span class="w"> </span><span class="s1">&#39;GET&#39;</span><span class="p">,</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-6-8" name="__codelineno-6-8" href="#__codelineno-6-8"></a><span class="w">      </span><span class="nx">queryParams</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">status</span><span class="o">:</span><span class="w"> </span><span class="s1">&#39;open&#39;</span><span class="w"> </span><span class="p">},</span>
+<a id="__codelineno-6-9" name="__codelineno-6-9" href="#__codelineno-6-9"></a><span class="w">    </span><span class="p">});</span>
+<a id="__codelineno-6-10" name="__codelineno-6-10" href="#__codelineno-6-10"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">ok</span><span class="o">:</span><span class="w"> </span><span class="kt">result.ok</span><span class="p">,</span><span class="w"> </span><span class="nx">status</span><span class="o">:</span><span class="w"> </span><span class="kt">result.status</span><span class="w"> </span><span class="p">};</span>
+<a id="__codelineno-6-11" name="__codelineno-6-11" href="#__codelineno-6-11"></a><span class="w">  </span><span class="p">},</span>
+<a id="__codelineno-6-12" name="__codelineno-6-12" href="#__codelineno-6-12"></a><span class="p">});</span>
+</code></pre></div>
 
 
 

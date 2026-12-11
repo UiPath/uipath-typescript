@@ -40,17 +40,6 @@ const sdk = new UiPath();
 await sdk.initialize();
 ```
 
-### Returning to the page the user opened
-
-Sign-in always comes back to the redirect URI. When it started from another page of your app, for example a link to `/invoices/42` opened in a new tab, the SDK puts that page back in the address bar once sign-in completes, with its query string and hash. On the redirect URI page itself, the parameters UiPath returned with (`code`, `state`, `scope`, `session_state` and `iss`) are removed.
-
-The page is not reloaded, so this needs a single-page app that serves the redirect URI and the page the user opened from the same build. What it takes for your router to show that page:
-
-- A router created after `await sdk.initialize()` reads the restored URL when it starts. This always works.
-- A router created earlier is told through a `popstate` event, which the SDK dispatches once it is initialized. React Router follows it. Vue Router follows it only after its first navigation has finished, so with Vue Router complete `sdk.initialize()` before `app.use(router)`.
-
-Only pages on your app's own origin are restored. If your app starts sign-in from a dedicated login page, the user returns to that page, so send signed-in users on from it.
-
 ### Token renewal
 
 With OAuth sign-in, the SDK renews the access token about a minute before it expires, on the next request your app makes, so users stay signed in.
@@ -137,6 +126,8 @@ export default defineFunction({
 ```
 
 Each service module exports a ready-made instance of each of its services, named after the service in camelCase: `assets` beside `Assets`, `processInstances` beside `ProcessInstances`. The conversational agent module has none; create its services from an instance. A ready-made instance finds the invocation when a method runs, so it can be imported, and its methods destructured, at module scope. It reads the invocation the way `new UiPath(ctx)` reads the handler context, described below. Outside a coded function, such as in a script or a test, it uses the [environment contract](#server-side-and-scripts-environment-contract).
+
+The Integration Service functions `execute()`, `executeActivity()` and `executeHttp()` work the same way when you call them with the connection first and no instance, as [Integration Service Execution](../integration-service-execution/#in-a-coded-function) shows.
 
 ### With your own instance
 

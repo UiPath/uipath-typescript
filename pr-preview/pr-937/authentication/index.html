@@ -454,17 +454,6 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#returning-to-the-page-the-user-opened" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Returning to the page the user opened
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
   <a href="#token-renewal" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -4509,17 +4498,6 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#returning-to-the-page-the-user-opened" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Returning to the page the user opened
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
   <a href="#token-renewal" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -4788,14 +4766,6 @@
 <a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="kd">const</span><span class="w"> </span><span class="nx">sdk</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="nx">UiPath</span><span class="p">();</span>
 <a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="k">await</span><span class="w"> </span><span class="nx">sdk</span><span class="p">.</span><span class="nx">initialize</span><span class="p">();</span>
 </code></pre></div>
-<h3 id="returning-to-the-page-the-user-opened">Returning to the page the user opened<a class="headerlink" href="#returning-to-the-page-the-user-opened" title="Permanent link">&para;</a></h3>
-<p>Sign-in always comes back to the redirect URI. When it started from another page of your app, for example a link to <code>/invoices/42</code> opened in a new tab, the SDK puts that page back in the address bar once sign-in completes, with its query string and hash. On the redirect URI page itself, the parameters UiPath returned with (<code>code</code>, <code>state</code>, <code>scope</code>, <code>session_state</code> and <code>iss</code>) are removed.</p>
-<p>The page is not reloaded, so this needs a single-page app that serves the redirect URI and the page the user opened from the same build. What it takes for your router to show that page:</p>
-<ul>
-<li>A router created after <code>await sdk.initialize()</code> reads the restored URL when it starts. This always works.</li>
-<li>A router created earlier is told through a <code>popstate</code> event, which the SDK dispatches once it is initialized. React Router follows it. Vue Router follows it only after its first navigation has finished, so with Vue Router complete <code>sdk.initialize()</code> before <code>app.use(router)</code>.</li>
-</ul>
-<p>Only pages on your app's own origin are restored. If your app starts sign-in from a dedicated login page, the user returns to that page, so send signed-in users on from it.</p>
 <h3 id="token-renewal">Token renewal<a class="headerlink" href="#token-renewal" title="Permanent link">&para;</a></h3>
 <p>With OAuth sign-in, the SDK renews the access token about a minute before it expires, on the next request your app makes, so users stay signed in.</p>
 <h3 id="enforcing-sign-in-through-the-organizations-identity-provider">Enforcing sign-in through the organization's identity provider<a class="headerlink" href="#enforcing-sign-in-through-the-organizations-identity-provider" title="Permanent link">&para;</a></h3>
@@ -4881,6 +4851,10 @@ method runs, so it can be imported, and its methods destructured, at module
 scope. It reads the invocation the way <code>new UiPath(ctx)</code> reads the handler
 context, described below. Outside a coded function, such as in a script or a
 test, it uses the <a href="#server-side-and-scripts-environment-contract">environment contract</a>.</p>
+<p>The Integration Service functions <code>execute()</code>, <code>executeActivity()</code> and
+<code>executeHttp()</code> work the same way when you call them with the connection first
+and no instance, as <a href="../integration-service-execution/#in-a-coded-function">Integration Service Execution</a>
+shows.</p>
 <h3 id="with-your-own-instance">With your own instance<a class="headerlink" href="#with-your-own-instance" title="Permanent link">&para;</a></h3>
 <p>To choose the client yourself, pass the handler's <code>ctx</code> to the SDK. It maps the
 context itself, so the handler names no credential fields and never touches the

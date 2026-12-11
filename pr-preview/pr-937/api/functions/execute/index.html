@@ -4278,6 +4278,56 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#call-signature_2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Call Signature
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Call Signature">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#parameters_2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Parameters
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#returns_2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Returns
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#example_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Example
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -4470,6 +4520,59 @@ option is passed. Like the id form, this does not throw on non-2xx responses.</p
 <a id="__codelineno-5-9" name="__codelineno-5-9" href="#__codelineno-5-9"></a><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">execute</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s1">&#39;@uipath/uipath-typescript/connections&#39;</span><span class="p">;</span>
 <a id="__codelineno-5-10" name="__codelineno-5-10" href="#__codelineno-5-10"></a>
 <a id="__codelineno-5-11" name="__codelineno-5-11" href="#__codelineno-5-11"></a><span class="kd">const</span><span class="w"> </span><span class="nx">result</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">await</span><span class="w"> </span><span class="nx">execute</span><span class="p">(</span><span class="nx">sdk</span><span class="p">,</span><span class="w"> </span><span class="nx">ProjectResources</span><span class="p">.</span><span class="nx">helpdesk</span><span class="p">,</span><span class="w"> </span><span class="s1">&#39;tickets&#39;</span><span class="p">,</span><span class="w"> </span><span class="s1">&#39;GET&#39;</span><span class="p">);</span>
+</code></pre></div>
+<h2 id="call-signature_2">Call Signature<a class="headerlink" href="#call-signature_2" title="Permanent link">&para;</a></h2>
+<blockquote>
+<p><strong>execute</strong>(<code>connection</code>: <code>string</code> | <code>ConnectionResource</code>, <code>objectName</code>: <code>string</code>, <code>method?</code>: <a href="../../type-aliases/ExecuteMethod/"><code>ExecuteMethod</code></a>, <code>options?</code>: <a href="../../interfaces/ExecuteOptions/"><code>ExecuteOptions</code></a>): <code>Promise</code>&lt;<a href="../../interfaces/ExecuteResult/"><code>ExecuteResult</code></a>&gt;</p>
+</blockquote>
+<p><strong><code>Experimental</code></strong></p>
+<p>Execute an arbitrary HTTP operation against a connection without passing a client. In a UiPath
+coded function, each call acts for the invocation that makes it; elsewhere, it uses the
+configuration that <code>new UiPath()</code> loads.</p>
+<div class="admonition warning">
+<p class="admonition-title">Warning</p>
+<p>Preview: This function is experimental and may change or be removed in future releases.</p>
+</div>
+<p>Like the forms that take a client, this does not throw on non-2xx responses.</p>
+<h3 id="parameters_2">Parameters<a class="headerlink" href="#parameters_2" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Parameter</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>connection</code></td>
+<td><code>string</code> | <code>ConnectionResource</code></td>
+<td>Connection GUID, or a handle created with <code>resource.connection()</code> from <code>@uipath/uipath-typescript/resources</code></td>
+</tr>
+<tr>
+<td><code>objectName</code></td>
+<td><code>string</code></td>
+<td>Connector object name (e.g. <code>tickets</code>, <code>messages</code>)</td>
+</tr>
+<tr>
+<td><code>method?</code></td>
+<td><a href="../../type-aliases/ExecuteMethod/"><code>ExecuteMethod</code></a></td>
+<td>HTTP method (defaults to <code>GET</code>)</td>
+</tr>
+<tr>
+<td><code>options?</code></td>
+<td><a href="../../interfaces/ExecuteOptions/"><code>ExecuteOptions</code></a></td>
+<td>Body, query params, folder scoping (<code>folderId</code> / <code>folderKey</code> / <code>folderPath</code>), and robustness knobs (<code>retry</code>, <code>timeoutMs</code>, <code>signal</code>)</td>
+</tr>
+</tbody>
+</table>
+<h3 id="returns_2">Returns<a class="headerlink" href="#returns_2" title="Permanent link">&para;</a></h3>
+<p><code>Promise</code>&lt;<a href="../../interfaces/ExecuteResult/"><code>ExecuteResult</code></a>&gt;</p>
+<p>Promise resolving to an <a href="../../interfaces/ExecuteResult/">ExecuteResult</a></p>
+<h3 id="example_1">Example<a class="headerlink" href="#example_1" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">execute</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s1">&#39;@uipath/uipath-typescript/connections&#39;</span><span class="p">;</span>
+<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>
+<a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="kd">const</span><span class="w"> </span><span class="nx">result</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">await</span><span class="w"> </span><span class="nx">execute</span><span class="p">(</span><span class="s1">&#39;&lt;connectionId&gt;&#39;</span><span class="p">,</span><span class="w"> </span><span class="s1">&#39;tickets&#39;</span><span class="p">,</span><span class="w"> </span><span class="s1">&#39;GET&#39;</span><span class="p">);</span>
 </code></pre></div>
 
 
