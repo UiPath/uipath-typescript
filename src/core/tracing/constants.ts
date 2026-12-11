@@ -7,20 +7,17 @@ export const TRACE_ENDPOINTS = {
   SPANS: 'coded-apps/traces/spans',
 } as const;
 
-/** Carries the signed trace session on every span write. A header, so it stays out of access logs. */
-export const TRACE_SESSION_HEADER = 'X-UiPath-Trace-Session';
-
 /** How the reference hierarchy names a coded app: the `ref.type` of the baggage entry. The one place this value is set. */
 export const TRACE_REFERENCE_TYPE = 'apps';
 
 /** Span types the tracer writes. */
-export const SPAN_TYPES = {
-  APP_SESSION: 'AppSession',
-  APP_LIFECYCLE: 'AppLifecycle',
-  CODED_EVENT: 'CodedEvent',
-  HTTP_CALL: 'HttpCall',
-  JOB_START: 'JobStart',
-} as const;
+export enum SpanType {
+  APP_SESSION = 'AppSession',
+  APP_LIFECYCLE = 'AppLifecycle',
+  CODED_EVENT = 'CodedEvent',
+  HTTP_CALL = 'HttpCall',
+  JOB_START = 'JobStart',
+}
 
 /** Attribute that carries the span type from where a span is made to the exporter; not sent as an attribute. */
 export const SPAN_TYPE_ATTRIBUTE = 'uipath.span_type';
@@ -57,15 +54,27 @@ export const TRACE_ATTRIBUTES = {
   RECORDS_DROPPED: 'sdk.records_dropped',
 } as const;
 
-export const SESSION_STATUS = { RUNNING: 'Running', CLOSED: 'Closed' } as const;
-export const LIFECYCLE_EVENTS = {
-  OPENED: 'opened',
-  HIDDEN: 'hidden',
-  RESUMED: 'resumed',
-  CLOSED: 'closed',
+/** The root record's `session.status`. */
+export enum SessionStatus {
+  RUNNING = 'Running',
+  CLOSED = 'Closed',
+}
+
+/** The `lifecycle.event` of an app lifecycle record. */
+export enum LifecycleEvent {
+  OPENED = 'opened',
+  HIDDEN = 'hidden',
+  RESUMED = 'resumed',
+  CLOSED = 'closed',
   /** The app moved to another of its pages without a page load. */
-  NAVIGATED: 'navigated',
-} as const;
+  NAVIGATED = 'navigated',
+}
+
+/** The root record's `session.end_reason`. */
+export enum SessionEndReason {
+  PAGE_CLOSED = 'page closed',
+  TRACE_FULL = 'continued in a new trace',
+}
 
 /** Send and buffer limits. The server refuses a batch over 100 records or 256 KB. */
 export const TRACE_LIMITS = {
@@ -90,6 +99,12 @@ export const TRACE_LIMITS = {
   CLICK_MAX_ACTIVE_MS: 30_000,
   /** Query parameter names an app may list to keep on recorded page paths. */
   MAX_KEPT_QUERY_PARAM_NAMES: 20,
+  /** Query parameters kept on one recorded page path. */
+  MAX_KEPT_QUERY_PARAMS: 10,
+  /** A kept query value longer than this is kept as `{id}`. */
+  MAX_QUERY_VALUE_LENGTH: 64,
+  /** Length of the control name a click or change record carries. */
+  MAX_EVENT_TARGET_LENGTH: 120,
 } as const;
 
 /** Retry of a failed send: a random wait that doubles per failure. */
