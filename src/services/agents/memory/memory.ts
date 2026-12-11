@@ -1,4 +1,4 @@
-import { readyMadeService } from '@/services/ready-made-service';
+import { invocationScoped } from '@/services/invocation-service';
 import { BaseService } from '../../base';
 import {
   AgentMemoryFilterOptions,
@@ -16,6 +16,7 @@ import { track } from '../../../core/telemetry';
 /**
  * Service for managing UiPath Agent Memory.
  */
+@invocationScoped
 export class MemoryService extends BaseService implements AgentMemoryServiceModel {
   @track('AgentMemory.GetTimeline')
   async getTimeline(options?: AgentMemoryGetTimelineOptions): Promise<AgentMemoryGetTimelineResponse[]> {
@@ -69,11 +70,3 @@ export class MemoryService extends BaseService implements AgentMemoryServiceMode
     return body;
   }
 }
-
-/**
- * Ready-made AgentMemory service. In a UiPath coded function, each call acts for the invocation
- * that makes it; elsewhere, it uses the configuration that `new UiPath()` loads.
- *
- * @experimental
- */
-export const agentMemory = /*#__PURE__*/ readyMadeService(MemoryService);

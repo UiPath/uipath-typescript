@@ -18,6 +18,6 @@
  * @module
  */
 
-export { MemoryService as AgentMemory, agentMemory } from './memory';
+export { MemoryService as AgentMemory } from './memory';
 
 export * from '../../../models/agents/memory';

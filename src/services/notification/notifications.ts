@@ -2,7 +2,7 @@
  * NotificationService — manages the current user's notification inbox.
  */
 
-import { readyMadeService } from '@/services/ready-made-service';
+import { invocationScoped } from '@/services/invocation-service';
 import { track } from '../../core/telemetry';
 import { BaseService } from '../base';
 
@@ -46,6 +46,7 @@ import { PaginationType } from '../../utils/pagination/internal-types';
  * notification API identifies the tenant via the `X-UIPATH-Internal-TenantId`
  * header and the SDK forwards `tenantId` into that header on each call.
  */
+@invocationScoped
 export class NotificationService extends BaseService implements NotificationServiceModel {
   @track('Notifications.GetAll')
   async getAll<T extends NotificationGetAllOptions = NotificationGetAllOptions>(
@@ -145,9 +146,3 @@ export class NotificationService extends BaseService implements NotificationServ
     return { success: true, data: { notificationIds, read } };
   }
 }
-
-/**
- * Ready-made Notifications service. In a UiPath coded function, each call acts for the invocation
- * that makes it; elsewhere, it uses the configuration that `new UiPath()` loads.
- */
-export const notifications = /*#__PURE__*/ readyMadeService(NotificationService);

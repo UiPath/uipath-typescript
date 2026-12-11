@@ -287,7 +287,7 @@ const serviceEntries = [
   }
 ];
 
-// Ready-made services load the core module when first called. Every other entry imports the core
+// Services constructed without a client load the core module when first called. Every other entry imports the core
 // bundle for it, so no service bundle carries its own copy of core.
 const coreEntry = 'src/core/index.ts';
 const coreModule = path.resolve(__dirname, coreEntry);

@@ -2,7 +2,7 @@
  * PlatformUserService — lists, reads, and updates an organization's users.
  */
 
-import { readyMadeService } from '@/services/ready-made-service';
+import { invocationScoped } from '@/services/invocation-service';
 import { track } from '../../../core/telemetry';
 import { ValidationError } from '../../../core/errors';
 import type { IUiPath } from '../../../core/types';
@@ -49,6 +49,7 @@ import {
  * membership is edited through {@link PlatformUserService.updateById} via
  * `groupIdsToAdd` / `groupIdsToRemove`.
  */
+@invocationScoped
 export class PlatformUserService extends BaseService implements PlatformUserServiceModel {
   readonly #organizationIdResolver: OrganizationIdResolver;
 
@@ -57,7 +58,7 @@ export class PlatformUserService extends BaseService implements PlatformUserServ
    *
    * @param instance - UiPath SDK instance providing authentication and configuration
    */
-  constructor(instance: IUiPath) {
+  constructor(instance?: IUiPath) {
     super(instance);
     // Identity keys on the organization GUID; resolved once per SDK instance and shared
     this.#organizationIdResolver = SDKInternalsRegistry.getOrganizationIdResolver(instance);
@@ -195,9 +196,3 @@ export class PlatformUserService extends BaseService implements PlatformUserServ
     return createPlatformUserWithMethods(data as unknown as RawPlatformUserGetResponse, this);
   }
 }
-
-/**
- * Ready-made Users service. In a UiPath coded function, each call acts for the invocation
- * that makes it; elsewhere, it uses the configuration that `new UiPath()` loads.
- */
-export const users = /*#__PURE__*/ readyMadeService(PlatformUserService);

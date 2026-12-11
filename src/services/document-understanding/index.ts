@@ -25,6 +25,6 @@
  * @module
  */
 
-export { DocumentUnderstanding, documentUnderstanding } from './validation';
+export { DocumentUnderstanding } from './validation';
 
 export * from '../../models/document-understanding';

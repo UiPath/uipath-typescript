@@ -26,8 +26,8 @@
  * @module
  */
 
-export { NotificationService as Notifications, notifications } from './notifications';
-export { SubscriptionService as Subscriptions, subscriptions } from './subscriptions';
+export { NotificationService as Notifications } from './notifications';
+export { SubscriptionService as Subscriptions } from './subscriptions';
 
 // Models (types, enums, response shapes)
 export * from '../../models/notification';

@@ -1,4 +1,4 @@
-import { readyMadeService } from '@/services/ready-made-service';
+import { invocationScoped } from '@/services/invocation-service';
 import { BaseService } from '../../base';
 import type { IUiPath } from '../../../core/types';
 import {
@@ -73,6 +73,7 @@ import type {
 import { CaseAppIncidentMap } from '../../../models/maestro/case-app.constants';
 import { ValidationError } from '../../../core/errors';
 
+@invocationScoped
 export class CaseInstancesService extends BaseService implements CaseInstancesServiceModel {
   private taskService: TaskService;
   private readonly useCaseAppRoutes: boolean;
@@ -83,7 +84,7 @@ export class CaseInstancesService extends BaseService implements CaseInstancesSe
    * @param instance - UiPath SDK instance providing authentication and configuration
    * @param options - Optional configuration (e.g. `useCaseAppRoutes` to authorize with Case persona grants)
    */
-  constructor(instance: IUiPath, options?: CaseInstancesOptions) {
+  constructor(instance?: IUiPath, options?: CaseInstancesOptions) {
     super(instance);
     this.taskService = new TaskService(instance);
     this.useCaseAppRoutes = options?.useCaseAppRoutes ?? false;
@@ -707,9 +708,3 @@ export class CaseInstancesService extends BaseService implements CaseInstancesSe
     }
   }
 }
-
-/**
- * Ready-made CaseInstances service. In a UiPath coded function, each call acts for the invocation
- * that makes it; elsewhere, it uses the configuration that `new UiPath()` loads.
- */
-export const caseInstances = /*#__PURE__*/ readyMadeService(CaseInstancesService);

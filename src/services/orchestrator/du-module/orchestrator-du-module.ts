@@ -1,4 +1,4 @@
-import { readyMadeService } from '@/services/ready-made-service';
+import { invocationScoped } from '@/services/invocation-service';
 import { track } from '../../../core/telemetry';
 import type { ExtractionResult } from '../../../models/document-understanding/framework/results.types';
 import type { OrchestratorDuModuleServiceModel } from '../../../models/orchestrator/orchestrator-du-module.models';
@@ -15,6 +15,7 @@ import { BaseService } from '../../base';
 /**
  * Service for the Orchestrator Document Understanding module.
  */
+@invocationScoped
 export class OrchestratorDuModuleService extends BaseService implements OrchestratorDuModuleServiceModel {
   @track('OrchestratorDuModule.SubmitExceptionReport')
   async submitExceptionReport(
@@ -60,9 +61,3 @@ export class OrchestratorDuModuleService extends BaseService implements Orchestr
     return response.data;
   }
 }
-
-/**
- * Ready-made OrchestratorDuModule service. In a UiPath coded function, each call acts for the invocation
- * that makes it; elsewhere, it uses the configuration that `new UiPath()` loads.
- */
-export const orchestratorDuModule = /*#__PURE__*/ readyMadeService(OrchestratorDuModuleService);

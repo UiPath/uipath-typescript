@@ -18,7 +18,7 @@
  * @module
  */
 
-export { QueueService as Queues, QueueService, queues } from './queues';
+export { QueueService as Queues, QueueService } from './queues';
 
 export * from '../../../models/orchestrator/queues.types';
 export * from '../../../models/orchestrator/queues.models';

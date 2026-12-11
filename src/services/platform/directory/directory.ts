@@ -3,7 +3,7 @@
  * membership questions.
  */
 
-import { readyMadeService } from '@/services/ready-made-service';
+import { invocationScoped } from '@/services/invocation-service';
 import { track } from '../../../core/telemetry';
 import { ValidationError } from '../../../core/errors';
 import type { IUiPath } from '../../../core/types';
@@ -35,6 +35,7 @@ import { createParams } from '../../../utils/http/params';
  * Service for looking up an organization's principals — users, groups, and
  * applications — and answering membership questions.
  */
+@invocationScoped
 export class PlatformDirectoryService extends BaseService implements PlatformDirectoryServiceModel {
   readonly #organizationIdResolver: OrganizationIdResolver;
 
@@ -43,7 +44,7 @@ export class PlatformDirectoryService extends BaseService implements PlatformDir
    *
    * @param instance - UiPath SDK instance providing authentication and configuration
    */
-  constructor(instance: IUiPath) {
+  constructor(instance?: IUiPath) {
     super(instance);
     // Identity keys on the organization GUID; resolved once per SDK instance and shared
     this.#organizationIdResolver = SDKInternalsRegistry.getOrganizationIdResolver(instance);
@@ -112,9 +113,3 @@ export class PlatformDirectoryService extends BaseService implements PlatformDir
     return transformData(wire, PlatformDirectoryGroupMap) as unknown as PlatformDirectoryGroup;
   }
 }
-
-/**
- * Ready-made Directory service. In a UiPath coded function, each call acts for the invocation
- * that makes it; elsewhere, it uses the configuration that `new UiPath()` loads.
- */
-export const directory = /*#__PURE__*/ readyMadeService(PlatformDirectoryService);

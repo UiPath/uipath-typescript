@@ -18,6 +18,6 @@
  * @module
  */
 
-export { FeedbackService as Feedback, feedback } from './feedback';
+export { FeedbackService as Feedback } from './feedback';
 
 export * from '../../../models/agents/feedback';

@@ -1,4 +1,4 @@
-import { readyMadeService } from '@/services/ready-made-service';
+import { invocationScoped } from '@/services/invocation-service';
 import { BaseService } from '../../base';
 import {
   ProcessInstanceGetResponse,
@@ -32,6 +32,7 @@ import { track } from '../../../core/telemetry';
 import { ElementExecutionsApiResponse, TraceSpan } from '../../../models/maestro/process-instances.internal-types';
 
 
+@invocationScoped
 export class ProcessInstancesService extends BaseService implements ProcessInstancesServiceModel {
   @track('ProcessInstances.GetAll')
   async getAll<T extends ProcessInstanceGetAllWithPaginationOptions = ProcessInstanceGetAllWithPaginationOptions>(
@@ -221,9 +222,3 @@ export class ProcessInstancesService extends BaseService implements ProcessInsta
   }
 
 }
-
-/**
- * Ready-made ProcessInstances service. In a UiPath coded function, each call acts for the invocation
- * that makes it; elsewhere, it uses the configuration that `new UiPath()` loads.
- */
-export const processInstances = /*#__PURE__*/ readyMadeService(ProcessInstancesService);

@@ -21,7 +21,7 @@
  * @module
  */
 
-export { PlatformDirectoryService as Directory, directory } from './directory';
+export { PlatformDirectoryService as Directory } from './directory';
 
 // Models (types, response shapes)
 export * from '../../../models/platform/directory.types';

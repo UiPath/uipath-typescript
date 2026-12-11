@@ -23,7 +23,6 @@
 export {
   OrchestratorUserService as OrchestratorUsers,
   OrchestratorUserService,
-  orchestratorUsers,
 } from './users';
 
 export * from '../../../models/orchestrator/users.types';

@@ -2,7 +2,7 @@
  * PlatformGroupService — manages an organization's local and built-in groups.
  */
 
-import { readyMadeService } from '@/services/ready-made-service';
+import { invocationScoped } from '@/services/invocation-service';
 import { track } from '../../../core/telemetry';
 import { ValidationError } from '../../../core/errors';
 import type { IUiPath } from '../../../core/types';
@@ -47,6 +47,7 @@ import {
  * Groups are organization-scoped containers of users. Together with users they form
  * the basis of access management: put users in groups, then grant roles to the groups.
  */
+@invocationScoped
 export class PlatformGroupService extends BaseService implements PlatformGroupServiceModel {
   readonly #organizationIdResolver: OrganizationIdResolver;
 
@@ -55,7 +56,7 @@ export class PlatformGroupService extends BaseService implements PlatformGroupSe
    *
    * @param instance - UiPath SDK instance providing authentication and configuration
    */
-  constructor(instance: IUiPath) {
+  constructor(instance?: IUiPath) {
     super(instance);
     // Identity keys on the organization GUID; resolved once per SDK instance and shared
     this.#organizationIdResolver = SDKInternalsRegistry.getOrganizationIdResolver(instance);
@@ -256,9 +257,3 @@ export class PlatformGroupService extends BaseService implements PlatformGroupSe
     return data as unknown as PlatformGroupMember;
   }
 }
-
-/**
- * Ready-made Groups service. In a UiPath coded function, each call acts for the invocation
- * that makes it; elsewhere, it uses the configuration that `new UiPath()` loads.
- */
-export const groups = /*#__PURE__*/ readyMadeService(PlatformGroupService);

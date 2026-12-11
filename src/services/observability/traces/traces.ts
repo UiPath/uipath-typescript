@@ -1,4 +1,4 @@
-import { readyMadeService } from '@/services/ready-made-service';
+import { invocationScoped } from '@/services/invocation-service';
 import { BaseService } from '../../base';
 import { pascalToCamelCaseKeys } from '../../../utils/transform';
 import {
@@ -27,6 +27,7 @@ import type { QueryParams } from '../../../models/common/request-spec';
 import { track } from '../../../core/telemetry';
 import { ValidationError } from '../../../core/errors';
 
+@invocationScoped
 export class TracesService extends BaseService implements TracesServiceModel {
 
   private transformOtelSpan(raw: RawSpanOtelResponse): SpanGetResponse {
@@ -85,9 +86,3 @@ export class TracesService extends BaseService implements TracesServiceModel {
   }
 
 }
-
-/**
- * Ready-made Traces service. In a UiPath coded function, each call acts for the invocation
- * that makes it; elsewhere, it uses the configuration that `new UiPath()` loads.
- */
-export const traces = /*#__PURE__*/ readyMadeService(TracesService);

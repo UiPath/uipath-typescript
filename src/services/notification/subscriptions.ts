@@ -2,7 +2,7 @@
  * SubscriptionService — manages the current user's notification preferences.
  */
 
-import { readyMadeService } from '@/services/ready-made-service';
+import { invocationScoped } from '@/services/invocation-service';
 import { track } from '../../core/telemetry';
 import { BaseService } from '../base';
 
@@ -37,6 +37,7 @@ import { createHeaders } from '../../utils/http/headers';
  * Every public method takes the acting tenant GUID as the first argument, which the
  * SDK forwards to the subscription API on each call.
  */
+@invocationScoped
 export class SubscriptionService extends BaseService implements SubscriptionServiceModel {
   @track('Subscriptions.GetAll')
   async getAll(tenantId: string, options?: SubscriptionGetAllOptions): Promise<SubscriptionGetResponse> {
@@ -108,9 +109,3 @@ export class SubscriptionService extends BaseService implements SubscriptionServ
     return { success: true, data: { subscriptions } };
   }
 }
-
-/**
- * Ready-made Subscriptions service. In a UiPath coded function, each call acts for the invocation
- * that makes it; elsewhere, it uses the configuration that `new UiPath()` loads.
- */
-export const subscriptions = /*#__PURE__*/ readyMadeService(SubscriptionService);

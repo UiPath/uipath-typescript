@@ -18,6 +18,6 @@
  * @module
  */
 
-export { GovernanceService as Governance, governance } from './governance';
+export { GovernanceService as Governance } from './governance';
 
 export * from '../../models/governance';

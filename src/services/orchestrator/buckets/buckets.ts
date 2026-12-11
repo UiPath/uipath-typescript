@@ -1,4 +1,4 @@
-import { readyMadeService } from '@/services/ready-made-service';
+import { invocationScoped } from '@/services/invocation-service';
 import { FolderScopedService } from '../../folder-scoped';
 import type { BucketResource } from '@/resources';
 import { unpackFolderScopedHandle } from '@/utils/overrides/handles';
@@ -40,6 +40,7 @@ import { PaginationType } from '../../../utils/pagination/internal-types';
 import { track } from '../../../core/telemetry';
 import { resolveRefToId, type ResolvedRef } from '../../../utils/validation/resolve-ref';
 
+@invocationScoped
 export class BucketService extends FolderScopedService implements BucketServiceModel {
   @track('Buckets.GetById')
   async getById(id: number, folderId: number, options: BucketGetByIdOptions = {}): Promise<BucketGetResponse> {
@@ -645,9 +646,3 @@ export class BucketService extends FolderScopedService implements BucketServiceM
     );
   }
 }
-
-/**
- * Ready-made Buckets service. In a UiPath coded function, each call acts for the invocation
- * that makes it; elsewhere, it uses the configuration that `new UiPath()` loads.
- */
-export const buckets = /*#__PURE__*/ readyMadeService(BucketService);

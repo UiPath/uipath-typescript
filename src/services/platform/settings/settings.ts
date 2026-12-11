@@ -2,7 +2,7 @@
  * PlatformSettingService — reads and writes a user's platform settings.
  */
 
-import { readyMadeService } from '@/services/ready-made-service';
+import { invocationScoped } from '@/services/invocation-service';
 import { track } from '../../../core/telemetry';
 import { ValidationError } from '../../../core/errors';
 import type { IUiPath } from '../../../core/types';
@@ -33,6 +33,7 @@ import { transformData } from '../../../utils/transform';
  * Requires the `PM.Setting` scope (or `PM.Setting.Read` / `PM.Setting.Write` for
  * read-only / write-only access).
  */
+@invocationScoped
 export class PlatformSettingService extends BaseService implements PlatformSettingServiceModel {
   readonly #organizationIdResolver: OrganizationIdResolver;
 
@@ -41,7 +42,7 @@ export class PlatformSettingService extends BaseService implements PlatformSetti
    *
    * @param instance - UiPath SDK instance providing authentication and configuration
    */
-  constructor(instance: IUiPath) {
+  constructor(instance?: IUiPath) {
     super(instance);
     // Identity scopes settings by organization GUID, not by the org name in the URL;
     // resolved once per SDK instance and shared
@@ -97,9 +98,3 @@ export class PlatformSettingService extends BaseService implements PlatformSetti
     return transformData(response.data, PlatformSettingMap) as unknown as PlatformSetting[];
   }
 }
-
-/**
- * Ready-made Settings service. In a UiPath coded function, each call acts for the invocation
- * that makes it; elsewhere, it uses the configuration that `new UiPath()` loads.
- */
-export const settings = /*#__PURE__*/ readyMadeService(PlatformSettingService);

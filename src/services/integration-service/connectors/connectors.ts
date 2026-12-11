@@ -1,4 +1,4 @@
-import { readyMadeService } from '@/services/ready-made-service';
+import { invocationScoped } from '@/services/invocation-service';
 import { BaseService } from '../../base';
 import { track } from '../../../core/telemetry';
 import { ValidationError } from '../../../core/errors';
@@ -36,6 +36,7 @@ import { ConnectionGetResponse } from '../../../models/integration-service/conne
  * const allConnectors = await connectors.getAll();
  * ```
  */
+@invocationScoped
 export class ConnectorsService extends BaseService implements ConnectorsServiceModel {
   @track('Connectors.GetAll')
   async getAll(options?: ConnectorGetAllOptions): Promise<ConnectorGetResponse[]> {
@@ -100,11 +101,3 @@ export class ConnectorsService extends BaseService implements ConnectorsServiceM
     return response.data ?? [];
   }
 }
-
-/**
- * Ready-made Connectors service. In a UiPath coded function, each call acts for the invocation
- * that makes it; elsewhere, it uses the configuration that `new UiPath()` loads.
- *
- * @experimental
- */
-export const connectors = /*#__PURE__*/ readyMadeService(ConnectorsService);

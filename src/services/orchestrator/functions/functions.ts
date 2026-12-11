@@ -1,4 +1,4 @@
-import { readyMadeService } from '@/services/ready-made-service';
+import { invocationScoped } from '@/services/invocation-service';
 import { FolderScopedService, escapeODataString } from '../../folder-scoped';
 import {
   FunctionGetAllOptions,
@@ -62,13 +62,14 @@ const EXTERNAL_REFERENCE_RE =
 /**
  * Service for discovering and invoking UiPath Coded Functions
  */
+@invocationScoped
 export class FunctionService extends FolderScopedService implements FunctionServiceModel {
   /** Folder ID → folder key (GUID); folder keys are immutable, so cache hits stay valid. */
   private readonly folderKeyCache = new Map<number, string>();
   private readonly sessionLicense?: SessionLicense;
   private readonly executionContext: ExecutionContext;
 
-  constructor(instance: IUiPath) {
+  constructor(instance?: IUiPath) {
     super(instance);
     const { sessionLicense, context } = SDKInternalsRegistry.get(instance);
     this.sessionLicense = sessionLicense;
@@ -369,11 +370,3 @@ export function buildInvokeRoute(fn: {
   const processSlug = fn.processSlug?.replace(EDGE_SLASHES_RE, '');
   return processSlug ? `${processSlug}/${slug}` : slug;
 }
-
-/**
- * Ready-made Functions service. In a UiPath coded function, each call acts for the invocation
- * that makes it; elsewhere, it uses the configuration that `new UiPath()` loads.
- *
- * @experimental
- */
-export const functions = /*#__PURE__*/ readyMadeService(FunctionService);

@@ -1,4 +1,4 @@
-import { readyMadeService } from '@/services/ready-made-service';
+import { invocationScoped } from '@/services/invocation-service';
 import { track } from '../../core/telemetry';
 import { ValidationError } from '../../core/errors';
 import type {
@@ -16,6 +16,7 @@ import { BaseService } from '../base';
 /**
  * Service for AgentHub LLM gateway chat completions (non-streaming).
  */
+@invocationScoped
 export class AgentHubService extends BaseService implements AgentHubServiceModel {
   @track('AgentHub.CreateChatCompletion')
   async createChatCompletion(
@@ -49,9 +50,3 @@ export class AgentHubService extends BaseService implements AgentHubServiceModel
     return snakeToCamelCaseKeys(response.data) as AgentHubChatCompletionResponse;
   }
 }
-
-/**
- * Ready-made AgentHub service. In a UiPath coded function, each call acts for the invocation
- * that makes it; elsewhere, it uses the configuration that `new UiPath()` loads.
- */
-export const agentHub = /*#__PURE__*/ readyMadeService(AgentHubService);

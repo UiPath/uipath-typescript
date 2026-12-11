@@ -1,4 +1,4 @@
-import { readyMadeService } from '@/services/ready-made-service';
+import { invocationScoped } from '@/services/invocation-service';
 import { MaestroProcessGetAllResponse, MaestroProcessGetAllOptions, ProcessIncidentGetResponse, ProcessGetTopRunCountResponse, ProcessGetTopFaultedCountResponse, ProcessGetTopDurationResponse, GetTopRunCountResponse, GetTopDurationResponse, ElementGetTopFailedCountResponse, IncidentTimelineResponse, InstanceStatusTimelineResponse, ElementStats, InstanceStats } from '../../../models/maestro';
 import type { RawElementGetTopFailedCountResponse, RawInstanceStats } from '../../../models/maestro/insights.internal-types';
 import { InstanceStatsMap } from '../../../models/maestro/insights.constants';
@@ -20,6 +20,7 @@ import { ProcessInstancesService } from './process-instances';
 /**
  * Service for interacting with Maestro Processes
  */
+@invocationScoped
 export class MaestroProcessesService extends BaseService implements MaestroProcessesServiceModel {
   private processInstancesService: ProcessInstancesService;
 
@@ -28,7 +29,7 @@ export class MaestroProcessesService extends BaseService implements MaestroProce
    *
    * @param instance - UiPath SDK instance providing authentication and configuration
    */
-  constructor(instance: IUiPath) {
+  constructor(instance?: IUiPath) {
     super(instance);
     this.processInstancesService = new ProcessInstancesService(instance);
   }
@@ -161,9 +162,3 @@ export class MaestroProcessesService extends BaseService implements MaestroProce
     return transformData(data, InstanceStatsMap) as unknown as InstanceStats;
   }
 }
-
-/**
- * Ready-made MaestroProcesses service. In a UiPath coded function, each call acts for the invocation
- * that makes it; elsewhere, it uses the configuration that `new UiPath()` loads.
- */
-export const maestroProcesses = /*#__PURE__*/ readyMadeService(MaestroProcessesService);

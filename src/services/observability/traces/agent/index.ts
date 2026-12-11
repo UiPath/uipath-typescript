@@ -19,6 +19,6 @@
  * @module
  */
 
-export { AgentTracesService as AgentTraces, agentTraces } from './agent';
+export { AgentTracesService as AgentTraces } from './agent';
 
 export * from '../../../../models/observability/traces/agent';

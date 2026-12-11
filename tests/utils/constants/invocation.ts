@@ -1,5 +1,5 @@
 /**
- * Test constants for invocations and the ready-made services that act for them
+ * Test constants for invocations and the services that act for them
  */
 export const INVOCATION_TEST_CONSTANTS = {
   HOST_KEY: 'uipath.host.v1',

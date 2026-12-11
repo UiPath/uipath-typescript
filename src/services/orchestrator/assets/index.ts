@@ -18,7 +18,7 @@
  * @module
  */
 
-export { AssetService as Assets, AssetService, assets } from './assets';
+export { AssetService as Assets, AssetService } from './assets';
 
 export * from '../../../models/orchestrator/assets.types';
 export * from '../../../models/orchestrator/assets.models';

@@ -119,36 +119,29 @@ To create a confidential app-scoped External App:
 
 ## Coded Functions
 
-Ready-made services require a functions runtime that provides both `invocation@1`
-and `auth@1`. On an older runtime, [create a client with the handler's
-context](#with-your-own-instance) and pass it to the service constructor.
-
-On a supported runtime, import a service's ready-made instance and call it.
-Each call acts for the invocation that makes it, with that invocation's org,
-tenant, folder and token, so the handler creates no client and passes no
-context:
+Construct a service without a client on a functions runtime that provides
+`invocation@1` and `auth@1`. Each method call uses the current invocation's
+organization, tenant, folder and token. You can construct the service at module
+scope, even when the runtime handles multiple invocations concurrently.
 
 ```typescript
 import { defineFunction } from '@uipath/coded-functions-js-sdk';
-import { entities } from '@uipath/uipath-typescript/entities';
+import { Assets } from '@uipath/uipath-typescript/assets';
+
+const assets = new Assets();
 
 export default defineFunction({
-  name: 'list-entities',
+  name: 'read-config',
   handler: async () => {
-    const all = await entities.getAll();
-    return { entityCount: all.length };
+    const asset = await assets.getByName('Config');
+    return { name: asset.name };
   },
 });
 ```
 
-Each service module exports a ready-made instance of each of its services, named
-after the service in camelCase: `assets` beside `Assets`, `processInstances`
-beside `ProcessInstances`. The conversational agent module has none; create its
-services from an instance. A ready-made instance finds the invocation when a
-method runs, so it can be imported, and its methods destructured, at module
-scope. It reads the invocation the way `new UiPath(ctx)` reads the handler
-context, described below. Outside a coded function, such as in a script or a
-test, it uses the [environment contract](#server-side-and-scripts-environment-contract).
+Outside a coded function, the service uses the [environment contract](#server-side-and-scripts-environment-contract).
+On an older runtime, [create a client with the handler's context](#with-your-own-instance)
+and pass it to the constructor. Conversational Agent services also take an explicit client.
 
 The Integration Service functions `execute()`, `executeActivity()` and
 `executeHttp()` work the same way when you call them with the connection first

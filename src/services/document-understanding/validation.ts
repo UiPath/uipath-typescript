@@ -1,4 +1,4 @@
-import { readyMadeService } from '@/services/ready-made-service';
+import { invocationScoped } from '@/services/invocation-service';
 import { track } from '../../core/telemetry';
 import { ValidationError } from '../../core/errors';
 import type {
@@ -49,6 +49,7 @@ function shallowCamelCaseEnvelope(data: object): Record<string, unknown> {
 /**
  * Service for the Document Understanding validation-station flow.
  */
+@invocationScoped
 export class DocumentUnderstanding
   extends BaseService
   implements DuValidationServiceModel
@@ -110,9 +111,3 @@ export class DocumentUnderstanding
     return transformData(shallowCamelCaseEnvelope(response.data), DuValidationMap) as DuValidationGetResponse;
   }
 }
-
-/**
- * Ready-made DocumentUnderstanding service. In a UiPath coded function, each call acts for the invocation
- * that makes it; elsewhere, it uses the configuration that `new UiPath()` loads.
- */
-export const documentUnderstanding = /*#__PURE__*/ readyMadeService(DocumentUnderstanding);

@@ -14,7 +14,7 @@
  * @module
  */
 
-export { AttachmentService as Attachments, AttachmentService, attachments } from './attachments';
+export { AttachmentService as Attachments, AttachmentService } from './attachments';
 
 export * from '../../../models/orchestrator/attachments.types';
 export * from '../../../models/orchestrator/attachments.models';

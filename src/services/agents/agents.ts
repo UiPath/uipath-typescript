@@ -1,4 +1,4 @@
-import { readyMadeService } from '@/services/ready-made-service';
+import { invocationScoped } from '@/services/invocation-service';
 import { BaseService } from '../base';
 import {
   AgentGetConsumptionTimelineOptions,
@@ -78,6 +78,7 @@ function normalizeSummaryPeriod(period: RawAgentSummaryPeriod): AgentSummaryPeri
 /**
  * Service for interacting with the UiPath Agents API.
  */
+@invocationScoped
 export class AgentService extends BaseService implements AgentServiceModel {
   @track('Agents.GetAll')
   async getAll<T extends AgentGetAllOptions = AgentGetAllOptions>(
@@ -319,9 +320,3 @@ export class AgentService extends BaseService implements AgentServiceModel {
     return body;
   }
 }
-
-/**
- * Ready-made Agents service. In a UiPath coded function, each call acts for the invocation
- * that makes it; elsewhere, it uses the configuration that `new UiPath()` loads.
- */
-export const agents = /*#__PURE__*/ readyMadeService(AgentService);

@@ -1,4 +1,4 @@
-import { readyMadeService } from '@/services/ready-made-service';
+import { invocationScoped } from '@/services/invocation-service';
 import { BaseService } from '../../base';
 import { track } from '../../../core/telemetry';
 import { resolveFolderScope } from '../folder-scope';
@@ -31,6 +31,7 @@ import { resolveConnectionTarget, withConnectionFolder } from '@/services/integr
  * const allConnections = await connections.getAll();
  * ```
  */
+@invocationScoped
 export class ConnectionsService extends BaseService implements ConnectionsServiceModel {
   @track('Connections.GetAll')
   async getAll(options?: ConnectionGetAllOptions): Promise<ConnectionGetResponse[]> {
@@ -67,11 +68,3 @@ export class ConnectionsService extends BaseService implements ConnectionsServic
   }
 
 }
-
-/**
- * Ready-made Connections service. In a UiPath coded function, each call acts for the invocation
- * that makes it; elsewhere, it uses the configuration that `new UiPath()` loads.
- *
- * @experimental
- */
-export const connections = /*#__PURE__*/ readyMadeService(ConnectionsService);

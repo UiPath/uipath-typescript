@@ -26,8 +26,8 @@
  */
 
 // Export service with cleaner name and keep EntityService for legacy UiPath class
-export { EntityService as Entities, EntityService, entities } from './entities';
-export { ChoiceSetService as ChoiceSets, ChoiceSetService, choiceSets } from './choicesets';
+export { EntityService as Entities, EntityService } from './entities';
+export { ChoiceSetService as ChoiceSets, ChoiceSetService } from './choicesets';
 export { DataFabricRoleService } from './roles';
 export { DataFabricDirectoryService } from './directory';
 

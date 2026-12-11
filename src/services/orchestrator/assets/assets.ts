@@ -1,4 +1,4 @@
-import { readyMadeService } from '@/services/ready-made-service';
+import { invocationScoped } from '@/services/invocation-service';
 import { FolderScopedService } from '../../folder-scoped';
 import { AssetGetResponse, AssetGetAllOptions, AssetGetByIdOptions, AssetGetByKeyOptions, AssetGetByNameOptions, AssetGetSecretValueOptions, AssetNewValue, AssetRef, AssetUpdateValueByIdOptions, AssetUpdateValueOptions, AssetValueScope, AssetValueType } from '@/models/orchestrator/assets.types';
 import { AssetServiceModel } from '../../../models/orchestrator/assets.models';
@@ -49,6 +49,7 @@ function withoutResponseContent(error: unknown, assetName: string): Error {
 /**
  * Service for interacting with UiPath Orchestrator Assets API
  */
+@invocationScoped
 export class AssetService extends FolderScopedService implements AssetServiceModel {
   @track('Assets.GetAll')
   async getAll<T extends AssetGetAllOptions = AssetGetAllOptions>(
@@ -361,9 +362,3 @@ function resolveValueField(
       });
   }
 }
-
-/**
- * Ready-made Assets service. In a UiPath coded function, each call acts for the invocation
- * that makes it; elsewhere, it uses the configuration that `new UiPath()` loads.
- */
-export const assets = /*#__PURE__*/ readyMadeService(AssetService);

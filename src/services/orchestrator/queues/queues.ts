@@ -1,4 +1,4 @@
-import { readyMadeService } from '@/services/ready-made-service';
+import { invocationScoped } from '@/services/invocation-service';
 import { FolderScopedService } from '../../folder-scoped';
 import type { QueueResource } from '@/resources';
 import { unpackFolderScopedHandle } from '@/utils/overrides/handles';
@@ -76,6 +76,7 @@ function transformQueueItem(queueItem: Record<string, unknown>): QueueItem {
 /**
  * Service for interacting with UiPath Orchestrator Queues API
  */
+@invocationScoped
 export class QueueService extends FolderScopedService implements QueueServiceModel {
   // Bound queue objects call these so they hit exactly the queue they describe: name overrides
   // apply to lookups, not to a queue the caller already resolved.
@@ -436,9 +437,3 @@ export class QueueService extends FolderScopedService implements QueueServiceMod
     return response.data.Name;
   }
 }
-
-/**
- * Ready-made Queues service. In a UiPath coded function, each call acts for the invocation
- * that makes it; elsewhere, it uses the configuration that `new UiPath()` loads.
- */
-export const queues = /*#__PURE__*/ readyMadeService(QueueService);

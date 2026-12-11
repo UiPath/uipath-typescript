@@ -77,13 +77,13 @@ export class SDKInternalsRegistry {
    * Retrieve SDK instance internals
    * Called by BaseService constructor
    */
-  static get(instance: object): PrivateSDK {
-    const internals = this.store.get(instance);
+  static get(instance: object | undefined): PrivateSDK {
+    const internals = instance && this.store.get(instance);
     if (!internals) {
       // A recorded reason proves the instance is a UiPath; the structural check covers an older core
       // bundle that records none.
-      const reason = this.unconfigured.get(instance);
-      if (reason !== undefined || looksLikeUiPath(instance)) {
+      const reason = instance && this.unconfigured.get(instance);
+      if (reason !== undefined || (instance && looksLikeUiPath(instance))) {
         throw new Error(
           'Cannot create a service: the UiPath instance was never configured. ' +
           (reason ?? missingConfigMessage())
@@ -101,7 +101,7 @@ export class SDKInternalsRegistry {
    * Retrieve the instance's organization GUID resolver, creating it on first use.
    * Cached on the registered internals so all services share one resolution.
    */
-  static getOrganizationIdResolver(instance: object): OrganizationIdResolver {
+  static getOrganizationIdResolver(instance: object | undefined): OrganizationIdResolver {
     const internals = this.get(instance);
     internals.organizationIdResolver ??= new OrganizationIdResolver(internals.config, internals.tokenManager);
     return internals.organizationIdResolver;

@@ -1,4 +1,4 @@
-import { readyMadeService } from '@/services/ready-made-service';
+import { invocationScoped } from '@/services/invocation-service';
 import { ValidationError, ServerError, PayloadTooLargeError } from '@/core/errors';
 import { HttpHeaders } from '@/core/errors/constants';
 import { ErrorFactory } from '@/core/errors/error-factory';
@@ -32,6 +32,7 @@ import {
 import { BaseService } from '../../../services/base';
 import { BucketMap } from '../../../models/orchestrator/buckets.constants';
 
+@invocationScoped
 export class AttachmentService extends BaseService implements AttachmentServiceModel {
   @track('Attachments.GetById')
   async getById(id: string, options: AttachmentGetByIdOptions = {}): Promise<AttachmentResponse> {
@@ -273,9 +274,3 @@ export class AttachmentService extends BaseService implements AttachmentServiceM
     }
   }
 }
-
-/**
- * Ready-made Attachments service. In a UiPath coded function, each call acts for the invocation
- * that makes it; elsewhere, it uses the configuration that `new UiPath()` loads.
- */
-export const attachments = /*#__PURE__*/ readyMadeService(AttachmentService);

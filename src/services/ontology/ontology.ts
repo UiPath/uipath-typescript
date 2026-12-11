@@ -1,4 +1,4 @@
-import { readyMadeService } from '@/services/ready-made-service';
+import { invocationScoped } from '@/services/invocation-service';
 import { track } from '@/core/telemetry';
 import { OntologyServiceModel } from '@/models/ontology/ontology.models';
 import { OntologyMap } from '@/models/ontology/ontology.constants';
@@ -30,6 +30,7 @@ import { BaseService } from '@/services/base';
  *
  * Method documentation lives on {@link OntologyServiceModel}, which this class implements.
  */
+@invocationScoped
 export class OntologyService extends BaseService implements OntologyServiceModel {
   @track('Ontologies.GetAll')
   async getAll<T extends OntologyGetAllOptions>(options?: T): Promise<T extends HasPaginationOptions<T> ? PaginatedResponse<OntologyGetResponse> : NonPaginatedResponse<OntologyGetResponse>> {
@@ -185,11 +186,3 @@ export class OntologyService extends BaseService implements OntologyServiceModel
 function isFolderPath(path: string | undefined): path is string {
   return !!path && path !== '.';
 }
-
-/**
- * Ready-made Ontologies service. In a UiPath coded function, each call acts for the invocation
- * that makes it; elsewhere, it uses the configuration that `new UiPath()` loads.
- *
- * @experimental
- */
-export const ontologies = /*#__PURE__*/ readyMadeService(OntologyService);

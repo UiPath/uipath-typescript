@@ -23,7 +23,6 @@
 export {
   OrchestratorDuModuleService as OrchestratorDuModule,
   OrchestratorDuModuleService,
-  orchestratorDuModule,
 } from './orchestrator-du-module';
 
 export * from '../../../models/orchestrator/orchestrator-du-module.types';

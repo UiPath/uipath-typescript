@@ -1,4 +1,4 @@
-import { readyMadeService } from '@/services/ready-made-service';
+import { invocationScoped } from '@/services/invocation-service';
 import { ValidationError } from '../../core/errors';
 import { BaseService } from '../base';
 import { type EntityResource, isEntityResource } from '@/resources';
@@ -209,6 +209,7 @@ function toEntityCloneJob(raw: RawEntityCloneJob): EntityCloneJob {
 /**
  * Service for interacting with the Data Fabric Entity API
  */
+@invocationScoped
 export class EntityService extends BaseService implements EntityServiceModel {
   @track('Entities.GetById')
   async getById(id: string, options?: EntityGetByIdOptions): Promise<EntityGetResponse> {
@@ -1415,9 +1416,3 @@ export class EntityService extends BaseService implements EntityServiceModel {
   }
 
 }
-
-/**
- * Ready-made Entities service. In a UiPath coded function, each call acts for the invocation
- * that makes it; elsewhere, it uses the configuration that `new UiPath()` loads.
- */
-export const entities = /*#__PURE__*/ readyMadeService(EntityService);

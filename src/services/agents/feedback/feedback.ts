@@ -1,4 +1,4 @@
-import { readyMadeService } from '@/services/ready-made-service';
+import { invocationScoped } from '@/services/invocation-service';
 import { BaseService } from '../../base';
 import {
   FeedbackResponse,
@@ -28,6 +28,7 @@ import { FOLDER_KEY } from '../../../utils/constants/headers';
 /**
  * Service for interacting with UiPath Agent Feedback API
  */
+@invocationScoped
 export class FeedbackService extends BaseService implements FeedbackServiceModel {
   @track('Feedback.GetAll')
   async getAll<T extends FeedbackGetAllOptions = FeedbackGetAllOptions>(
@@ -162,9 +163,3 @@ export class FeedbackService extends BaseService implements FeedbackServiceModel
     );
   }
 }
-
-/**
- * Ready-made Feedback service. In a UiPath coded function, each call acts for the invocation
- * that makes it; elsewhere, it uses the configuration that `new UiPath()` loads.
- */
-export const feedback = /*#__PURE__*/ readyMadeService(FeedbackService);

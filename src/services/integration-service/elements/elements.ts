@@ -1,4 +1,4 @@
-import { readyMadeService } from '@/services/ready-made-service';
+import { invocationScoped } from '@/services/invocation-service';
 import { BaseService } from '../../base';
 import { track } from '../../../core/telemetry';
 import { ValidationError } from '../../../core/errors';
@@ -48,6 +48,7 @@ function requireArg(value: string, name: string, method: string): void {
  * const objects = await elements.getObjects('uipath-slack');
  * ```
  */
+@invocationScoped
 export class ElementsService extends BaseService implements ElementsServiceModel {
   @track('Elements.GetObjects')
   async getObjects(elementKey: string, options?: ElementObjectsGetOptions): Promise<ElementObject[]> {
@@ -230,11 +231,3 @@ export class ElementsService extends BaseService implements ElementsServiceModel
     return response.data;
   }
 }
-
-/**
- * Ready-made Elements service. In a UiPath coded function, each call acts for the invocation
- * that makes it; elsewhere, it uses the configuration that `new UiPath()` loads.
- *
- * @experimental
- */
-export const elements = /*#__PURE__*/ readyMadeService(ElementsService);

@@ -21,7 +21,7 @@
  * @module
  */
 
-export { AgentHubService as AgentHub, AgentHubService, agentHub } from './agenthub';
+export { AgentHubService as AgentHub, AgentHubService } from './agenthub';
 
 export * from '../../models/agenthub/agenthub.types';
 export * from '../../models/agenthub/agenthub.models';

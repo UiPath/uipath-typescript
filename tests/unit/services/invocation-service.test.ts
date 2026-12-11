@@ -1,5 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { AssetService, assets } from '@/services/orchestrator/assets';
+import { Assets, AssetService } from '@/services/orchestrator/assets';
+import { CaseInstances } from '@/services/maestro/cases';
+import { UiPath } from '@/core/uipath';
+import { ValidationError } from '@/core/errors/validation';
 import { UiPathEnvVars } from '@/core/config/environment';
 import type { CodedFunctionPlatform } from '@/core/config/function-context';
 import { FOLDER_KEY } from '@/utils/constants/headers';
@@ -7,7 +10,7 @@ import { TEST_CONSTANTS } from '@tests/utils/constants/common';
 import { ASSET_TEST_CONSTANTS } from '@tests/utils/constants/assets';
 import { INVOCATION_TEST_CONSTANTS } from '@tests/utils/constants/invocation';
 import { clearContractEnv } from '@tests/utils/env-contract';
-import { TEST_PLATFORM } from '@tests/utils/function-context';
+import { TEST_PLATFORM, functionContext } from '@tests/utils/function-context';
 import { OTHER_PLATFORM, installTestHost, testInvocation, uninstallTestHost } from '@tests/utils/invocation-host';
 
 // The UiPath client, its auth and the transport are real here; only the network is replaced.
@@ -26,7 +29,9 @@ const sentTo = (platform: CodedFunctionPlatform, token: string): SentRequest => 
   folderKey: platform.folderKey ?? null,
 });
 
-describe('ready-made services', () => {
+const assets = new Assets();
+
+describe('services constructed without a client', () => {
   const requests: SentRequest[] = [];
   let restoreEnv: () => void;
 
@@ -68,18 +73,43 @@ describe('ready-made services', () => {
     expect(requests).toContainEqual(sentTo(OTHER_PLATFORM, INVOCATION_TEST_CONSTANTS.OTHER_ACCESS_TOKEN));
   });
 
-  it('should act for the invocation that calls a method read off the instance beforehand', async () => {
-    const { getByName } = assets;
+  it('should keep an explicit client when called from another invocation', async () => {
+    const explicit = new Assets(new UiPath(functionContext({ platform: FIRST_PLATFORM })));
+    const host = installTestHost();
+    const other = testInvocation(OTHER_PLATFORM, null, INVOCATION_TEST_CONSTANTS.OTHER_ACCESS_TOKEN);
+
+    await host.run(other, () => explicit.getByName(ASSET_TEST_CONSTANTS.ASSET_NAME));
+
+    expect(requests).toEqual([sentTo(FIRST_PLATFORM, TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN)]);
+  });
+
+  it('should forward options to the service for the current invocation', async () => {
+    const cases = new CaseInstances(undefined, { useCaseAppRoutes: true });
     const host = installTestHost();
     const invocation = testInvocation(FIRST_PLATFORM, null, TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN);
 
-    await host.run(invocation, () => getByName(ASSET_TEST_CONSTANTS.ASSET_NAME));
+    await expect(host.run(invocation, () => cases.getAll())).rejects.toThrow(ValidationError);
+    expect(requests).toEqual([]);
+  });
+
+  it('should allow a subclass to call the service with super', async () => {
+    class ConfigAssets extends Assets {
+      getConfig() {
+        return super.getByName(ASSET_TEST_CONSTANTS.ASSET_NAME);
+      }
+    }
+    const configAssets = new ConfigAssets();
+    const host = installTestHost();
+    const invocation = testInvocation(FIRST_PLATFORM, null, TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN);
+
+    await host.run(invocation, () => configAssets.getConfig());
 
     expect(requests).toEqual([sentTo(FIRST_PLATFORM, TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN)]);
   });
 
   it('should be an instance of its service class', () => {
     expect(assets).toBeInstanceOf(AssetService);
+    expect(assets.constructor).toBe(Assets);
   });
 
   it('should let a test replace a method and restore it', async () => {

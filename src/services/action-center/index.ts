@@ -18,8 +18,8 @@
  * @module
  */
 
-export { TaskService as Tasks, TaskService, tasks } from './tasks';
-export { TaskCatalogService as TaskCatalogs, TaskCatalogService, taskCatalogs } from './task-catalogs';
+export { TaskService as Tasks, TaskService } from './tasks';
+export { TaskCatalogService as TaskCatalogs, TaskCatalogService } from './task-catalogs';
 
 export * from '../../models/action-center/tasks.types';
 export * from '../../models/action-center/tasks.models';

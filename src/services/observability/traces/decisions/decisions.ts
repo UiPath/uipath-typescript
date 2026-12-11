@@ -1,4 +1,4 @@
-import { readyMadeService } from '@/services/ready-made-service';
+import { invocationScoped } from '@/services/invocation-service';
 import { BaseService } from '../../../base';
 import {
   DecisionCreateInput,
@@ -30,6 +30,7 @@ import { createHeaders } from '../../../../utils/http/headers';
 import { FOLDER_KEY } from '../../../../utils/constants/headers';
 
 /** Service for recording and reading the Decisions API's Decision Object Model. */
+@invocationScoped
 export class DecisionsService extends BaseService implements DecisionsServiceModel {
   @track('Decisions.Create')
   async create(traceId: string, decisions: DecisionCreateInput[], folderKey: string): Promise<DecisionIngestAck[]> {
@@ -126,9 +127,3 @@ export class DecisionsService extends BaseService implements DecisionsServiceMod
     };
   }
 }
-
-/**
- * Ready-made Decisions service. In a UiPath coded function, each call acts for the invocation
- * that makes it; elsewhere, it uses the configuration that `new UiPath()` loads.
- */
-export const decisions = /*#__PURE__*/ readyMadeService(DecisionsService);
