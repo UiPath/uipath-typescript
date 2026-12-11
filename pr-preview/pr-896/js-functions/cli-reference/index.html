@@ -4560,7 +4560,7 @@
 </tr>
 </tbody>
 </table>
-<p>Auto-syncs the <code>functions</code> map in <code>uipath.json</code> before starting. A <code>.env</code> file at the project root is loaded on both runtimes — <code>serve</code> passes <code>--env-file</code> to Node (through tsx) and to Deno (see <a href="../getting-started/#2-run-locally">Getting Started — local dev</a>).</p>
+<p>Auto-syncs the <code>functions</code> map in <code>uipath.json</code> before starting. When no function has both <code>method</code> and <code>path</code>, <code>serve</code> says so and keeps running: a function without them runs only as a job, so use <a href="#run"><code>run</code></a> for it. A <code>.env</code> file at the project root is loaded on both runtimes — <code>serve</code> passes <code>--env-file</code> to Node (through tsx) and to Deno (see <a href="../getting-started/#2-run-locally">Getting Started — local dev</a>).</p>
 <hr />
 <h2 id="run"><code>run</code><a class="headerlink" href="#run" title="Permanent link">&para;</a></h2>
 <p>Execute a single coded function once (one-shot job) and report the result. Unlike <code>serve</code>, this runs the function directly without a long-lived HTTP server — the same code path the platform uses to execute a job.</p>
@@ -4609,6 +4609,11 @@
 <td><code>--context-file &lt;path&gt;</code></td>
 <td></td>
 <td>Path to the runtime-context JSON file (takes priority over <code>--context</code>)</td>
+</tr>
+<tr>
+<td><code>--output-file &lt;path&gt;</code></td>
+<td></td>
+<td>Also write the job result JSON to this file, in addition to the usual report. <code>run</code> removes an existing file at this path before it starts the function. The run exits non-zero when the old file cannot be removed or the new one cannot be written</td>
 </tr>
 <tr>
 <td><code>--production</code></td>

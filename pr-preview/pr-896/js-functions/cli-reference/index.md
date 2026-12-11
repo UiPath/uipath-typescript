@@ -56,7 +56,7 @@ uip functions serve [options]
 | `--port <port>`          | `7070`  | Port to listen on                                                                            |
 | `--production`           |         | Skip the freePort check and run with production permissions (used by the platform container) |
 
-Auto-syncs the `functions` map in `uipath.json` before starting. A `.env` file at the project root is loaded on both runtimes — `serve` passes `--env-file` to Node (through tsx) and to Deno (see [Getting Started — local dev](../getting-started/#2-run-locally)).
+Auto-syncs the `functions` map in `uipath.json` before starting. When no function has both `method` and `path`, `serve` says so and keeps running: a function without them runs only as a job, so use [`run`](#run) for it. A `.env` file at the project root is loaded on both runtimes — `serve` passes `--env-file` to Node (through tsx) and to Deno (see [Getting Started — local dev](../getting-started/#2-run-locally)).
 
 ______________________________________________________________________
 
@@ -68,16 +68,17 @@ Execute a single coded function once (one-shot job) and report the result. Unlik
 uip functions run [options]
 ```
 
-| Option                   | Default | Description                                                             |
-| ------------------------ | ------- | ----------------------------------------------------------------------- |
-| `--runtime <node\|deno>` | `node`  | JavaScript runtime                                                      |
-| `--entrypoint <path>`    |         | Path to a function file directly in `functions/`                        |
-| `--function <name>`      |         | Function name resolved via `uipath.json`                                |
-| `--input <json>`         | `{}`    | JSON input payload                                                      |
-| `--input-file <path>`    |         | Path to a JSON input file (takes priority over `--input`)               |
-| `--context <json>`       |         | JSON runtime-context payload (used when `--context-file` is absent)     |
-| `--context-file <path>`  |         | Path to the runtime-context JSON file (takes priority over `--context`) |
-| `--production`           |         | Run under production context                                            |
+| Option                   | Default | Description                                                                                                                                                                                                                                          |
+| ------------------------ | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--runtime <node\|deno>` | `node`  | JavaScript runtime                                                                                                                                                                                                                                   |
+| `--entrypoint <path>`    |         | Path to a function file directly in `functions/`                                                                                                                                                                                                     |
+| `--function <name>`      |         | Function name resolved via `uipath.json`                                                                                                                                                                                                             |
+| `--input <json>`         | `{}`    | JSON input payload                                                                                                                                                                                                                                   |
+| `--input-file <path>`    |         | Path to a JSON input file (takes priority over `--input`)                                                                                                                                                                                            |
+| `--context <json>`       |         | JSON runtime-context payload (used when `--context-file` is absent)                                                                                                                                                                                  |
+| `--context-file <path>`  |         | Path to the runtime-context JSON file (takes priority over `--context`)                                                                                                                                                                              |
+| `--output-file <path>`   |         | Also write the job result JSON to this file, in addition to the usual report. `run` removes an existing file at this path before it starts the function. The run exits non-zero when the old file cannot be removed or the new one cannot be written |
+| `--production`           |         | Run under production context                                                                                                                                                                                                                         |
 
 Provide the target with exactly one of `--entrypoint` (path to the file) or `--function` (name resolved through `uipath.json`). The process exit code reflects the job outcome (non-zero on failure).
 
