@@ -15,7 +15,7 @@ export interface RawDataFabricRoleDataPermission {
   entityId: string;
   /** Right codes: 3 Create, 4 Read, 5 Edit, 6 Delete, 7 Reassign owner. */
   permissions: number[];
-  fieldPermissions: Record<string, unknown>[];
+  fieldPermissions?: Record<string, unknown>[] | null;
   recordLevelRbacPermissions?: Partial<Record<RawDataFabricRoleRecordScopeKey, RawDataFabricRoleRecordScope>> | null;
 }
 

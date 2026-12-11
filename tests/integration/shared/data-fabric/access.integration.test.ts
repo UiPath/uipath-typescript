@@ -44,32 +44,31 @@ describeIntegration('Data Fabric Access - Integration Tests', 'both', modes, () 
   // Needs a token with the Data Fabric Admin role: creating and changing roles is admin-only.
   describe('custom role lifecycle', () => {
     let entityIds!: [string, string];
-    let roleId: string | undefined;
+    let roleId!: string;
+    let roleDeleted = false;
     const roleName = `SDK-test-${generateRandomString(10)}`;
     const renamedRoleName = `${roleName}-renamed`;
 
     beforeAll(async () => {
-      const { entities } = getServices();
+      const { entities, dataFabricRoles } = getServices();
       const tenantEntities = (await entities.getAll()).filter(entity => entity.entityType === EntityType.Entity);
       if (tenantEntities.length < 2) {
         throw new Error('The custom role lifecycle test needs at least two tenant Data Fabric entities.');
       }
       entityIds = [tenantEntities[0].id, tenantEntities[1].id];
-    });
-
-    afterAll(async () => {
-      if (!roleId) return;
-      const { dataFabricRoles } = getServices();
-      await dataFabricRoles.deleteById(roleId);
-    });
-
-    it('should create a custom role and return its ID', async () => {
-      const { dataFabricRoles } = getServices();
 
       roleId = await dataFabricRoles.create(roleName, [
         { entityId: entityIds[0], rights: [DataFabricRoleRight.Create, DataFabricRoleRight.Read] },
       ]);
+    });
 
+    afterAll(async () => {
+      if (!roleId || roleDeleted) return;
+      const { dataFabricRoles } = getServices();
+      await dataFabricRoles.deleteById(roleId);
+    });
+
+    it('should return the new role ID from create', () => {
       expect(typeof roleId).toBe('string');
       expect(roleId.length).toBeGreaterThan(0);
     });
@@ -77,7 +76,7 @@ describeIntegration('Data Fabric Access - Integration Tests', 'both', modes, () 
     it('should get the role by ID with rights mapped to names', async () => {
       const { dataFabricRoles } = getServices();
 
-      const role = await dataFabricRoles.getById(roleId!);
+      const role = await dataFabricRoles.getById(roleId);
 
       expect(role.name).toBe(roleName);
       expect(role.dataPermissions).toHaveLength(1);
@@ -99,8 +98,8 @@ describeIntegration('Data Fabric Access - Integration Tests', 'both', modes, () 
     it('should rename the role and keep its rights', async () => {
       const { dataFabricRoles } = getServices();
 
-      await dataFabricRoles.updateById(roleId!, { name: renamedRoleName });
-      const role = await dataFabricRoles.getById(roleId!);
+      await dataFabricRoles.updateById(roleId, { name: renamedRoleName });
+      const role = await dataFabricRoles.getById(roleId);
 
       expect(role.name).toBe(renamedRoleName);
       expect([...role.dataPermissions[0].rights].sort()).toEqual([DataFabricRoleRight.Create, DataFabricRoleRight.Read]);
@@ -109,7 +108,7 @@ describeIntegration('Data Fabric Access - Integration Tests', 'both', modes, () 
     it('should replace the role entity rights', async () => {
       const { dataFabricRoles } = getServices();
 
-      await dataFabricRoles.updateById(roleId!, {
+      await dataFabricRoles.updateById(roleId, {
         dataPermissions: [
           { entityId: entityIds[0], rights: [DataFabricRoleRight.Read] },
           {
@@ -118,7 +117,7 @@ describeIntegration('Data Fabric Access - Integration Tests', 'both', modes, () 
           },
         ],
       });
-      const role = await dataFabricRoles.getById(roleId!);
+      const role = await dataFabricRoles.getById(roleId);
       const rightsByEntity = Object.fromEntries(
         role.dataPermissions.map(permission => [permission.entityId.toLowerCase(), [...permission.rights].sort()])
       );
@@ -135,12 +134,10 @@ describeIntegration('Data Fabric Access - Integration Tests', 'both', modes, () 
 
     it('should delete the role', async () => {
       const { dataFabricRoles } = getServices();
-      const deletedRoleId = roleId!;
+      await dataFabricRoles.deleteById(roleId);
+      roleDeleted = true;
 
-      await dataFabricRoles.deleteById(deletedRoleId);
-      roleId = undefined;
-
-      await expect(dataFabricRoles.getById(deletedRoleId)).rejects.toBeInstanceOf(NotFoundError);
+      await expect(dataFabricRoles.getById(roleId)).rejects.toBeInstanceOf(NotFoundError);
     });
   });
 
