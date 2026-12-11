@@ -30,6 +30,9 @@ export * from './data-fabric/data-fabric';
 // Document Understanding framework
 export * from './document-understanding/document-understanding';
 
+// Documents
+export * from './documents/documents';
+
 // Governance
 export * from './governance/governance';
 

@@ -43,6 +43,7 @@ import { loadIntegrationConfig, IntegrationConfig, resolveAuthModes, AuthRequire
 export { resolveAuthModes } from './test-config';
 export type { AuthRequirement, AuthMode } from './test-config';
 import { OntologyService } from '@/services/ontology/ontology';
+import { DocumentService } from '@/services/documents/documents';
 import { UiPath as LegacyUiPath } from '../../../src/uipath';
 import { afterAll, beforeAll, describe } from 'vitest';
 
@@ -103,6 +104,7 @@ export interface TestServices {
   platformGroups?: Groups;
   platformDirectory?: Directory;
   ontologies?: OntologyService;
+  documents?: DocumentService;
 }
 
 /**
@@ -234,6 +236,7 @@ function createV1Services(config: IntegrationConfig, token: string, baseUrl: str
     platformGroups: new Groups(sdk),
     platformDirectory: new Directory(sdk),
     ontologies: new OntologyService(sdk),
+    documents: new DocumentService(sdk),
   };
 }
 

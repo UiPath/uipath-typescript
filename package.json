@@ -355,6 +355,16 @@
                 "types": "./dist/ontologies/index.d.ts",
                 "default": "./dist/ontologies/index.cjs"
             }
+        },
+        "./documents": {
+            "import": {
+                "types": "./dist/documents/index.d.ts",
+                "default": "./dist/documents/index.mjs"
+            },
+            "require": {
+                "types": "./dist/documents/index.d.ts",
+                "default": "./dist/documents/index.cjs"
+            }
         }
     },
     "files": [

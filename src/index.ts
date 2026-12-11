@@ -22,6 +22,7 @@ export * from './models/agents';
 export * as DuFramework from './models/document-understanding/framework';
 export * from './models/document-understanding/validation.types';
 export * from './models/document-understanding/validation.models';
+export * from './models/documents';
 export * from './models/governance';
 export * from './models/platform';
 export * from './models/integration-service';

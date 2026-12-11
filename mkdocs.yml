@@ -231,6 +231,7 @@ nav:
             - api/interfaces/entity/index.md
             - Choice Sets: api/interfaces/ChoiceSetServiceModel.md
           - Document Understanding: api/interfaces/DuValidationServiceModel.md
+          - Documents: api/interfaces/DocumentServiceModel.md
           - Folders: api/interfaces/FolderServiceModel.md
           - Functions: api/interfaces/FunctionServiceModel.md
           - Governance: api/interfaces/GovernanceServiceModel.md

@@ -199,6 +199,22 @@ Creating a validation action and polling its result both go through the [Documen
 | `startExtractionValidation()` | `Du.Validation.Api` |
 | `getExtractionValidationResult()` | `Du.Validation.Api` |
 
+## Documents
+
+Every method goes through the document capabilities API (`documents_`) and needs the `Documents.Run` scope. User tokens only for now: external applications cannot request the scope yet.
+
+| Method | OAuth Scope |
+|--------|-------------|
+| `getCapabilities()` | `Documents.Run` |
+| `getDigitizationEngines()` | `Documents.Run` |
+| `upload()` | `Documents.Run` |
+| `digitize()` | `Documents.Run` |
+| `extract()` | `Documents.Run` |
+| `getRun()` | `Documents.Run` |
+| `getText()` | `Documents.Run` |
+| `getMarkdown()` | `Documents.Run` |
+| `getDom()` | `Documents.Run` |
+
 ## Entities
 
 | Method | OAuth Scope |
