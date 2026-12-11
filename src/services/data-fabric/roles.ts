@@ -34,6 +34,9 @@ import { BaseService } from '../base';
 
 const ROLE_RIGHTS: readonly DataFabricRoleRight[] = Object.values(DataFabricRoleRight);
 const ROLE_RECORD_SCOPES: readonly DataFabricRoleRecordScope[] = Object.values(DataFabricRoleRecordScope);
+// Typed as unknown so the type guards below can test any value.
+const ROLE_RIGHT_SET: ReadonlySet<unknown> = new Set(ROLE_RIGHTS);
+const ROLE_RECORD_SCOPE_SET: ReadonlySet<unknown> = new Set(ROLE_RECORD_SCOPES);
 
 const RIGHT_BY_CODE = new Map<number, DataFabricRoleRight>(
   ROLE_RIGHTS.map(right => [DATA_FABRIC_ROLE_RIGHT_CODES[right], right])
@@ -50,11 +53,11 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function isRoleRight(value: unknown): value is DataFabricRoleRight {
-  return ROLE_RIGHTS.some(right => right === value);
+  return ROLE_RIGHT_SET.has(value);
 }
 
 function isRoleRecordScope(value: unknown): value is DataFabricRoleRecordScope {
-  return ROLE_RECORD_SCOPES.some(scope => scope === value);
+  return ROLE_RECORD_SCOPE_SET.has(value);
 }
 
 function isDataFabricRole(value: unknown): value is DataFabricRole {
