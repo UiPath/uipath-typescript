@@ -8,7 +8,7 @@ import { NO_TOKEN_MESSAGE } from './auth/constants';
 import { AuthenticationError } from './errors';
 import type { DebugContext } from '../models/common/types';
 import { PartialUiPathConfig, BaseConfig, TracingFields, hasOAuthConfig, hasSecretConfig, isPublicMode } from './config/sdk-config';
-import { normalizeBaseUrl, isCompleteConfig, compactConfig, missingConfigMessage, conflictingAuthMessage, hasRequiredBaseFields, type ResolvedConfig } from './config/config-utils';
+import { nonBlank, normalizeBaseUrl, isCompleteConfig, compactConfig, missingConfigMessage, conflictingAuthMessage, hasRequiredBaseFields, type ResolvedConfig } from './config/config-utils';
 import { PublicAppClient } from './http/public-app-client';
 import { telemetryClient, trackEvent } from './telemetry';
 import { SDKInternalsRegistry } from './internals';
@@ -195,9 +195,7 @@ export class UiPath implements IUiPath {
     });
 
     const executionContext = new ExecutionContext();
-    const functionContext = this.#functionContext;
-    const readSecret = functionContext ? () => accessTokenFromFunctionContext(functionContext) : undefined;
-    this.#authService = new AuthService(internalConfig, executionContext, readSecret);
+    this.#authService = new AuthService(internalConfig, executionContext);
     this.#config = internalConfig;
 
     const tokenManager = this.#authService.getTokenManager();
@@ -263,7 +261,10 @@ export class UiPath implements IUiPath {
      * When an sdk call is made, the host passes the token to the sdk.
      */
     if (hasSecretAuth || isInActionCenter || hostEmbeddingOrigin) {
-      this.#authService.authenticateWithSecret(config.secret ?? '');
+      const context = this.#functionContext;
+      const fallbackSecret = context ? nonBlank(loadFromEnvironment()?.secret) : undefined;
+      const readSecret = context ? () => accessTokenFromFunctionContext(context) ?? fallbackSecret : undefined;
+      this.#authService.authenticateWithSecret(config.secret ?? '', readSecret);
       this.#markInitialized();
     }
   }

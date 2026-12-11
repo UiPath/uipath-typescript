@@ -15,8 +15,8 @@ const CONFIG: Config = {
 };
 
 function createSecretManager(readSecret: () => string | undefined): TokenManager {
-  const manager = new TokenManager(new ExecutionContext(), CONFIG, false, readSecret);
-  manager.setToken({ token: TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN, type: 'secret' });
+  const manager = new TokenManager(new ExecutionContext(), CONFIG);
+  manager.setToken({ token: TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN, type: 'secret' }, readSecret);
   return manager;
 }
 
@@ -32,14 +32,14 @@ describe('TokenManager with a secret reader', () => {
     await expect(manager.getValidToken()).resolves.toBe(TEST_CONSTANTS.REFRESHED_ACCESS_TOKEN);
   });
 
-  it('should return the stored secret while the reader returns undefined', async () => {
+  it('should require a token when the reader returns undefined', async () => {
     const manager = createSecretManager(() => undefined);
 
-    await expect(manager.getValidToken()).resolves.toBe(TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN);
+    await expect(manager.getValidToken()).rejects.toBeInstanceOf(AuthenticationError);
   });
 
-  it('should return the stored token of an OAuth session, whatever the reader gives', async () => {
-    const manager = new TokenManager(new ExecutionContext(), CONFIG, false, () => TEST_CONSTANTS.REFRESHED_ACCESS_TOKEN);
+  it('should use the OAuth token after replacing a context token', async () => {
+    const manager = createSecretManager(() => TEST_CONSTANTS.REFRESHED_ACCESS_TOKEN);
     manager.setToken({
       token: TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN,
       type: 'oauth',
@@ -50,7 +50,7 @@ describe('TokenManager with a secret reader', () => {
   });
 
   it('should reject with an AuthenticationError when no secret was stored', async () => {
-    const manager = new TokenManager(new ExecutionContext(), CONFIG, false, () => TEST_CONSTANTS.REFRESHED_ACCESS_TOKEN);
+    const manager = new TokenManager(new ExecutionContext(), CONFIG);
 
     await expect(manager.getValidToken()).rejects.toBeInstanceOf(AuthenticationError);
   });
@@ -64,9 +64,9 @@ describe('TokenManager with a secret reader', () => {
     expect(manager.getToken()).toBe(TEST_CONSTANTS.REFRESHED_ACCESS_TOKEN);
   });
 
-  it('should report the stored secret from getToken() while the reader returns undefined', () => {
+  it('should report a missing token when the reader returns undefined', () => {
     const manager = createSecretManager(() => undefined);
 
-    expect(manager.getToken()).toBe(TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN);
+    expect(manager.getToken()).toBeUndefined();
   });
 });
