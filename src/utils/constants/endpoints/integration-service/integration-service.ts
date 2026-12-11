@@ -61,7 +61,7 @@ export const ELEMENT_ENDPOINTS = {
     /**
      * Generic HTTP passthrough endpoint for executing a request against a connection instance.
      *
-     * `objectName` may be a multi-segment path (e.g. `curated_get_issue/APPS-34728`).
+     * `objectName` may be a multi-segment path (e.g. `customers/123`).
      * Each segment is encoded independently so reserved characters within a segment are
      * escaped while the `/` separators that make up the path are preserved.
      */

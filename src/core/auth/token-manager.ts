@@ -24,6 +24,7 @@ import { extractUserIdFromToken } from '../../utils/encoding';
  */
 export class TokenManager {
   private currentToken?: TokenInfo;
+  private readSecret?: () => string | undefined;
   private refreshPromise: Promise<AuthToken> | null = null;
   private readonly actionCenterTokenManager: ActionCenterTokenManager | null = null;
   private readonly embeddedTokenManager: EmbeddedTokenManager | null = null;
@@ -36,13 +37,11 @@ export class TokenManager {
    * @param executionContext The execution context
    * @param config The SDK configuration
    * @param isOAuth Whether this is an OAuth-based authentication
-   * @param readSecret Reads the current secret on each use; the stored secret applies while it returns undefined
    */
   constructor(
     private executionContext: ExecutionContext,
     private config: Config,
-    private isOAuth: boolean = false,
-    private readonly readSecret?: () => string | undefined
+    private isOAuth: boolean = false
   ) {
     if (isInActionCenter) {
       this.actionCenterTokenManager = new ActionCenterTokenManager(
@@ -100,7 +99,11 @@ export class TokenManager {
 
     // For secret-based tokens, they never expire
     if (tokenInfo.type === 'secret') {
-      return this.readSecret?.() ?? tokenInfo.token;
+      const token = this.readSecret ? this.readSecret() : tokenInfo.token;
+      if (token === undefined) {
+        throw new AuthenticationError({ message: NO_TOKEN_MESSAGE });
+      }
+      return token;
     }
 
     // Renew a minute early only when the SDK can refresh; otherwise use the token until it actually expires.
@@ -191,7 +194,8 @@ export class TokenManager {
   /**
    * Sets a new token and updates all necessary contexts
    */
-  setToken(tokenInfo: TokenInfo): void {
+  setToken(tokenInfo: TokenInfo, readSecret?: () => string | undefined): void {
+    this.readSecret = readSecret;
     this.currentToken = tokenInfo;
     
     // Store token in execution context
@@ -213,8 +217,8 @@ export class TokenManager {
    * Gets just the token string
    */
   getToken(): string | undefined {
-    if (this.currentToken?.type === 'secret') {
-      return this.readSecret?.() ?? this.currentToken.token;
+    if (this.currentToken?.type === 'secret' && this.readSecret) {
+      return this.readSecret();
     }
 
     return this.currentToken?.token;
@@ -240,7 +244,7 @@ export class TokenManager {
       return false;
     }
 
-    return true;
+    return !this.readSecret || this.getToken() !== undefined;
   }
 
   /**
@@ -269,6 +273,7 @@ export class TokenManager {
    * Clears the current token
    */
   clearToken(): void {
+    this.readSecret = undefined;
     this.currentToken = undefined;
     this._updateExecutionContext(undefined);
     

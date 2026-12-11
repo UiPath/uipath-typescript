@@ -308,7 +308,7 @@ function resolveProcessRefIdentity(
     };
   }
   if (key) {
-    // Keys are stable GUIDs; overrides are keyed by design-time names (PLT-92768), so
+    // Keys are stable GUIDs; overrides are keyed by design-time names, so
     // no lookup applies. Pass the caller's key through verbatim.
     return { identity: { processKey: key } };
   }
