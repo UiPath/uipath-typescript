@@ -175,6 +175,14 @@ export class UiPath implements IUiPath {
     }
   }
 
+  #functionTokenReader(): (() => string | undefined) | undefined {
+    const context = this.#functionContext;
+    if (!context) return undefined;
+
+    const fallbackSecret = nonBlank(loadFromEnvironment()?.secret);
+    return () => accessTokenFromFunctionContext(context) ?? fallbackSecret;
+  }
+
   #initializeWithConfig(config: ResolvedConfig): void {
     const publicMode = isPublicMode(config);
     const hasSecretAuth = hasSecretConfig(config);
@@ -258,10 +266,7 @@ export class UiPath implements IUiPath {
      * When an sdk call is made, the host passes the token to the sdk.
      */
     if (hasSecretAuth || isInActionCenter || hostEmbeddingOrigin) {
-      const context = this.#functionContext;
-      const fallbackSecret = context ? nonBlank(loadFromEnvironment()?.secret) : undefined;
-      const readSecret = context ? () => accessTokenFromFunctionContext(context) ?? fallbackSecret : undefined;
-      this.#authService.authenticateWithSecret(config.secret ?? '', readSecret);
+      this.#authService.authenticateWithSecret(config.secret ?? '', this.#functionTokenReader());
       this.#markInitialized();
     }
 
