@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { TRACE_LIMITS, TRACE_RETRY, TRACE_SESSION_HEADER, SPAN_TYPES } from '@/core/tracing/constants';
+import { UIPATH_TRACE_SESSION } from '@/utils/constants/headers';
+import { TRACE_LIMITS, TRACE_RETRY, SpanType } from '@/core/tracing/constants';
 import { TraceSender, type PendingRecord, type TraceSenderOptions } from '@/core/tracing/trace-sender';
 import type { SpanRecord } from '@/core/tracing/types';
 import { FOLDER_KEY } from '@/utils/constants/headers';
@@ -14,7 +15,7 @@ function record(id: string, attributes: Record<string, unknown> = {}): PendingRe
     name: `record ${id}`,
     startTime: C.RECORD_TIME,
     endTime: C.RECORD_TIME,
-    spanType: SPAN_TYPES.HTTP_CALL,
+    spanType: SpanType.HTTP_CALL,
     status: 'Ok',
     attributes,
   };
@@ -45,7 +46,7 @@ describe('TraceSender', () => {
     new TraceSender({
       appsBaseUrl: C.APPS_BASE_URL,
       getToken,
-      rootRecord: () => ({ ...record(ROOT_ID), parentId: undefined, spanType: SPAN_TYPES.APP_SESSION }),
+      rootRecord: () => ({ ...record(ROOT_ID), parentId: undefined, spanType: SpanType.APP_SESSION }),
       onTraceId,
       isHidden: () => hidden,
       ...overrides,
@@ -148,6 +149,62 @@ describe('TraceSender', () => {
       expect(fetchMock).toHaveBeenCalledTimes(1);
     });
 
+    it.each([403, 404, 409])('says once why, by status alone, when the session start answers %i', async (status) => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+      fetchMock.mockResolvedValue(refused(status));
+      const sender = createSender();
+
+      sender.enqueue([record('a')]);
+      await settle();
+      sender.enqueue([record('b')]);
+      await settle();
+
+      const refusals = warn.mock.calls.filter(([message]) => String(message).includes('refused'));
+      expect(refusals).toHaveLength(1);
+      expect(String(refusals[0][1])).toMatch(new RegExp(`^${status}: `));
+      expect(JSON.stringify(warn.mock.calls)).not.toContain(C.USER_TOKEN);
+    });
+
+    it('says why when a batch is refused for good', async () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+      fetchMock.mockImplementationOnce(() => Promise.resolve(sessionResponse()));
+      fetchMock.mockImplementationOnce(() => Promise.resolve(refused(404)));
+      const sender = createSender();
+
+      sender.enqueue([record('a')]);
+      await settle();
+
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('refused'), expect.stringMatching(/^404: /));
+    });
+
+    it('tells the tracer once when sending stops for good', async () => {
+      vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+      fetchMock.mockResolvedValue(refused(404));
+      const onStop = vi.fn();
+      const sender = createSender({ onStop });
+
+      sender.enqueue([record('a')]);
+      await settle();
+      sender.shutdown();
+
+      expect(onStop).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps the stop even when the tracer fails to stop', async () => {
+      vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+      fetchMock.mockResolvedValue(refused(404));
+      const sender = createSender({
+        onStop: () => {
+          throw new Error('listener gone');
+        },
+      });
+
+      sender.enqueue([record('a')]);
+      await expect(settle()).resolves.not.toThrow();
+
+      expect(sender.stopped).toBe(true);
+    });
+
     it('stops tracing when the session answer carries no usable trace id', async () => {
       fetchMock.mockResolvedValue(new Response(JSON.stringify({ traceId: 'nope', sessionToken: C.SESSION_TOKEN })));
       const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
@@ -174,7 +231,7 @@ describe('TraceSender', () => {
       const [batch] = spanRequests();
       expect(batch.init.headers).toMatchObject({
         Authorization: `Bearer ${C.USER_TOKEN}`,
-        [TRACE_SESSION_HEADER]: C.SESSION_TOKEN,
+        [UIPATH_TRACE_SESSION]: C.SESSION_TOKEN,
       });
       expect(batch.records.every((span) => span.traceId === C.SERVER_TRACE_ID)).toBe(true);
     });
@@ -301,7 +358,7 @@ describe('TraceSender', () => {
 
   describe('record limit of a trace', () => {
     const CLOSED_ROOT_NAME = 'closed root';
-    const closedRootRecord = () => ({ ...record(ROOT_ID), name: CLOSED_ROOT_NAME, spanType: SPAN_TYPES.APP_SESSION });
+    const closedRootRecord = () => ({ ...record(ROOT_ID), name: CLOSED_ROOT_NAME, spanType: SpanType.APP_SESSION });
     /** Answers each session start with the next trace id. */
     const issueTraces = (...traceIds: string[]): void => {
       let issued = 0;
@@ -510,7 +567,7 @@ describe('TraceSender', () => {
       const last = spanRequests().at(-1)!;
       expect(last.init.keepalive).toBe(true);
       expect(last.records.map((span) => span.id)).toEqual(['closed']);
-      expect(last.init.headers).toMatchObject({ [TRACE_SESSION_HEADER]: C.SESSION_TOKEN });
+      expect(last.init.headers).toMatchObject({ [UIPATH_TRACE_SESSION]: C.SESSION_TOKEN });
     });
 
     it('sends nothing after the closing send', async () => {

@@ -1,10 +1,19 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+
+// The suite runs in Node and stubs the page per test, so whether the tracer is in a browser is set here.
+const platform = vi.hoisted(() => ({ isBrowser: true }));
+vi.mock('@/utils/platform', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/utils/platform')>()),
+  get isBrowser() {
+    return platform.isBrowser;
+  },
+}));
 import * as spanSdk from '@opentelemetry/sdk-trace';
 import { createSessionTrace, type SessionTrace } from '@/core/context/session-trace';
 import {
-  LIFECYCLE_EVENTS,
-  SESSION_STATUS,
-  SPAN_TYPES,
+  LifecycleEvent,
+  SessionStatus,
+  SpanType,
   TRACE_ATTRIBUTES,
   TRACE_LIMITS,
   TRACE_RETRY,
@@ -35,7 +44,7 @@ describe('BrowserSessionTracer', () => {
   const lastSpanRequest = (): RequestInit =>
     fetchMock.mock.calls.filter(([url]) => url === C.SPANS_URL).at(-1)![1] as RequestInit;
   const recordsOfType = (spanType: string): SpanRecord[] => sentRecords().filter((span) => span.spanType === spanType);
-  const rootRecord = (): SpanRecord => recordsOfType(SPAN_TYPES.APP_SESSION).at(-1)!;
+  const rootRecord = (): SpanRecord => recordsOfType(SpanType.APP_SESSION).at(-1)!;
   /** Lets the send interval pass, so what was recorded goes out. */
   const sendInterval = () => vi.advanceTimersByTimeAsync(TRACE_LIMITS.SEND_INTERVAL_MS);
   const settle = () => vi.advanceTimersByTimeAsync(0);
@@ -52,6 +61,7 @@ describe('BrowserSessionTracer', () => {
   };
 
   beforeEach(() => {
+    platform.isBrowser = true;
     vi.useFakeTimers();
     page = new FakeDocument();
     windowTarget = new EventTarget();
@@ -94,7 +104,7 @@ describe('BrowserSessionTracer', () => {
       expect(root.status).toBe('Running');
       expect(root).not.toHaveProperty('endTime');
       expect(root.attributes).toMatchObject({
-        [TRACE_ATTRIBUTES.SESSION_STATUS]: SESSION_STATUS.RUNNING,
+        [TRACE_ATTRIBUTES.SESSION_STATUS]: SessionStatus.RUNNING,
         [TRACE_ATTRIBUTES.SESSION_ENTRY_PATH]: C.PAGE_ROUTE,
         [TRACE_ATTRIBUTES.SDK_VERSION]: C.SDK_VERSION,
       });
@@ -125,15 +135,16 @@ describe('BrowserSessionTracer', () => {
       await startTraced();
       await sendInterval();
 
-      const [opened] = recordsOfType(SPAN_TYPES.APP_LIFECYCLE);
+      const [opened] = recordsOfType(SpanType.APP_LIFECYCLE);
       expect(opened.parentId).toBe(rootRecord().id);
       expect(opened.attributes).toMatchObject({
-        [TRACE_ATTRIBUTES.LIFECYCLE_EVENT]: LIFECYCLE_EVENTS.OPENED,
+        [TRACE_ATTRIBUTES.LIFECYCLE_EVENT]: LifecycleEvent.OPENED,
         [TRACE_ATTRIBUTES.PAGE_PATH]: C.PAGE_ROUTE,
       });
     });
 
     it('does nothing when started outside a browser', async () => {
+      platform.isBrowser = false;
       vi.stubGlobal('document', undefined);
 
       tracer.start();
@@ -202,7 +213,7 @@ describe('BrowserSessionTracer', () => {
       const after = tracer.traceContext();
       await sendInterval();
 
-      const [clicked] = recordsOfType(SPAN_TYPES.CODED_EVENT);
+      const [clicked] = recordsOfType(SpanType.CODED_EVENT);
       expect(during).toEqual({ traceId: C.SERVER_TRACE_ID, spanId: clicked.id });
       expect(after).toEqual({ traceId: C.SERVER_TRACE_ID, spanId: rootRecord().id });
     });
@@ -234,7 +245,7 @@ describe('BrowserSessionTracer', () => {
       tracer.startHttpCall('GET', C.REQUEST_PATH)?.end({ statusCode: 200 });
       await sendInterval();
 
-      const [clicked] = recordsOfType(SPAN_TYPES.CODED_EVENT);
+      const [clicked] = recordsOfType(SpanType.CODED_EVENT);
       expect(clicked.name).toBe(`click button#${C.BUTTON_ID}`);
       expect(clicked.parentId).toBe(rootRecord().id);
       expect(clicked.attributes).toEqual({
@@ -251,7 +262,7 @@ describe('BrowserSessionTracer', () => {
       tracer.startHttpCall('POST', C.REQUEST_PATH)?.end({ statusCode: 200 });
       await sendInterval();
 
-      expect(recordsOfType(SPAN_TYPES.CODED_EVENT)[0].attributes[TRACE_ATTRIBUTES.EVENT_NAME]).toBe('submit');
+      expect(recordsOfType(SpanType.CODED_EVENT)[0].attributes[TRACE_ATTRIBUTES.EVENT_NAME]).toBe('submit');
     });
 
     it('records nothing for a click that led to no SDK call', async () => {
@@ -260,7 +271,7 @@ describe('BrowserSessionTracer', () => {
       click();
       await sendInterval();
 
-      expect(recordsOfType(SPAN_TYPES.CODED_EVENT)).toEqual([]);
+      expect(recordsOfType(SpanType.CODED_EVENT)).toEqual([]);
     });
   });
 
@@ -275,7 +286,7 @@ describe('BrowserSessionTracer', () => {
       tracer.startHttpCall('GET', C.REQUEST_PATH)?.end({ statusCode: 200 });
       await sendInterval();
 
-      const [changed] = recordsOfType(SPAN_TYPES.CODED_EVENT);
+      const [changed] = recordsOfType(SpanType.CODED_EVENT);
       expect(changed.name).toBe(`change select#${C.SELECT_ID}`);
       expect(JSON.stringify(changed)).not.toContain(C.PRIVATE_QUERY_VALUE);
     });
@@ -292,8 +303,8 @@ describe('BrowserSessionTracer', () => {
       history.pushState(null, '', next.pathname);
     };
     const navigations = (): SpanRecord[] =>
-      recordsOfType(SPAN_TYPES.APP_LIFECYCLE).filter(
-        (span) => span.attributes[TRACE_ATTRIBUTES.LIFECYCLE_EVENT] === LIFECYCLE_EVENTS.NAVIGATED
+      recordsOfType(SpanType.APP_LIFECYCLE).filter(
+        (span) => span.attributes[TRACE_ATTRIBUTES.LIFECYCLE_EVENT] === LifecycleEvent.NAVIGATED
       );
 
     beforeEach(() => {
@@ -315,10 +326,10 @@ describe('BrowserSessionTracer', () => {
       await sendInterval();
 
       const [navigated] = navigations();
-      expect(navigated.name).toBe(`App ${LIFECYCLE_EVENTS.NAVIGATED} ${C.OTHER_PAGE_ROUTE}`);
+      expect(navigated.name).toBe(`App ${LifecycleEvent.NAVIGATED} ${C.OTHER_PAGE_ROUTE}`);
       expect(navigated.parentId).toBe(rootRecord().id);
       expect(navigated.attributes).toEqual({
-        [TRACE_ATTRIBUTES.LIFECYCLE_EVENT]: LIFECYCLE_EVENTS.NAVIGATED,
+        [TRACE_ATTRIBUTES.LIFECYCLE_EVENT]: LifecycleEvent.NAVIGATED,
         [TRACE_ATTRIBUTES.PAGE_PATH]: C.OTHER_PAGE_ROUTE,
         [TRACE_ATTRIBUTES.PAGE_PREVIOUS_PATH]: C.PAGE_ROUTE,
       });
@@ -372,7 +383,7 @@ describe('BrowserSessionTracer', () => {
       goTo({ pathname: C.OTHER_PAGE_PATH });
       await sendInterval();
 
-      const [clicked] = recordsOfType(SPAN_TYPES.CODED_EVENT);
+      const [clicked] = recordsOfType(SpanType.CODED_EVENT);
       expect(clicked.name).toBe(`click button#${C.BUTTON_ID}`);
       expect(navigations()[0].parentId).toBe(clicked.id);
     });
@@ -423,6 +434,21 @@ describe('BrowserSessionTracer', () => {
       expect(history.replaceState).toBe(replaceState);
       expect(navigations()).toEqual([]);
     });
+
+    it('stops listening and puts the history methods back once the server refuses the session', async () => {
+      vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+      fetchMock.mockResolvedValue(new Response(null, { status: 404 }));
+
+      await startTraced();
+      click();
+      goTo({ pathname: C.OTHER_PAGE_PATH });
+      await sendInterval();
+
+      expect(history.pushState).toBe(pushState);
+      expect(history.replaceState).toBe(replaceState);
+      expect(tracer.startHttpCall('GET', C.REQUEST_PATH)).toBeUndefined();
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
   });
 
   describe('HTTP calls', () => {
@@ -432,7 +458,7 @@ describe('BrowserSessionTracer', () => {
       tracer.startHttpCall('GET', C.REQUEST_PATH)?.end({ statusCode: 200 });
       await sendInterval();
 
-      const [call] = recordsOfType(SPAN_TYPES.HTTP_CALL);
+      const [call] = recordsOfType(SpanType.HTTP_CALL);
       expect(call.name).toBe(`GET ${C.REQUEST_ROUTE}`);
       expect(call.status).toBe('Ok');
       expect(call.attributes).toEqual({
@@ -449,7 +475,7 @@ describe('BrowserSessionTracer', () => {
       call?.end({ statusCode: 200 });
       await sendInterval();
 
-      expect(call?.trace).toEqual({ traceId: C.SERVER_TRACE_ID, spanId: recordsOfType(SPAN_TYPES.HTTP_CALL)[0].id });
+      expect(call?.trace).toEqual({ traceId: C.SERVER_TRACE_ID, spanId: recordsOfType(SpanType.HTTP_CALL)[0].id });
     });
 
     it('puts a request made inside a click under that click', async () => {
@@ -459,7 +485,7 @@ describe('BrowserSessionTracer', () => {
       tracer.startHttpCall('GET', C.REQUEST_PATH)?.end({ statusCode: 200 });
       await sendInterval();
 
-      expect(recordsOfType(SPAN_TYPES.HTTP_CALL)[0].parentId).toBe(recordsOfType(SPAN_TYPES.CODED_EVENT)[0].id);
+      expect(recordsOfType(SpanType.HTTP_CALL)[0].parentId).toBe(recordsOfType(SpanType.CODED_EVENT)[0].id);
     });
 
     it('puts a request made after the click finished under the session root', async () => {
@@ -470,7 +496,7 @@ describe('BrowserSessionTracer', () => {
       tracer.startHttpCall('GET', C.REQUEST_PATH)?.end({ statusCode: 200 });
       await sendInterval();
 
-      expect(recordsOfType(SPAN_TYPES.HTTP_CALL)[0].parentId).toBe(rootRecord().id);
+      expect(recordsOfType(SpanType.HTTP_CALL)[0].parentId).toBe(rootRecord().id);
     });
 
     it('marks a failed request with an error object of its type and HTTP status, never the error message', async () => {
@@ -481,7 +507,7 @@ describe('BrowserSessionTracer', () => {
         ?.end({ statusCode: 401, error: new AuthenticationError({ message: C.PRIVATE_ERROR_MESSAGE }) });
       await sendInterval();
 
-      const [call] = recordsOfType(SPAN_TYPES.HTTP_CALL);
+      const [call] = recordsOfType(SpanType.HTTP_CALL);
       expect(call.status).toBe('Error');
       expect(call.attributes).toEqual({
         [TRACE_ATTRIBUTES.HTTP_METHOD]: 'POST',
@@ -498,7 +524,7 @@ describe('BrowserSessionTracer', () => {
       tracer.startHttpCall('GET', C.REQUEST_PATH)?.end({ error: new TypeError(C.PRIVATE_ERROR_MESSAGE) });
       await sendInterval();
 
-      const [call] = recordsOfType(SPAN_TYPES.HTTP_CALL);
+      const [call] = recordsOfType(SpanType.HTTP_CALL);
       expect(call.attributes.error).toEqual({ type: 'TypeError', message: 'TypeError' });
       expect(JSON.stringify(call)).not.toContain(C.PRIVATE_ERROR_MESSAGE);
     });
@@ -511,8 +537,8 @@ describe('BrowserSessionTracer', () => {
       call?.end({ error: new Error('late') });
       await sendInterval();
 
-      expect(recordsOfType(SPAN_TYPES.HTTP_CALL)).toHaveLength(1);
-      expect(recordsOfType(SPAN_TYPES.HTTP_CALL)[0].status).toBe('Ok');
+      expect(recordsOfType(SpanType.HTTP_CALL)).toHaveLength(1);
+      expect(recordsOfType(SpanType.HTTP_CALL)[0].status).toBe('Ok');
     });
 
     it('keeps requests made before sign-in and files them under the server trace', async () => {
@@ -522,7 +548,7 @@ describe('BrowserSessionTracer', () => {
       tracer.onTokenAvailable();
       await sendInterval();
 
-      expect(recordsOfType(SPAN_TYPES.HTTP_CALL)[0].traceId).toBe(C.SERVER_TRACE_ID);
+      expect(recordsOfType(SpanType.HTTP_CALL)[0].traceId).toBe(C.SERVER_TRACE_ID);
     });
 
     it('sends a full batch at once, without waiting for the interval', async () => {
@@ -545,7 +571,7 @@ describe('BrowserSessionTracer', () => {
       tracer.startJobStart({ processName: C.PROCESS_NAME, folderKey: C.FOLDER_KEY })?.end({ jobKey: C.JOB_KEY });
       await sendInterval();
 
-      const [job] = recordsOfType(SPAN_TYPES.JOB_START);
+      const [job] = recordsOfType(SpanType.JOB_START);
       expect(job.name).toBe(`Start job ${C.PROCESS_NAME}`);
       expect(job.attributes).toEqual({
         [TRACE_ATTRIBUTES.JOB_KEY]: C.JOB_KEY,
@@ -563,7 +589,7 @@ describe('BrowserSessionTracer', () => {
       jobStart?.end({ jobKey: C.JOB_KEY });
       await sendInterval();
 
-      expect(recordsOfType(SPAN_TYPES.JOB_START)[0].parentId).toBe(recordsOfType(SPAN_TYPES.CODED_EVENT)[0].id);
+      expect(recordsOfType(SpanType.JOB_START)[0].parentId).toBe(recordsOfType(SpanType.CODED_EVENT)[0].id);
     });
 
     it('marks a job start that failed', async () => {
@@ -572,7 +598,7 @@ describe('BrowserSessionTracer', () => {
       tracer.startJobStart({ processName: C.PROCESS_NAME })?.end({ error: new TypeError('Failed to fetch') });
       await sendInterval();
 
-      const [job] = recordsOfType(SPAN_TYPES.JOB_START);
+      const [job] = recordsOfType(SpanType.JOB_START);
       expect(job.status).toBe('Error');
       expect(job.attributes.error).toEqual({ type: 'TypeError', message: 'TypeError' });
       // The flat span attribute is nested into the object, not sent alongside it.
@@ -581,7 +607,7 @@ describe('BrowserSessionTracer', () => {
   });
 
   describe('the click window across awaited calls', () => {
-    const clickId = () => recordsOfType(SPAN_TYPES.CODED_EVENT)[0].id;
+    const clickId = () => recordsOfType(SpanType.CODED_EVENT)[0].id;
 
     it('keeps a call made after an awaited SDK call under the click', async () => {
       await startTraced();
@@ -598,8 +624,8 @@ describe('BrowserSessionTracer', () => {
       jobStart?.end({ jobKey: C.JOB_KEY });
       await sendInterval();
 
-      expect(recordsOfType(SPAN_TYPES.HTTP_CALL).map((call) => call.parentId)).toEqual([clickId(), clickId()]);
-      expect(recordsOfType(SPAN_TYPES.JOB_START)[0].parentId).toBe(clickId());
+      expect(recordsOfType(SpanType.HTTP_CALL).map((call) => call.parentId)).toEqual([clickId(), clickId()]);
+      expect(recordsOfType(SpanType.JOB_START)[0].parentId).toBe(clickId());
     });
 
     it('keeps the call that follows a parallel batch of SDK calls under the click', async () => {
@@ -616,7 +642,7 @@ describe('BrowserSessionTracer', () => {
       tracer.startHttpCall('POST', C.REQUEST_PATH)?.end({ statusCode: 200 });
       await sendInterval();
 
-      expect(recordsOfType(SPAN_TYPES.HTTP_CALL).map((call) => call.parentId)).toEqual([clickId(), clickId(), clickId()]);
+      expect(recordsOfType(SpanType.HTTP_CALL).map((call) => call.parentId)).toEqual([clickId(), clickId(), clickId()]);
     });
 
     it('puts a call made after a wait the SDK did not make under the session root', async () => {
@@ -631,7 +657,7 @@ describe('BrowserSessionTracer', () => {
       tracer.startHttpCall('POST', C.REQUEST_PATH)?.end({ statusCode: 200 });
       await sendInterval();
 
-      expect(recordsOfType(SPAN_TYPES.HTTP_CALL).map((call) => call.parentId)).toEqual([clickId(), rootRecord().id]);
+      expect(recordsOfType(SpanType.HTTP_CALL).map((call) => call.parentId)).toEqual([clickId(), rootRecord().id]);
     });
 
     it('ends the click record once its last call has settled, so it spans the whole chain', async () => {
@@ -643,7 +669,7 @@ describe('BrowserSessionTracer', () => {
       insert?.end({ statusCode: 200 });
       await sendInterval();
 
-      const [clicked] = recordsOfType(SPAN_TYPES.CODED_EVENT);
+      const [clicked] = recordsOfType(SpanType.CODED_EVENT);
       expect(Date.parse(clicked.endTime) - Date.parse(clicked.startTime)).toBeGreaterThanOrEqual(2_000);
     });
 
@@ -659,8 +685,8 @@ describe('BrowserSessionTracer', () => {
       await sendInterval();
 
       expect(during).toEqual({ traceId: C.SERVER_TRACE_ID, spanId: rootRecord().id });
-      expect(recordsOfType(SPAN_TYPES.CODED_EVENT)).toHaveLength(1);
-      expect(recordsOfType(SPAN_TYPES.HTTP_CALL)[1].parentId).toBe(rootRecord().id);
+      expect(recordsOfType(SpanType.CODED_EVENT)).toHaveLength(1);
+      expect(recordsOfType(SpanType.HTTP_CALL)[1].parentId).toBe(rootRecord().id);
     });
 
     it('reports the session root while the click waits on a call, and the click again when the call settles', async () => {
@@ -687,8 +713,8 @@ describe('BrowserSessionTracer', () => {
       page.dispatchEvent(new Event('visibilitychange'));
       await settle();
 
-      const events = recordsOfType(SPAN_TYPES.APP_LIFECYCLE).map((span) => span.attributes[TRACE_ATTRIBUTES.LIFECYCLE_EVENT]);
-      expect(events).toContain(LIFECYCLE_EVENTS.HIDDEN);
+      const events = recordsOfType(SpanType.APP_LIFECYCLE).map((span) => span.attributes[TRACE_ATTRIBUTES.LIFECYCLE_EVENT]);
+      expect(events).toContain(LifecycleEvent.HIDDEN);
       expect(lastSpanRequest().keepalive).toBe(true);
     });
 
@@ -698,8 +724,8 @@ describe('BrowserSessionTracer', () => {
       page.dispatchEvent(new Event('visibilitychange'));
       await sendInterval();
 
-      const events = recordsOfType(SPAN_TYPES.APP_LIFECYCLE).map((span) => span.attributes[TRACE_ATTRIBUTES.LIFECYCLE_EVENT]);
-      expect(events).toContain(LIFECYCLE_EVENTS.RESUMED);
+      const events = recordsOfType(SpanType.APP_LIFECYCLE).map((span) => span.attributes[TRACE_ATTRIBUTES.LIFECYCLE_EVENT]);
+      expect(events).toContain(LifecycleEvent.RESUMED);
     });
 
     it('records nothing once the page has gone away, not even the hidden state the browser reports next', async () => {
@@ -714,8 +740,8 @@ describe('BrowserSessionTracer', () => {
       click();
       await sendInterval();
 
-      const events = recordsOfType(SPAN_TYPES.APP_LIFECYCLE).map((span) => span.attributes[TRACE_ATTRIBUTES.LIFECYCLE_EVENT]);
-      expect(events).not.toContain(LIFECYCLE_EVENTS.HIDDEN);
+      const events = recordsOfType(SpanType.APP_LIFECYCLE).map((span) => span.attributes[TRACE_ATTRIBUTES.LIFECYCLE_EVENT]);
+      expect(events).not.toContain(LifecycleEvent.HIDDEN);
       expect(call).toBeUndefined();
       expect(job).toBeUndefined();
       expect(fetchMock.mock.calls.length).toBe(requests);
@@ -729,7 +755,7 @@ describe('BrowserSessionTracer', () => {
       windowTarget.dispatchEvent(new Event('pagehide'));
 
       expect(fetchMock.mock.calls.length).toBe(requests);
-      expect(recordsOfType(SPAN_TYPES.APP_SESSION).filter((root) => root.attributes[TRACE_ATTRIBUTES.SESSION_STATUS] === SESSION_STATUS.CLOSED)).toHaveLength(1);
+      expect(recordsOfType(SpanType.APP_SESSION).filter((root) => root.attributes[TRACE_ATTRIBUTES.SESSION_STATUS] === SessionStatus.CLOSED)).toHaveLength(1);
     });
 
     it('closes the session with the root end time and "App closed" when the page goes away', async () => {
@@ -740,12 +766,12 @@ describe('BrowserSessionTracer', () => {
 
       const root = rootRecord();
       expect(lastSpanRequest().keepalive).toBe(true);
-      expect(root.attributes[TRACE_ATTRIBUTES.SESSION_STATUS]).toBe(SESSION_STATUS.CLOSED);
+      expect(root.attributes[TRACE_ATTRIBUTES.SESSION_STATUS]).toBe(SessionStatus.CLOSED);
       expect(root.status).toBe('Ok');
       expect(Date.parse(root.endTime!)).toBeGreaterThan(Date.parse(root.startTime));
-      expect(recordsOfType(SPAN_TYPES.APP_LIFECYCLE).at(-1)).toMatchObject({
+      expect(recordsOfType(SpanType.APP_LIFECYCLE).at(-1)).toMatchObject({
         parentId: root.id,
-        attributes: { [TRACE_ATTRIBUTES.LIFECYCLE_EVENT]: LIFECYCLE_EVENTS.CLOSED },
+        attributes: { [TRACE_ATTRIBUTES.LIFECYCLE_EVENT]: LifecycleEvent.CLOSED },
       });
     });
   });
