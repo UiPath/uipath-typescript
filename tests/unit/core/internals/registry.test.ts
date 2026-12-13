@@ -5,6 +5,7 @@ vi.mock('@/utils/platform', () => ({
   isInActionCenter: false,
   isHostEmbedded: false,
   embeddingOrigin: null,
+  isTemplatePage: false,
 }));
 
 vi.mock('@/core/http/api-client');

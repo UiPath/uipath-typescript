@@ -2,10 +2,17 @@
  * Utility functions for platform detection
  */
 
+import { TEMPLATE } from '@/utils/runtime/constants';
+
 /**
  * Checks if code is running in a browser environment
  */
 export const isBrowser = typeof window !== 'undefined' && typeof window.document !== 'undefined';
+
+/** True on a hosted template page: the template host at `/` or under `/templates/`. */
+export const isTemplatePage = isBrowser
+  && window.location.host.toLowerCase().endsWith(TEMPLATE.HOST_SUFFIX)
+  && (window.location.pathname === '/' || window.location.pathname.startsWith(`/${TEMPLATE.PATH_SEGMENT}/`));
 
 export const isInActionCenter = isBrowser && window.self != window.top && window.location.href.includes('source=ActionCenter');
 

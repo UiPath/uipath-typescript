@@ -4,12 +4,13 @@ import { TokenManager } from './token-manager';
 import { AuthToken, TokenInfo, OAuthContext, LogoutOptions } from './types';
 import { AUTH_STORAGE_KEYS } from './constants';
 import { hasOAuthConfig } from '../config/sdk-config';
-import { isBrowser } from '../../utils/platform';
+import { isBrowser, isTemplatePage } from '@/utils/platform';
 import { SessionStore } from '../../utils/storage/session-store';
 import { NO_OP_STORE } from '../../utils/storage/no-op-store';
 import type { KeyValueStore } from '../../utils/storage/key-value-store';
 import { IDENTITY_ENDPOINTS } from '../../utils/constants/endpoints';
 import { GUID_REGEX } from '../../utils/validation/guid';
+import { TEMPLATE } from '@/utils/runtime/constants';
 
 const store: KeyValueStore = SessionStore.open() ?? NO_OP_STORE;
 const TRAILING_SLASHES_REGEX = /\/+$/;
@@ -52,6 +53,12 @@ export class AuthService {
     const hasCodeVerifier = AuthService._readCodeVerifier();
     
     return !!(code && hasCodeVerifier);
+  }
+
+  /** On a sign-in callback, the address the sign-in left from, if it is this page. */
+  public static getCallbackReturnUrl(): URL | undefined {
+    if (!AuthService.isInOAuthCallback()) return undefined;
+    return AuthService._parseReturnTo(AuthService.getStoredOAuthContext()?.returnTo);
   }
 
   /**
@@ -484,7 +491,15 @@ export class AuthService {
     // Clear OAuth context after successful token exchange
     store.remove(AUTH_STORAGE_KEYS.OAUTH_CONTEXT);
 
-    window.history.replaceState({}, '', AuthService._postSignInUrl(context.returnTo));
+    const postSignInUrl = AuthService._postSignInUrl(context.returnTo);
+    const { searchParams } = new URL(postSignInUrl);
+    // The server picks a template build from ?version= on the page request, which the callback request lacks
+    if (isTemplatePage && searchParams.has(TEMPLATE.VERSION_QUERY_PARAM)) {
+      window.location.replace(postSignInUrl);
+      // Never resolve, so the app does not run on the wrong build while the page reloads
+      await new Promise<never>(() => {});
+    }
+    window.history.replaceState({}, '', postSignInUrl);
   }
 
   private static _postSignInUrl(returnTo: string | undefined): string {

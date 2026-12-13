@@ -33,10 +33,10 @@ vi.mock('@/core/auth/service', () => {
 
 vi.mock('@/core/http/api-client');
 
-vi.mock('@/core/config/runtime', () => ({ loadFromMetaTags: vi.fn(() => null) }));
+vi.mock('@/core/config/runtime', () => ({ loadFromPage: vi.fn(() => null) }));
 
 import { UiPath } from '@/core/uipath';
-import { loadFromMetaTags } from '@/core/config/runtime';
+import { loadFromPage } from '@/core/config/runtime';
 import { SDKInternalsRegistry } from '@/core/internals';
 import type { CodedFunctionContext } from '@/core/config/function-context';
 import { clearContractEnv } from '../../utils/env-contract';
@@ -60,7 +60,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  vi.mocked(loadFromMetaTags).mockReturnValue(null);
+  vi.mocked(loadFromPage).mockReturnValue(null);
   restoreEnv();
 });
 
@@ -170,7 +170,7 @@ describe('UiPath auth-method precedence across sources', () => {
   it('keeps an explicit secret config usable when meta tags supply OAuth fields', () => {
     // Meta tags are the only layer that can carry OAuth, so this is the other
     // reachable cross-layer conflict.
-    vi.mocked(loadFromMetaTags).mockReturnValue({
+    vi.mocked(loadFromPage).mockReturnValue({
       baseUrl: BASE_URL,
       orgName: 'meta-org',
       tenantName: 'meta-tenant',
@@ -214,7 +214,7 @@ describe('UiPath auth-method precedence across sources', () => {
   it('rejects a conflict assembled across the constructor and meta tags, naming each side', () => {
     // The reported scenario: a coded app passes a secret while the plugin has
     // already injected the OAuth meta tags, and also names one OAuth field.
-    vi.mocked(loadFromMetaTags).mockReturnValue({
+    vi.mocked(loadFromPage).mockReturnValue({
       baseUrl: BASE_URL,
       orgName: 'meta-org',
       tenantName: 'meta-tenant',
@@ -249,7 +249,7 @@ describe('UiPath auth-method precedence across sources', () => {
   it('accepts a secret with explicitly-undefined OAuth fields', () => {
     // Object spread keeps a key whose value is `undefined`, so the conflict
     // must be read by truthiness — never by key presence.
-    vi.mocked(loadFromMetaTags).mockReturnValue({
+    vi.mocked(loadFromPage).mockReturnValue({
       baseUrl: BASE_URL,
       orgName: 'meta-org',
       tenantName: 'meta-tenant',
@@ -265,7 +265,7 @@ describe('UiPath auth-method precedence across sources', () => {
     // A host-auth deployment injects empty `uipath:client-id`/`uipath:scope`
     // tags and compactConfig keeps empty strings, so an empty value must not
     // count as naming a method.
-    vi.mocked(loadFromMetaTags).mockReturnValue({
+    vi.mocked(loadFromPage).mockReturnValue({
       baseUrl: BASE_URL,
       orgName: 'meta-org',
       tenantName: 'meta-tenant',
@@ -283,7 +283,7 @@ describe('UiPath auth-method precedence across sources', () => {
   it('reports the conflict from initialize() when meta tags arrive after construction', async () => {
     const sdk = new UiPath({ secret: TOKEN, scope: OAUTH.scope });
 
-    vi.mocked(loadFromMetaTags).mockReturnValue({
+    vi.mocked(loadFromPage).mockReturnValue({
       baseUrl: BASE_URL,
       orgName: 'meta-org',
       tenantName: 'meta-tenant',
@@ -362,7 +362,7 @@ describe('UiPath without a tenant', () => {
   });
 
   it('initializes an OAuth config from meta tags that carry no tenant', async () => {
-    vi.mocked(loadFromMetaTags).mockReturnValue({ baseUrl: BASE_URL, orgName: ORG_ID, ...OAUTH });
+    vi.mocked(loadFromPage).mockReturnValue({ baseUrl: BASE_URL, orgName: ORG_ID, ...OAUTH });
     const sdk = new UiPath();
 
     await sdk.initialize();
@@ -372,14 +372,14 @@ describe('UiPath without a tenant', () => {
   });
 
   it('uses the tenant from meta tags when the constructor leaves it out', () => {
-    vi.mocked(loadFromMetaTags).mockReturnValue({ baseUrl: BASE_URL, orgName: ORG_ID, tenantName: TENANT_ID, ...OAUTH });
+    vi.mocked(loadFromPage).mockReturnValue({ baseUrl: BASE_URL, orgName: ORG_ID, tenantName: TENANT_ID, ...OAUTH });
     const sdk = new UiPath({ clientId: TEST_CONSTANTS.CLIENT_ID });
 
     expect(sdk.config.tenantName).toBe(TENANT_ID);
   });
 
   it('uses the tenant from meta tags when the constructor passes an empty tenantName', () => {
-    vi.mocked(loadFromMetaTags).mockReturnValue({ baseUrl: BASE_URL, orgName: ORG_ID, tenantName: TENANT_ID, ...OAUTH });
+    vi.mocked(loadFromPage).mockReturnValue({ baseUrl: BASE_URL, orgName: ORG_ID, tenantName: TENANT_ID, ...OAUTH });
     const sdk = new UiPath({ tenantName: '' });
 
     expect(sdk.config.tenantName).toBe(TENANT_ID);
@@ -573,7 +573,7 @@ describe('UiPath folder scope from a coded-function context', () => {
 
   it('prefers the invocation folder over a meta-tag folder key', () => {
     // Constructor input beats meta tags for every other coordinate; the folder key follows.
-    vi.mocked(loadFromMetaTags).mockReturnValue({ folderKey: TEST_CONSTANTS.META_FOLDER_KEY });
+    vi.mocked(loadFromPage).mockReturnValue({ folderKey: TEST_CONSTANTS.META_FOLDER_KEY });
 
     const sdk = new UiPath(context(TEST_CONSTANTS.FOLDER_KEY));
 
@@ -587,7 +587,7 @@ describe('UiPath folder scope from a coded-function context', () => {
   });
 
   it('keeps the meta-tag folder key as the Integration Service fallback beside a context folder', () => {
-    vi.mocked(loadFromMetaTags).mockReturnValue({ folderKey: TEST_CONSTANTS.META_FOLDER_KEY });
+    vi.mocked(loadFromPage).mockReturnValue({ folderKey: TEST_CONSTANTS.META_FOLDER_KEY });
 
     const sdk = new UiPath(context(TEST_CONSTANTS.FOLDER_KEY));
 
@@ -595,7 +595,7 @@ describe('UiPath folder scope from a coded-function context', () => {
   });
 
   it('keeps the meta-tag folder key when the context names none', () => {
-    vi.mocked(loadFromMetaTags).mockReturnValue({ folderKey: TEST_CONSTANTS.META_FOLDER_KEY });
+    vi.mocked(loadFromPage).mockReturnValue({ folderKey: TEST_CONSTANTS.META_FOLDER_KEY });
 
     const sdk = new UiPath(context(null));
 
