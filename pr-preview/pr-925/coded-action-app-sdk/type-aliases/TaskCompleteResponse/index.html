@@ -4224,17 +4224,6 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#status" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        status
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
   <a href="#success" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -4273,7 +4262,7 @@
   <h1>TaskCompleteResponse</h1>
 
 <blockquote>
-<p><strong>TaskCompleteResponse</strong> = { <code>errorCode</code>: <code>number</code> | <code>null</code>; <code>errorMessage</code>: <code>string</code> | <code>null</code>; <code>postActionHookError?</code>: <code>unknown</code>; <code>status</code>: <a href="../../enumerations/TaskActionStatus/"><code>TaskActionStatus</code></a>; <code>success</code>: <code>boolean</code>; }</p>
+<p><strong>TaskCompleteResponse</strong> = { <code>errorCode</code>: <code>number</code> | <code>null</code>; <code>errorMessage</code>: <code>string</code> | <code>null</code>; <code>postActionHookError?</code>: <code>unknown</code>; <code>success</code>: <code>boolean</code>; }</p>
 </blockquote>
 <p>Response returned by Action Center after a task completion attempt. This type is used by coded-action-app package</p>
 <h2 id="properties">Properties<a class="headerlink" href="#properties" title="Permanent link">&para;</a></h2>
@@ -4281,7 +4270,7 @@
 <blockquote>
 <p><strong>errorCode</strong>: <code>number</code> | <code>null</code></p>
 </blockquote>
-<p>Error code returned on failure or cancellation (0 when cancelled), null when successful</p>
+<p>Error code returned on failure (0 when the user dismissed the confirmation), null when successful</p>
 <hr />
 <h3 id="errormessage">errorMessage<a class="headerlink" href="#errormessage" title="Permanent link">&para;</a></h3>
 <blockquote>
@@ -4295,12 +4284,6 @@
 </blockquote>
 <p>Set only when a <code>postActionHook</code> was passed, the completion succeeded or failed, and the hook threw or rejected.
 Action Center never undoes or retries the completion because of it.</p>
-<hr />
-<h3 id="status">status<a class="headerlink" href="#status" title="Permanent link">&para;</a></h3>
-<blockquote>
-<p><strong>status</strong>: <a href="../../enumerations/TaskActionStatus/"><code>TaskActionStatus</code></a></p>
-</blockquote>
-<p>Whether the completion went through, was cancelled by the user, or failed.</p>
 <hr />
 <h3 id="success">success<a class="headerlink" href="#success" title="Permanent link">&para;</a></h3>
 <blockquote>

@@ -4238,10 +4238,10 @@
 <p><code>optional</code> <strong>postActionHook?</strong>: (<code>response</code>: <a href="../TaskCompleteResponse/"><code>TaskCompleteResponse</code></a>) =&gt; <code>Promise</code>&lt;<code>void</code>&gt; | <code>void</code></p>
 </blockquote>
 <p>Runs after Action Center reports that the completion succeeded or failed, while the task is still on screen
-(for example, to write the outcome to your own system); check <code>response.status</code> to tell which.
+(for example, to write the outcome to your own system); check <code>response.success</code> to tell which.
 Action Center keeps the task locked until the hook resolves or rejects, or for at most 30 seconds
 (<code>POST_ACTION_HOOK_TIMEOUT_MS</code>). After a successful completion it then moves on to the next task;
-after a failure it simply unlocks. It is not called when the user cancels.</p>
+after a failure it simply unlocks. It is not called when the user dismisses Action Center's dialog.</p>
 <h4 id="parameters">Parameters<a class="headerlink" href="#parameters" title="Permanent link">&para;</a></h4>
 <table>
 <thead>
