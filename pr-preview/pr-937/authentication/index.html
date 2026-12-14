@@ -4828,29 +4828,72 @@ provider and will be rejected by it.</p>
 <p>The client-credentials flow does <strong>not</strong> support refresh tokens. To refresh, request a new token directly using the External App's client-credentials.</p>
 </div>
 <h2 id="coded-functions">Coded Functions<a class="headerlink" href="#coded-functions" title="Permanent link">&para;</a></h2>
-<p>Construct a service without a client on a functions runtime that provides
-<code>invocation@1</code> and <code>auth@1</code>. Each method call uses the current invocation's
-organization, tenant, folder and token. You can construct the service at module
-scope, even when the runtime handles multiple invocations concurrently.</p>
+<p>In a coded function, wrap a service with <code>invocationScoped()</code> from
+<code>@uipath/uipath-typescript/coded-functions</code>, the entry point for coded functions.
+The wrapped service acts for the invocation that calls it, with that invocation's
+organization, tenant, folder and token, so it can live at module scope even when
+the runtime serves several invocations at the same time.</p>
+<div class="admonition warning">
+<p class="admonition-title">Preview</p>
+<p>The coded functions entry point is experimental and may change or be removed in future releases.</p>
+</div>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">defineFunction</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s1">&#39;@uipath/coded-functions-js-sdk&#39;</span><span class="p">;</span>
 <a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">Assets</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s1">&#39;@uipath/uipath-typescript/assets&#39;</span><span class="p">;</span>
-<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a>
-<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="kd">const</span><span class="w"> </span><span class="nx">assets</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="nx">Assets</span><span class="p">();</span>
-<a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a>
-<a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="k">export</span><span class="w"> </span><span class="k">default</span><span class="w"> </span><span class="nx">defineFunction</span><span class="p">({</span>
-<a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a><span class="w">  </span><span class="nx">name</span><span class="o">:</span><span class="w"> </span><span class="s1">&#39;read-config&#39;</span><span class="p">,</span>
-<a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a><span class="w">  </span><span class="nx">handler</span><span class="o">:</span><span class="w"> </span><span class="kt">async</span><span class="w"> </span><span class="p">()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
-<a id="__codelineno-4-9" name="__codelineno-4-9" href="#__codelineno-4-9"></a><span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">asset</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">await</span><span class="w"> </span><span class="nx">assets</span><span class="p">.</span><span class="nx">getByName</span><span class="p">(</span><span class="s1">&#39;Config&#39;</span><span class="p">);</span>
-<a id="__codelineno-4-10" name="__codelineno-4-10" href="#__codelineno-4-10"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">name</span><span class="o">:</span><span class="w"> </span><span class="kt">asset.name</span><span class="w"> </span><span class="p">};</span>
-<a id="__codelineno-4-11" name="__codelineno-4-11" href="#__codelineno-4-11"></a><span class="w">  </span><span class="p">},</span>
-<a id="__codelineno-4-12" name="__codelineno-4-12" href="#__codelineno-4-12"></a><span class="p">});</span>
+<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">invocationScoped</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s1">&#39;@uipath/uipath-typescript/coded-functions&#39;</span><span class="p">;</span>
+<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a>
+<a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="kd">const</span><span class="w"> </span><span class="nx">assets</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">invocationScoped</span><span class="p">(</span><span class="nx">Assets</span><span class="p">);</span>
+<a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a>
+<a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a><span class="k">export</span><span class="w"> </span><span class="k">default</span><span class="w"> </span><span class="nx">defineFunction</span><span class="p">({</span>
+<a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a><span class="w">  </span><span class="nx">name</span><span class="o">:</span><span class="w"> </span><span class="s1">&#39;read-config&#39;</span><span class="p">,</span>
+<a id="__codelineno-4-9" name="__codelineno-4-9" href="#__codelineno-4-9"></a><span class="w">  </span><span class="nx">handler</span><span class="o">:</span><span class="w"> </span><span class="kt">async</span><span class="w"> </span><span class="p">()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-4-10" name="__codelineno-4-10" href="#__codelineno-4-10"></a><span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">asset</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">await</span><span class="w"> </span><span class="nx">assets</span><span class="p">.</span><span class="nx">getByName</span><span class="p">(</span><span class="s1">&#39;Config&#39;</span><span class="p">);</span>
+<a id="__codelineno-4-11" name="__codelineno-4-11" href="#__codelineno-4-11"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">name</span><span class="o">:</span><span class="w"> </span><span class="kt">asset.name</span><span class="w"> </span><span class="p">};</span>
+<a id="__codelineno-4-12" name="__codelineno-4-12" href="#__codelineno-4-12"></a><span class="w">  </span><span class="p">},</span>
+<a id="__codelineno-4-13" name="__codelineno-4-13" href="#__codelineno-4-13"></a><span class="p">});</span>
 </code></pre></div>
-<p>Outside a coded function, the service uses the <a href="#server-side-and-scripts-environment-contract">environment contract</a>.
-On an older runtime, <a href="#with-your-own-instance">create a client with the handler's context</a>
-and pass it to the constructor. Conversational Agent services also take an explicit client.</p>
-<p>The Integration Service functions <code>execute()</code>, <code>executeActivity()</code> and
-<code>executeHttp()</code> work the same way when you call them with the connection first
-and no instance, as <a href="../integration-service-execution/#in-a-coded-function">Integration Service Execution</a>
+<p>Make every call from a handler and await it before the handler returns. A call
+outside a handler fails with an <code>AuthenticationError</code> and sends no request. That
+covers a call at module top level, under <code>uip function run</code> and <code>serve</code> alike, a
+call in a timer the handler left running, and a call that produces a streamed
+response body, which is read after the handler returns. Catch errors in any work
+the handler leaves running, because an unhandled rejection can stop the process
+and the other invocations it serves. An event listener runs in the invocation
+that emits the event, so give a listener on a shared emitter a client
+<a href="#with-your-own-instance">built from its own handler's context</a>.</p>
+<p>Only SDK services are scoped to the invocation. Other state at module level, such
+as a cache or a variable, is shared by every invocation the process serves at the
+same time.</p>
+<p>Inside an invocation, a wrapped service never takes a coordinate from <code>UIPATH_*</code>
+variables when the invocation names a platform, and never sends the invocation's
+token to coordinates those variables name:</p>
+<ul>
+<li>It takes the base URL, organization, tenant and folder from the invocation's
+  platform. A blank base URL, organization or tenant, or a base URL that is not
+  http(s), fails the call with a <code>ValidationError</code> instead of being taken from
+  the environment.</li>
+<li>It sends the invocation's token. While the invocation has none,
+  <code>UIPATH_ACCESS_TOKEN</code> stands in only if <code>UIPATH_BASE_URL</code> names the platform's
+  host, as when <code>uip function serve</code> runs locally and takes the platform from
+  those variables.</li>
+<li>An invocation with neither a platform nor a token, such as a local
+  <code>uip function run</code> without a context, uses the environment contract as a whole.</li>
+<li>An invocation with a token but no platform fails the call with a
+  <code>ValidationError</code>, so its token never goes to coordinates that only the
+  environment names.</li>
+</ul>
+<p>A wrapped service needs <code>@uipath/coded-functions-js-runtime</code> 0.13.0 or later,
+which <code>@uipath/coded-functions-js-cli</code> 0.3.6 and later run. Outside a coded
+functions runtime, such as in a script or a test, the service uses the
+<a href="#server-side-and-scripts-environment-contract">environment contract</a>. An older
+runtime cannot name the invocation. From 0.9.5 to 0.12, a call fails with a
+<code>ValidationError</code> that names 0.13.0, except in code that runs before the runtime
+installs its host, such as at a served module's top level, which uses the
+environment contract. A runtime older than 0.9.5 installs no host, so every call
+there uses the environment contract. A service with members that answer without
+a promise, such as Conversational Agent, takes an explicit client.</p>
+<p>The coded functions entry point also exports <code>execute()</code>, <code>executeActivity()</code> and
+<code>executeHttp()</code>, which take the connection first and no client, as
+<a href="../integration-service-execution/#in-a-coded-function">Integration Service Execution</a>
 shows.</p>
 <h3 id="with-your-own-instance">With your own instance<a class="headerlink" href="#with-your-own-instance" title="Permanent link">&para;</a></h3>
 <p>To choose the client yourself, pass the handler's <code>ctx</code> to the SDK. It maps the
@@ -4877,8 +4920,12 @@ invocation created it.</p>
 <code>orgId</code> and <code>tenantId</code> GUIDs, which the platform accepts in place of names — and
 <code>ctx.robot.accessToken</code> as the bearer token. The instance reads the token again
 for every request, so a token renewed during the invocation applies from the
-next call. If the context token clears, the configured environment token is the
-fallback. Calling <code>sdk.updateToken()</code> selects the supplied token for this
+next call. While the context holds no token, <code>UIPATH_ACCESS_TOKEN</code> is the
+fallback, but only if <code>ctx.platform</code> is null, its <code>baseUrl</code> is empty or not
+http(s), or <code>UIPATH_BASE_URL</code> names the same host, so the environment's token
+never goes to a host that only the context names. If the token clears during the
+invocation and no fallback applies, the next call fails with an
+<code>AuthenticationError</code> that says why. Calling <code>sdk.updateToken()</code> selects the supplied token for this
 instance. <code>ctx.platform.folderKey</code> is the
 fallback folder for a call that needs a folder and names none, such as a lookup
 by name, which runs against the invocation's folder. Integration Service calls
@@ -4887,7 +4934,9 @@ call names, and the connection a function uses often lives in another folder.
 Explicit <code>folderId</code>, <code>folderKey</code> or <code>folderPath</code> options still win. On a local
 run, where <code>ctx.platform</code> is null, the constructor
 falls through to the environment contract below; when neither supplies a
-coordinate, the error names it.</p>
+coordinate, the error names it. If such a context still has a token, the
+instance sends it to the coordinates the environment names, a case a
+<a href="#coded-functions">wrapped service</a> refuses.</p>
 <h2 id="server-side-and-scripts-environment-contract">Server-side and scripts (environment contract)<a class="headerlink" href="#server-side-and-scripts-environment-contract" title="Permanent link">&para;</a></h2>
 <p>Outside the browser — a script, a test, a CI job — the SDK configures itself
 from environment variables, so <code>new UiPath()</code> needs no arguments:</p>

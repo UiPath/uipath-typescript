@@ -252,13 +252,18 @@ The client-credentials flow does **not** support refresh tokens. To refresh, req
 
 ## Coded Functions
 
-Construct a service without a client on a functions runtime that provides `invocation@1` and `auth@1`. Each method call uses the current invocation's organization, tenant, folder and token. You can construct the service at module scope, even when the runtime handles multiple invocations concurrently.
+In a coded function, wrap a service with `invocationScoped()` from `@uipath/uipath-typescript/coded-functions`, the entry point for coded functions. The wrapped service acts for the invocation that calls it, with that invocation's organization, tenant, folder and token, so it can live at module scope even when the runtime serves several invocations at the same time.
+
+Preview
+
+The coded functions entry point is experimental and may change or be removed in future releases.
 
 ```
 import { defineFunction } from '@uipath/coded-functions-js-sdk';
 import { Assets } from '@uipath/uipath-typescript/assets';
+import { invocationScoped } from '@uipath/uipath-typescript/coded-functions';
 
-const assets = new Assets();
+const assets = invocationScoped(Assets);
 
 export default defineFunction({
   name: 'read-config',
@@ -269,9 +274,20 @@ export default defineFunction({
 });
 ```
 
-Outside a coded function, the service uses the [environment contract](#server-side-and-scripts-environment-contract). On an older runtime, [create a client with the handler's context](#with-your-own-instance) and pass it to the constructor. Conversational Agent services also take an explicit client.
+Make every call from a handler and await it before the handler returns. A call outside a handler fails with an `AuthenticationError` and sends no request. That covers a call at module top level, under `uip function run` and `serve` alike, a call in a timer the handler left running, and a call that produces a streamed response body, which is read after the handler returns. Catch errors in any work the handler leaves running, because an unhandled rejection can stop the process and the other invocations it serves. An event listener runs in the invocation that emits the event, so give a listener on a shared emitter a client [built from its own handler's context](#with-your-own-instance).
 
-The Integration Service functions `execute()`, `executeActivity()` and `executeHttp()` work the same way when you call them with the connection first and no instance, as [Integration Service Execution](../integration-service-execution/#in-a-coded-function) shows.
+Only SDK services are scoped to the invocation. Other state at module level, such as a cache or a variable, is shared by every invocation the process serves at the same time.
+
+Inside an invocation, a wrapped service never takes a coordinate from `UIPATH_*` variables when the invocation names a platform, and never sends the invocation's token to coordinates those variables name:
+
+- It takes the base URL, organization, tenant and folder from the invocation's platform. A blank base URL, organization or tenant, or a base URL that is not http(s), fails the call with a `ValidationError` instead of being taken from the environment.
+- It sends the invocation's token. While the invocation has none, `UIPATH_ACCESS_TOKEN` stands in only if `UIPATH_BASE_URL` names the platform's host, as when `uip function serve` runs locally and takes the platform from those variables.
+- An invocation with neither a platform nor a token, such as a local `uip function run` without a context, uses the environment contract as a whole.
+- An invocation with a token but no platform fails the call with a `ValidationError`, so its token never goes to coordinates that only the environment names.
+
+A wrapped service needs `@uipath/coded-functions-js-runtime` 0.13.0 or later, which `@uipath/coded-functions-js-cli` 0.3.6 and later run. Outside a coded functions runtime, such as in a script or a test, the service uses the [environment contract](#server-side-and-scripts-environment-contract). An older runtime cannot name the invocation. From 0.9.5 to 0.12, a call fails with a `ValidationError` that names 0.13.0, except in code that runs before the runtime installs its host, such as at a served module's top level, which uses the environment contract. A runtime older than 0.9.5 installs no host, so every call there uses the environment contract. A service with members that answer without a promise, such as Conversational Agent, takes an explicit client.
+
+The coded functions entry point also exports `execute()`, `executeActivity()` and `executeHttp()`, which take the connection first and no client, as [Integration Service Execution](../integration-service-execution/#in-a-coded-function) shows.
 
 ### With your own instance
 
@@ -295,7 +311,7 @@ export default defineFunction({
 
 Construct the SDK **inside the handler**, once per invocation. A single instance hoisted to module scope would keep serving the org, tenant and token of whichever invocation created it.
 
-The constructor reads `ctx.platform` — `baseUrl`, reduced to its origin, and the `orgId` and `tenantId` GUIDs, which the platform accepts in place of names — and `ctx.robot.accessToken` as the bearer token. The instance reads the token again for every request, so a token renewed during the invocation applies from the next call. If the context token clears, the configured environment token is the fallback. Calling `sdk.updateToken()` selects the supplied token for this instance. `ctx.platform.folderKey` is the fallback folder for a call that needs a folder and names none, such as a lookup by name, which runs against the invocation's folder. Integration Service calls are left unscoped: Integration Service rejects a connection outside the folder a call names, and the connection a function uses often lives in another folder. Explicit `folderId`, `folderKey` or `folderPath` options still win. On a local run, where `ctx.platform` is null, the constructor falls through to the environment contract below; when neither supplies a coordinate, the error names it.
+The constructor reads `ctx.platform` — `baseUrl`, reduced to its origin, and the `orgId` and `tenantId` GUIDs, which the platform accepts in place of names — and `ctx.robot.accessToken` as the bearer token. The instance reads the token again for every request, so a token renewed during the invocation applies from the next call. While the context holds no token, `UIPATH_ACCESS_TOKEN` is the fallback, but only if `ctx.platform` is null, its `baseUrl` is empty or not http(s), or `UIPATH_BASE_URL` names the same host, so the environment's token never goes to a host that only the context names. If the token clears during the invocation and no fallback applies, the next call fails with an `AuthenticationError` that says why. Calling `sdk.updateToken()` selects the supplied token for this instance. `ctx.platform.folderKey` is the fallback folder for a call that needs a folder and names none, such as a lookup by name, which runs against the invocation's folder. Integration Service calls are left unscoped: Integration Service rejects a connection outside the folder a call names, and the connection a function uses often lives in another folder. Explicit `folderId`, `folderKey` or `folderPath` options still win. On a local run, where `ctx.platform` is null, the constructor falls through to the environment contract below; when neither supplies a coordinate, the error names it. If such a context still has a token, the instance sends it to the coordinates the environment names, a case a [wrapped service](#coded-functions) refuses.
 
 ## Server-side and scripts (environment contract)
 
@@ -10830,7 +10846,7 @@ const result = await agents.getUnitConsumptionSummary(
 
 # Integration Service Execution
 
-Functions that run an operation through an Integration Service connection. Integration Service adds the connection's authentication, so the vendor's key or token stays out of your code. Import them from `@uipath/uipath-typescript/connections` and pass a `UiPath` instance as the first argument. In a coded function, [start with the connection](#in-a-coded-function) instead.
+Functions that run an operation through an Integration Service connection. Integration Service adds the connection's authentication, so the vendor's key or token stays out of your code. Import them from `@uipath/uipath-typescript/connections` and pass a `UiPath` instance as the first argument. In a coded function, [import them from the coded functions entry point](#in-a-coded-function) instead.
 
 | Function            | Description                                                                      |
 | ------------------- | -------------------------------------------------------------------------------- |
@@ -10952,11 +10968,11 @@ A vendor error status is returned as the result and is not retried, a 429 or 5xx
 
 ## In a Coded Function
 
-On a runtime that provides `invocation@1` and `auth@1`, call these functions with the connection first. On older runtimes, pass `new UiPath(ctx)` before the connection. Each call acts for the invocation that makes it, with that invocation's org, tenant and token. Outside a coded function, such as in a script or a test, a call without an instance uses the [environment contract](../authentication/#server-side-and-scripts-environment-contract).
+In a coded function, import these functions from `@uipath/uipath-typescript/coded-functions` and call them with the connection first, without a client. Each call acts for the invocation that makes it, with that invocation's organization, tenant and token, so make it from a handler. [Coded Functions](../authentication/#coded-functions) explains this, and when a call inside an invocation uses the environment instead, such as on a local run. Outside a coded functions runtime, such as in a script or a test, a call uses the [environment contract](../authentication/#server-side-and-scripts-environment-contract).
 
 ```
 import { defineFunction } from '@uipath/coded-functions-js-sdk';
-import { execute } from '@uipath/uipath-typescript/connections';
+import { execute } from '@uipath/uipath-typescript/coded-functions';
 
 export default defineFunction({
   name: 'open-tickets',
