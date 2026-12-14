@@ -8,42 +8,18 @@ export enum ActionCenterEventNames {
   ERROR = 'AC.error',
   DISPLAYMESSAGE = 'AC.displayMessage',
   COMPLETERESPONSE = 'AC.completeResponse',
-  SAVE = 'AC.save',
-  FORWARD = 'AC.forward',
-  REASSIGN = 'AC.reassign',
-  UNASSIGN = 'AC.unassign',
+  TASKACTION = 'AC.taskAction',
   TASKACTIONRESPONSE = 'AC.taskActionResponse',
   TASKACTIONHOOKCOMPLETE = 'AC.taskActionHookComplete',
-  APPERROR = 'AC.appError',
+  SETTASKCONFIG = 'AC.setTaskConfig',
 }
-
-export enum AppErrorKind {
-  UncaughtError = 'uncaughtError',
-  UnhandledRejection = 'unhandledRejection',
-  ConsoleError = 'consoleError',
-}
-
-/** An error in the app, sent to Action Center's diagnostic log. */
-export type AppErrorReport = {
-  kind: AppErrorKind;
-  message: string;
-  /** ISO time the error happened in the app. */
-  time: string;
-  stack?: string;
-};
-
-export const TASK_ACTION_EVENTS: Record<TaskAction, ActionCenterEventNames> = {
-  [TaskAction.Save]: ActionCenterEventNames.SAVE,
-  [TaskAction.Forward]: ActionCenterEventNames.FORWARD,
-  [TaskAction.Reassign]: ActionCenterEventNames.REASSIGN,
-  [TaskAction.Unassign]: ActionCenterEventNames.UNASSIGN,
-};
 
 export type TaskActionRequest = {
+  action: TaskAction;
   /** Action Center refuses the request if this no longer matches the task on screen. */
   taskId: number;
   hasPostActionHook: boolean;
-  /** SAVE only. */
+  /** Save only. */
   data?: unknown;
 };
 

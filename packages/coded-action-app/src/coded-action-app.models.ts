@@ -1,6 +1,6 @@
 import {
-  GetTaskOptions,
   Task,
+  TaskConfig,
   MessageSeverity,
   TaskActionOptions,
   TaskActionResponse,
@@ -99,8 +99,6 @@ export interface CodedActionAppServiceModel {
   /**
    * Fetches the current opened task's details from Action Center.
    *
-   * @param options - Optional {@link GetTaskOptions}, e.g. `handledActions` to hide Action Center's header
-   *   buttons for actions your app provides its own buttons for.
    * @returns A promise that resolves with a {@link Task} object
    *   containing task metadata and data.
    * @throws {Error} If the host origin (`basedomain` query parameter) is missing.
@@ -124,12 +122,25 @@ export interface CodedActionAppServiceModel {
    * if (task.isReadOnly) {
    *   disableForm();
    * }
-   *
-   * // The app has its own Save and Forward buttons: hide Action Center's for this task
-   * await service.getTask({ handledActions: [TaskAction.Save, TaskAction.Forward] });
    * ```
    */
-  getTask(options?: GetTaskOptions): Promise<Task>;
+  getTask(): Promise<Task>;
+
+  /**
+   * Tells Action Center how the app works with the current task. Call it when the app loads, before or
+   * after `getTask`; each call replaces the previous one.
+   *
+   * @param config - The {@link TaskConfig}, e.g. `handledActions`: the actions your app provides its own
+   *   buttons for. Action Center hides its matching header buttons, and only these may be called from the app.
+   * @example
+   * ```typescript
+   * import { TaskAction } from '@uipath/coded-action-app';
+   *
+   * // The app has its own Save and Forward buttons: hide Action Center's for this task
+   * service.setTaskConfig({ handledActions: [TaskAction.Save, TaskAction.Forward] });
+   * ```
+   */
+  setTaskConfig(config: TaskConfig): void;
 
   /**
    * Saves the task's data in Action Center, as its header Save button does, without completing the task.

@@ -1,6 +1,6 @@
 import {
-  GetTaskOptions,
   Task,
+  TaskConfig,
   MessageSeverity,
   TaskAction,
   TaskActionOptions,
@@ -13,12 +13,10 @@ import { CodedActionAppServiceModel } from './coded-action-app.models';
 import {
   ActionCenterEventNames,
   ActionCenterEventResponsePayload,
-  TASK_ACTION_EVENTS,
   TaskActionRequest,
   TaskWithCloudUserId,
 } from './types.internal';
 import { telemetryClient, track } from './telemetry';
-import { installAppErrorReporting } from './app-error-reporting';
 import { loadFromMetaTags } from './telemetry/runtime';
 
 const INIT_TIMEOUT = 3000;
@@ -39,9 +37,6 @@ export class CodedActionAppService implements CodedActionAppServiceModel {
         ? { ...metaConfig, orgId: metaConfig.orgName, tenantId: metaConfig.tenantName }
         : undefined,
     );
-    if (this.parentOrigin) {
-      installAppErrorReporting(report => this.sendMessageToParent(ActionCenterEventNames.APPERROR, report));
-    }
   }
 
   /**
@@ -124,15 +119,13 @@ export class CodedActionAppService implements CodedActionAppServiceModel {
   /**
    * Fetches the current opened task's details from Action Center.
    *
-   * @param options - Optional {@link GetTaskOptions}, e.g. `handledActions` to hide Action Center's header
-   *   buttons for actions your app provides its own buttons for.
    * @returns A promise that resolves with a {@link Task} object
    *   containing task metadata and data.
    * @throws {Error} If the host origin (`basedomain` query parameter) is missing.
    * @throws {Error} If Action Center does not respond within the allotted timeout.
    */
   @track('CodedActionApp.GetTask')
-  getTask(options?: GetTaskOptions): Promise<Task> {
+  getTask(): Promise<Task> {
     return new Promise((resolve, reject) => {
       if (!this.parentOrigin) {
         reject(new Error('Cannot get task: basedomain query parameter is missing'));
@@ -159,8 +152,19 @@ export class CodedActionAppService implements CodedActionAppServiceModel {
       }, INIT_TIMEOUT);
 
       window.addEventListener('message', messageListener);
-      this.sendMessageToParent(ActionCenterEventNames.INIT, { handledActions: options?.handledActions ?? [] });
+      this.sendMessageToParent(ActionCenterEventNames.INIT);
     });
+  }
+
+  /**
+   * Tells Action Center how the app works with the current task, e.g. which actions it provides its own
+   * buttons for. Call it when the app loads, before or after `getTask`; each call replaces the previous one.
+   *
+   * @param config - The {@link TaskConfig}. `handledActions` hides Action Center's matching header buttons,
+   *   and only those actions may then be called from the app.
+   */
+  setTaskConfig(config: TaskConfig): void {
+    this.sendMessageToParent(ActionCenterEventNames.SETTASKCONFIG, { handledActions: config?.handledActions ?? [] });
   }
 
   /**
@@ -251,6 +255,7 @@ export class CodedActionAppService implements CodedActionAppServiceModel {
 
     const postActionHook = options?.postActionHook;
     const request: TaskActionRequest = {
+      action,
       taskId: this.currentTaskId,
       hasPostActionHook: !!postActionHook,
       ...(action === TaskAction.Save ? { data } : {}),
@@ -273,7 +278,7 @@ export class CodedActionAppService implements CodedActionAppServiceModel {
       };
 
       window.addEventListener('message', messageListener);
-      this.sendMessageToParent(TASK_ACTION_EVENTS[action], request);
+      this.sendMessageToParent(ActionCenterEventNames.TASKACTION, request);
     });
   }
 
