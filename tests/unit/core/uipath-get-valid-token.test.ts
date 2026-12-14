@@ -77,7 +77,7 @@ describe('UiPath.getValidToken()', () => {
   });
 
   it('should honor an explicit token update on a client created from context', async () => {
-    const robot = { accessToken: TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN };
+    const robot: { accessToken: string } = { accessToken: TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN };
     const sdk = new UiPath(functionContext({ robot }));
     sdk.updateToken({ type: 'secret', token: TEST_CONSTANTS.CLIENT_SECRET });
     robot.accessToken = TEST_CONSTANTS.REFRESHED_ACCESS_TOKEN;
