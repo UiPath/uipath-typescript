@@ -4710,10 +4710,14 @@
 <div class="tabbed-block">
 <ol type="1">
 <li>In the chat header, select <strong>Publish</strong>.</li>
-<li>Confirm the Vercel project name, the visibility, and the <code>vercel.app</code> domain.</li>
-<li>Select <strong>Publish</strong> to start the production deployment.</li>
+<li>Enter the <strong>Project name</strong>, which becomes the Vercel project name, and select <strong>Continue</strong>.</li>
+<li>Check <strong>Visibility</strong> and the <code>vercel.app</code> domain under <strong>Domains</strong>, and then select <strong>Publish</strong>.</li>
 </ol>
-<p>To ship later changes, select <strong>Publish Changes</strong>. The production URL does not change between deployments.</p>
+<p>v0 shows the production deployment and its domain when it is ready. To ship later changes, select <strong>Publish</strong>, and then <strong>Update</strong>. The production URL does not change between deployments.</p>
+<div class="admonition note">
+<p class="admonition-title">The preview in v0</p>
+<p>v0's in-chat preview runs the Vite dev server on a <code>vercel.run</code> address. Vite refuses that host with <code>Blocked request. This host is not allowed</code> until the host is added to <code>server.allowedHosts</code> in the Vite config. This affects the preview only: the published site is the production build.</p>
+</div>
 </div>
 <div class="tabbed-block">
 <p>Import the repository as a new project in Vercel. Every push to the production branch creates a production deployment, and every other branch gets a preview deployment.</p>
@@ -4742,7 +4746,7 @@
 <h2 id="troubleshooting">Troubleshooting<a class="headerlink" href="#troubleshooting" title="Permanent link">&para;</a></h2>
 <ul>
 <li><strong>404 when refreshing a route.</strong> <code>vercel.json</code> is missing or is not at the project root.</li>
-<li><strong>Blank page on a nested route.</strong> The build uses relative asset paths. See Step 2.</li>
+<li><strong>Blank page on a nested route.</strong> The build uses relative asset paths. See Step 1.</li>
 <li><strong><code>UiPath SDK configuration not found</code>.</strong> <code>uipath.json</code> is not in the repository Vercel builds from.</li>
 <li><strong>Sign-in works on the production domain but fails on a preview URL.</strong> The preview URL is not registered as a redirect URL.</li>
 <li><strong>A value set under Environment Variables is not visible in the app.</strong> In a Vite app only variables prefixed with <code>VITE_</code> reach browser code, and a changed variable applies only to new deployments. Never put a secret in a <code>VITE_</code> variable.</li>
