@@ -4546,11 +4546,8 @@ signalling that the user has finished interacting with the task.</p>
 <h4 id="returns">Returns<a class="headerlink" href="#returns" title="Permanent link">&para;</a></h4>
 <p><code>Promise</code>&lt;<a href="../../type-aliases/TaskCompleteResponse/"><code>TaskCompleteResponse</code></a>&gt;</p>
 <p>A promise that resolves with a <a href="../../type-aliases/TaskCompleteResponse/">TaskCompleteResponse</a> object
-  containing success and error message if any.</p>
-<h4 id="throws">Throws<a class="headerlink" href="#throws" title="Permanent link">&para;</a></h4>
-<p>If the host origin (<code>basedomain</code> query parameter) is missing.</p>
-<h4 id="throws_1">Throws<a class="headerlink" href="#throws_1" title="Permanent link">&para;</a></h4>
-<p>If a completeTask call is already in progress.</p>
+  containing success and error message if any. Rejects if the page has no <code>basedomain</code>
+  query parameter, or another completeTask call is still running.</p>
 <h4 id="example">Example<a class="headerlink" href="#example" title="Permanent link">&para;</a></h4>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="c1">// Approve a task</span>
 <a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="kd">const</span><span class="w"> </span><span class="nx">result</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">await</span><span class="w"> </span><span class="nx">service</span><span class="p">.</span><span class="nx">completeTask</span><span class="p">(</span><span class="s1">&#39;Approve&#39;</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">approved</span><span class="o">:</span><span class="w"> </span><span class="kt">true</span><span class="p">,</span><span class="w"> </span><span class="nx">notes</span><span class="o">:</span><span class="w"> </span><span class="s1">&#39;Looks good&#39;</span><span class="w"> </span><span class="p">});</span>
@@ -4576,13 +4573,9 @@ allowed for this task, the call resolves with status <code>failed</code>. After 
 moves on to the next task, which unloads the app.</p>
 <h4 id="returns_1">Returns<a class="headerlink" href="#returns_1" title="Permanent link">&para;</a></h4>
 <p><code>Promise</code>&lt;<a href="../../type-aliases/TaskActionResponse/"><code>TaskActionResponse</code></a>&gt;</p>
-<p>A promise that resolves with a <a href="../../type-aliases/TaskActionResponse/">TaskActionResponse</a> after the user confirms or cancels the dialog.</p>
-<h4 id="throws_2">Throws<a class="headerlink" href="#throws_2" title="Permanent link">&para;</a></h4>
-<p>If the host origin (<code>basedomain</code> query parameter) is missing.</p>
-<h4 id="throws_3">Throws<a class="headerlink" href="#throws_3" title="Permanent link">&para;</a></h4>
-<p>If <code>getTask()</code> has not resolved yet.</p>
-<h4 id="throws_4">Throws<a class="headerlink" href="#throws_4" title="Permanent link">&para;</a></h4>
-<p>If a save / forward / reassign / unassign call is already in progress.</p>
+<p>A promise that resolves with a <a href="../../type-aliases/TaskActionResponse/">TaskActionResponse</a> after the user confirms or cancels the dialog.
+  Rejects if the page has no <code>basedomain</code> query parameter, <code>getTask()</code> has not resolved yet, or another
+  save, forward, reassign or unassign call is still running.</p>
 <h4 id="example_1">Example<a class="headerlink" href="#example_1" title="Permanent link">&para;</a></h4>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">TaskActionStatus</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s1">&#39;@uipath/coded-action-app&#39;</span><span class="p">;</span>
 <a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>
@@ -4601,11 +4594,8 @@ moves on to the next task, which unloads the app.</p>
 <h4 id="returns_2">Returns<a class="headerlink" href="#returns_2" title="Permanent link">&para;</a></h4>
 <p><code>Promise</code>&lt;<a href="../../type-aliases/Task/"><code>Task</code></a>&gt;</p>
 <p>A promise that resolves with a <a href="../../type-aliases/Task/">Task</a> object
-  containing task metadata and data.</p>
-<h4 id="throws_5">Throws<a class="headerlink" href="#throws_5" title="Permanent link">&para;</a></h4>
-<p>If the host origin (<code>basedomain</code> query parameter) is missing.</p>
-<h4 id="throws_6">Throws<a class="headerlink" href="#throws_6" title="Permanent link">&para;</a></h4>
-<p>If Action Center does not respond within the allotted timeout.</p>
+  containing task metadata and data. Rejects if the page has no <code>basedomain</code>
+  query parameter, or Action Center does not respond in time.</p>
 <h4 id="example_2">Example<a class="headerlink" href="#example_2" title="Permanent link">&para;</a></h4>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="c1">// Call once when the app loads</span>
 <a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="kd">const</span><span class="w"> </span><span class="nx">task</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">await</span><span class="w"> </span><span class="nx">service</span><span class="p">.</span><span class="nx">getTask</span><span class="p">();</span>
@@ -4654,13 +4644,9 @@ admin picks the assignee.</p>
 </table>
 <h4 id="returns_3">Returns<a class="headerlink" href="#returns_3" title="Permanent link">&para;</a></h4>
 <p><code>Promise</code>&lt;<a href="../../type-aliases/TaskActionResponse/"><code>TaskActionResponse</code></a>&gt;</p>
-<p>A promise that resolves with a <a href="../../type-aliases/TaskActionResponse/">TaskActionResponse</a> after the user confirms or cancels the dialog.</p>
-<h4 id="throws_7">Throws<a class="headerlink" href="#throws_7" title="Permanent link">&para;</a></h4>
-<p>If the host origin (<code>basedomain</code> query parameter) is missing.</p>
-<h4 id="throws_8">Throws<a class="headerlink" href="#throws_8" title="Permanent link">&para;</a></h4>
-<p>If <code>getTask()</code> has not resolved yet.</p>
-<h4 id="throws_9">Throws<a class="headerlink" href="#throws_9" title="Permanent link">&para;</a></h4>
-<p>If a save / forward / reassign / unassign call is already in progress.</p>
+<p>A promise that resolves with a <a href="../../type-aliases/TaskActionResponse/">TaskActionResponse</a> after the user confirms or cancels the dialog.
+  Rejects if the page has no <code>basedomain</code> query parameter, <code>getTask()</code> has not resolved yet, or another
+  save, forward, reassign or unassign call is still running.</p>
 <h4 id="example_3">Example<a class="headerlink" href="#example_3" title="Permanent link">&para;</a></h4>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="c1">// Let the admin pick the assignee</span>
 <a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="k">await</span><span class="w"> </span><span class="nx">service</span><span class="p">.</span><span class="nx">reassignTask</span><span class="p">();</span>
@@ -4694,13 +4680,9 @@ for this task, the call resolves with status <code>failed</code>.</p>
 </table>
 <h4 id="returns_4">Returns<a class="headerlink" href="#returns_4" title="Permanent link">&para;</a></h4>
 <p><code>Promise</code>&lt;<a href="../../type-aliases/TaskActionResponse/"><code>TaskActionResponse</code></a>&gt;</p>
-<p>A promise that resolves with a <a href="../../type-aliases/TaskActionResponse/">TaskActionResponse</a> once Action Center has saved (or failed to).</p>
-<h4 id="throws_10">Throws<a class="headerlink" href="#throws_10" title="Permanent link">&para;</a></h4>
-<p>If the host origin (<code>basedomain</code> query parameter) is missing.</p>
-<h4 id="throws_11">Throws<a class="headerlink" href="#throws_11" title="Permanent link">&para;</a></h4>
-<p>If <code>getTask()</code> has not resolved yet.</p>
-<h4 id="throws_12">Throws<a class="headerlink" href="#throws_12" title="Permanent link">&para;</a></h4>
-<p>If a save / forward / reassign / unassign call is already in progress.</p>
+<p>A promise that resolves with a <a href="../../type-aliases/TaskActionResponse/">TaskActionResponse</a> once Action Center has saved (or failed to).
+  Rejects if the page has no <code>basedomain</code> query parameter, <code>getTask()</code> has not resolved yet, or another
+  save, forward, reassign or unassign call is still running.</p>
 <h4 id="example_4">Example<a class="headerlink" href="#example_4" title="Permanent link">&para;</a></h4>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">TaskActionStatus</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s1">&#39;@uipath/coded-action-app&#39;</span><span class="p">;</span>
 <a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>
@@ -4822,13 +4804,9 @@ This is needed to enable the save button in Action Center when the task data has
 the task is assigned to the current user, or for a task admin in the admin view.</p>
 <h4 id="returns_8">Returns<a class="headerlink" href="#returns_8" title="Permanent link">&para;</a></h4>
 <p><code>Promise</code>&lt;<a href="../../type-aliases/TaskActionResponse/"><code>TaskActionResponse</code></a>&gt;</p>
-<p>A promise that resolves with a <a href="../../type-aliases/TaskActionResponse/">TaskActionResponse</a> after the user confirms or cancels the dialog.</p>
-<h4 id="throws_13">Throws<a class="headerlink" href="#throws_13" title="Permanent link">&para;</a></h4>
-<p>If the host origin (<code>basedomain</code> query parameter) is missing.</p>
-<h4 id="throws_14">Throws<a class="headerlink" href="#throws_14" title="Permanent link">&para;</a></h4>
-<p>If <code>getTask()</code> has not resolved yet.</p>
-<h4 id="throws_15">Throws<a class="headerlink" href="#throws_15" title="Permanent link">&para;</a></h4>
-<p>If a save / forward / reassign / unassign call is already in progress.</p>
+<p>A promise that resolves with a <a href="../../type-aliases/TaskActionResponse/">TaskActionResponse</a> after the user confirms or cancels the dialog.
+  Rejects if the page has no <code>basedomain</code> query parameter, <code>getTask()</code> has not resolved yet, or another
+  save, forward, reassign or unassign call is still running.</p>
 <h4 id="example_8">Example<a class="headerlink" href="#example_8" title="Permanent link">&para;</a></h4>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="kd">const</span><span class="w"> </span><span class="nx">result</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">await</span><span class="w"> </span><span class="nx">service</span><span class="p">.</span><span class="nx">unassignTask</span><span class="p">();</span>
 </code></pre></div>

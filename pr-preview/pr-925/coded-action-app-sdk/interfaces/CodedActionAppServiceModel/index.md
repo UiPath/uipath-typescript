@@ -27,15 +27,7 @@ Marks the current task as complete in Action Center. Sends the final action and 
 
 `Promise`\<[`TaskCompleteResponse`](../../type-aliases/TaskCompleteResponse/)>
 
-A promise that resolves with a [TaskCompleteResponse](../../type-aliases/TaskCompleteResponse/) object containing success and error message if any.
-
-#### Throws
-
-If the host origin (`basedomain` query parameter) is missing.
-
-#### Throws
-
-If a completeTask call is already in progress.
+A promise that resolves with a [TaskCompleteResponse](../../type-aliases/TaskCompleteResponse/) object containing success and error message if any. Rejects if the page has no `basedomain` query parameter, or another completeTask call is still running.
 
 #### Example
 
@@ -67,19 +59,7 @@ Opens Action Center's Forward dialog for the current task, like its Forward butt
 
 `Promise`\<[`TaskActionResponse`](../../type-aliases/TaskActionResponse/)>
 
-A promise that resolves with a [TaskActionResponse](../../type-aliases/TaskActionResponse/) after the user confirms or cancels the dialog.
-
-#### Throws
-
-If the host origin (`basedomain` query parameter) is missing.
-
-#### Throws
-
-If `getTask()` has not resolved yet.
-
-#### Throws
-
-If a save / forward / reassign / unassign call is already in progress.
+A promise that resolves with a [TaskActionResponse](../../type-aliases/TaskActionResponse/) after the user confirms or cancels the dialog. Rejects if the page has no `basedomain` query parameter, `getTask()` has not resolved yet, or another save, forward, reassign or unassign call is still running.
 
 #### Example
 
@@ -105,15 +85,7 @@ Fetches the current opened task's details from Action Center.
 
 `Promise`\<[`Task`](../../type-aliases/Task/)>
 
-A promise that resolves with a [Task](../../type-aliases/Task/) object containing task metadata and data.
-
-#### Throws
-
-If the host origin (`basedomain` query parameter) is missing.
-
-#### Throws
-
-If Action Center does not respond within the allotted timeout.
+A promise that resolves with a [Task](../../type-aliases/Task/) object containing task metadata and data. Rejects if the page has no `basedomain` query parameter, or Action Center does not respond in time.
 
 #### Example
 
@@ -157,19 +129,7 @@ Pass a `recipient` (a username or email address) to have the dialog open with th
 
 `Promise`\<[`TaskActionResponse`](../../type-aliases/TaskActionResponse/)>
 
-A promise that resolves with a [TaskActionResponse](../../type-aliases/TaskActionResponse/) after the user confirms or cancels the dialog.
-
-#### Throws
-
-If the host origin (`basedomain` query parameter) is missing.
-
-#### Throws
-
-If `getTask()` has not resolved yet.
-
-#### Throws
-
-If a save / forward / reassign / unassign call is already in progress.
+A promise that resolves with a [TaskActionResponse](../../type-aliases/TaskActionResponse/) after the user confirms or cancels the dialog. Rejects if the page has no `basedomain` query parameter, `getTask()` has not resolved yet, or another save, forward, reassign or unassign call is still running.
 
 #### Example
 
@@ -199,19 +159,7 @@ Directly saves the task's data without completing it, like Action Center's Save 
 
 `Promise`\<[`TaskActionResponse`](../../type-aliases/TaskActionResponse/)>
 
-A promise that resolves with a [TaskActionResponse](../../type-aliases/TaskActionResponse/) once Action Center has saved (or failed to).
-
-#### Throws
-
-If the host origin (`basedomain` query parameter) is missing.
-
-#### Throws
-
-If `getTask()` has not resolved yet.
-
-#### Throws
-
-If a save / forward / reassign / unassign call is already in progress.
+A promise that resolves with a [TaskActionResponse](../../type-aliases/TaskActionResponse/) once Action Center has saved (or failed to). Rejects if the page has no `basedomain` query parameter, `getTask()` has not resolved yet, or another save, forward, reassign or unassign call is still running.
 
 #### Example
 
@@ -321,19 +269,7 @@ Asks Action Center to unassign the current task, after its usual confirmation di
 
 `Promise`\<[`TaskActionResponse`](../../type-aliases/TaskActionResponse/)>
 
-A promise that resolves with a [TaskActionResponse](../../type-aliases/TaskActionResponse/) after the user confirms or cancels the dialog.
-
-#### Throws
-
-If the host origin (`basedomain` query parameter) is missing.
-
-#### Throws
-
-If `getTask()` has not resolved yet.
-
-#### Throws
-
-If a save / forward / reassign / unassign call is already in progress.
+A promise that resolves with a [TaskActionResponse](../../type-aliases/TaskActionResponse/) after the user confirms or cancels the dialog. Rejects if the page has no `basedomain` query parameter, `getTask()` has not resolved yet, or another save, forward, reassign or unassign call is still running.
 
 #### Example
 
