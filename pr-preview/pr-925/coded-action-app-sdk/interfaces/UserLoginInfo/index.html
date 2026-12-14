@@ -10,7 +10,7 @@
         <meta name="author" content="UiPath">
       
       
-        <link rel="canonical" href="https://uipath.github.io/uipath-typescript/coded-action-app-sdk/type-aliases/TaskAssignee/">
+        <link rel="canonical" href="https://uipath.github.io/uipath-typescript/coded-action-app-sdk/interfaces/UserLoginInfo/">
       
       
       
@@ -23,7 +23,7 @@
     
     
       
-        <title>TaskAssignee - UiPath TypeScript SDK</title>
+        <title>UserLoginInfo - UiPath TypeScript SDK</title>
       
     
     
@@ -114,7 +114,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              TaskAssignee
+              UserLoginInfo
             
           </span>
         </div>
@@ -2782,7 +2782,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../interfaces/CodedActionAppServiceModel/" class="md-nav__link">
+      <a href="../CodedActionAppServiceModel/" class="md-nav__link">
         
   
   
@@ -4187,67 +4187,6 @@
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="Properties">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#displayname" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        displayName
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#emailaddress" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        emailAddress
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#id" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        id
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#isgroup" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        isGroup
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#key" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        key
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
 </li>
       
     </ul>
@@ -4270,42 +4209,48 @@
   
 
 
-  <h1>TaskAssignee</h1>
+  <h1>UserLoginInfo</h1>
 
-<blockquote>
-<p><strong>TaskAssignee</strong> = { <code>displayName</code>: <code>string</code>; <code>emailAddress</code>: <code>string</code> | <code>null</code>; <code>id</code>: <code>number</code>; <code>isGroup</code>: <code>boolean</code>; <code>key</code>: <code>string</code> | <code>null</code>; }</p>
-</blockquote>
-<p>The user or group a forward or reassign gave the task to.</p>
+<p>A user or group, as Action Center lists them. Same as <code>UserLoginInfo</code> in <code>@uipath/uipath-typescript</code>.</p>
 <h2 id="properties">Properties<a class="headerlink" href="#properties" title="Permanent link">&para;</a></h2>
-<h3 id="displayname">displayName<a class="headerlink" href="#displayname" title="Permanent link">&para;</a></h3>
-<blockquote>
-<p><strong>displayName</strong>: <code>string</code></p>
-</blockquote>
-<p>Name shown in Action Center's user picker.</p>
-<hr />
-<h3 id="emailaddress">emailAddress<a class="headerlink" href="#emailaddress" title="Permanent link">&para;</a></h3>
-<blockquote>
-<p><strong>emailAddress</strong>: <code>string</code> | <code>null</code></p>
-</blockquote>
-<p>Email address, when known. Usually null for a group.</p>
-<hr />
-<h3 id="id">id<a class="headerlink" href="#id" title="Permanent link">&para;</a></h3>
-<blockquote>
-<p><strong>id</strong>: <code>number</code></p>
-</blockquote>
-<p>Orchestrator id of the user or group.</p>
-<hr />
-<h3 id="isgroup">isGroup<a class="headerlink" href="#isgroup" title="Permanent link">&para;</a></h3>
-<blockquote>
-<p><strong>isGroup</strong>: <code>boolean</code></p>
-</blockquote>
-<p>True when a directory group was picked: the task is then offered to everyone in it.</p>
-<hr />
-<h3 id="key">key<a class="headerlink" href="#key" title="Permanent link">&para;</a></h3>
-<blockquote>
-<p><strong>key</strong>: <code>string</code> | <code>null</code></p>
-</blockquote>
-<p>Identity key of the user or group, when Action Center has one.</p>
+<table>
+<thead>
+<tr>
+<th>Property</th>
+<th>Type</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a id="property-displayname"></a> <code>displayName</code></td>
+<td><code>string</code></td>
+</tr>
+<tr>
+<td><a id="property-emailaddress"></a> <code>emailAddress</code></td>
+<td><code>string</code></td>
+</tr>
+<tr>
+<td><a id="property-id"></a> <code>id</code></td>
+<td><code>number</code></td>
+</tr>
+<tr>
+<td><a id="property-name"></a> <code>name</code></td>
+<td><code>string</code></td>
+</tr>
+<tr>
+<td><a id="property-surname"></a> <code>surname</code></td>
+<td><code>string</code></td>
+</tr>
+<tr>
+<td><a id="property-type"></a> <code>type</code></td>
+<td><a href="../../enumerations/TaskUserType/"><code>TaskUserType</code></a></td>
+</tr>
+<tr>
+<td><a id="property-username"></a> <code>userName</code></td>
+<td><code>string</code></td>
+</tr>
+</tbody>
+</table>
 
 
 

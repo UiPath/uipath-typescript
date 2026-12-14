@@ -12,17 +12,16 @@ const service = new CodedActionApp();
 
 ### completeTask()
 
-> **completeTask**(`actionTaken`: `string`, `data`: `unknown`, `options?`: `TaskCompleteOptions`): `Promise`\<[`TaskCompleteResponse`](../../type-aliases/TaskCompleteResponse/)>
+> **completeTask**(`actionTaken`: `string`, `data`: `unknown`): `Promise`\<[`TaskCompleteResponse`](../../type-aliases/TaskCompleteResponse/)>
 
 Marks the current task as complete in Action Center. Sends the final action and associated data to Action Center, signalling that the user has finished interacting with the task.
 
 #### Parameters
 
-| Parameter     | Type                  | Description                                                                        |
-| ------------- | --------------------- | ---------------------------------------------------------------------------------- |
-| `actionTaken` | `string`              | A string identifying the action the user performed (e.g. `"Approve"`, `"Reject"`). |
-| `data`        | `unknown`             | The final data payload to submit alongside the completion event.                   |
-| `options?`    | `TaskCompleteOptions` | -                                                                                  |
+| Parameter     | Type      | Description                                                                        |
+| ------------- | --------- | ---------------------------------------------------------------------------------- |
+| `actionTaken` | `string`  | A string identifying the action the user performed (e.g. `"Approve"`, `"Reject"`). |
+| `data`        | `unknown` | The final data payload to submit alongside the completion event.                   |
 
 #### Returns
 
@@ -60,15 +59,9 @@ ______________________________________________________________________
 
 ### forwardTask()
 
-> **forwardTask**(`options?`: `TaskActionOptions`): `Promise`\<[`TaskActionResponse`](../../type-aliases/TaskActionResponse/)>
+> **forwardTask**(): `Promise`\<[`TaskActionResponse`](../../type-aliases/TaskActionResponse/)>
 
 Opens Action Center's Forward dialog for the current task, like its Forward button. If Forward isn't allowed for this task, the call resolves with status `failed`. After a successful forward, Action Center moves on to the next task, which unloads the app.
-
-#### Parameters
-
-| Parameter  | Type                |
-| ---------- | ------------------- |
-| `options?` | `TaskActionOptions` |
 
 #### Returns
 
@@ -192,16 +185,15 @@ ______________________________________________________________________
 
 ### saveTask()
 
-> **saveTask**(`data`: `unknown`, `options?`: `TaskActionOptions`): `Promise`\<[`TaskActionResponse`](../../type-aliases/TaskActionResponse/)>
+> **saveTask**(`data`: `unknown`): `Promise`\<[`TaskActionResponse`](../../type-aliases/TaskActionResponse/)>
 
 Directly saves the task's data without completing it, like Action Center's Save button. If Save isn't allowed for this task, the call resolves with status `failed`.
 
 #### Parameters
 
-| Parameter  | Type                | Description                                             |
-| ---------- | ------------------- | ------------------------------------------------------- |
-| `data`     | `unknown`           | The task data to save. Pass the full current task data. |
-| `options?` | `TaskActionOptions` | -                                                       |
+| Parameter | Type      | Description                                             |
+| --------- | --------- | ------------------------------------------------------- |
+| `data`    | `unknown` | The task data to save. Pass the full current task data. |
 
 #### Returns
 
@@ -321,15 +313,9 @@ ______________________________________________________________________
 
 ### unassignTask()
 
-> **unassignTask**(`options?`: `TaskActionOptions`): `Promise`\<[`TaskActionResponse`](../../type-aliases/TaskActionResponse/)>
+> **unassignTask**(): `Promise`\<[`TaskActionResponse`](../../type-aliases/TaskActionResponse/)>
 
 Asks Action Center to unassign the current task, after its usual confirmation dialog. Allowed when the task is assigned to the current user, or for a task admin in the admin view.
-
-#### Parameters
-
-| Parameter  | Type                |
-| ---------- | ------------------- |
-| `options?` | `TaskActionOptions` |
 
 #### Returns
 

@@ -4273,7 +4273,7 @@
   <h1>TaskActionResponse</h1>
 
 <blockquote>
-<p><strong>TaskActionResponse</strong> = { <code>action</code>: <a href="../../enumerations/TaskAction/"><code>TaskAction</code></a>; <code>assignee?</code>: <a href="../TaskAssignee/"><code>TaskAssignee</code></a>; <code>errorCode</code>: <code>number</code> | <code>null</code>; <code>errorMessage</code>: <code>string</code> | <code>null</code>; <code>status</code>: <a href="../../enumerations/TaskActionStatus/"><code>TaskActionStatus</code></a>; }</p>
+<p><strong>TaskActionResponse</strong> = { <code>action</code>: <a href="../../enumerations/TaskAction/"><code>TaskAction</code></a>; <code>assignee?</code>: <a href="../../interfaces/UserLoginInfo/"><code>UserLoginInfo</code></a>; <code>errorCode</code>: <code>number</code> | <code>null</code>; <code>errorMessage</code>: <code>string</code> | <code>null</code>; <code>status</code>: <a href="../../enumerations/TaskActionStatus/"><code>TaskActionStatus</code></a>; }</p>
 </blockquote>
 <p>Response returned by Action Center after a save, forward, reassign or unassign attempt.</p>
 <h2 id="properties">Properties<a class="headerlink" href="#properties" title="Permanent link">&para;</a></h2>
@@ -4285,9 +4285,9 @@
 <hr />
 <h3 id="assignee">assignee?<a class="headerlink" href="#assignee" title="Permanent link">&para;</a></h3>
 <blockquote>
-<p><code>optional</code> <strong>assignee?</strong>: <a href="../TaskAssignee/"><code>TaskAssignee</code></a></p>
+<p><code>optional</code> <strong>assignee?</strong>: <a href="../../interfaces/UserLoginInfo/"><code>UserLoginInfo</code></a></p>
 </blockquote>
-<p>Set only on a successful forward or reassign: who the task now belongs to.</p>
+<p>Set only on a successful forward or reassign: the user or group the task now belongs to.</p>
 <hr />
 <h3 id="errorcode">errorCode<a class="headerlink" href="#errorcode" title="Permanent link">&para;</a></h3>
 <blockquote>

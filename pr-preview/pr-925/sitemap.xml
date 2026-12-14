@@ -4201,6 +4201,10 @@
          <lastmod>2026-12-14</lastmod>
     </url>
     <url>
+         <loc>https://uipath.github.io/uipath-typescript/coded-action-app-sdk/enumerations/TaskUserType/</loc>
+         <lastmod>2026-12-14</lastmod>
+    </url>
+    <url>
          <loc>https://uipath.github.io/uipath-typescript/coded-action-app-sdk/enumerations/Theme/</loc>
          <lastmod>2026-12-14</lastmod>
     </url>
@@ -4213,15 +4217,15 @@
          <lastmod>2026-12-14</lastmod>
     </url>
     <url>
+         <loc>https://uipath.github.io/uipath-typescript/coded-action-app-sdk/interfaces/UserLoginInfo/</loc>
+         <lastmod>2026-12-14</lastmod>
+    </url>
+    <url>
          <loc>https://uipath.github.io/uipath-typescript/coded-action-app-sdk/type-aliases/Task/</loc>
          <lastmod>2026-12-14</lastmod>
     </url>
     <url>
          <loc>https://uipath.github.io/uipath-typescript/coded-action-app-sdk/type-aliases/TaskActionResponse/</loc>
-         <lastmod>2026-12-14</lastmod>
-    </url>
-    <url>
-         <loc>https://uipath.github.io/uipath-typescript/coded-action-app-sdk/type-aliases/TaskAssignee/</loc>
          <lastmod>2026-12-14</lastmod>
     </url>
     <url>

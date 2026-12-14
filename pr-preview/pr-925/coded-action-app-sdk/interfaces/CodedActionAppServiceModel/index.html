@@ -4516,7 +4516,7 @@
 <h2 id="methods">Methods<a class="headerlink" href="#methods" title="Permanent link">&para;</a></h2>
 <h3 id="completetask">completeTask()<a class="headerlink" href="#completetask" title="Permanent link">&para;</a></h3>
 <blockquote>
-<p><strong>completeTask</strong>(<code>actionTaken</code>: <code>string</code>, <code>data</code>: <code>unknown</code>, <code>options?</code>: <code>TaskCompleteOptions</code>): <code>Promise</code>&lt;<a href="../../type-aliases/TaskCompleteResponse/"><code>TaskCompleteResponse</code></a>&gt;</p>
+<p><strong>completeTask</strong>(<code>actionTaken</code>: <code>string</code>, <code>data</code>: <code>unknown</code>): <code>Promise</code>&lt;<a href="../../type-aliases/TaskCompleteResponse/"><code>TaskCompleteResponse</code></a>&gt;</p>
 </blockquote>
 <p>Marks the current task as complete in Action Center.
 Sends the final action and associated data to Action Center,
@@ -4540,11 +4540,6 @@ signalling that the user has finished interacting with the task.</p>
 <td><code>data</code></td>
 <td><code>unknown</code></td>
 <td>The final data payload to submit alongside the completion event.</td>
-</tr>
-<tr>
-<td><code>options?</code></td>
-<td><code>TaskCompleteOptions</code></td>
-<td>-</td>
 </tr>
 </tbody>
 </table>
@@ -4574,26 +4569,11 @@ signalling that the user has finished interacting with the task.</p>
 <hr />
 <h3 id="forwardtask">forwardTask()<a class="headerlink" href="#forwardtask" title="Permanent link">&para;</a></h3>
 <blockquote>
-<p><strong>forwardTask</strong>(<code>options?</code>: <code>TaskActionOptions</code>): <code>Promise</code>&lt;<a href="../../type-aliases/TaskActionResponse/"><code>TaskActionResponse</code></a>&gt;</p>
+<p><strong>forwardTask</strong>(): <code>Promise</code>&lt;<a href="../../type-aliases/TaskActionResponse/"><code>TaskActionResponse</code></a>&gt;</p>
 </blockquote>
 <p>Opens Action Center's Forward dialog for the current task, like its Forward button. If Forward isn't
 allowed for this task, the call resolves with status <code>failed</code>. After a successful forward, Action Center
 moves on to the next task, which unloads the app.</p>
-<h4 id="parameters_1">Parameters<a class="headerlink" href="#parameters_1" title="Permanent link">&para;</a></h4>
-<table>
-<thead>
-<tr>
-<th>Parameter</th>
-<th>Type</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>options?</code></td>
-<td><code>TaskActionOptions</code></td>
-</tr>
-</tbody>
-</table>
 <h4 id="returns_1">Returns<a class="headerlink" href="#returns_1" title="Permanent link">&para;</a></h4>
 <p><code>Promise</code>&lt;<a href="../../type-aliases/TaskActionResponse/"><code>TaskActionResponse</code></a>&gt;</p>
 <p>A promise that resolves with a <a href="../../type-aliases/TaskActionResponse/">TaskActionResponse</a> after the user confirms or cancels the dialog.</p>
@@ -4655,7 +4635,7 @@ for anyone else the call resolves with status <code>failed</code>.</p>
 <p>Pass a <code>recipient</code> (a username or email address) to have the dialog open with that user or group already
 selected; the admin still confirms. If nobody in the task's folder matches, the dialog says so and the
 admin picks the assignee.</p>
-<h4 id="parameters_2">Parameters<a class="headerlink" href="#parameters_2" title="Permanent link">&para;</a></h4>
+<h4 id="parameters_1">Parameters<a class="headerlink" href="#parameters_1" title="Permanent link">&para;</a></h4>
 <table>
 <thead>
 <tr>
@@ -4691,11 +4671,11 @@ admin picks the assignee.</p>
 <hr />
 <h3 id="savetask">saveTask()<a class="headerlink" href="#savetask" title="Permanent link">&para;</a></h3>
 <blockquote>
-<p><strong>saveTask</strong>(<code>data</code>: <code>unknown</code>, <code>options?</code>: <code>TaskActionOptions</code>): <code>Promise</code>&lt;<a href="../../type-aliases/TaskActionResponse/"><code>TaskActionResponse</code></a>&gt;</p>
+<p><strong>saveTask</strong>(<code>data</code>: <code>unknown</code>): <code>Promise</code>&lt;<a href="../../type-aliases/TaskActionResponse/"><code>TaskActionResponse</code></a>&gt;</p>
 </blockquote>
 <p>Directly saves the task's data without completing it, like Action Center's Save button. If Save isn't allowed
 for this task, the call resolves with status <code>failed</code>.</p>
-<h4 id="parameters_3">Parameters<a class="headerlink" href="#parameters_3" title="Permanent link">&para;</a></h4>
+<h4 id="parameters_2">Parameters<a class="headerlink" href="#parameters_2" title="Permanent link">&para;</a></h4>
 <table>
 <thead>
 <tr>
@@ -4709,11 +4689,6 @@ for this task, the call resolves with status <code>failed</code>.</p>
 <td><code>data</code></td>
 <td><code>unknown</code></td>
 <td>The task data to save. Pass the full current task data.</td>
-</tr>
-<tr>
-<td><code>options?</code></td>
-<td><code>TaskActionOptions</code></td>
-<td>-</td>
 </tr>
 </tbody>
 </table>
@@ -4745,7 +4720,7 @@ For the current task, Action Center then hides its own header buttons for those 
 offered the same action twice. The app can call <code>saveTask</code>, <code>forwardTask</code>, <code>reassignTask</code> and <code>unassignTask</code>
 only for the actions listed here.</p>
 <p>Call it once when the app loads, before or after <code>getTask</code>. Calling it again replaces the earlier list.</p>
-<h4 id="parameters_4">Parameters<a class="headerlink" href="#parameters_4" title="Permanent link">&para;</a></h4>
+<h4 id="parameters_3">Parameters<a class="headerlink" href="#parameters_3" title="Permanent link">&para;</a></h4>
 <table>
 <thead>
 <tr>
@@ -4777,7 +4752,7 @@ only for the actions listed here.</p>
 </blockquote>
 <p>Notifies Action Center that the task data has been changed by the user.
 This is needed to enable the save button in Action Center when the task data has changed</p>
-<h4 id="parameters_5">Parameters<a class="headerlink" href="#parameters_5" title="Permanent link">&para;</a></h4>
+<h4 id="parameters_4">Parameters<a class="headerlink" href="#parameters_4" title="Permanent link">&para;</a></h4>
 <table>
 <thead>
 <tr>
@@ -4806,7 +4781,7 @@ This is needed to enable the save button in Action Center when the task data has
 <p><strong>showMessage</strong>(<code>msg</code>: <code>string</code>, <code>type</code>: <a href="../../enumerations/MessageSeverity/"><code>MessageSeverity</code></a>): <code>void</code></p>
 </blockquote>
 <p>Displays a toast message inside Action Center.</p>
-<h4 id="parameters_6">Parameters<a class="headerlink" href="#parameters_6" title="Permanent link">&para;</a></h4>
+<h4 id="parameters_5">Parameters<a class="headerlink" href="#parameters_5" title="Permanent link">&para;</a></h4>
 <table>
 <thead>
 <tr>
@@ -4841,25 +4816,10 @@ This is needed to enable the save button in Action Center when the task data has
 <hr />
 <h3 id="unassigntask">unassignTask()<a class="headerlink" href="#unassigntask" title="Permanent link">&para;</a></h3>
 <blockquote>
-<p><strong>unassignTask</strong>(<code>options?</code>: <code>TaskActionOptions</code>): <code>Promise</code>&lt;<a href="../../type-aliases/TaskActionResponse/"><code>TaskActionResponse</code></a>&gt;</p>
+<p><strong>unassignTask</strong>(): <code>Promise</code>&lt;<a href="../../type-aliases/TaskActionResponse/"><code>TaskActionResponse</code></a>&gt;</p>
 </blockquote>
 <p>Asks Action Center to unassign the current task, after its usual confirmation dialog. Allowed when
 the task is assigned to the current user, or for a task admin in the admin view.</p>
-<h4 id="parameters_7">Parameters<a class="headerlink" href="#parameters_7" title="Permanent link">&para;</a></h4>
-<table>
-<thead>
-<tr>
-<th>Parameter</th>
-<th>Type</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>options?</code></td>
-<td><code>TaskActionOptions</code></td>
-</tr>
-</tbody>
-</table>
 <h4 id="returns_8">Returns<a class="headerlink" href="#returns_8" title="Permanent link">&para;</a></h4>
 <p><code>Promise</code>&lt;<a href="../../type-aliases/TaskActionResponse/"><code>TaskActionResponse</code></a>&gt;</p>
 <p>A promise that resolves with a <a href="../../type-aliases/TaskActionResponse/">TaskActionResponse</a> after the user confirms or cancels the dialog.</p>
