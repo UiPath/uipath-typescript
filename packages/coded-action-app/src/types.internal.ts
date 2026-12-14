@@ -14,6 +14,13 @@ export enum ActionCenterEventNames {
   SETTASKCONFIG = 'AC.setTaskConfig',
 }
 
+/**
+ * Sent by Action Center with every task action and completion response, and stripped before the response
+ * reaches the app: true exactly when Action Center waits for the post-action hook, so the hook runs only then
+ * (never after a dismissed dialog, which the app sees as a failure).
+ */
+export type HookInstruction = { awaitsPostActionHook?: boolean };
+
 export type TaskActionRequest = {
   action: TaskAction;
   /** Action Center refuses the request if this no longer matches the task on screen. */

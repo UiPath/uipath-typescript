@@ -5,7 +5,6 @@ import {
   TaskAction,
   TaskActionOptions,
   TaskActionResponse,
-  TaskActionStatus,
   TaskCompleteOptions,
   TaskCompleteResponse,
 } from './types';
@@ -13,6 +12,7 @@ import { CodedActionAppServiceModel } from './coded-action-app.models';
 import {
   ActionCenterEventNames,
   ActionCenterEventResponsePayload,
+  HookInstruction,
   TaskActionRequest,
   TaskWithCloudUserId,
 } from './types.internal';
@@ -83,12 +83,12 @@ export class CodedActionAppService implements CodedActionAppServiceModel {
       const messageListener = async (event: MessageEvent<ActionCenterEventResponsePayload>) => {
         if (event.origin !== this.parentOrigin) return;
         if (event.data?.eventType !== ActionCenterEventNames.COMPLETERESPONSE) return;
-        const response = { ...(event.data.content as TaskCompleteResponse) };
+        const { awaitsPostActionHook, ...response } = event.data.content as TaskCompleteResponse & HookInstruction;
 
         this.cleanup(messageListener);
 
-        // An Action Center without `status` cannot tell a cancel from a failure, so run the hook only on success.
-        const runsHook = response.status ? response.status !== TaskActionStatus.Cancelled : response.success;
+        // An older Action Center does not say, and cannot tell a cancel from a failure: run the hook only on success.
+        const runsHook = awaitsPostActionHook ?? response.success;
         if (runsHook && postActionHook) {
           await this.runPostActionHook(response, postActionHook);
         }
@@ -265,11 +265,11 @@ export class CodedActionAppService implements CodedActionAppServiceModel {
       const messageListener = async (event: MessageEvent<ActionCenterEventResponsePayload>) => {
         if (event.origin !== this.parentOrigin) return;
         if (event.data?.eventType !== ActionCenterEventNames.TASKACTIONRESPONSE) return;
-        const response = { ...(event.data.content as TaskActionResponse) };
+        const { awaitsPostActionHook, ...response } = event.data.content as TaskActionResponse & HookInstruction;
 
         this.cleanup(messageListener);
 
-        if (response.status !== TaskActionStatus.Cancelled && postActionHook) {
+        if (awaitsPostActionHook && postActionHook) {
           await this.runPostActionHook(response, postActionHook);
         }
 

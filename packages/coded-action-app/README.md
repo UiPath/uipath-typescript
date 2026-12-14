@@ -96,12 +96,12 @@ if (!result.success) {
 }
 ```
 
-After a successful completion Action Center moves on to the next task, which unloads your app. To do follow-up work first, such as recording the decision in your own system, pass a `postActionHook`. As with the task actions below, Action Center keeps the task on screen and locked until the hook resolves or rejects, or for at most 30 seconds. The hook runs after a success or a failure, not after the user cancels:
+After a successful completion Action Center moves on to the next task, which unloads your app. To do follow-up work first, such as recording the decision in your own system, pass a `postActionHook`. As with the task actions below, Action Center keeps the task on screen and locked until the hook resolves or rejects, or for at most 30 seconds. The hook runs after a success or a failure, not after the user dismisses the confirmation:
 
 ```ts
 await service.completeTask('Approve', { approved: true }, {
   postActionHook: async (response) => {
-    if (response.status !== TaskActionStatus.Success) return;
+    if (!response.success) return;
     await fetch('https://my-system.example.com/api/decisions', { method: 'POST', body: JSON.stringify({ approved: true }) });
   },
 });
@@ -254,8 +254,7 @@ Returned by `completeTask` when Action Center responds.
 ```ts
 type TaskCompleteResponse = {
   success: boolean;
-  status: TaskActionStatus;        // 'success' | 'cancelled' | 'failed'
-  errorCode: number | null;        // 0 when cancelled
+  errorCode: number | null;        // 0 when the user dismissed the confirmation
   errorMessage: string | null;
   postActionHookError?: unknown;   // set only when the hook ran (success or failure) and threw
 };
@@ -274,7 +273,7 @@ Returned by `saveTask`, `forwardTask`, `reassignTask` and `unassignTask`.
 ```ts
 type TaskActionResponse = {
   action: TaskAction;              // 'save' | 'forward' | 'reassign' | 'unassign'
-  status: TaskActionStatus;        // 'success' | 'cancelled' | 'failed'
+  status: TaskActionStatus;        // 'success' | 'failed' (a dismissed dialog is 'failed'; errorMessage says so)
   errorCode: number | null;
   errorMessage: string | null;
   assignee?: TaskAssignee;         // set only on a successful forward or reassign

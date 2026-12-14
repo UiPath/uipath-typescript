@@ -58,9 +58,10 @@ export enum TaskAction {
 export enum TaskActionStatus {
   /** Action Center performed the action. */
   Success = 'success',
-  /** The user dismissed Action Center's dialog; nothing changed. */
-  Cancelled = 'cancelled',
-  /** The action was not allowed for this task or user, or the Action Center API call failed; nothing changed. */
+  /**
+   * Nothing changed: the user dismissed Action Center's dialog, the action was not allowed for this task or user,
+   * or the Action Center API call failed. `errorMessage` says which.
+   */
   Failed = 'failed',
 }
 
@@ -82,7 +83,7 @@ export type TaskAssignee = {
 export type TaskActionResponse = {
   /** The action that was attempted. */
   action: TaskAction;
-  /** Whether the action went through, was cancelled by the user, or failed. */
+  /** Whether the action went through. */
   status: TaskActionStatus;
   /** Error code returned on failure, null otherwise. */
   errorCode: number | null;
@@ -116,7 +117,7 @@ export type TaskActionOptions = {
    * (for example, to write the outcome to your own system); check `response.status` to tell which.
    * Action Center keeps the task locked until the hook resolves or rejects, or for at most 30 seconds
    * (`POST_ACTION_HOOK_TIMEOUT_MS`). After a successful forward, reassign or unassign it then moves on
-   * to the next task; after a save or a failure it simply unlocks. It is not called when the user cancels.
+   * to the next task; after a save or a failure it simply unlocks. It is not called when the user dismisses Action Center's dialog.
    */
   postActionHook?: (response: TaskActionResponse) => Promise<void> | void;
 };
@@ -128,9 +129,7 @@ export const POST_ACTION_HOOK_TIMEOUT_MS = 30_000;
 export type TaskCompleteResponse = {
   /** Whether the task was completed successfully. */
   success: boolean,
-  /** Whether the completion went through, was cancelled by the user, or failed. */
-  status: TaskActionStatus,
-  /** Error code returned on failure or cancellation (0 when cancelled), null when successful */
+  /** Error code returned on failure (0 when the user dismissed the confirmation), null when successful */
   errorCode: number | null,
   /** Human-readable error message returned on failure or cancellation, null when successful. */
   errorMessage: string | null,
@@ -145,10 +144,10 @@ export type TaskCompleteResponse = {
 export type TaskCompleteOptions = {
   /**
    * Runs after Action Center reports that the completion succeeded or failed, while the task is still on screen
-   * (for example, to write the outcome to your own system); check `response.status` to tell which.
+   * (for example, to write the outcome to your own system); check `response.success` to tell which.
    * Action Center keeps the task locked until the hook resolves or rejects, or for at most 30 seconds
    * (`POST_ACTION_HOOK_TIMEOUT_MS`). After a successful completion it then moves on to the next task;
-   * after a failure it simply unlocks. It is not called when the user cancels.
+   * after a failure it simply unlocks. It is not called when the user dismisses Action Center's dialog.
    */
   postActionHook?: (response: TaskCompleteResponse) => Promise<void> | void,
 }
