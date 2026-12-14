@@ -40,11 +40,7 @@ export interface BusinessRuleServiceModel {
    *
    * const businessRules = new BusinessRules(sdk);
    *
-   * const evaluation = await businessRules.evaluate(
-   *   '<businessRuleName>',
-   *   { creditScore: 720, annualIncome: 60000 },
-   *   { folderKey: '<folderKey>' }
-   * );
+   * const evaluation = await businessRules.evaluate('<businessRuleName>', { creditScore: 720, annualIncome: 60000 });
    *
    * for (const decision of evaluation.result.decisions) {
    *   console.log(decision.decisionName, decision.outputs ?? decision.error);
@@ -53,7 +49,7 @@ export interface BusinessRuleServiceModel {
    *
    * @example
    * ```typescript
-   * // Evaluate one decision of a specific version
+   * // Evaluate one decision of a specific version, in a specific folder
    * const evaluation = await businessRules.evaluate(
    *   '<businessRuleName>',
    *   { creditScore: 720 },
@@ -73,7 +69,8 @@ export interface BusinessRuleServiceModel {
    *
    * Checks whether a DMN model can be evaluated, without deploying it.
    *
-   * Returns whether the model is valid and the issues found, each with the element it is about.
+   * Returns whether the model is valid and the issues found; an issue names the model element it is
+   * about when it concerns one.
    *
    * @param dmnXml - The DMN model as XML
    * @returns Promise resolving to the {@link BusinessRuleValidateResponse} with the issues found

@@ -7,7 +7,9 @@ import {
 } from '@/models/business-rules/business-rules.types';
 import { RawBusinessRuleEvaluateResponse } from '@/models/business-rules/business-rules.internal-types';
 import { BUSINESS_RULES_ENDPOINTS } from '@/utils/constants/endpoints';
-import { resolveFolderHeaders } from '@/utils/folder/folder-headers';
+import { ValidationError } from '@/core/errors';
+import { FOLDER_KEY } from '@/utils/constants/headers';
+import { createHeaders } from '@/utils/http/headers';
 import { BaseService } from '@/services/base';
 
 /**
@@ -21,10 +23,19 @@ export class BusinessRuleService extends BaseService implements BusinessRuleServ
   @track('BusinessRules.Evaluate')
   async evaluate(businessRuleName: string, input: Record<string, unknown>, options?: BusinessRuleEvaluateOptions): Promise<BusinessRuleEvaluateResponse> {
     const { folderKey, ...body } = options ?? {};
+    // The service reads the folder only from X-UIPATH-FolderKey.
+    const trimmedFolderKey = folderKey?.trim();
+    if (folderKey !== undefined && !trimmedFolderKey) {
+      throw new ValidationError({ message: 'BusinessRules.evaluate: folderKey must not be empty' });
+    }
+    const resolvedFolderKey = trimmedFolderKey ?? this.config.folderKey;
+    if (!resolvedFolderKey) {
+      throw new ValidationError({ message: 'BusinessRules.evaluate requires a folderKey option or a folder key configured on the SDK' });
+    }
     const response = await this.post<RawBusinessRuleEvaluateResponse>(
       BUSINESS_RULES_ENDPOINTS.EVALUATE,
       { businessRuleName, input, ...body },
-      { headers: this.folderHeaders(folderKey, 'BusinessRules.evaluate') }
+      { headers: createHeaders({ [FOLDER_KEY]: resolvedFolderKey }) }
     );
     const { meta: _meta, ...evaluation } = response.data;
     return evaluation;
@@ -34,10 +45,5 @@ export class BusinessRuleService extends BaseService implements BusinessRuleServ
   async validate(dmnXml: string): Promise<BusinessRuleValidateResponse> {
     const response = await this.post<BusinessRuleValidateResponse>(BUSINESS_RULES_ENDPOINTS.VALIDATE, { dmnXml });
     return response.data;
-  }
-
-  /** The service reads the folder only from `X-UIPATH-FolderKey`; falls back to the configured folder key. */
-  private folderHeaders(folderKey: string | undefined, resourceType: string): Record<string, string> {
-    return resolveFolderHeaders({ folderKey, resourceType, fallbackFolderKey: this.config.folderKey });
   }
 }

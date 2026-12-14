@@ -68,7 +68,7 @@ export interface BusinessRuleEvaluationResult {
  * Options for evaluating a deployed business rule.
  */
 export interface BusinessRuleEvaluateOptions {
-  /** Key (GUID) of the folder the rule is deployed to. Defaults to the folder key the SDK was configured with. */
+  /** Key (GUID) of the folder the rule is deployed to. Defaults to the folder key the SDK was configured with; required when none is configured. */
   folderKey?: string;
   /** Version of the rule to evaluate. Defaults to the active version. */
   version?: string;

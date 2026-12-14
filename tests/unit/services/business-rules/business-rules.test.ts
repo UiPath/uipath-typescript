@@ -91,6 +91,21 @@ describe('BusinessRuleService Unit Tests', () => {
       expect(mockApiClient.post.mock.calls[0][2]?.headers).toEqual({ [FOLDER_KEY]: C.CONFIG_FOLDER_KEY });
     });
 
+    it('should send a padded folder key trimmed', async () => {
+      mockApiClient.post.mockResolvedValue(createMockRawEvaluateResponse());
+
+      await service.evaluate(C.RULE_NAME, INPUT, { folderKey: ` ${C.FOLDER_KEY} ` });
+
+      expect(mockApiClient.post.mock.calls[0][2]?.headers).toEqual({ [FOLDER_KEY]: C.FOLDER_KEY });
+    });
+
+    it('should reject with ValidationError on a blank folder key even when one is configured', async () => {
+      createService(C.CONFIG_FOLDER_KEY);
+
+      await expect(service.evaluate(C.RULE_NAME, INPUT, { folderKey: '   ' })).rejects.toBeInstanceOf(ValidationError);
+      expect(mockApiClient.post).not.toHaveBeenCalled();
+    });
+
     it('should reject with ValidationError when no folder key is given or configured', async () => {
       await expect(service.evaluate(C.RULE_NAME, INPUT)).rejects.toBeInstanceOf(ValidationError);
       expect(mockApiClient.post).not.toHaveBeenCalled();
@@ -127,10 +142,10 @@ describe('BusinessRuleService Unit Tests', () => {
       expect(mockApiClient.post.mock.calls[0][2]?.headers?.[FOLDER_KEY]).toBeUndefined();
     });
 
-    it('should reject when the request fails', async () => {
+    it('should reject with ValidationError when the server rejects the request', async () => {
       mockApiClient.post.mockRejectedValue(new ValidationError({ message: TEST_CONSTANTS.ERROR_MESSAGE }));
 
-      await expect(service.validate('')).rejects.toBeInstanceOf(ValidationError);
+      await expect(service.validate(C.DMN_XML)).rejects.toBeInstanceOf(ValidationError);
     });
   });
 });

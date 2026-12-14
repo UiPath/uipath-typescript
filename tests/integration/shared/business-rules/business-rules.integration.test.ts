@@ -52,6 +52,9 @@ describeIntegration('BusinessRules - Integration Tests', 'both', modes, () => {
     it('should evaluate only the requested decisions', async () => {
       const { result } = await businessRules.evaluate(ruleName, {}, { folderKey });
       const [first] = result.decisions;
+      if (!first) {
+        throw new Error('BUSINESS_RULES_TEST_RULE_NAME must name a rule with at least one decision');
+      }
 
       const scoped = await businessRules.evaluate(ruleName, {}, { folderKey, decisionNames: [first.decisionName] });
 
