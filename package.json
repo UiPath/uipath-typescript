@@ -355,6 +355,16 @@
                 "types": "./dist/ontologies/index.d.ts",
                 "default": "./dist/ontologies/index.cjs"
             }
+        },
+        "./coded-functions": {
+            "import": {
+                "types": "./dist/coded-functions/index.d.ts",
+                "default": "./dist/coded-functions/index.mjs"
+            },
+            "require": {
+                "types": "./dist/coded-functions/index.d.ts",
+                "default": "./dist/coded-functions/index.cjs"
+            }
         }
     },
     "files": [

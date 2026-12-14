@@ -1,4 +1,3 @@
-import { invocationScoped } from '@/services/invocation-service';
 import { track } from '../../../core/telemetry';
 import type { ExtractionResult } from '../../../models/document-understanding/framework/results.types';
 import type { OrchestratorDuModuleServiceModel } from '../../../models/orchestrator/orchestrator-du-module.models';
@@ -15,7 +14,6 @@ import { BaseService } from '../../base';
 /**
  * Service for the Orchestrator Document Understanding module.
  */
-@invocationScoped
 export class OrchestratorDuModuleService extends BaseService implements OrchestratorDuModuleServiceModel {
   @track('OrchestratorDuModule.SubmitExceptionReport')
   async submitExceptionReport(

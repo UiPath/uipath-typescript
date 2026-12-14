@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { executeHttp as executeHttpForInvocation } from '@/coded-functions';
 import { executeHttp } from '@/services/integration-service/execution/http-request';
 import { ValidationError } from '@/core/errors';
 import { FOLDER_KEY, TRACEPARENT, UIPATH_TRACEPARENT_ID } from '@/utils/constants/headers';
@@ -336,7 +337,7 @@ describe('executeHttp', () => {
     });
   });
 
-  describe('without a client', () => {
+  describe('from the coded functions entry, without a client', () => {
     let restoreEnv: () => void;
 
     beforeEach(() => {
@@ -354,8 +355,8 @@ describe('executeHttp', () => {
       const first = testInvocation(TEST_PLATFORM, TEST_CONSTANTS.ROBOT_KEY, TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN);
       const second = testInvocation(OTHER_PLATFORM, INVOCATION_TEST_CONSTANTS.OTHER_ROBOT_KEY, INVOCATION_TEST_CONSTANTS.OTHER_ACCESS_TOKEN);
 
-      await host.run(first, () => executeHttp(IS_TEST_CONSTANTS.CONNECTION_ID, IS_TEST_CONSTANTS.VENDOR_PATH));
-      await host.run(second, () => executeHttp(IS_TEST_CONSTANTS.CONNECTION_ID, IS_TEST_CONSTANTS.VENDOR_PATH));
+      await host.run(first, () => executeHttpForInvocation(IS_TEST_CONSTANTS.CONNECTION_ID, IS_TEST_CONSTANTS.VENDOR_PATH));
+      await host.run(second, () => executeHttpForInvocation(IS_TEST_CONSTANTS.CONNECTION_ID, IS_TEST_CONSTANTS.VENDOR_PATH));
 
       expect(sentRequests(fetchSpy)).toEqual([
         sentFor(TEST_PLATFORM, TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN, PASSTHROUGH_PATH),
@@ -367,7 +368,7 @@ describe('executeHttp', () => {
       const host = installTestHost();
 
       await host.run(testInvocation(TEST_PLATFORM, null, TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN), () =>
-        executeHttp(IS_TEST_CONSTANTS.CONNECTION_ID, IS_TEST_CONSTANTS.VENDOR_PATH, 'POST', { body: { subject: 'New' } }));
+        executeHttpForInvocation(IS_TEST_CONSTANTS.CONNECTION_ID, IS_TEST_CONSTANTS.VENDOR_PATH, 'POST', { body: { subject: 'New' } }));
 
       expect(sentBody()).toEqual({ method: 'POST', url: IS_TEST_CONSTANTS.VENDOR_PATH, body: '{"subject":"New"}' });
     });

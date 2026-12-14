@@ -14,7 +14,6 @@ import {
   BODY_METHODS,
   CARRIER_METHOD,
   ConnectionRequestService,
-  clientAndArgs,
   resolveCarrierRetry,
   resolveConnectorKey,
   type ConnectionRequest,
@@ -32,13 +31,6 @@ import { encodeUrlInputs } from './url-input';
 import { buildV4ActivityManifest, unwrapV4Response, usesV4Engine } from './v4-execute';
 
 const RESOURCE_TYPE = 'Execution.executeActivity';
-
-type ExecuteActivityArgs = [
-  connection: string | ConnectionResource,
-  objectName: string,
-  method?: ExecuteMethod,
-  options?: ExecuteActivityOptions,
-];
 
 /** Options that belong to one engine only; passing one to the other engine is refused. */
 const V3_ONLY_OPTIONS = ['files', 'bodyPartName', 'urlInputFields', 'fileResponse', 'maxRecords'] as const;
@@ -387,44 +379,12 @@ export function executeActivity(
   method?: ExecuteMethod,
   options?: ExecuteActivityOptions,
 ): Promise<ExecuteActivityResult>;
-/**
- * Run a connector activity through a connection without passing a client. In a UiPath
- * coded function, each call acts for the invocation that makes it; elsewhere, it uses the
- * configuration that `new UiPath()` loads.
- *
- * @experimental
- *
- * /// warning
- * Preview: This function is experimental and may change or be removed in future releases.
- * ///
- *
- * Like the forms that take a client, this does not throw on non-2xx responses.
- *
- * @param connection - Connection GUID, or a handle created with `resource.connection()` from
- *   `@uipath/uipath-typescript/resources`
- * @param objectName - Connector object name (e.g. `tickets`, `messages`)
- * @param method - HTTP method (defaults to `GET`)
- * @param options - Body, query params, files, paging (`maxRecords`), folder scoping
- *   (`folderId` / `folderKey` / `folderPath`), and robustness knobs (`retry`, `timeoutMs`, `signal`)
- * @returns Promise resolving to an {@link ExecuteActivityResult}
- *
- * @example
- * ```typescript
- * import { executeActivity } from '@uipath/uipath-typescript/connections';
- *
- * const result = await executeActivity('<connectionId>', 'tickets', 'GET', { maxRecords: 50 });
- * ```
- */
-export function executeActivity(
+export async function executeActivity(
+  uipath: IUiPath,
   connection: string | ConnectionResource,
   objectName: string,
-  method?: ExecuteMethod,
-  options?: ExecuteActivityOptions,
-): Promise<ExecuteActivityResult>;
-export async function executeActivity(
-  ...args: ExecuteActivityArgs | [IUiPath, ...ExecuteActivityArgs]
+  method: ExecuteMethod = 'GET',
+  options: ExecuteActivityOptions = {},
 ): Promise<ExecuteActivityResult> {
-  const [uipath, [connection, objectName, method = 'GET', options = {}]] =
-    await clientAndArgs<ExecuteActivityArgs>(args);
   return new ActivityExecution(uipath).executeActivity(connection, objectName, method, options);
 }

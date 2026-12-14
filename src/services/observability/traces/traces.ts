@@ -1,4 +1,3 @@
-import { invocationScoped } from '@/services/invocation-service';
 import { BaseService } from '../../base';
 import { pascalToCamelCaseKeys } from '../../../utils/transform';
 import {
@@ -27,7 +26,6 @@ import type { QueryParams } from '../../../models/common/request-spec';
 import { track } from '../../../core/telemetry';
 import { ValidationError } from '../../../core/errors';
 
-@invocationScoped
 export class TracesService extends BaseService implements TracesServiceModel {
 
   private transformOtelSpan(raw: RawSpanOtelResponse): SpanGetResponse {

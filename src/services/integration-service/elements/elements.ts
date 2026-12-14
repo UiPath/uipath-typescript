@@ -1,4 +1,3 @@
-import { invocationScoped } from '@/services/invocation-service';
 import { BaseService } from '../../base';
 import { track } from '../../../core/telemetry';
 import { ValidationError } from '../../../core/errors';
@@ -48,7 +47,6 @@ function requireArg(value: string, name: string, method: string): void {
  * const objects = await elements.getObjects('uipath-slack');
  * ```
  */
-@invocationScoped
 export class ElementsService extends BaseService implements ElementsServiceModel {
   @track('Elements.GetObjects')
   async getObjects(elementKey: string, options?: ElementObjectsGetOptions): Promise<ElementObject[]> {

@@ -1,4 +1,3 @@
-import { invocationScoped } from '@/services/invocation-service';
 import { BaseService } from '../../base';
 import {
   AgentMemoryFilterOptions,
@@ -16,7 +15,6 @@ import { track } from '../../../core/telemetry';
 /**
  * Service for managing UiPath Agent Memory.
  */
-@invocationScoped
 export class MemoryService extends BaseService implements AgentMemoryServiceModel {
   @track('AgentMemory.GetTimeline')
   async getTimeline(options?: AgentMemoryGetTimelineOptions): Promise<AgentMemoryGetTimelineResponse[]> {

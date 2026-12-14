@@ -57,7 +57,7 @@ export class BaseService {
    * and token management internally.
    *
    * @param instance - UiPath SDK instance providing authentication and configuration.
-   *                    Services supporting invocation scope resolve an omitted client at method call time.
+   *                    Services receive this via dependency injection in the modular pattern.
    * @param headers - Optional default headers to include in every request (e.g. `x-uipath-external-user-id` for
    *                  CAS external-app auth)
    *
@@ -79,10 +79,7 @@ export class BaseService {
    * const entities = new Entities(sdk);
    * ```
    */
-  constructor(instance: IUiPath, headers?: Record<string, string>);
-  /** When the client is omitted, each call uses the current invocation or environment. */
-  constructor(instance?: IUiPath, headers?: Record<string, string>);
-  constructor(instance?: IUiPath, headers?: Record<string, string>) {
+  constructor(instance: IUiPath, headers?: Record<string, string>) {
     const { config, context, tokenManager, folderKey, metaFolderKey, robotKey, publicAppClient } = SDKInternalsRegistry.get(instance);
     this.#apiClient = new ApiClient(config, context, tokenManager, headers ? { headers } : {});
     this.config = { folderKey, metaFolderKey, robotKey };

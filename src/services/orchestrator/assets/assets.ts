@@ -1,4 +1,3 @@
-import { invocationScoped } from '@/services/invocation-service';
 import { FolderScopedService } from '../../folder-scoped';
 import { AssetGetResponse, AssetGetAllOptions, AssetGetByIdOptions, AssetGetByKeyOptions, AssetGetByNameOptions, AssetGetSecretValueOptions, AssetNewValue, AssetRef, AssetUpdateValueByIdOptions, AssetUpdateValueOptions, AssetValueScope, AssetValueType } from '@/models/orchestrator/assets.types';
 import { AssetServiceModel } from '../../../models/orchestrator/assets.models';
@@ -49,7 +48,6 @@ function withoutResponseContent(error: unknown, assetName: string): Error {
 /**
  * Service for interacting with UiPath Orchestrator Assets API
  */
-@invocationScoped
 export class AssetService extends FolderScopedService implements AssetServiceModel {
   @track('Assets.GetAll')
   async getAll<T extends AssetGetAllOptions = AssetGetAllOptions>(

@@ -284,11 +284,16 @@ const serviceEntries = [
     name: 'ontologies',
     input: 'src/services/ontology/index.ts',
     output: 'ontologies/index'
+  },
+  {
+    name: 'coded-functions',
+    input: 'src/coded-functions/index.ts',
+    output: 'coded-functions/index'
   }
 ];
 
-// Services constructed without a client load the core module when first called. Every other entry imports the core
-// bundle for it, so no service bundle carries its own copy of core.
+// The coded functions entry loads the core module when a call first needs a client. Entries other than core import
+// the core bundle for it, so none carries its own copy of core.
 const coreEntry = 'src/core/index.ts';
 const coreModule = path.resolve(__dirname, coreEntry);
 

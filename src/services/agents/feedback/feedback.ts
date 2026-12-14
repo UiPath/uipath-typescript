@@ -1,4 +1,3 @@
-import { invocationScoped } from '@/services/invocation-service';
 import { BaseService } from '../../base';
 import {
   FeedbackResponse,
@@ -28,7 +27,6 @@ import { FOLDER_KEY } from '../../../utils/constants/headers';
 /**
  * Service for interacting with UiPath Agent Feedback API
  */
-@invocationScoped
 export class FeedbackService extends BaseService implements FeedbackServiceModel {
   @track('Feedback.GetAll')
   async getAll<T extends FeedbackGetAllOptions = FeedbackGetAllOptions>(

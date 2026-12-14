@@ -1,4 +1,3 @@
-import { invocationScoped } from '@/services/invocation-service';
 import { BaseService } from '../base';
 import {
   AgentGetConsumptionTimelineOptions,
@@ -78,7 +77,6 @@ function normalizeSummaryPeriod(period: RawAgentSummaryPeriod): AgentSummaryPeri
 /**
  * Service for interacting with the UiPath Agents API.
  */
-@invocationScoped
 export class AgentService extends BaseService implements AgentServiceModel {
   @track('Agents.GetAll')
   async getAll<T extends AgentGetAllOptions = AgentGetAllOptions>(

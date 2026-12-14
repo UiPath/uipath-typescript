@@ -1,4 +1,3 @@
-import { invocationScoped } from '@/services/invocation-service';
 import { FolderScopedService } from '../../folder-scoped';
 import { RawJobGetResponse, JobGetAllOptions, JobGetByIdOptions, JobStopOptions, JobResumeOptions, JobAttachmentGetResponse, JobLinkAttachmentOptions } from '../../../models/orchestrator/jobs.types';
 import { JobServiceModel, JobGetResponse, createJobWithMethods } from '../../../models/orchestrator/jobs.models';
@@ -23,7 +22,6 @@ import { StopStrategy } from '../../../models/orchestrator/processes.types';
 /**
  * Service for interacting with UiPath Orchestrator Jobs API
  */
-@invocationScoped
 export class JobService extends FolderScopedService implements JobServiceModel {
   private attachmentService: AttachmentService;
 
@@ -32,10 +30,7 @@ export class JobService extends FolderScopedService implements JobServiceModel {
    *
    * @param instance - UiPath SDK instance providing authentication and configuration
    */
-  constructor(instance: IUiPath);
-  /** When the client is omitted, each call uses the current invocation or environment. */
-  constructor(instance?: IUiPath);
-  constructor(instance?: IUiPath) {
+  constructor(instance: IUiPath) {
     super(instance);
     this.attachmentService = new AttachmentService(instance);
   }

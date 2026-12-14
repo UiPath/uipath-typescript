@@ -2,7 +2,6 @@
  * SubscriptionService — manages the current user's notification preferences.
  */
 
-import { invocationScoped } from '@/services/invocation-service';
 import { track } from '../../core/telemetry';
 import { BaseService } from '../base';
 
@@ -37,7 +36,6 @@ import { createHeaders } from '../../utils/http/headers';
  * Every public method takes the acting tenant GUID as the first argument, which the
  * SDK forwards to the subscription API on each call.
  */
-@invocationScoped
 export class SubscriptionService extends BaseService implements SubscriptionServiceModel {
   @track('Subscriptions.GetAll')
   async getAll(tenantId: string, options?: SubscriptionGetAllOptions): Promise<SubscriptionGetResponse> {

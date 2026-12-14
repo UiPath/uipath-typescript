@@ -1,6 +1,6 @@
 # Integration Service Execution
 
-Functions that run an operation through an Integration Service connection. Integration Service adds the connection's authentication, so the vendor's key or token stays out of your code. Import them from `@uipath/uipath-typescript/connections` and pass a `UiPath` instance as the first argument. In a coded function, [start with the connection](#in-a-coded-function) instead.
+Functions that run an operation through an Integration Service connection. Integration Service adds the connection's authentication, so the vendor's key or token stays out of your code. Import them from `@uipath/uipath-typescript/connections` and pass a `UiPath` instance as the first argument. In a coded function, [import them from the coded functions entry point](#in-a-coded-function) instead.
 
 | Function | Description |
 |----------|-------------|
@@ -121,11 +121,11 @@ A vendor error status is returned as the result and is not retried, a 429 or 5xx
 
 ## In a Coded Function
 
-On a runtime that provides `invocation@1` and `auth@1`, call these functions with the connection first. On older runtimes, pass `new UiPath(ctx)` before the connection. Each call acts for the invocation that makes it, with that invocation's org, tenant and token. Outside a coded function, such as in a script or a test, a call without an instance uses the [environment contract](authentication.md#server-side-and-scripts-environment-contract).
+In a coded function, import these functions from `@uipath/uipath-typescript/coded-functions` and call them with the connection first, without a client. Each call acts for the invocation that makes it, with that invocation's organization, tenant and token, so make it from a handler, as [Coded Functions](authentication.md#coded-functions) explains. Outside a coded functions runtime, such as in a script or a test, a call uses the [environment contract](authentication.md#server-side-and-scripts-environment-contract).
 
 ```typescript
 import { defineFunction } from '@uipath/coded-functions-js-sdk';
-import { execute } from '@uipath/uipath-typescript/connections';
+import { execute } from '@uipath/uipath-typescript/coded-functions';
 
 export default defineFunction({
   name: 'open-tickets',

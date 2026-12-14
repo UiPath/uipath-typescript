@@ -1,4 +1,3 @@
-import { invocationScoped } from '@/services/invocation-service';
 import { BaseService } from '../../../base';
 import {
   DecisionCreateInput,
@@ -30,7 +29,6 @@ import { createHeaders } from '../../../../utils/http/headers';
 import { FOLDER_KEY } from '../../../../utils/constants/headers';
 
 /** Service for recording and reading the Decisions API's Decision Object Model. */
-@invocationScoped
 export class DecisionsService extends BaseService implements DecisionsServiceModel {
   @track('Decisions.Create')
   async create(traceId: string, decisions: DecisionCreateInput[], folderKey: string): Promise<DecisionIngestAck[]> {

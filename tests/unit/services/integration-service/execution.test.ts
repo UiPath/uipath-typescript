@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { execute as executeForInvocation } from '@/coded-functions';
 import { execute } from '../../../../src/services/integration-service/execution/execution';
 import { ValidationError } from '../../../../src/core/errors';
 import { UiPath } from '../../../../src/core/uipath';
@@ -544,7 +545,7 @@ describe('execute', () => {
     });
   });
 
-  describe('without a client', () => {
+  describe('from the coded functions entry, without a client', () => {
     let restoreEnv: () => void;
 
     beforeEach(() => {
@@ -562,8 +563,8 @@ describe('execute', () => {
       const first = testInvocation(TEST_PLATFORM, TEST_CONSTANTS.ROBOT_KEY, TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN);
       const second = testInvocation(OTHER_PLATFORM, INVOCATION_TEST_CONSTANTS.OTHER_ROBOT_KEY, INVOCATION_TEST_CONSTANTS.OTHER_ACCESS_TOKEN);
 
-      await host.run(first, () => execute(IS_TEST_CONSTANTS.CONNECTION_ID, OBJECT_NAME));
-      await host.run(second, () => execute(IS_TEST_CONSTANTS.CONNECTION_ID, OBJECT_NAME));
+      await host.run(first, () => executeForInvocation(IS_TEST_CONSTANTS.CONNECTION_ID, OBJECT_NAME));
+      await host.run(second, () => executeForInvocation(IS_TEST_CONSTANTS.CONNECTION_ID, OBJECT_NAME));
 
       expect(sentRequests(fetchSpy)).toEqual([
         sentFor(TEST_PLATFORM, TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN, `/elements_/v3/element/instances/${IS_TEST_CONSTANTS.CONNECTION_ID}/${OBJECT_NAME}`),
@@ -576,7 +577,7 @@ describe('execute', () => {
       const handle = resource.connection({ id: IS_TEST_CONSTANTS.CONNECTION_ID, connector: IS_TEST_CONSTANTS.CONNECTOR_KEY });
 
       await host.run(testInvocation(TEST_PLATFORM, null, TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN), () =>
-        execute(handle, OBJECT_NAME, 'POST', { body: { subject: 'New' } }));
+        executeForInvocation(handle, OBJECT_NAME, 'POST', { body: { subject: 'New' } }));
 
       const [url, init] = fetchSpy.mock.calls[0];
       expect(url).toContain(`/elements_/v3/element/instances/${IS_TEST_CONSTANTS.CONNECTION_ID}/${OBJECT_NAME}`);
@@ -587,7 +588,7 @@ describe('execute', () => {
     it('rejects an empty connection id with a ValidationError', async () => {
       const host = installTestHost();
 
-      await expect(host.run(testInvocation(TEST_PLATFORM, null, TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN), () => execute('', OBJECT_NAME)))
+      await expect(host.run(testInvocation(TEST_PLATFORM, null, TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN), () => executeForInvocation('', OBJECT_NAME)))
         .rejects.toThrow(ValidationError);
       expect(fetchSpy).not.toHaveBeenCalled();
     });
@@ -595,7 +596,7 @@ describe('execute', () => {
     it('uses the environment outside a coded function', async () => {
       setContractEnv();
 
-      await execute(IS_TEST_CONSTANTS.CONNECTION_ID, OBJECT_NAME);
+      await executeForInvocation(IS_TEST_CONSTANTS.CONNECTION_ID, OBJECT_NAME);
 
       expect(sentRequests(fetchSpy)).toEqual([
         sentFor(TEST_PLATFORM, INVOCATION_TEST_CONSTANTS.ENVIRONMENT_ACCESS_TOKEN, `/elements_/v3/element/instances/${IS_TEST_CONSTANTS.CONNECTION_ID}/${OBJECT_NAME}`),
@@ -603,7 +604,7 @@ describe('execute', () => {
     });
 
     it('rejects a call that nothing configures', async () => {
-      await expect(execute(IS_TEST_CONSTANTS.CONNECTION_ID, OBJECT_NAME)).rejects.toThrow(UiPathEnvVars.ACCESS_TOKEN);
+      await expect(executeForInvocation(IS_TEST_CONSTANTS.CONNECTION_ID, OBJECT_NAME)).rejects.toThrow(UiPathEnvVars.ACCESS_TOKEN);
       expect(fetchSpy).not.toHaveBeenCalled();
     });
   });

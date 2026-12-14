@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { executeActivity as executeActivityForInvocation } from '@/coded-functions';
 import { executeActivity } from '@/services/integration-service/execution/activity';
 import { ValidationError } from '@/core/errors';
 import { UiPath } from '@/core/uipath';
@@ -1058,7 +1059,7 @@ describe('executeActivity', () => {
     });
   });
 
-  describe('without a client', () => {
+  describe('from the coded functions entry, without a client', () => {
     let restoreEnv: () => void;
 
     beforeEach(() => {
@@ -1076,8 +1077,8 @@ describe('executeActivity', () => {
       const first = testInvocation(TEST_PLATFORM, TEST_CONSTANTS.ROBOT_KEY, TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN);
       const second = testInvocation(OTHER_PLATFORM, INVOCATION_TEST_CONSTANTS.OTHER_ROBOT_KEY, INVOCATION_TEST_CONSTANTS.OTHER_ACCESS_TOKEN);
 
-      await host.run(first, () => executeActivity(IS_TEST_CONSTANTS.CONNECTION_ID, OBJECT_NAME));
-      await host.run(second, () => executeActivity(IS_TEST_CONSTANTS.CONNECTION_ID, OBJECT_NAME));
+      await host.run(first, () => executeActivityForInvocation(IS_TEST_CONSTANTS.CONNECTION_ID, OBJECT_NAME));
+      await host.run(second, () => executeActivityForInvocation(IS_TEST_CONSTANTS.CONNECTION_ID, OBJECT_NAME));
 
       expect(sentRequests(fetchSpy)).toEqual([
         sentFor(TEST_PLATFORM, TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN, `/elements_/v3/element/instances/${IS_TEST_CONSTANTS.CONNECTION_ID}/${OBJECT_NAME}`),
@@ -1089,7 +1090,7 @@ describe('executeActivity', () => {
       const host = installTestHost();
 
       await host.run(testInvocation(TEST_PLATFORM, null, TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN), () =>
-        executeActivity(IS_TEST_CONSTANTS.CONNECTION_ID, OBJECT_NAME, 'POST', { body: { subject: 'New' } }));
+        executeActivityForInvocation(IS_TEST_CONSTANTS.CONNECTION_ID, OBJECT_NAME, 'POST', { body: { subject: 'New' } }));
 
       const [, init] = fetchSpy.mock.calls[0];
       expect(init.method).toBe('POST');

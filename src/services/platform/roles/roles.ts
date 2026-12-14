@@ -3,7 +3,6 @@
  * (Authorization service).
  */
 
-import { invocationScoped } from '@/services/invocation-service';
 import { track } from '../../../core/telemetry';
 import { ValidationError } from '../../../core/errors';
 import type { IUiPath } from '../../../core/types';
@@ -79,7 +78,6 @@ const EFFECTIVE_ACCESS_SCOPE_TYPE = 'Tenant';
  * The organization is resolved by the SDK — no organization parameter travels in
  * these calls.
  */
-@invocationScoped
 export class PlatformRoleService extends BaseService implements PlatformRoleServiceModel {
   readonly #organizationIdResolver: OrganizationIdResolver;
 
@@ -88,10 +86,7 @@ export class PlatformRoleService extends BaseService implements PlatformRoleServ
    *
    * @param instance - UiPath SDK instance providing authentication and configuration
    */
-  constructor(instance: IUiPath);
-  /** When the client is omitted, each call uses the current invocation or environment. */
-  constructor(instance?: IUiPath);
-  constructor(instance?: IUiPath) {
+  constructor(instance: IUiPath) {
     super(instance);
     // The role write body needs the organization GUID; resolved once per SDK instance and shared
     this.#organizationIdResolver = SDKInternalsRegistry.getOrganizationIdResolver(instance);

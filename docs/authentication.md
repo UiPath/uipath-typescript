@@ -119,16 +119,18 @@ To create a confidential app-scoped External App:
 
 ## Coded Functions
 
-Construct a service without a client on a functions runtime that provides
-`invocation@1` and `auth@1`. Each method call uses the current invocation's
-organization, tenant, folder and token. You can construct the service at module
-scope, even when the runtime handles multiple invocations concurrently.
+In a coded function, wrap a service with `invocationScoped()` from
+`@uipath/uipath-typescript/coded-functions`, the entry point for coded functions.
+The wrapped service acts for the invocation that calls it, with that invocation's
+organization, tenant, folder and token, so it can live at module scope even when
+the runtime serves several invocations at the same time.
 
 ```typescript
 import { defineFunction } from '@uipath/coded-functions-js-sdk';
 import { Assets } from '@uipath/uipath-typescript/assets';
+import { invocationScoped } from '@uipath/uipath-typescript/coded-functions';
 
-const assets = new Assets();
+const assets = invocationScoped(Assets);
 
 export default defineFunction({
   name: 'read-config',
@@ -139,22 +141,30 @@ export default defineFunction({
 });
 ```
 
-Each call acts for the invocation it runs in. Await every call before the handler
-returns: a call that starts after its invocation completes fails with an
-`AuthenticationError`. That includes a call in a timer the handler left running,
-and a call that produces a streamed response body, which is read after the
-handler returns. Catch errors in any work the handler leaves running, because an
-unhandled rejection can stop the process and the other invocations it serves. An event listener runs in the
-invocation that emits the event, so give a listener on a shared emitter a client
+Make every call from a handler and await it before the handler returns. A call
+outside a handler fails with an `AuthenticationError` and sends no request. That
+covers a call at module top level, under `uip function run` and `serve` alike, a
+call in a timer the handler left running, and a call that produces a streamed
+response body, which is read after the handler returns. Catch errors in any work
+the handler leaves running, because an unhandled rejection can stop the process
+and the other invocations it serves. An event listener runs in the invocation
+that emits the event, so give a listener on a shared emitter a client
 [built from its own handler's context](#with-your-own-instance).
 
-Outside a coded function, the service uses the [environment contract](#server-side-and-scripts-environment-contract).
-On an older runtime, [create a client with the handler's context](#with-your-own-instance)
-and pass it to the constructor. Conversational Agent services also take an explicit client.
+Only SDK services are scoped to the invocation. Other state at module level, such
+as a cache or a variable, is shared by every invocation the process serves at the
+same time.
 
-The Integration Service functions `execute()`, `executeActivity()` and
-`executeHttp()` work the same way when you call them with the connection first
-and no instance, as [Integration Service Execution](integration-service-execution.md#in-a-coded-function)
+A wrapped service needs `@uipath/coded-functions-js-runtime` 0.13.0 or later;
+on an older runtime, a call fails with a `ValidationError` that says so. Outside
+a coded functions runtime, such as in a script or a test, the service uses the
+[environment contract](#server-side-and-scripts-environment-contract). A service
+with members that answer without a promise, such as Conversational Agent, takes an
+explicit client.
+
+The coded functions entry point also exports `execute()`, `executeActivity()` and
+`executeHttp()`, which take the connection first and no client, as
+[Integration Service Execution](integration-service-execution.md#in-a-coded-function)
 shows.
 
 ### With your own instance

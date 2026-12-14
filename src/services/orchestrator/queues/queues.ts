@@ -1,4 +1,3 @@
-import { invocationScoped } from '@/services/invocation-service';
 import { FolderScopedService } from '../../folder-scoped';
 import type { QueueResource } from '@/resources';
 import { unpackFolderScopedHandle } from '@/utils/overrides/handles';
@@ -76,7 +75,6 @@ function transformQueueItem(queueItem: Record<string, unknown>): QueueItem {
 /**
  * Service for interacting with UiPath Orchestrator Queues API
  */
-@invocationScoped
 export class QueueService extends FolderScopedService implements QueueServiceModel {
   // Bound queue objects call these so they hit exactly the queue they describe: name overrides
   // apply to lookups, not to a queue the caller already resolved.

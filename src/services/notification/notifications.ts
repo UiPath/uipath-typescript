@@ -2,7 +2,6 @@
  * NotificationService — manages the current user's notification inbox.
  */
 
-import { invocationScoped } from '@/services/invocation-service';
 import { track } from '../../core/telemetry';
 import { BaseService } from '../base';
 
@@ -46,7 +45,6 @@ import { PaginationType } from '../../utils/pagination/internal-types';
  * notification API identifies the tenant via the `X-UIPATH-Internal-TenantId`
  * header and the SDK forwards `tenantId` into that header on each call.
  */
-@invocationScoped
 export class NotificationService extends BaseService implements NotificationServiceModel {
   @track('Notifications.GetAll')
   async getAll<T extends NotificationGetAllOptions = NotificationGetAllOptions>(

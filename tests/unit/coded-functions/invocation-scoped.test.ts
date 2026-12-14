@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { invocationScoped } from '@/coded-functions';
 import { Assets, AssetService } from '@/services/orchestrator/assets';
 import { CaseInstances } from '@/services/maestro/cases';
 import { UiPath } from '@/core/uipath';
@@ -30,9 +31,9 @@ const sentTo = (platform: CodedFunctionPlatform, token: string): SentRequest => 
   folderKey: platform.folderKey ?? null,
 });
 
-const assets = new Assets();
+const assets = invocationScoped(Assets);
 
-describe('services constructed without a client', () => {
+describe('invocationScoped', () => {
   const requests: SentRequest[] = [];
   let restoreEnv: () => void;
 
@@ -74,7 +75,7 @@ describe('services constructed without a client', () => {
     expect(requests).toContainEqual(sentTo(OTHER_PLATFORM, INVOCATION_TEST_CONSTANTS.OTHER_ACCESS_TOKEN));
   });
 
-  it('should keep an explicit client when called from another invocation', async () => {
+  it('should leave a service built with a client acting for that client in any invocation', async () => {
     const explicit = new Assets(new UiPath(functionContext({ platform: FIRST_PLATFORM })));
     const host = installTestHost();
     const other = testInvocation(OTHER_PLATFORM, null, INVOCATION_TEST_CONSTANTS.OTHER_ACCESS_TOKEN);
@@ -84,8 +85,8 @@ describe('services constructed without a client', () => {
     expect(requests).toEqual([sentTo(FIRST_PLATFORM, TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN)]);
   });
 
-  it('should forward options to the service for the current invocation', async () => {
-    const cases = new CaseInstances(undefined, { useCaseAppRoutes: true });
+  it('should pass the constructor options to the service of each invocation', async () => {
+    const cases = invocationScoped(CaseInstances, { useCaseAppRoutes: true });
     const host = installTestHost();
     const invocation = testInvocation(FIRST_PLATFORM, null, TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN);
 
@@ -93,24 +94,38 @@ describe('services constructed without a client', () => {
     expect(requests).toEqual([]);
   });
 
-  it('should allow a subclass to call the service with super', async () => {
+  it('should run a subclass\'s own and inherited methods on the invocation\'s service', async () => {
     class ConfigAssets extends Assets {
       getConfig() {
         return super.getByName(ASSET_TEST_CONSTANTS.ASSET_NAME);
       }
     }
-    const configAssets = new ConfigAssets();
+    const configAssets = invocationScoped(ConfigAssets);
     const host = installTestHost();
     const invocation = testInvocation(FIRST_PLATFORM, null, TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN);
 
     await host.run(invocation, () => configAssets.getConfig());
+    await host.run(invocation, () => configAssets.getByName(ASSET_TEST_CONSTANTS.ASSET_NAME));
 
-    expect(requests).toEqual([sentTo(FIRST_PLATFORM, TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN)]);
+    expect(requests).toEqual([
+      sentTo(FIRST_PLATFORM, TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN),
+      sentTo(FIRST_PLATFORM, TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN),
+    ]);
   });
 
   it('should be an instance of its service class', () => {
     expect(assets).toBeInstanceOf(AssetService);
-    expect(assets.constructor).toBe(Assets);
+  });
+
+  it('should refuse a service with an accessor, which cannot wait for the invocation\'s client', () => {
+    class FolderAssets extends Assets {
+      get folder(): string {
+        return TEST_CONSTANTS.FOLDER_KEY;
+      }
+    }
+
+    // @ts-expect-error the accessor is the point of this test
+    expect(() => invocationScoped(FolderAssets)).toThrow(TypeError);
   });
 
   it('should let a test replace a method and restore it', async () => {
@@ -133,6 +148,15 @@ describe('services constructed without a client', () => {
     await assets.getByName(ASSET_TEST_CONSTANTS.ASSET_NAME, { folderKey: TEST_CONSTANTS.FOLDER_KEY });
 
     expect(requests).toEqual([sentTo(FIRST_PLATFORM, INVOCATION_TEST_CONSTANTS.ENVIRONMENT_ACCESS_TOKEN)]);
+  });
+
+  it('should reject a call outside a handler without sending the environment token', async () => {
+    setContractEnv();
+    installTestHost();
+
+    await expect(assets.getByName(ASSET_TEST_CONSTANTS.ASSET_NAME, { folderKey: TEST_CONSTANTS.FOLDER_KEY }))
+      .rejects.toThrow(AuthenticationError);
+    expect(requests).toEqual([]);
   });
 
   it('should reject a call that outlives its invocation without sending the environment token', async () => {
