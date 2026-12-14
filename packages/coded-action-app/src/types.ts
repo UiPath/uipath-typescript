@@ -65,19 +65,32 @@ export enum TaskActionStatus {
   Failed = 'failed',
 }
 
-/** The user or group a forward or reassign gave the task to. */
-export type TaskAssignee = {
-  /** Orchestrator id of the user or group. */
-  id: number;
-  /** Identity key of the user or group, when Action Center has one. */
-  key: string | null;
-  /** Name shown in Action Center's user picker. */
+/** The kind of user or group. Same as `TaskUserType` in `@uipath/uipath-typescript`. */
+export enum TaskUserType {
+  /** A user of this type is supposed to be used by a human. */
+  User = 'User',
+  /** A user of this type is automatically created when adding a robot, is associated with Robot role and it is used by a robot when communicating with Orchestrator. */
+  Robot = 'Robot',
+  /** A user of type Directory User */
+  DirectoryUser = 'DirectoryUser',
+  /** A user of type Directory Group */
+  DirectoryGroup = 'DirectoryGroup',
+  /** A user of type Directory Robot Account */
+  DirectoryRobot = 'DirectoryRobot',
+  /** A user of type Directory External Application */
+  DirectoryExternalApplication = 'DirectoryExternalApplication',
+}
+
+/** A user or group, as Action Center lists them. Same as `UserLoginInfo` in `@uipath/uipath-typescript`. */
+export interface UserLoginInfo {
+  name: string;
+  surname: string;
+  userName: string;
+  emailAddress: string;
   displayName: string;
-  /** Email address, when known. Usually null for a group. */
-  emailAddress: string | null;
-  /** True when a directory group was picked: the task is then offered to everyone in it. */
-  isGroup: boolean;
-};
+  id: number;
+  type: TaskUserType;
+}
 
 /** Response returned by Action Center after a save, forward, reassign or unassign attempt. */
 export type TaskActionResponse = {
@@ -89,15 +102,8 @@ export type TaskActionResponse = {
   errorCode: number | null;
   /** Human-readable error message returned on failure or cancellation, null on success. */
   errorMessage: string | null;
-  /** Set only on a successful forward or reassign: who the task now belongs to. */
-  assignee?: TaskAssignee;
-  /**
-   * Set only when a `postActionHook` was passed, the action succeeded or failed, and the hook threw or rejected.
-   * Action Center never undoes or retries the action because of it.
-   *
-   * @internal
-   */
-  postActionHookError?: unknown;
+  /** Set only on a successful forward or reassign: the user or group the task now belongs to. */
+  assignee?: UserLoginInfo;
 };
 
 /** How the app works with Action Center for the current task, set with `setTaskConfig`. */
@@ -112,39 +118,14 @@ export type TaskConfig = {
   handledActions?: TaskAction[];
 };
 
-/**
- * Options for `saveTask`, `forwardTask`, `reassignTask` and `unassignTask`.
- *
- * @internal
- */
-export type TaskActionOptions = {
-  /**
-   * Runs after Action Center reports that the action succeeded or failed, while the task is still on screen
-   * (for example, to write the outcome to your own system); check `response.status` to tell which.
-   * Action Center keeps the task locked until the hook resolves or rejects, or for at most 30 seconds
-   * (`POST_ACTION_HOOK_TIMEOUT_MS`). After a successful forward, reassign or unassign it then moves on
-   * to the next task; after a save or a failure it simply unlocks. It is not called when the user dismisses Action Center's dialog.
-   *
-   * @internal
-   */
-  postActionHook?: (response: TaskActionResponse) => Promise<void> | void;
-};
-
 /** Options for `reassignTask`. */
-export interface ReassignTaskOptions extends TaskActionOptions {
+export interface ReassignTaskOptions {
   /**
    * Username or email address of the user or group to preselect in Action Center's Reassign dialog. The admin
    * still confirms, and can pick someone else. If nobody in the task's folder matches, nothing is preselected.
    */
   recipient?: string;
 }
-
-/**
- * How long Action Center waits for a `postActionHook` before it moves on to the next task.
- *
- * @internal
- */
-export const POST_ACTION_HOOK_TIMEOUT_MS = 30_000;
 
 /** Response returned by Action Center after a task completion attempt. This type is used by coded-action-app package */
 export type TaskCompleteResponse = {
@@ -154,29 +135,4 @@ export type TaskCompleteResponse = {
   errorCode: number | null,
   /** Human-readable error message returned on failure or cancellation, null when successful. */
   errorMessage: string | null,
-  /**
-   * Set only when a `postActionHook` was passed, the completion succeeded or failed, and the hook threw or rejected.
-   * Action Center never undoes or retries the completion because of it.
-   *
-   * @internal
-   */
-  postActionHookError?: unknown,
-}
-
-/**
- * Options for `completeTask`.
- *
- * @internal
- */
-export type TaskCompleteOptions = {
-  /**
-   * Runs after Action Center reports that the completion succeeded or failed, while the task is still on screen
-   * (for example, to write the outcome to your own system); check `response.success` to tell which.
-   * Action Center keeps the task locked until the hook resolves or rejects, or for at most 30 seconds
-   * (`POST_ACTION_HOOK_TIMEOUT_MS`). After a successful completion it then moves on to the next task;
-   * after a failure it simply unlocks. It is not called when the user dismisses Action Center's dialog.
-   *
-   * @internal
-   */
-  postActionHook?: (response: TaskCompleteResponse) => Promise<void> | void,
 }

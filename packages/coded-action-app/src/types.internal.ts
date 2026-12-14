@@ -1,4 +1,4 @@
-import { Task, TaskAction, TaskActionResponse, TaskCompleteResponse } from "./types";
+import { ReassignTaskOptions, Task, TaskAction, TaskActionResponse, TaskCompleteResponse } from "./types";
 
 export enum ActionCenterEventNames {
   INIT = 'AC.init',
@@ -20,6 +20,31 @@ export enum ActionCenterEventNames {
  * (never after a dismissed dialog, which the app sees as a failure).
  */
 export type HookInstruction = { runPostActionHook?: boolean };
+
+/*
+ * Post-action hooks: internal, so not exported or in the public signatures, but the service methods accept them.
+ * A hook runs after the action succeeds or fails, while Action Center keeps the task locked (at most 30 seconds).
+ * If it throws, the response gets postActionHookError; the action is never undone.
+ */
+
+/** A task-action response, as the SDK resolves it when a hook was passed. */
+export type TaskActionResponseWithHook = TaskActionResponse & { postActionHookError?: unknown };
+
+/** A completion response, as the SDK resolves it when a hook was passed. */
+export type TaskCompleteResponseWithHook = TaskCompleteResponse & { postActionHookError?: unknown };
+
+/** Hook options for saveTask, forwardTask, reassignTask and unassignTask. */
+export type TaskActionHookOptions = {
+  postActionHook?: (response: TaskActionResponseWithHook) => Promise<void> | void;
+};
+
+/** Hook options for completeTask. */
+export type TaskCompleteHookOptions = {
+  postActionHook?: (response: TaskCompleteResponseWithHook) => Promise<void> | void;
+};
+
+/** reassignTask's options, plus the hook. */
+export type ReassignTaskHookOptions = ReassignTaskOptions & TaskActionHookOptions;
 
 export type TaskActionRequest = {
   action: TaskAction;

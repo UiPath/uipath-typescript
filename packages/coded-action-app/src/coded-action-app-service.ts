@@ -3,10 +3,8 @@ import {
   TaskConfig,
   MessageSeverity,
   TaskAction,
-  TaskActionOptions,
   TaskActionResponse,
   ReassignTaskOptions,
-  TaskCompleteOptions,
   TaskCompleteResponse,
 } from './types';
 import { CodedActionAppServiceModel } from './coded-action-app.models';
@@ -14,7 +12,12 @@ import {
   ActionCenterEventNames,
   ActionCenterEventResponsePayload,
   HookInstruction,
+  ReassignTaskHookOptions,
+  TaskActionHookOptions,
   TaskActionRequest,
+  TaskActionResponseWithHook,
+  TaskCompleteHookOptions,
+  TaskCompleteResponseWithHook,
   TaskWithCloudUserId,
 } from './types.internal';
 import { telemetryClient, track } from './telemetry';
@@ -63,8 +66,9 @@ export class CodedActionAppService implements CodedActionAppServiceModel {
    * @throws {Error} If the host origin (`basedomain` query parameter) is missing.
    * @throws {Error} If a completeTask call is already in progress.
    */
+  completeTask(actionTaken: string, data: unknown): Promise<TaskCompleteResponse>;
   @track('CodedActionApp.CompleteTask')
-  completeTask(actionTaken: string, data: unknown, options?: TaskCompleteOptions): Promise<TaskCompleteResponse> {
+  completeTask(actionTaken: string, data: unknown, options?: TaskCompleteHookOptions): Promise<TaskCompleteResponseWithHook> {
     if (this.isCompletingTask) {
       return Promise.reject(new Error('A completeTask call is already in progress'));
     }
@@ -73,7 +77,7 @@ export class CodedActionAppService implements CodedActionAppServiceModel {
     const postActionHook = options?.postActionHook;
     const content = { data, action: actionTaken, hasPostActionHook: !!postActionHook };
 
-    return new Promise<TaskCompleteResponse>((resolve, reject) => {
+    return new Promise<TaskCompleteResponseWithHook>((resolve, reject) => {
       if (!this.parentOrigin) {
         this.isCompletingTask = false;
         reject(new Error('Cannot complete task: basedomain query parameter is missing'));
@@ -83,7 +87,7 @@ export class CodedActionAppService implements CodedActionAppServiceModel {
       const messageListener = async (event: MessageEvent<ActionCenterEventResponsePayload>) => {
         if (event.origin !== this.parentOrigin) return;
         if (event.data?.eventType !== ActionCenterEventNames.COMPLETERESPONSE) return;
-        const { runPostActionHook: shouldRunHook, ...response } = event.data.content as TaskCompleteResponse & HookInstruction;
+        const { runPostActionHook: shouldRunHook, ...response } = event.data.content as TaskCompleteResponseWithHook & HookInstruction;
 
         this.cleanup(messageListener);
 
@@ -180,8 +184,9 @@ export class CodedActionAppService implements CodedActionAppServiceModel {
    * @throws {Error} If `getTask()` has not resolved yet.
    * @throws {Error} If a save / forward / reassign / unassign call is already in progress.
    */
+  saveTask(data: unknown): Promise<TaskActionResponse>;
   @track('CodedActionApp.SaveTask')
-  saveTask(data: unknown, options?: TaskActionOptions): Promise<TaskActionResponse> {
+  saveTask(data: unknown, options?: TaskActionHookOptions): Promise<TaskActionResponseWithHook> {
     return this.performTaskAction(TaskAction.Save, options, data);
   }
 
@@ -193,8 +198,9 @@ export class CodedActionAppService implements CodedActionAppServiceModel {
    * @throws {Error} If `getTask()` has not resolved yet.
    * @throws {Error} If a save / forward / reassign / unassign call is already in progress.
    */
+  forwardTask(): Promise<TaskActionResponse>;
   @track('CodedActionApp.ForwardTask')
-  forwardTask(options?: TaskActionOptions): Promise<TaskActionResponse> {
+  forwardTask(options?: TaskActionHookOptions): Promise<TaskActionResponseWithHook> {
     return this.performTaskAction(TaskAction.Forward, options);
   }
 
@@ -208,8 +214,9 @@ export class CodedActionAppService implements CodedActionAppServiceModel {
    * @throws {Error} If `getTask()` has not resolved yet.
    * @throws {Error} If a save / forward / reassign / unassign call is already in progress.
    */
+  reassignTask(options?: ReassignTaskOptions): Promise<TaskActionResponse>;
   @track('CodedActionApp.ReassignTask')
-  reassignTask(options?: ReassignTaskOptions): Promise<TaskActionResponse> {
+  reassignTask(options?: ReassignTaskHookOptions): Promise<TaskActionResponseWithHook> {
     const recipient = options?.recipient?.trim();
     return this.performTaskAction(TaskAction.Reassign, options, undefined, recipient || undefined);
   }
@@ -222,8 +229,9 @@ export class CodedActionAppService implements CodedActionAppServiceModel {
    * @throws {Error} If `getTask()` has not resolved yet.
    * @throws {Error} If a save / forward / reassign / unassign call is already in progress.
    */
+  unassignTask(): Promise<TaskActionResponse>;
   @track('CodedActionApp.UnassignTask')
-  unassignTask(options?: TaskActionOptions): Promise<TaskActionResponse> {
+  unassignTask(options?: TaskActionHookOptions): Promise<TaskActionResponseWithHook> {
     return this.performTaskAction(TaskAction.Unassign, options);
   }
 
@@ -243,10 +251,10 @@ export class CodedActionAppService implements CodedActionAppServiceModel {
 
   private performTaskAction(
     action: TaskAction,
-    options?: TaskActionOptions,
+    options?: TaskActionHookOptions,
     data?: unknown,
     recipient?: string,
-  ): Promise<TaskActionResponse> {
+  ): Promise<TaskActionResponseWithHook> {
     if (!this.parentOrigin) {
       return Promise.reject(new Error(`Cannot ${action} task: basedomain query parameter is missing`));
     }
@@ -267,11 +275,11 @@ export class CodedActionAppService implements CodedActionAppServiceModel {
       ...(recipient ? { recipient } : {}),
     };
 
-    return new Promise<TaskActionResponse>((resolve) => {
+    return new Promise<TaskActionResponseWithHook>((resolve) => {
       const messageListener = async (event: MessageEvent<ActionCenterEventResponsePayload>) => {
         if (event.origin !== this.parentOrigin) return;
         if (event.data?.eventType !== ActionCenterEventNames.TASKACTIONRESPONSE) return;
-        const { runPostActionHook: shouldRunHook, ...response } = event.data.content as TaskActionResponse & HookInstruction;
+        const { runPostActionHook: shouldRunHook, ...response } = event.data.content as TaskActionResponseWithHook & HookInstruction;
 
         this.cleanup(messageListener);
 

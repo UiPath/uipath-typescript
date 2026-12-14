@@ -2,10 +2,8 @@ import {
   Task,
   TaskConfig,
   MessageSeverity,
-  TaskActionOptions,
   TaskActionResponse,
   ReassignTaskOptions,
-  TaskCompleteOptions,
   TaskCompleteResponse,
 } from './types';
 
@@ -64,7 +62,7 @@ export interface CodedActionAppServiceModel {
    * }
    * ```
    */
-  completeTask(actionTaken: string, data: unknown, options?: TaskCompleteOptions): Promise<TaskCompleteResponse>;
+  completeTask(actionTaken: string, data: unknown): Promise<TaskCompleteResponse>;
 
   /**
    * Displays a toast message inside Action Center.
@@ -152,7 +150,7 @@ export interface CodedActionAppServiceModel {
    * }
    * ```
    */
-  saveTask(data: unknown, options?: TaskActionOptions): Promise<TaskActionResponse>;
+  saveTask(data: unknown): Promise<TaskActionResponse>;
 
   /**
    * Opens Action Center's Forward dialog for the current task, like its Forward button. If Forward isn't
@@ -174,7 +172,7 @@ export interface CodedActionAppServiceModel {
    * }
    * ```
    */
-  forwardTask(options?: TaskActionOptions): Promise<TaskActionResponse>;
+  forwardTask(): Promise<TaskActionResponse>;
 
   /**
    * Opens Action Center's Reassign dialog for the current task. Only task admins can reassign;
@@ -213,5 +211,5 @@ export interface CodedActionAppServiceModel {
    * const result = await service.unassignTask();
    * ```
    */
-  unassignTask(options?: TaskActionOptions): Promise<TaskActionResponse>;
+  unassignTask(): Promise<TaskActionResponse>;
 }

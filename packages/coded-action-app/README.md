@@ -243,16 +243,19 @@ type TaskActionResponse = {
   status: TaskActionStatus;        // 'success' | 'failed' (a dismissed dialog is 'failed'; errorMessage says so)
   errorCode: number | null;
   errorMessage: string | null;
-  assignee?: TaskAssignee;         // set only on a successful forward or reassign
+  assignee?: UserLoginInfo;        // set only on a successful forward or reassign
 };
 
-type TaskAssignee = {
-  id: number;
-  key: string | null;
+// Same as UserLoginInfo in @uipath/uipath-typescript
+interface UserLoginInfo {
+  name: string;
+  surname: string;
+  userName: string;
+  emailAddress: string;
   displayName: string;
-  emailAddress: string | null;     // usually null for a group
-  isGroup: boolean;                // a directory group was picked: the task is offered to everyone in it
-};
+  id: number;
+  type: TaskUserType;              // 'User' | 'Robot' | 'DirectoryUser' | 'DirectoryGroup' | 'DirectoryRobot' | 'DirectoryExternalApplication'
+}
 
 type ReassignTaskOptions = {
   recipient?: string;              // username or email address to preselect in the Reassign dialog
