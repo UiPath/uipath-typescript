@@ -299,7 +299,7 @@ export class UiPath implements IUiPath {
     if (this.#functionContext !== undefined) {
       const tokenServesContext = environmentTokenServesContext(config, loaded);
       this.#environmentToken = tokenServesContext ? nonBlank(loaded?.secret) : undefined;
-      this.#missingTokenMessage = `UiPath SDK has no access token for this call: ${contextTokenGap(loaded)}.`;
+      this.#missingTokenMessage = `UiPath SDK has no access token for this call: ${contextTokenGap(loaded, config?.baseUrl)}.`;
       if (loaded && !tokenServesContext) environment = { ...loaded, secret: undefined };
     }
     const layers = [environment, metaConfig, config]

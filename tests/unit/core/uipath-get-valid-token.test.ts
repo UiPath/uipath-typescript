@@ -104,7 +104,7 @@ describe('UiPath.getValidToken()', () => {
     } else {
       await expect(sdk.getValidToken()).rejects.toBeInstanceOf(AuthenticationError);
       await expect(sdk.getValidToken()).rejects.toThrow(
-        `ctx.robot.accessToken is null (or set ${UiPathEnvVars.ACCESS_TOKEN})`,
+        `ctx.robot.accessToken is null (or set ${UiPathEnvVars.ACCESS_TOKEN}, with ${UiPathEnvVars.BASE_URL} naming the host of ctx.platform.baseUrl)`,
       );
     }
   });
