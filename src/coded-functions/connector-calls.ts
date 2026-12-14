@@ -9,9 +9,9 @@ import type {
   ExecuteOptions,
   ExecuteResult,
 } from '@/models/integration-service/execution.types';
-import { execute as executeWithClient } from '@/services/integration-service/execution/execution';
-import { executeActivity as executeActivityWithClient } from '@/services/integration-service/execution/activity';
-import { executeHttp as executeHttpWithClient } from '@/services/integration-service/execution/http-request';
+import { executeOnConnection } from '@/services/integration-service/execution/execution';
+import { executeActivityOnConnection } from '@/services/integration-service/execution/activity';
+import { executeHttpOnConnection } from '@/services/integration-service/execution/http-request';
 
 /**
  * Execute an arbitrary HTTP operation against a connection, for the function invocation that makes
@@ -47,10 +47,7 @@ export async function execute(
   method?: ExecuteMethod,
   options?: ExecuteOptions,
 ): Promise<ExecuteResult> {
-  const client = await invocationClient();
-  return typeof connection === 'string'
-    ? executeWithClient(client, connection, objectName, method, options)
-    : executeWithClient(client, connection, objectName, method, options);
+  return executeOnConnection(await invocationClient(), connection, objectName, method, options);
 }
 
 /**
@@ -87,10 +84,7 @@ export async function executeActivity(
   method?: ExecuteMethod,
   options?: ExecuteActivityOptions,
 ): Promise<ExecuteActivityResult> {
-  const client = await invocationClient();
-  return typeof connection === 'string'
-    ? executeActivityWithClient(client, connection, objectName, method, options)
-    : executeActivityWithClient(client, connection, objectName, method, options);
+  return executeActivityOnConnection(await invocationClient(), connection, objectName, method, options);
 }
 
 /**
@@ -127,8 +121,5 @@ export async function executeHttp(
   method?: ExecuteMethod,
   options?: ExecuteHttpOptions,
 ): Promise<ExecuteHttpResult> {
-  const client = await invocationClient();
-  return typeof connection === 'string'
-    ? executeHttpWithClient(client, connection, url, method, options)
-    : executeHttpWithClient(client, connection, url, method, options);
+  return executeHttpOnConnection(await invocationClient(), connection, url, method, options);
 }

@@ -200,6 +200,21 @@ export async function execute(
   uipath: IUiPath,
   connection: string | ConnectionResource,
   objectName: string,
+  method?: ExecuteMethod,
+  options?: ExecuteOptions,
+): Promise<ExecuteResult> {
+  return executeOnConnection(uipath, connection, objectName, method, options);
+}
+
+/**
+ * {@link execute} for a connection given in either form, for a caller that holds the union.
+ *
+ * @internal
+ */
+export function executeOnConnection(
+  uipath: IUiPath,
+  connection: string | ConnectionResource,
+  objectName: string,
   method: ExecuteMethod = 'GET',
   options: ExecuteOptions = {},
 ): Promise<ExecuteResult> {

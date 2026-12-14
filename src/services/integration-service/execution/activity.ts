@@ -383,6 +383,21 @@ export async function executeActivity(
   uipath: IUiPath,
   connection: string | ConnectionResource,
   objectName: string,
+  method?: ExecuteMethod,
+  options?: ExecuteActivityOptions,
+): Promise<ExecuteActivityResult> {
+  return executeActivityOnConnection(uipath, connection, objectName, method, options);
+}
+
+/**
+ * {@link executeActivity} for a connection given in either form, for a caller that holds the union.
+ *
+ * @internal
+ */
+export function executeActivityOnConnection(
+  uipath: IUiPath,
+  connection: string | ConnectionResource,
+  objectName: string,
   method: ExecuteMethod = 'GET',
   options: ExecuteActivityOptions = {},
 ): Promise<ExecuteActivityResult> {

@@ -208,6 +208,21 @@ export async function executeHttp(
   uipath: IUiPath,
   connection: string | ConnectionResource,
   url: string,
+  method?: ExecuteMethod,
+  options?: ExecuteHttpOptions,
+): Promise<ExecuteHttpResult> {
+  return executeHttpOnConnection(uipath, connection, url, method, options);
+}
+
+/**
+ * {@link executeHttp} for a connection given in either form, for a caller that holds the union.
+ *
+ * @internal
+ */
+export function executeHttpOnConnection(
+  uipath: IUiPath,
+  connection: string | ConnectionResource,
+  url: string,
   method: ExecuteMethod = 'GET',
   options: ExecuteHttpOptions = {},
 ): Promise<ExecuteHttpResult> {
