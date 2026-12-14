@@ -124,24 +124,20 @@ export type TaskActionOptions = {
    * Action Center keeps the task locked until the hook resolves or rejects, or for at most 30 seconds
    * (`POST_ACTION_HOOK_TIMEOUT_MS`). After a successful forward, reassign or unassign it then moves on
    * to the next task; after a save or a failure it simply unlocks. It is not called when the user dismisses Action Center's dialog.
+   *
+   * @internal
    */
   postActionHook?: (response: TaskActionResponse) => Promise<void> | void;
 };
 
 /** Options for `reassignTask`. */
-export type ReassignTaskOptions = {
+export interface ReassignTaskOptions extends TaskActionOptions {
   /**
    * Username or email address of the user or group to preselect in Action Center's Reassign dialog. The admin
    * still confirms, and can pick someone else. If nobody in the task's folder matches, nothing is preselected.
    */
   recipient?: string;
-  /**
-   * As in {@link TaskActionOptions}.
-   *
-   * @internal
-   */
-  postActionHook?: TaskActionOptions['postActionHook'];
-};
+}
 
 /**
  * How long Action Center waits for a `postActionHook` before it moves on to the next task.

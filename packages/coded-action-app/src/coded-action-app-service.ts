@@ -157,11 +157,14 @@ export class CodedActionAppService implements CodedActionAppServiceModel {
   }
 
   /**
-   * Tells Action Center how the app works with the current task, e.g. which actions it provides its own
-   * buttons for. Call it when the app loads, before or after `getTask`; each call replaces the previous one.
+   * Tells Action Center which task actions (Save, Forward, Reassign, Unassign) your app has its own buttons for.
+   * For the current task, Action Center then hides its own header buttons for those actions, so the user isn't
+   * offered the same action twice. The app can call `saveTask`, `forwardTask`, `reassignTask` and `unassignTask`
+   * only for the actions listed here.
    *
-   * @param config - The {@link TaskConfig}. `handledActions` hides Action Center's matching header buttons,
-   *   and only those actions may then be called from the app.
+   * Call it once when the app loads, before or after `getTask`. Calling it again replaces the earlier list.
+   *
+   * @param config - The {@link TaskConfig}. List your app's actions in `handledActions`.
    */
   @track('CodedActionApp.SetTaskConfig')
   setTaskConfig(config: TaskConfig): void {

@@ -114,11 +114,14 @@ export interface CodedActionAppServiceModel {
   getTask(): Promise<Task>;
 
   /**
-   * Tells Action Center how the app works with the current task. Call it when the app loads, before or
-   * after `getTask`; each call replaces the previous one.
+   * Tells Action Center which task actions (Save, Forward, Reassign, Unassign) your app has its own buttons for.
+   * For the current task, Action Center then hides its own header buttons for those actions, so the user isn't
+   * offered the same action twice. The app can call `saveTask`, `forwardTask`, `reassignTask` and `unassignTask`
+   * only for the actions listed here.
    *
-   * @param config - The {@link TaskConfig}, e.g. `handledActions`: the actions your app provides its own
-   *   buttons for. Action Center hides its matching header buttons, and only these may be called from the app.
+   * Call it once when the app loads, before or after `getTask`. Calling it again replaces the earlier list.
+   *
+   * @param config - The {@link TaskConfig}. List your app's actions in `handledActions`.
    * @example
    * ```typescript
    * import { TaskAction } from '@uipath/coded-action-app';
@@ -130,10 +133,8 @@ export interface CodedActionAppServiceModel {
   setTaskConfig(config: TaskConfig): void;
 
   /**
-   * Saves the task's data in Action Center, as its header Save button does, without completing the task.
-   * Action Center applies the Save button's rules: the task must be pending, assigned to the current user,
-   * not read-only, and saving must be enabled. Otherwise the call resolves with status `failed`.
-   * The task stays open afterwards.
+   * Directly saves the task's data without completing it, like Action Center's Save button. If Save isn't allowed
+   * for this task, the call resolves with status `failed`.
    *
    * @param data - The task data to save. Pass the full current task data.
    * @returns A promise that resolves with a {@link TaskActionResponse} once Action Center has saved (or failed to).
@@ -154,10 +155,9 @@ export interface CodedActionAppServiceModel {
   saveTask(data: unknown, options?: TaskActionOptions): Promise<TaskActionResponse>;
 
   /**
-   * Opens Action Center's Forward dialog for the current task, the same dialog as its header toolbar.
-   * Action Center applies its usual rules: the task must be pending, assigned to the current user,
-   * not read-only, and forwarding must be enabled. Otherwise the call resolves with status `failed`.
-   * After a successful forward Action Center moves on to the next task, which unloads the app.
+   * Opens Action Center's Forward dialog for the current task, like its Forward button. If Forward isn't
+   * allowed for this task, the call resolves with status `failed`. After a successful forward, Action Center
+   * moves on to the next task, which unloads the app.
    *
    * @returns A promise that resolves with a {@link TaskActionResponse} after the user confirms or cancels the dialog.
    * @throws {Error} If the host origin (`basedomain` query parameter) is missing.
