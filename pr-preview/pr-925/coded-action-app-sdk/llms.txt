@@ -217,7 +217,7 @@ ______________________________________________________________________
 
 > **forwardTask**(`options?`: `TaskActionOptions`): `Promise`\<[`TaskActionResponse`](../../type-aliases/TaskActionResponse/)>
 
-Opens Action Center's Forward dialog for the current task, the same dialog as its header toolbar. Action Center applies its usual rules: the task must be pending, assigned to the current user, not read-only, and forwarding must be enabled. Otherwise the call resolves with status `failed`. After a successful forward Action Center moves on to the next task, which unloads the app.
+Opens Action Center's Forward dialog for the current task, like its Forward button. If Forward isn't allowed for this task, the call resolves with status `failed`. After a successful forward, Action Center moves on to the next task, which unloads the app.
 
 #### Parameters
 
@@ -303,7 +303,7 @@ ______________________________________________________________________
 
 ### reassignTask()
 
-> **reassignTask**(`options?`: [`ReassignTaskOptions`](../../type-aliases/ReassignTaskOptions/)): `Promise`\<[`TaskActionResponse`](../../type-aliases/TaskActionResponse/)>
+> **reassignTask**(`options?`: [`ReassignTaskOptions`](../ReassignTaskOptions/)): `Promise`\<[`TaskActionResponse`](../../type-aliases/TaskActionResponse/)>
 
 Opens Action Center's Reassign dialog for the current task. Only task admins can reassign; for anyone else the call resolves with status `failed`.
 
@@ -311,9 +311,9 @@ Pass a `recipient` (a username or email address) to have the dialog open with th
 
 #### Parameters
 
-| Parameter  | Type                                                             | Description                                                                                                 |
-| ---------- | ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `options?` | [`ReassignTaskOptions`](../../type-aliases/ReassignTaskOptions/) | Optional [ReassignTaskOptions](../../type-aliases/ReassignTaskOptions/), e.g. the `recipient` to preselect. |
+| Parameter  | Type                                             | Description                                                                                 |
+| ---------- | ------------------------------------------------ | ------------------------------------------------------------------------------------------- |
+| `options?` | [`ReassignTaskOptions`](../ReassignTaskOptions/) | Optional [ReassignTaskOptions](../ReassignTaskOptions/), e.g. the `recipient` to preselect. |
 
 #### Returns
 
@@ -349,7 +349,7 @@ ______________________________________________________________________
 
 > **saveTask**(`data`: `unknown`, `options?`: `TaskActionOptions`): `Promise`\<[`TaskActionResponse`](../../type-aliases/TaskActionResponse/)>
 
-Saves the task's data in Action Center, as its header Save button does, without completing the task. Action Center applies the Save button's rules: the task must be pending, assigned to the current user, not read-only, and saving must be enabled. Otherwise the call resolves with status `failed`. The task stays open afterwards.
+Directly saves the task's data without completing it, like Action Center's Save button. If Save isn't allowed for this task, the call resolves with status `failed`.
 
 #### Parameters
 
@@ -394,13 +394,15 @@ ______________________________________________________________________
 
 > **setTaskConfig**(`config`: [`TaskConfig`](../../type-aliases/TaskConfig/)): `void`
 
-Tells Action Center how the app works with the current task. Call it when the app loads, before or after `getTask`; each call replaces the previous one.
+Tells Action Center which task actions (Save, Forward, Reassign, Unassign) your app has its own buttons for. For the current task, Action Center then hides its own header buttons for those actions, so the user isn't offered the same action twice. The app can call `saveTask`, `forwardTask`, `reassignTask` and `unassignTask` only for the actions listed here.
+
+Call it once when the app loads, before or after `getTask`. Calling it again replaces the earlier list.
 
 #### Parameters
 
-| Parameter | Type                                           | Description                                                                                                                                                                                                             |
-| --------- | ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `config`  | [`TaskConfig`](../../type-aliases/TaskConfig/) | The [TaskConfig](../../type-aliases/TaskConfig/), e.g. `handledActions`: the actions your app provides its own buttons for. Action Center hides its matching header buttons, and only these may be called from the app. |
+| Parameter | Type                                           | Description                                                                                    |
+| --------- | ---------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `config`  | [`TaskConfig`](../../type-aliases/TaskConfig/) | The [TaskConfig](../../type-aliases/TaskConfig/). List your app's actions in `handledActions`. |
 
 #### Returns
 

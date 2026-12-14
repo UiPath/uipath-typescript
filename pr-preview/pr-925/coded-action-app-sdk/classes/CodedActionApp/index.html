@@ -4463,7 +4463,7 @@ signalling that the user has finished interacting with the task.</p>
 <hr />
 <h3 id="reassigntask">reassignTask()<a class="headerlink" href="#reassigntask" title="Permanent link">&para;</a></h3>
 <blockquote>
-<p><strong>reassignTask</strong>(<code>options?</code>: <a href="../../type-aliases/ReassignTaskOptions/"><code>ReassignTaskOptions</code></a>): <code>Promise</code>&lt;<a href="../../type-aliases/TaskActionResponse/"><code>TaskActionResponse</code></a>&gt;</p>
+<p><strong>reassignTask</strong>(<code>options?</code>: <a href="../../interfaces/ReassignTaskOptions/"><code>ReassignTaskOptions</code></a>): <code>Promise</code>&lt;<a href="../../type-aliases/TaskActionResponse/"><code>TaskActionResponse</code></a>&gt;</p>
 </blockquote>
 <p>Opens Action Center's Reassign dialog for the current task. Only task admins can reassign;
 for anyone else the promise resolves with status <code>failed</code>.</p>
@@ -4479,8 +4479,8 @@ for anyone else the promise resolves with status <code>failed</code>.</p>
 <tbody>
 <tr>
 <td><code>options?</code></td>
-<td><a href="../../type-aliases/ReassignTaskOptions/"><code>ReassignTaskOptions</code></a></td>
-<td>Optional <a href="../../type-aliases/ReassignTaskOptions/">ReassignTaskOptions</a>, e.g. a <code>recipient</code> (username or email) for the dialog to preselect.</td>
+<td><a href="../../interfaces/ReassignTaskOptions/"><code>ReassignTaskOptions</code></a></td>
+<td>Optional <a href="../../interfaces/ReassignTaskOptions/">ReassignTaskOptions</a>, e.g. a <code>recipient</code> (username or email) for the dialog to preselect.</td>
 </tr>
 </tbody>
 </table>
@@ -4539,8 +4539,11 @@ for anyone else the promise resolves with status <code>failed</code>.</p>
 <blockquote>
 <p><strong>setTaskConfig</strong>(<code>config</code>: <a href="../../type-aliases/TaskConfig/"><code>TaskConfig</code></a>): <code>void</code></p>
 </blockquote>
-<p>Tells Action Center how the app works with the current task, e.g. which actions it provides its own
-buttons for. Call it when the app loads, before or after <code>getTask</code>; each call replaces the previous one.</p>
+<p>Tells Action Center which task actions (Save, Forward, Reassign, Unassign) your app has its own buttons for.
+For the current task, Action Center then hides its own header buttons for those actions, so the user isn't
+offered the same action twice. The app can call <code>saveTask</code>, <code>forwardTask</code>, <code>reassignTask</code> and <code>unassignTask</code>
+only for the actions listed here.</p>
+<p>Call it once when the app loads, before or after <code>getTask</code>. Calling it again replaces the earlier list.</p>
 <h4 id="parameters_4">Parameters<a class="headerlink" href="#parameters_4" title="Permanent link">&para;</a></h4>
 <table>
 <thead>
@@ -4554,7 +4557,7 @@ buttons for. Call it when the app loads, before or after <code>getTask</code>; e
 <tr>
 <td><code>config</code></td>
 <td><a href="../../type-aliases/TaskConfig/"><code>TaskConfig</code></a></td>
-<td>The <a href="../../type-aliases/TaskConfig/">TaskConfig</a>. <code>handledActions</code> hides Action Center's matching header buttons, and only those actions may then be called from the app.</td>
+<td>The <a href="../../type-aliases/TaskConfig/">TaskConfig</a>. List your app's actions in <code>handledActions</code>.</td>
 </tr>
 </tbody>
 </table>
