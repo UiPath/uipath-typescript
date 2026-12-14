@@ -68,6 +68,32 @@ const createBrowserPlugins = () => [
   })
 ];
 
+// Jest's CommonJS mode refuses a dynamic import, so this fails the build if a CommonJS bundle calls import().
+const requireOnly = {
+  name: 'require-only',
+  renderChunk(code, _chunk, options) {
+    if (callsImport(this.parse(code))) {
+      this.error(`${options.file} calls import(), which Jest's CommonJS mode refuses`);
+    }
+    return null;
+  }
+};
+
+// Comments and strings that only mention import() are not calls, so this walks the syntax tree.
+function callsImport(root) {
+  const pending = [root];
+  while (pending.length > 0) {
+    const node = pending.pop();
+    if (node.type === 'ImportExpression') return true;
+    for (const value of Object.values(node)) {
+      for (const child of Array.isArray(value) ? value : [value]) {
+        if (child && typeof child.type === 'string') pending.push(child);
+      }
+    }
+  }
+  return false;
+}
+
 // Rollup build configurations for different output formats
 const configs = [
   // ESM bundle (for Node.js and modern bundlers like Vite, Webpack etc.)
@@ -89,7 +115,8 @@ const configs = [
       file: 'dist/index.cjs',          // Output as .cjs for explicit CommonJS
       format: 'cjs',
       exports: 'named',
-      inlineDynamicImports: true
+      inlineDynamicImports: true,
+      plugins: [requireOnly]
     },
     plugins: createPlugins(false),
     external: allDependencies
@@ -324,7 +351,7 @@ serviceEntries.forEach(({ input, output }) => {
   const cjs = coreImport(input, output, 'cjs');
   configs.push({
     input,
-    output: { file: `dist/${output}.cjs`, format: 'cjs', exports: 'named', inlineDynamicImports: true, paths: cjs.paths },
+    output: { file: `dist/${output}.cjs`, format: 'cjs', exports: 'named', inlineDynamicImports: true, dynamicImportInCjs: false, plugins: [requireOnly], paths: cjs.paths },
     plugins: createPlugins(false),
     external: cjs.external
   });
