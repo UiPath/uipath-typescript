@@ -184,11 +184,16 @@ export interface CodedActionAppServiceModel {
    *   save, forward, reassign or unassign call is still running.
    * @example
    * ```typescript
+   * import { TaskActionStatus } from '@uipath/coded-action-app';
+   *
    * // Let the admin pick the assignee
    * await service.reassignTask();
    *
    * // Preselect the assignee the app suggests
    * const result = await service.reassignTask({ recipient: 'jane.doe@example.com' });
+   * if (result.status === TaskActionStatus.Success) {
+   *   console.log(`Reassigned to ${result.assignee?.displayName}`);
+   * }
    * ```
    */
   reassignTask(options?: ReassignTaskOptions): Promise<TaskActionResponse>;
@@ -202,7 +207,13 @@ export interface CodedActionAppServiceModel {
    *   save, forward, reassign or unassign call is still running.
    * @example
    * ```typescript
+   * import { TaskActionStatus } from '@uipath/coded-action-app';
+   *
    * const result = await service.unassignTask();
+   *
+   * if (result.status === TaskActionStatus.Failed) {
+   *   console.error(result.errorMessage);
+   * }
    * ```
    */
   unassignTask(): Promise<TaskActionResponse>;

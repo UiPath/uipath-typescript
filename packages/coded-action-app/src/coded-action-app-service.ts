@@ -169,6 +169,7 @@ export class CodedActionAppService implements CodedActionAppServiceModel {
       await postActionHook(response);
     } catch (error) {
       response.postActionHookError = error;
+      console.warn('postActionHook threw; error captured in response.postActionHookError:', error);
     } finally {
       this.sendMessageToParent(ActionCenterEventNames.TASKACTIONHOOKCOMPLETE);
     }
