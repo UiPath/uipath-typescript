@@ -1,11 +1,15 @@
 import {
   BusinessRuleResultErrorCode,
+  BusinessRuleUploadChange,
   BusinessRuleValidationIssueCode,
   type BusinessRuleEvaluationResult,
   type BusinessRuleValidateResponse,
 } from '@/models/business-rules/business-rules.types';
 import type {
   RawBusinessRuleEvaluateResponse,
+  RawBusinessRuleGetResponse,
+  RawBusinessRuleUploadResponse,
+  RawBusinessRuleVersion,
 } from '@/models/business-rules/business-rules.internal-types';
 import { BUSINESS_RULES_TEST_CONSTANTS } from '@tests/utils/constants/business-rules';
 
@@ -50,5 +54,46 @@ export const createMockValidateResponse = (
       elementId: C.VALIDATION_ELEMENT_ID,
     },
   ],
+  ...overrides,
+});
+
+/** A rule version as the API sends it, with the wire field `creationTime`. */
+export const createMockRawRuleVersion = (overrides: Partial<RawBusinessRuleVersion> = {}): RawBusinessRuleVersion => ({
+  key: C.VERSION_KEY,
+  ruleKey: C.RULE_KEY,
+  version: C.RULE_VERSION,
+  isDefault: true,
+  isActive: true,
+  isProductionPatch: false,
+  fileName: C.UIRULE_FILE_NAME,
+  sizeBytes: 855,
+  creationTime: C.CREATED_TIME,
+  creatorUserKey: C.USER_KEY,
+  ...overrides,
+});
+
+/** A rule as the API sends it, with the wire fields `creationTime` and `lastModificationTime`. */
+export const createMockRawRule = (overrides: Partial<RawBusinessRuleGetResponse> = {}): RawBusinessRuleGetResponse => ({
+  key: C.RULE_KEY,
+  name: C.RULE_NAME,
+  description: C.RULE_DESCRIPTION,
+  type: 'uirule',
+  folderKey: C.FOLDER_KEY,
+  solutionContext: null,
+  defaultVersion: createMockRawRuleVersion(),
+  changedInProduction: false,
+  tags: [],
+  creationTime: C.CREATED_TIME,
+  creatorUserKey: C.USER_KEY,
+  lastModificationTime: C.MODIFIED_TIME,
+  lastModifierUserKey: C.USER_KEY,
+  ...overrides,
+});
+
+export const createMockRawUploadResponse = (
+  overrides: Partial<RawBusinessRuleUploadResponse> = {}
+): RawBusinessRuleUploadResponse => ({
+  ...createMockRawRule(),
+  change: BusinessRuleUploadChange.Created,
   ...overrides,
 });
