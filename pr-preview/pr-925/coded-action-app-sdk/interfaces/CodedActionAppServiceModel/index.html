@@ -4566,11 +4566,31 @@ signalling that the user has finished interacting with the task.</p>
 <hr />
 <h3 id="forwardtask">forwardTask()<a class="headerlink" href="#forwardtask" title="Permanent link">&para;</a></h3>
 <blockquote>
-<p><strong>forwardTask</strong>(): <code>Promise</code>&lt;<a href="../../type-aliases/TaskActionResponse/"><code>TaskActionResponse</code></a>&gt;</p>
+<p><strong>forwardTask</strong>(<code>options?</code>: <a href="../ForwardTaskOptions/"><code>ForwardTaskOptions</code></a>): <code>Promise</code>&lt;<a href="../../type-aliases/TaskActionResponse/"><code>TaskActionResponse</code></a>&gt;</p>
 </blockquote>
 <p>Opens Action Center's Forward dialog for the current task, like its Forward button. If Forward isn't
 allowed for this task, the call resolves with status <code>failed</code>. After a successful forward, Action Center
 moves on to the next task, which unloads the app.</p>
+<p>Pass a <code>recipient</code> (a username or email address) to start the dialog's assignee search with it. If exactly
+one user or group in the task's folder matches, it is selected; otherwise the matches are listed for the
+user to pick from. The user still confirms.</p>
+<h4 id="parameters_1">Parameters<a class="headerlink" href="#parameters_1" title="Permanent link">&para;</a></h4>
+<table>
+<thead>
+<tr>
+<th>Parameter</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>options?</code></td>
+<td><a href="../ForwardTaskOptions/"><code>ForwardTaskOptions</code></a></td>
+<td>Optional forward options, e.g. the <code>recipient</code> to search for.</td>
+</tr>
+</tbody>
+</table>
 <h4 id="returns_1">Returns<a class="headerlink" href="#returns_1" title="Permanent link">&para;</a></h4>
 <p><code>Promise</code>&lt;<a href="../../type-aliases/TaskActionResponse/"><code>TaskActionResponse</code></a>&gt;</p>
 <p>A promise that resolves with a <a href="../../type-aliases/TaskActionResponse/">TaskActionResponse</a> after the user confirms or cancels the dialog.
@@ -4579,11 +4599,14 @@ moves on to the next task, which unloads the app.</p>
 <h4 id="example_1">Example<a class="headerlink" href="#example_1" title="Permanent link">&para;</a></h4>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">TaskActionStatus</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s1">&#39;@uipath/coded-action-app&#39;</span><span class="p">;</span>
 <a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>
-<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="kd">const</span><span class="w"> </span><span class="nx">result</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">await</span><span class="w"> </span><span class="nx">service</span><span class="p">.</span><span class="nx">forwardTask</span><span class="p">();</span>
-<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a>
-<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">result</span><span class="p">.</span><span class="nx">status</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="nx">TaskActionStatus</span><span class="p">.</span><span class="nx">Success</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
-<a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="w">  </span><span class="nx">console</span><span class="p">.</span><span class="nx">log</span><span class="p">(</span><span class="sb">`Forwarded to </span><span class="si">${</span><span class="nx">result</span><span class="p">.</span><span class="nx">assignee</span><span class="o">?</span><span class="p">.</span><span class="nx">displayName</span><span class="si">}</span><span class="sb">`</span><span class="p">);</span>
-<a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="p">}</span>
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="c1">// Let the user pick the assignee</span>
+<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="k">await</span><span class="w"> </span><span class="nx">service</span><span class="p">.</span><span class="nx">forwardTask</span><span class="p">();</span>
+<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a>
+<a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="c1">// Start the search with the assignee the app suggests</span>
+<a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="kd">const</span><span class="w"> </span><span class="nx">result</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">await</span><span class="w"> </span><span class="nx">service</span><span class="p">.</span><span class="nx">forwardTask</span><span class="p">({</span><span class="w"> </span><span class="nx">recipient</span><span class="o">:</span><span class="w"> </span><span class="s1">&#39;jane.doe@example.com&#39;</span><span class="w"> </span><span class="p">});</span>
+<a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">result</span><span class="p">.</span><span class="nx">status</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="nx">TaskActionStatus</span><span class="p">.</span><span class="nx">Success</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a><span class="w">  </span><span class="nx">console</span><span class="p">.</span><span class="nx">log</span><span class="p">(</span><span class="sb">`Forwarded to </span><span class="si">${</span><span class="nx">result</span><span class="p">.</span><span class="nx">assignee</span><span class="o">?</span><span class="p">.</span><span class="nx">displayName</span><span class="si">}</span><span class="sb">`</span><span class="p">);</span>
+<a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a><span class="p">}</span>
 </code></pre></div>
 <hr />
 <h3 id="gettask">getTask()<a class="headerlink" href="#gettask" title="Permanent link">&para;</a></h3>
@@ -4622,10 +4645,10 @@ moves on to the next task, which unloads the app.</p>
 </blockquote>
 <p>Opens Action Center's Reassign dialog for the current task. Only task admins can reassign;
 for anyone else the call resolves with status <code>failed</code>.</p>
-<p>Pass a <code>recipient</code> (a username or email address) to have the dialog open with that user or group already
-selected; the admin still confirms. If nobody in the task's folder matches, the dialog says so and the
-admin picks the assignee.</p>
-<h4 id="parameters_1">Parameters<a class="headerlink" href="#parameters_1" title="Permanent link">&para;</a></h4>
+<p>Pass a <code>recipient</code> (a username or email address) to start the dialog's assignee search with it. If exactly
+one user or group in the task's folder matches, it is selected; otherwise the matches are listed for the
+admin to pick from. The admin still confirms.</p>
+<h4 id="parameters_2">Parameters<a class="headerlink" href="#parameters_2" title="Permanent link">&para;</a></h4>
 <table>
 <thead>
 <tr>
@@ -4638,7 +4661,7 @@ admin picks the assignee.</p>
 <tr>
 <td><code>options?</code></td>
 <td><a href="../ReassignTaskOptions/"><code>ReassignTaskOptions</code></a></td>
-<td>Optional reassign options, e.g. the <code>recipient</code> to preselect.</td>
+<td>Optional reassign options, e.g. the <code>recipient</code> to search for.</td>
 </tr>
 </tbody>
 </table>
@@ -4653,7 +4676,7 @@ admin picks the assignee.</p>
 <a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="c1">// Let the admin pick the assignee</span>
 <a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="k">await</span><span class="w"> </span><span class="nx">service</span><span class="p">.</span><span class="nx">reassignTask</span><span class="p">();</span>
 <a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a>
-<a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="c1">// Preselect the assignee the app suggests</span>
+<a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="c1">// Start the search with the assignee the app suggests</span>
 <a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a><span class="kd">const</span><span class="w"> </span><span class="nx">result</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">await</span><span class="w"> </span><span class="nx">service</span><span class="p">.</span><span class="nx">reassignTask</span><span class="p">({</span><span class="w"> </span><span class="nx">recipient</span><span class="o">:</span><span class="w"> </span><span class="s1">&#39;jane.doe@example.com&#39;</span><span class="w"> </span><span class="p">});</span>
 <a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">result</span><span class="p">.</span><span class="nx">status</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="nx">TaskActionStatus</span><span class="p">.</span><span class="nx">Success</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
 <a id="__codelineno-4-9" name="__codelineno-4-9" href="#__codelineno-4-9"></a><span class="w">  </span><span class="nx">console</span><span class="p">.</span><span class="nx">log</span><span class="p">(</span><span class="sb">`Reassigned to </span><span class="si">${</span><span class="nx">result</span><span class="p">.</span><span class="nx">assignee</span><span class="o">?</span><span class="p">.</span><span class="nx">displayName</span><span class="si">}</span><span class="sb">`</span><span class="p">);</span>
@@ -4666,7 +4689,7 @@ admin picks the assignee.</p>
 </blockquote>
 <p>Directly saves the task's data without completing it, like Action Center's Save button. If Save isn't allowed
 for this task, the call resolves with status <code>failed</code>.</p>
-<h4 id="parameters_2">Parameters<a class="headerlink" href="#parameters_2" title="Permanent link">&para;</a></h4>
+<h4 id="parameters_3">Parameters<a class="headerlink" href="#parameters_3" title="Permanent link">&para;</a></h4>
 <table>
 <thead>
 <tr>
@@ -4708,7 +4731,7 @@ offered the same action twice. The app can call <code>saveTask</code>, <code>for
 only for the actions listed here.</p>
 <p>Call it once when the app loads, before or after <code>getTask</code>. Calling it again replaces the earlier list. Until
 it is called, Action Center shows all its buttons and refuses these calls from the app.</p>
-<h4 id="parameters_3">Parameters<a class="headerlink" href="#parameters_3" title="Permanent link">&para;</a></h4>
+<h4 id="parameters_4">Parameters<a class="headerlink" href="#parameters_4" title="Permanent link">&para;</a></h4>
 <table>
 <thead>
 <tr>
@@ -4740,7 +4763,7 @@ it is called, Action Center shows all its buttons and refuses these calls from t
 </blockquote>
 <p>Notifies Action Center that the task data has been changed by the user.
 This is needed to enable the save button in Action Center when the task data has changed</p>
-<h4 id="parameters_4">Parameters<a class="headerlink" href="#parameters_4" title="Permanent link">&para;</a></h4>
+<h4 id="parameters_5">Parameters<a class="headerlink" href="#parameters_5" title="Permanent link">&para;</a></h4>
 <table>
 <thead>
 <tr>
@@ -4769,7 +4792,7 @@ This is needed to enable the save button in Action Center when the task data has
 <p><strong>showMessage</strong>(<code>msg</code>: <code>string</code>, <code>type</code>: <a href="../../enumerations/MessageSeverity/"><code>MessageSeverity</code></a>): <code>void</code></p>
 </blockquote>
 <p>Displays a toast message inside Action Center.</p>
-<h4 id="parameters_5">Parameters<a class="headerlink" href="#parameters_5" title="Permanent link">&para;</a></h4>
+<h4 id="parameters_6">Parameters<a class="headerlink" href="#parameters_6" title="Permanent link">&para;</a></h4>
 <table>
 <thead>
 <tr>
