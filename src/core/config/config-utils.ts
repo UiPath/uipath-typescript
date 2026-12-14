@@ -189,6 +189,14 @@ export function missingConfigMessage(found?: PartialUiPathConfig, context?: Code
  * name each coordinate the merge lacks by its place on the context and the variable that could fill
  * it. Judged on the merged config, so a coordinate the environment did supply is never reported.
  */
+/** Why a function context leaves a call without a token, naming the host rule when it withholds the environment's. */
+export function contextTokenGap(environment: PartialUiPathConfig | null): string {
+  return nonBlank(environment?.secret) === undefined
+    ? `ctx.robot.accessToken is null (or set ${UiPathEnvVars.ACCESS_TOKEN})`
+    : `ctx.robot.accessToken is null, and ${UiPathEnvVars.ACCESS_TOKEN} is used only when ` +
+      `${UiPathEnvVars.BASE_URL} names the host of ctx.platform.baseUrl`;
+}
+
 function missingContextMessage(config: PartialUiPathConfig, context: CodedFunctionContext): string {
   const missing: string[] = [];
   if (!hasRequiredBaseFields(config)) {
@@ -207,11 +215,7 @@ function missingContextMessage(config: PartialUiPathConfig, context: CodedFuncti
     }
   }
   if (!hasSecretConfig(config) && !hasOAuthConfig(config)) {
-    // The merge withholds the environment's token from a base URL that only the context names.
-    missing.push(loadFromEnvironment()?.secret
-      ? `ctx.robot.accessToken is null, and ${UiPathEnvVars.ACCESS_TOKEN} is used only when ` +
-        `${UiPathEnvVars.BASE_URL} names the host of ctx.platform.baseUrl`
-      : `ctx.robot.accessToken is null (or set ${UiPathEnvVars.ACCESS_TOKEN})`);
+    missing.push(contextTokenGap(loadFromEnvironment()));
   }
   if (missing.length === 0) {
     return 'UiPath SDK configuration is incomplete: ' +

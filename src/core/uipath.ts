@@ -8,8 +8,10 @@ import { NO_TOKEN_MESSAGE } from './auth/constants';
 import { AuthenticationError } from './errors';
 import type { DebugContext } from '../models/common/types';
 import { PartialUiPathConfig, BaseConfig, TracingFields, hasOAuthConfig, hasSecretConfig, isPublicMode } from './config/sdk-config';
-import { nonBlank, normalizeBaseUrl, isCompleteConfig, compactConfig, missingConfigMessage, conflictingAuthMessage, hasRequiredBaseFields, type ResolvedConfig } from './config/config-utils';
-import { PublicAppClient } from './http/public-app-client';
+import { nonBlank, normalizeBaseUrl, isCompleteConfig, compactConfig, contextTokenGap, missingConfigMessage, conflictingAuthMessage, hasRequiredBaseFields, type ResolvedConfig } from './config/config-utils';
+import { APPS_API_BASE, PublicAppClient } from './http/public-app-client';
+import { BrowserSessionTracer, SESSION_TRACER_KEY } from './tracing';
+import { SDK_VERSION } from './telemetry/constants';
 import { telemetryClient, trackEvent } from './telemetry';
 import { SDKInternalsRegistry } from './internals';
 import { loadFromMetaTags } from './config/runtime';
@@ -106,12 +108,15 @@ export class UiPath implements IUiPath {
   // Not a configuration field; lives here so the SDK can flow it through to
   // BaseService.config without polluting BaseConfig.
   #metaFolderKey?: string;
+  #metaAppSystemName?: string;
   // `<meta name="uipath:debug-source">`, present only on pages Studio Web stages for a
   // debug run; without it a `?jobKey=` on a production app must not become a debug header.
   #metaDebugSource?: string;
   // Set before initialize() configured the instance; applied once the execution context exists.
   #pendingDebugContext?: DebugContext | null;
   #debugContextSetByApp = false;
+  /** Records the session; resolves once the span SDK has loaded and is shared by every initialize() of this instance. */
+  #sessionTracer?: Promise<BrowserSessionTracer>;
   // Folder key off a coded function's `ctx.platform`; its own field because
   // #loadConfig rewrites the meta one from a re-read. Beats the meta tag, as
   // constructor input beats meta tags everywhere else — except as Integration
@@ -120,6 +125,8 @@ export class UiPath implements IUiPath {
   // The context the instance was built from, so a configuration that comes up
   // incomplete can be reported by the coordinate the context lacks.
   #functionContext?: CodedFunctionContext;
+  #environmentToken?: string;
+  #missingTokenMessage?: string;
   // Org/tenant ids captured from the meta tags before the constructor config
   // is merged in. Deployments inject the organization GUID as `uipath:org-id`
   // (`uipath:org-name` is the logical name) and the tenant GUID as
@@ -156,13 +163,14 @@ export class UiPath implements IUiPath {
     // Load configuration from meta tags
     const configFromMetaTags = loadFromMetaTags();
     this.#metaFolderKey = configFromMetaTags?.folderKey;
+    this.#metaAppSystemName = configFromMetaTags?.appSystemName;
     this.#metaDebugSource = configFromMetaTags?.debugSource;
     this.#metaOrgId = configFromMetaTags?.organizationId ?? configFromMetaTags?.orgName;
     this.#metaTenantId = configFromMetaTags?.tenantName;
 
     // Merge configuration: constructor config overrides meta tags, which
     // override the ambient execution-context environment contract.
-    const mergedConfig = UiPath.#mergeConfigSources(configFromMetaTags, resolved, this.#functionContext !== undefined);
+    const mergedConfig = this.#mergeConfigSources(configFromMetaTags, resolved);
 
     if (mergedConfig && (isCompleteConfig(mergedConfig) || (isPublicMode(mergedConfig) && hasRequiredBaseFields(mergedConfig)))) {
       this.#initializeWithConfig(mergedConfig);
@@ -180,10 +188,7 @@ export class UiPath implements IUiPath {
     const context = this.#functionContext;
     if (!context) return undefined;
 
-    const environment = loadFromEnvironment();
-    const fallbackSecret = environmentTokenServesContext(configFromFunctionContext(context), environment)
-      ? nonBlank(environment?.secret)
-      : undefined;
+    const fallbackSecret = this.#environmentToken;
     return () => accessTokenFromFunctionContext(context) ?? fallbackSecret;
   }
 
@@ -240,6 +245,7 @@ export class UiPath implements IUiPath {
       publicAppClient,
       sessionTrace: this.#sessionTraceFor(config, executionContext),
     });
+    this.#recordSession(internalConfig, executionContext, config.sessionTracingQueryParams);
 
     if (this.#pendingDebugContext !== undefined) {
       executionContext.set(DEBUG_CONTEXT_KEY, this.#pendingDebugContext ?? undefined);
@@ -270,7 +276,7 @@ export class UiPath implements IUiPath {
      * When an sdk call is made, the host passes the token to the sdk.
      */
     if (hasSecretAuth || isInActionCenter || hostEmbeddingOrigin) {
-      this.#authService.authenticateWithSecret(config.secret ?? '', this.#functionTokenReader());
+      this.#authService.authenticateWithSecret(config.secret ?? '', this.#functionTokenReader(), this.#missingTokenMessage);
       this.#markInitialized();
     }
 
@@ -284,15 +290,18 @@ export class UiPath implements IUiPath {
    * Each layer is compacted before merging so a sparse layer never blanks out
    * values from the layer beneath it.
    */
-  static #mergeConfigSources(
+  #mergeConfigSources(
     metaConfig?: PartialUiPathConfig | null,
     config?: PartialUiPathConfig | null,
-    fromFunctionContext = false,
   ): PartialUiPathConfig | undefined {
     const loaded = loadFromEnvironment();
-    const environment = fromFunctionContext && loaded && !environmentTokenServesContext(config, loaded)
-      ? { ...loaded, secret: undefined }
-      : loaded;
+    let environment = loaded;
+    if (this.#functionContext !== undefined) {
+      const tokenServesContext = environmentTokenServesContext(config, loaded);
+      this.#environmentToken = tokenServesContext ? nonBlank(loaded?.secret) : undefined;
+      this.#missingTokenMessage = `UiPath SDK has no access token for this call: ${contextTokenGap(loaded)}.`;
+      if (loaded && !tokenServesContext) environment = { ...loaded, secret: undefined };
+    }
     const layers = [environment, metaConfig, config]
       .filter((layer): layer is PartialUiPathConfig => Boolean(layer))
       .map((layer) => compactConfig(layer));
@@ -339,12 +348,13 @@ export class UiPath implements IUiPath {
     // runs at all.
     const metaConfig = loadFromMetaTags();
     this.#metaFolderKey = metaConfig?.folderKey;
+    this.#metaAppSystemName = metaConfig?.appSystemName;
     this.#metaDebugSource = metaConfig?.debugSource;
     this.#metaOrgId = metaConfig?.organizationId ?? metaConfig?.orgName;
     this.#metaTenantId = metaConfig?.tenantName;
 
     // Constructor config overrides meta tags, which override the environment.
-    const merged = UiPath.#mergeConfigSources(metaConfig, this.#partialConfig, this.#functionContext !== undefined);
+    const merged = this.#mergeConfigSources(metaConfig, this.#partialConfig);
 
     if (!merged || !isCompleteConfig(merged)) {
       throw new Error(missingConfigMessage(merged, this.#functionContext));
@@ -436,8 +446,6 @@ export class UiPath implements IUiPath {
       const success = await this.#authService!.authenticate(this.#config!);
       if (success && this.isAuthenticated()) {
         this.#markInitialized();
-        // After marking initialized: routers react to this at once, with code that asks the SDK whether it is ready.
-        this.#authService!.announceRestoredUrl();
         return true;
       }
       return false;
@@ -537,6 +545,44 @@ export class UiPath implements IUiPath {
     const sessionTrace = createSessionTrace();
     executionContext.set(TRACE_CONTEXT_KEY, sessionTrace.provider);
     return sessionTrace;
+  }
+
+  /**
+   * Records the session when the app opted in: clicks, requests and job starts go to the Apps
+   * server under the signed-in user. Only for apps whose users sign in; a secret has no user to
+   * record, and a public app has no user token.
+   */
+  #recordSession(config: UiPathConfig, executionContext: ExecutionContext, keptQueryParams?: string[]): void {
+    const session = SDKInternalsRegistry.get(this).sessionTrace;
+    if (!session || !config.clientId) return;
+    // The span SDK is loaded here, on demand: the CLI and coded functions never load tracing code,
+    // and an app that does not record its session does not download it.
+    this.#sessionTracer ??= import('@opentelemetry/sdk-trace').then(
+      (sdk) =>
+        new BrowserSessionTracer({
+          sdk,
+          session,
+          appsBaseUrl: `${config.baseUrl.replace(/\/$/, '')}/${config.orgName}/${APPS_API_BASE}`,
+          // Read on every send, so a later initialize() is followed to its new token manager.
+          getToken: () => this.#authService!.getTokenManager().getValidToken(),
+          folderKey: this.#metaFolderKey,
+          appSystemName: this.#metaAppSystemName,
+          keptQueryParams,
+          sdkVersion: SDK_VERSION,
+        })
+    );
+    const tokenManager = this.#authService!.getTokenManager();
+    this.#sessionTracer
+      .then((tracer) => {
+        executionContext.set(TRACE_CONTEXT_KEY, tracer.traceContext);
+        executionContext.set(SESSION_TRACER_KEY, tracer);
+        tokenManager.onTokenChange((tokenInfo) => {
+          if (tokenInfo) tracer.onTokenAvailable();
+        });
+        tracer.start();
+      })
+      // Tracing never fails the app: without the span SDK, calls keep the session trace id alone.
+      .catch((error: unknown) => console.warn('[UiPath SDK] Session tracing could not start; calls still carry the session trace id:', error));
   }
 
   #markInitialized(): void {

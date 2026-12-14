@@ -25,6 +25,7 @@ import { extractUserIdFromToken } from '../../utils/encoding';
 export class TokenManager {
   private currentToken?: TokenInfo;
   private readSecret?: () => string | undefined;
+  private missingSecretMessage?: string;
   private refreshPromise: Promise<AuthToken> | null = null;
   private readonly actionCenterTokenManager: ActionCenterTokenManager | null = null;
   private readonly embeddedTokenManager: EmbeddedTokenManager | null = null;
@@ -101,7 +102,7 @@ export class TokenManager {
     if (tokenInfo.type === 'secret') {
       const token = this.readSecret ? this.readSecret() : tokenInfo.token;
       if (token === undefined) {
-        throw new AuthenticationError({ message: NO_TOKEN_MESSAGE });
+        throw new AuthenticationError({ message: this.missingSecretMessage ?? NO_TOKEN_MESSAGE });
       }
       return token;
     }
@@ -194,8 +195,9 @@ export class TokenManager {
   /**
    * Sets a new token and updates all necessary contexts
    */
-  setToken(tokenInfo: TokenInfo, readSecret?: () => string | undefined): void {
+  setToken(tokenInfo: TokenInfo, readSecret?: () => string | undefined, missingSecretMessage?: string): void {
     this.readSecret = readSecret;
+    this.missingSecretMessage = missingSecretMessage;
     this.currentToken = tokenInfo;
     
     // Store token in execution context
@@ -274,6 +276,7 @@ export class TokenManager {
    */
   clearToken(): void {
     this.readSecret = undefined;
+    this.missingSecretMessage = undefined;
     this.currentToken = undefined;
     this._updateExecutionContext(undefined);
     

@@ -34,6 +34,7 @@ import { DEBUG_CONTEXT_KEY, ExecutionContext } from '../../../core/context/execu
 import type { DebugContext } from '../../../models/common/types';
 import { PUBLIC_APP_ENDPOINTS, publicBindingKey } from '../../../core/http/public-app-client';
 import { currentTraceContext, type TraceContext } from '@/core/context/trace';
+import { sessionTracerOf } from '@/core/tracing/types';
 
 /**
  * Service for interacting with UiPath Orchestrator Processes API
@@ -207,17 +208,29 @@ export class ProcessService extends FolderScopedService implements ProcessServic
     const apiFieldOptions = transformOptions(queryOptions, ProcessMap);
     const apiOptions = addPrefixToKeys(apiFieldOptions, ODATA_PREFIX, Object.keys(apiFieldOptions));
 
-    await this.sessionLicense?.ensure();
-    const response = await this.post<CollectionResponse<ProcessStartResponse>>(
-      PROCESS_ENDPOINTS.START_PROCESS,
-      requestBody,
-      {
-        params: apiOptions,
-        headers
-      }
-    );
+    // Started before the first wait below, so the record sits under the click that asked for the job.
+    const jobStart = sessionTracerOf(this.executionContext)?.startJobStart({
+      processName: typeof startInfoSdk.processName === 'string' ? startInfoSdk.processName : undefined,
+      folderKey: folderKey ?? this.config.folderKey,
+    });
+    try {
+      await this.sessionLicense?.ensure();
+      const response = await this.post<CollectionResponse<ProcessStartResponse>>(
+        PROCESS_ENDPOINTS.START_PROCESS,
+        requestBody,
+        {
+          params: apiOptions,
+          headers
+        }
+      );
 
-    return toStartResponses(response.data);
+      const started = toStartResponses(response.data);
+      jobStart?.end({ jobKey: started[0]?.key });
+      return started;
+    } catch (error) {
+      jobStart?.end({ error });
+      throw error;
+    }
   }
 
   @track('Processes.GetById')

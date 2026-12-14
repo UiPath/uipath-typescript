@@ -112,12 +112,25 @@ describe('ApiClient session trace context', () => {
     return context;
   }
 
-  it('carries the session trace id and active span id on both trace headers', async () => {
+  it('carries the session trace id and active span id on the platform trace header only', async () => {
     await createClient({}, tracedContext(TRACE_CONTEXT_TEST_CONSTANTS.SPAN_ID)).get('/test');
 
     const expected = `00-${TRACE_CONTEXT_TEST_CONSTANTS.TRACE_ID}-${TRACE_CONTEXT_TEST_CONSTANTS.SPAN_ID}-01`;
     expect(capturedHeaders['x-uipath-traceparent-id']).toBe(expected);
-    expect(capturedHeaders['traceparent']).toBe(expected);
+    expect(capturedHeaders['traceparent']).toBeUndefined();
+    expect(capturedHeaders['x-uipath-tracebaggage']).toBeUndefined();
+  });
+
+  it('names the app on the baggage header once the trace context knows it', async () => {
+    const context = new ExecutionContext();
+    context.set(TRACE_CONTEXT_KEY, () => ({
+      traceId: TRACE_CONTEXT_TEST_CONSTANTS.TRACE_ID,
+      baggage: TRACE_CONTEXT_TEST_CONSTANTS.BAGGAGE,
+    }));
+
+    await createClient({}, context).get('/test');
+
+    expect(capturedHeaders['x-uipath-tracebaggage']).toBe(TRACE_CONTEXT_TEST_CONSTANTS.BAGGAGE);
   });
 
   it('keeps the session trace id across requests when no span is active', async () => {
