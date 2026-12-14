@@ -67,6 +67,10 @@ This page lists the specific OAuth scopes required in external app for each SDK 
 |--------|-------------|
 | `evaluate()` | `BusinessRule.Evaluation` |
 | `validate()` | `BusinessRule.Evaluation` or `BusinessRule.Resource.Write` |
+| `upload()` | `BusinessRule.Resource.Write` |
+| `uploadFromDmn()` | `BusinessRule.Resource.Write` |
+| `updateById()` | `BusinessRule.Resource.Write`, plus `BusinessRule.Resource.Read` when `name` or `description` is left out |
+| `deleteById()` | `BusinessRule.Resource.Write` |
 
 ## ChoiceSets
 

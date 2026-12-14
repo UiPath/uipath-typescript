@@ -1,11 +1,15 @@
-import { describe, it, expect, beforeAll } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { getServices, getTestConfig, describeIntegration, InitMode } from '@tests/integration/config/unified-setup';
 import type { BusinessRuleService } from '@/services/business-rules/business-rules';
-import { BusinessRuleValidationIssueCode } from '@/models/business-rules/business-rules.types';
-import { NotFoundError } from '@/core/errors';
+import { BusinessRuleUploadChange, BusinessRuleValidationIssueCode } from '@/models/business-rules/business-rules.types';
+import { NotFoundError, ValidationError } from '@/core/errors';
 import { generateRandomString } from '@tests/integration/utils/helpers';
 
 const modes: InitMode[] = ['v1'];
+
+// A .uirule archive holding the same one-decision model as VALID_DMN_XML.
+const UIRULE_FIXTURE = new URL('./fixtures/sdk-integration.uirule', import.meta.url);
 
 // Smallest model the engine accepts: one decision with a literal expression and no inputs.
 const VALID_DMN_XML =
@@ -88,5 +92,104 @@ describeIntegration('BusinessRules - Integration Tests', 'both', modes, () => {
       expect(validation.issues[0].message).toBeTruthy();
     });
   });
-});
 
+  describe('upload, update and delete', () => {
+    const createdRuleKeys: string[] = [];
+    const ruleName = `sdk-it-${generateRandomString(8)}`;
+
+    afterAll(async () => {
+      for (const ruleKey of createdRuleKeys) {
+        await businessRules.deleteById(ruleKey, { folderKey });
+      }
+    });
+
+    it('should create a rule from a DMN model with SDK field names', async () => {
+      const rule = await businessRules.uploadFromDmn(ruleName, VALID_DMN_XML, { folderKey, description: 'SDK integration test' });
+      createdRuleKeys.push(rule.key);
+
+      expect(rule.change).toBe(BusinessRuleUploadChange.Created);
+      expect(rule.name).toBe(ruleName);
+      expect(rule.description).toBe('SDK integration test');
+      expect(rule.folderKey.toLowerCase()).toBe(folderKey.toLowerCase());
+      expect(rule.createdTime).toBeTruthy();
+      expect(rule.defaultVersion.createdTime).toBeTruthy();
+      expect(rule).not.toHaveProperty('creationTime');
+      expect(rule).not.toHaveProperty('lastModificationTime');
+      expect(rule.defaultVersion).not.toHaveProperty('creationTime');
+    });
+
+    it('should report the existing version when the same model is uploaded again', async () => {
+      const rule = await businessRules.uploadFromDmn(ruleName, VALID_DMN_XML, { folderKey });
+
+      expect(rule.change).toBe(BusinessRuleUploadChange.ExistingVersion);
+      expect(rule.existingVersion?.version).toBe(rule.defaultVersion.version);
+    });
+
+    it('should add a new version when a changed model is uploaded', async () => {
+      const rule = await businessRules.uploadFromDmn(ruleName, VALID_DMN_XML.replace('"hello"', '"hello again"'), { folderKey });
+
+      expect(rule.change).toBe(BusinessRuleUploadChange.NewVersion);
+      expect(rule.defaultVersion.version).not.toBe('1.0.0');
+    });
+
+    it('should reject with ValidationError when failIfExists is set and the name is taken', async () => {
+      await expect(
+        businessRules.uploadFromDmn(ruleName, VALID_DMN_XML, { folderKey, failIfExists: true })
+      ).rejects.toBeInstanceOf(ValidationError);
+    });
+
+    it('should create a rule from a .uirule archive', async () => {
+      const file = new Blob([readFileSync(UIRULE_FIXTURE)]);
+
+      const rule = await businessRules.upload(`${ruleName}-archive`, file, { folderKey });
+      createdRuleKeys.push(rule.key);
+
+      expect(rule.change).toBe(BusinessRuleUploadChange.Created);
+      expect(rule.name).toBe(`${ruleName}-archive`);
+      expect(rule.defaultVersion.fileName).toMatch(/\.uirule$/);
+    });
+
+    it('should update the description and tags and keep the name', async () => {
+      const [ruleKey] = createdRuleKeys;
+      if (!ruleKey) {
+        throw new Error('No rule was created by the uploadFromDmn test');
+      }
+
+      const rule = await businessRules.updateById(ruleKey, {
+        folderKey,
+        description: 'Updated by the SDK integration test',
+        tags: [{ name: 'sdk' }, { name: 'suite', value: 'Integration' }],
+      });
+
+      expect(rule.name).toBe(ruleName);
+      expect(rule.description).toBe('Updated by the SDK integration test');
+      expect(rule.tags.map(t => t.displayName).sort()).toEqual(['sdk', 'suite']);
+      expect(rule.lastModifiedTime).toBeTruthy();
+      expect(rule).not.toHaveProperty('lastModificationTime');
+    });
+
+    it('should keep the description when only the name changes', async () => {
+      const [ruleKey] = createdRuleKeys;
+      if (!ruleKey) {
+        throw new Error('No rule was created by the uploadFromDmn test');
+      }
+
+      const rule = await businessRules.updateById(ruleKey, { folderKey, name: `${ruleName}-renamed` });
+
+      expect(rule.name).toBe(`${ruleName}-renamed`);
+      expect(rule.description).toBe('Updated by the SDK integration test');
+    });
+
+    it('should delete a rule', async () => {
+      const ruleKey = createdRuleKeys[createdRuleKeys.length - 1];
+      if (!ruleKey) {
+        throw new Error('No rule was created by the upload tests');
+      }
+
+      await businessRules.deleteById(ruleKey, { folderKey });
+      createdRuleKeys.splice(createdRuleKeys.indexOf(ruleKey), 1);
+
+      await expect(businessRules.deleteById(ruleKey, { folderKey })).rejects.toBeInstanceOf(NotFoundError);
+    });
+  });
+});

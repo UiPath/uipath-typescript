@@ -22,4 +22,21 @@ export const BUSINESS_RULES_TEST_CONSTANTS = {
   VALIDATION_ELEMENT_ID: 'cell_risk_2_age',
 
   ERROR_RULE_NOT_FOUND: 'no business rule was found for this request',
+  ERROR_RULE_NAME_CONFLICT: "a business rule named 'LoanApproval' already exists in folder",
+
+  VERSION_KEY: 'a6d9009c-213b-40be-bed4-4fb31412afcf',
+  NEXT_RULE_VERSION: '1.0.1',
+  RULE_DESCRIPTION: 'Approves or rejects loan applications',
+  UPDATED_RULE_NAME: 'LoanApprovalV2',
+  UPDATED_DESCRIPTION: 'Updated description',
+  UIRULE_FILE_NAME: 'LoanApproval-1.0.0.uirule',
+  UIRULE_CONTENT: 'PK-uirule-bytes',
+  USER_KEY: 'fc08ec24-e790-45dd-bd6f-9be5279822d0',
+  CREATED_TIME: '2026-12-14T12:09:40.354Z',
+  MODIFIED_TIME: '2026-12-14T12:09:56.567Z',
+  TAG_NAME: 'team',
+  TAG_VALUE: 'Lending',
+  RULE_KEY_WITH_SLASH: '../other',
+  RULE_KEY_WITH_SLASH_PATH: 'businessrules_/api/v1/rules/..%2Fother',
+  ERROR_INVALID_DMN: 'the decision model is not well-formed XML',
 } as const;

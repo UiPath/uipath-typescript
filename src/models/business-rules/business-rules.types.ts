@@ -65,11 +65,17 @@ export interface BusinessRuleEvaluationResult {
 }
 
 /**
- * Options for evaluating a deployed business rule.
+ * The folder a business rule call acts in.
  */
-export interface BusinessRuleEvaluateOptions {
+export interface BusinessRuleFolderOptions {
   /** Key (GUID) of the folder the rule is deployed to. Defaults to the folder key the SDK was configured with; required when none is configured. */
   folderKey?: string;
+}
+
+/**
+ * Options for evaluating a deployed business rule.
+ */
+export interface BusinessRuleEvaluateOptions extends BusinessRuleFolderOptions {
   /** Version of the rule to evaluate. Defaults to the active version. */
   version?: string;
   /** Names of the decisions to evaluate. Defaults to every decision in the model. */
@@ -114,4 +120,140 @@ export interface BusinessRuleValidateResponse {
   isValid: boolean;
   /** Problems found in the model; empty when it is valid */
   issues: BusinessRuleValidationIssue[];
+}
+
+/**
+ * What an upload did to the rule.
+ */
+export enum BusinessRuleUploadChange {
+  /** A new rule was created. */
+  Created = 'CREATED',
+  /** The rule existed; the upload was added as a new version and made the default. */
+  NewVersion = 'NEW_VERSION',
+  /** A version with the same content already existed; nothing changed. */
+  ExistingVersion = 'EXISTING_VERSION',
+}
+
+/**
+ * A label or property on a business rule.
+ */
+export interface BusinessRuleTag {
+  /** Tag name, normalized for matching */
+  name: string;
+  /** Tag name as typed */
+  displayName: string;
+  /** Property value, normalized for matching; empty for a label */
+  value: string;
+  /** Property value as typed; null for a label */
+  displayValue: string | null;
+}
+
+/**
+ * A label or property to set on a business rule.
+ */
+export interface BusinessRuleTagInput {
+  /** Tag name (up to 256 characters, none of `< > % & \\ ? / :`) */
+  name: string;
+  /** Property value (up to 256 characters). Omit for a label. */
+  value?: string;
+}
+
+/**
+ * One deployed version of a business rule.
+ */
+export interface BusinessRuleVersion {
+  /** Key of the version */
+  key: string;
+  /** Key of the rule the version belongs to */
+  ruleKey: string;
+  /** Version number, e.g. `1.0.1` */
+  version: string;
+  /** Whether this is the version evaluations use by default */
+  isDefault: boolean;
+  /** Whether the version can be evaluated */
+  isActive: boolean;
+  /** Whether the version was changed directly in production */
+  isProductionPatch: boolean;
+  /** File name of the stored `.uirule` archive */
+  fileName: string;
+  /** Size of the stored archive in bytes */
+  sizeBytes: number;
+  /** When the version was created */
+  createdTime: string;
+  /** Key of the user who created the version */
+  creatorUserKey: string;
+}
+
+/**
+ * The Solutions deployment that installed a business rule.
+ */
+export interface BusinessRuleSolutionContext {
+  /** Key of the Solutions deployment */
+  deploymentKey: string;
+  /** Key of the rule's resource inside the solution package */
+  resourceKey: string;
+}
+
+/**
+ * A deployed business rule.
+ */
+export interface BusinessRuleGetResponse {
+  /** Key of the rule */
+  key: string;
+  /** Name of the rule, unique in its folder */
+  name: string;
+  /** Description of the rule; null when it has none */
+  description: string | null;
+  /** Artifact type of the rule, e.g. `uirule` */
+  type: string;
+  /** Key of the folder the rule is deployed to */
+  folderKey: string;
+  /** The Solutions deployment that installed the rule; null for a rule a user created */
+  solutionContext: BusinessRuleSolutionContext | null;
+  /** The version evaluations use by default */
+  defaultVersion: BusinessRuleVersion;
+  /** Whether the rule was changed directly in production */
+  changedInProduction: boolean;
+  /** Labels and properties on the rule; empty when it has none */
+  tags: BusinessRuleTag[];
+  /** When the rule was created */
+  createdTime: string;
+  /** Key of the user who created the rule */
+  creatorUserKey: string;
+  /** When the rule was last changed; null when it never was */
+  lastModifiedTime: string | null;
+  /** Key of the user who last changed the rule; null when it never was */
+  lastModifierUserKey: string | null;
+}
+
+/**
+ * Response from uploading a business rule.
+ */
+export interface BusinessRuleUploadResponse extends BusinessRuleGetResponse {
+  /** What the upload did */
+  change: BusinessRuleUploadChange;
+  /** The version that already holds the uploaded content. Present only when `change` is `EXISTING_VERSION`. */
+  existingVersion?: BusinessRuleVersion;
+}
+
+/**
+ * Options for uploading a business rule.
+ */
+export interface BusinessRuleUploadOptions extends BusinessRuleFolderOptions {
+  /** Description of the rule (up to 250 characters). Stored only when the upload creates the rule. */
+  description?: string;
+  /** When true, fail with a conflict if a rule with this name already exists, instead of adding a new version. Defaults to false. */
+  failIfExists?: boolean;
+}
+
+/**
+ * Options for updating a business rule. Fields left out keep their current values.
+ */
+export interface BusinessRuleUpdateOptions extends BusinessRuleFolderOptions {
+  /** New name of the rule (up to 100 characters), unique in its folder */
+  name?: string;
+  /** New description of the rule (up to 250 characters). An empty string clears it. */
+  description?: string;
+  /** Labels and properties replacing all the rule has (up to 100). An empty array clears them. */
+  tags?: BusinessRuleTagInput[];
 }
