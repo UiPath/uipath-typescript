@@ -1,6 +1,5 @@
 import {
   Task,
-  TaskConfig,
   MessageSeverity,
   TaskAction,
   TaskActionResponse,
@@ -131,8 +130,8 @@ export class CodedActionAppService implements CodedActionAppServiceModel {
     });
   }
 
-  setTaskConfig(config: TaskConfig): void {
-    this.sendMessageToParent(ActionCenterEventNames.SETTASKCONFIG, { handledActions: config.handledActions ?? [] });
+  setHandledActions(actions: TaskAction[]): void {
+    this.sendMessageToParent(ActionCenterEventNames.SETHANDLEDACTIONS, { handledActions: actions });
   }
 
   saveTask(data: unknown): Promise<TaskActionResponse>;

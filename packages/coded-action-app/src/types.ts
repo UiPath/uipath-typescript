@@ -106,18 +106,6 @@ export type TaskActionResponse = {
   assignee?: UserLoginInfo;
 };
 
-/** How the app works with Action Center for the current task, set with `setTaskConfig`. */
-export type TaskConfig = {
-  /**
-   * The actions your app provides its own buttons for. Action Center hides its header buttons for them,
-   * for this task, so the user is not offered the same action twice. Only the actions listed here may be
-   * called from the app: `saveTask`, `forwardTask`, `reassignTask` or `unassignTask` for any other action
-   * resolves with status `failed`, and that action stays with Action Center's header button.
-   * Until `setTaskConfig` is called, Action Center shows all its buttons and refuses these calls.
-   */
-  handledActions?: TaskAction[];
-};
-
 /** Options for `reassignTask`. */
 export interface ReassignTaskOptions {
   /**

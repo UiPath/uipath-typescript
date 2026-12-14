@@ -1,6 +1,6 @@
 import {
   Task,
-  TaskConfig,
+  TaskAction,
   MessageSeverity,
   TaskActionResponse,
   ReassignTaskOptions,
@@ -115,18 +115,19 @@ export interface CodedActionAppServiceModel {
    * offered the same action twice. The app can call `saveTask`, `forwardTask`, `reassignTask` and `unassignTask`
    * only for the actions listed here.
    *
-   * Call it once when the app loads, before or after `getTask`. Calling it again replaces the earlier list.
+   * Call it once when the app loads, before or after `getTask`. Calling it again replaces the earlier list. Until
+   * it is called, Action Center shows all its buttons and refuses these calls from the app.
    *
-   * @param config - Configuration for this task. List your app's actions in `handledActions`.
+   * @param actions - The actions your app has its own buttons for.
    * @example
    * ```typescript
    * import { TaskAction } from '@uipath/coded-action-app';
    *
    * // The app has its own Save and Forward buttons: hide Action Center's for this task
-   * service.setTaskConfig({ handledActions: [TaskAction.Save, TaskAction.Forward] });
+   * service.setHandledActions([TaskAction.Save, TaskAction.Forward]);
    * ```
    */
-  setTaskConfig(config: TaskConfig): void;
+  setHandledActions(actions: TaskAction[]): void;
 
   /**
    * Directly saves the task's data without completing it, like Action Center's Save button. If Save isn't allowed

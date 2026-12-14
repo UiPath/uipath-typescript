@@ -11,7 +11,7 @@ export enum ActionCenterEventNames {
   TASKACTION = 'AC.taskAction',
   TASKACTIONRESPONSE = 'AC.taskActionResponse',
   TASKACTIONHOOKCOMPLETE = 'AC.taskActionHookComplete',
-  SETTASKCONFIG = 'AC.setTaskConfig',
+  SETHANDLEDACTIONS = 'AC.setHandledActions',
 }
 
 /**
