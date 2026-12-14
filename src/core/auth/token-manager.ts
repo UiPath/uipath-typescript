@@ -9,12 +9,20 @@ import { AUTH_STORAGE_KEYS, NO_TOKEN_MESSAGE, OAUTH_REFRESH_TOKEN, TOKEN_EXPIRY_
 import { getExpiryMs } from './token-expiry';
 import { hasOAuthConfig } from '../config/sdk-config';
 import { Config } from '../config/config';
-import { AuthenticationError, HttpStatus } from '../errors';
+import { AuthenticationError, HttpStatus, UiPathError } from '@/core/errors';
 import { ActionCenterTokenManager } from './action-center-token-manager';
 import { EmbeddedTokenManager } from './embedded-token-manager';
 import { hostEmbeddingOrigin } from './host-token-request';
 import { telemetryClient } from '../telemetry';
 import { extractUserIdFromToken } from '../../utils/encoding';
+
+/** Where a secret that can change comes from, such as a coded function's token. */
+export interface SecretSource {
+  /** The secret as it stands now, for callers that cannot wait. */
+  current(): string | undefined;
+  /** The secret for the next request, which may wait for a renewed one. */
+  next(): Promise<string | undefined>;
+}
 
 /**
  * TokenManager is responsible for managing authentication tokens.
@@ -24,7 +32,7 @@ import { extractUserIdFromToken } from '../../utils/encoding';
  */
 export class TokenManager {
   private currentToken?: TokenInfo;
-  private readSecret?: () => string | undefined;
+  private secretSource?: SecretSource;
   private missingSecretMessage?: string;
   private refreshPromise: Promise<AuthToken> | null = null;
   private readonly actionCenterTokenManager: ActionCenterTokenManager | null = null;
@@ -100,7 +108,7 @@ export class TokenManager {
 
     // For secret-based tokens, they never expire
     if (tokenInfo.type === 'secret') {
-      const token = this.readSecret ? this.readSecret() : tokenInfo.token;
+      const token = this.secretSource ? await nextSecret(this.secretSource) : tokenInfo.token;
       if (token === undefined) {
         throw new AuthenticationError({ message: this.missingSecretMessage ?? NO_TOKEN_MESSAGE });
       }
@@ -195,8 +203,8 @@ export class TokenManager {
   /**
    * Sets a new token and updates all necessary contexts
    */
-  setToken(tokenInfo: TokenInfo, readSecret?: () => string | undefined, missingSecretMessage?: string): void {
-    this.readSecret = readSecret;
+  setToken(tokenInfo: TokenInfo, secretSource?: SecretSource, missingSecretMessage?: string): void {
+    this.secretSource = secretSource;
     this.missingSecretMessage = missingSecretMessage;
     this.currentToken = tokenInfo;
     
@@ -219,8 +227,8 @@ export class TokenManager {
    * Gets just the token string
    */
   getToken(): string | undefined {
-    if (this.currentToken?.type === 'secret' && this.readSecret) {
-      return this.readSecret();
+    if (this.currentToken?.type === 'secret' && this.secretSource) {
+      return this.secretSource.current();
     }
 
     return this.currentToken?.token;
@@ -246,7 +254,7 @@ export class TokenManager {
       return false;
     }
 
-    return !this.readSecret || this.getToken() !== undefined;
+    return !this.secretSource || this.getToken() !== undefined;
   }
 
   /**
@@ -275,7 +283,7 @@ export class TokenManager {
    * Clears the current token
    */
   clearToken(): void {
-    this.readSecret = undefined;
+    this.secretSource = undefined;
     this.missingSecretMessage = undefined;
     this.currentToken = undefined;
     this._updateExecutionContext(undefined);
@@ -417,5 +425,20 @@ export class TokenManager {
       idToken: token.id_token ?? tokenInfo.idToken
     });
     return token;
+  }
+}
+
+async function nextSecret(source: SecretSource): Promise<string | undefined> {
+  try {
+    return await source.next();
+  } catch (error) {
+    if (error instanceof UiPathError) {
+      throw error;
+    }
+    const failure = new AuthenticationError({
+      message: `Could not get an access token for this call: ${error instanceof Error ? error.message : String(error)}`,
+    });
+    Object.defineProperty(failure, 'cause', { value: error, writable: true, configurable: true });
+    throw failure;
   }
 }

@@ -27,8 +27,13 @@ export interface CodedFunctionPlatform {
  * `@uipath/coded-functions-js-sdk`.
  */
 export interface CodedFunctionRobot {
-  /** Platform-issued token the SDK uses to authenticate its calls. */
+  /** The invocation's platform-issued token. Without `getAccessToken`, the SDK sends it on each call. */
   accessToken: string | null;
+  /**
+   * The invocation's token, which the runtime may renew as it nears expiry. When the context has it
+   * and `accessToken` is set, the SDK calls it before each request and sends the token it returns.
+   */
+  getAccessToken?(scopes?: string): Promise<string>;
   /** Serverless robot key, sent where Orchestrator asks which robot is calling. */
   key?: string | null;
 }

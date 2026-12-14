@@ -564,7 +564,7 @@ describe('UiPath constructed from a coded-function context', () => {
 
     expect(sdk.isInitialized()).toBe(false);
     await expect(sdk.initialize()).rejects.toThrow(
-      'UIPATH_ACCESS_TOKEN is used only when UIPATH_BASE_URL names the host of ctx.platform.baseUrl',
+      'UIPATH_ACCESS_TOKEN is used only when UIPATH_BASE_URL names the origin of ctx.platform.baseUrl',
     );
   });
 

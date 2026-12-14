@@ -175,15 +175,15 @@ export function missingConfigMessage(found?: PartialUiPathConfig, context?: Code
 
 /**
  * Why a function context leaves a call without a token. While the context names an http(s) base URL,
- * the environment's token stands in only for that host, so the advice names the host rule.
+ * the environment's token stands in only for that origin, so the advice names the origin rule.
  */
 export function contextTokenGap(environment: PartialUiPathConfig | null, contextOrigin: string | null | undefined): string {
   if (!contextOrigin) return `ctx.robot.accessToken is null (or set ${UiPathEnvVars.ACCESS_TOKEN})`;
   return nonBlank(environment?.secret) === undefined
     ? `ctx.robot.accessToken is null (or set ${UiPathEnvVars.ACCESS_TOKEN}, with ${UiPathEnvVars.BASE_URL} naming ` +
-      'the host of ctx.platform.baseUrl)'
+      'the origin of ctx.platform.baseUrl)'
     : `ctx.robot.accessToken is null, and ${UiPathEnvVars.ACCESS_TOKEN} is used only when ` +
-      `${UiPathEnvVars.BASE_URL} names the host of ctx.platform.baseUrl`;
+      `${UiPathEnvVars.BASE_URL} names the origin of ctx.platform.baseUrl`;
 }
 
 /**

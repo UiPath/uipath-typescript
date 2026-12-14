@@ -104,7 +104,7 @@ describe('UiPath.getValidToken()', () => {
     } else {
       await expect(sdk.getValidToken()).rejects.toBeInstanceOf(AuthenticationError);
       await expect(sdk.getValidToken()).rejects.toThrow(
-        `ctx.robot.accessToken is null (or set ${UiPathEnvVars.ACCESS_TOKEN}, with ${UiPathEnvVars.BASE_URL} naming the host of ctx.platform.baseUrl)`,
+        `ctx.robot.accessToken is null (or set ${UiPathEnvVars.ACCESS_TOKEN}, with ${UiPathEnvVars.BASE_URL} naming the origin of ctx.platform.baseUrl)`,
       );
     }
   });
@@ -120,9 +120,96 @@ describe('UiPath.getValidToken()', () => {
     expect(sdk.getToken()).toBeUndefined();
     await expect(sdk.getValidToken()).rejects.toBeInstanceOf(AuthenticationError);
     await expect(sdk.getValidToken()).rejects.toThrow(
-      `${UiPathEnvVars.ACCESS_TOKEN} is used only when ${UiPathEnvVars.BASE_URL} names the host of ctx.platform.baseUrl`,
+      `${UiPathEnvVars.ACCESS_TOKEN} is used only when ${UiPathEnvVars.BASE_URL} names the origin of ctx.platform.baseUrl`,
     );
     expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it('should ask a function context that can renew its token before each request', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch');
+    const getAccessToken = vi.fn<() => Promise<string>>()
+      .mockResolvedValueOnce(TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN)
+      .mockResolvedValueOnce(TEST_CONSTANTS.REFRESHED_ACCESS_TOKEN);
+    const sdk = new UiPath(functionContext({ robot: { accessToken: TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN, getAccessToken } }));
+
+    await expect(sdk.getValidToken()).resolves.toBe(TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN);
+    await expect(sdk.getValidToken()).resolves.toBe(TEST_CONSTANTS.REFRESHED_ACCESS_TOKEN);
+
+    expect(getAccessToken).toHaveBeenCalledTimes(2);
+    expect(getAccessToken).toHaveBeenCalledWith();
+    expect(sdk.getToken()).toBe(TEST_CONSTANTS.REFRESHED_ACCESS_TOKEN);
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it('should report a failed renewal as an AuthenticationError and not fall back to the environment token', async () => {
+    process.env[UiPathEnvVars.BASE_URL] = TEST_CONSTANTS.BASE_URL;
+    process.env[UiPathEnvVars.ACCESS_TOKEN] = TEST_CONSTANTS.CLIENT_SECRET;
+    const expiry = new Error('The job\'s access token expired and the host did not issue a new one.');
+    const getAccessToken = vi.fn(async (): Promise<string> => {
+      throw expiry;
+    });
+    const sdk = new UiPath(functionContext({ robot: { accessToken: TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN, getAccessToken } }));
+
+    const rejection = sdk.getValidToken();
+    await expect(rejection).rejects.toBeInstanceOf(AuthenticationError);
+    await expect(rejection).rejects.toThrow(
+      'Could not get an access token for this call: The job\'s access token expired and the host did not issue a new one.',
+    );
+    await expect(rejection).rejects.toHaveProperty('cause', expiry);
+  });
+
+  it.each([
+    ['an empty string', ''],
+    ['a value that is not a string', 42],
+  ])('should fail a call when the function context\'s getter answers with %s', async (_answer, value) => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch');
+    const getAccessToken = vi.fn().mockResolvedValue(value);
+    const sdk = new UiPath(functionContext({ robot: { accessToken: TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN, getAccessToken } }));
+
+    const rejection = sdk.getValidToken();
+    await expect(rejection).rejects.toBeInstanceOf(AuthenticationError);
+    await expect(rejection).rejects.toThrow(
+      'Could not get an access token for this call: ctx.robot.getAccessToken() answered with no token.',
+    );
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it('should use the environment token without asking a function context that holds no token', async () => {
+    process.env[UiPathEnvVars.BASE_URL] = TEST_CONSTANTS.BASE_URL;
+    process.env[UiPathEnvVars.ACCESS_TOKEN] = TEST_CONSTANTS.CLIENT_SECRET;
+    const getAccessToken = vi.fn(async (): Promise<string> => {
+      throw new Error('No access token: this invocation has none and no host to ask for one.');
+    });
+    const sdk = new UiPath(functionContext({ robot: { accessToken: null, getAccessToken } }));
+
+    await expect(sdk.getValidToken()).resolves.toBe(TEST_CONSTANTS.CLIENT_SECRET);
+    expect(getAccessToken).not.toHaveBeenCalled();
+  });
+
+  it('should follow a token the runtime renews in place through a getter that reads it', async () => {
+    const robot: CodedFunctionRobot = { accessToken: TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN };
+    robot.getAccessToken = async () => robot.accessToken ?? '';
+    const sdk = new UiPath(functionContext({ robot }));
+    await expect(sdk.getValidToken()).resolves.toBe(TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN);
+
+    robot.accessToken = TEST_CONSTANTS.REFRESHED_ACCESS_TOKEN;
+
+    await expect(sdk.getValidToken()).resolves.toBe(TEST_CONSTANTS.REFRESHED_ACCESS_TOKEN);
+    expect(sdk.getToken()).toBe(TEST_CONSTANTS.REFRESHED_ACCESS_TOKEN);
+  });
+
+  it('should keep sending the getter\'s token, and report it, when code assigns ctx.robot.accessToken', async () => {
+    const robot: CodedFunctionRobot = {
+      accessToken: TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN,
+      getAccessToken: async () => TEST_CONSTANTS.REFRESHED_ACCESS_TOKEN,
+    };
+    const sdk = new UiPath(functionContext({ robot }));
+    await sdk.getValidToken();
+
+    robot.accessToken = TEST_CONSTANTS.CLIENT_SECRET;
+
+    expect(sdk.getToken()).toBe(TEST_CONSTANTS.REFRESHED_ACCESS_TOKEN);
+    await expect(sdk.getValidToken()).resolves.toBe(TEST_CONSTANTS.REFRESHED_ACCESS_TOKEN);
   });
 
   it('should return the environment token when the function context holds none', async () => {

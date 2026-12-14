@@ -1,6 +1,6 @@
 import { Config } from '../config/config';
 import { ExecutionContext } from '../context/execution';
-import { TokenManager } from './token-manager';
+import { TokenManager, type SecretSource } from './token-manager';
 import { AuthToken, TokenInfo, OAuthContext, LogoutOptions } from './types';
 import { AUTH_STORAGE_KEYS } from './constants';
 import { hasOAuthConfig } from '../config/sdk-config';
@@ -210,9 +210,9 @@ export class AuthService {
   /**
    * Authenticate using API secret
    */
-  public authenticateWithSecret(secret: string, readSecret?: () => string | undefined, missingSecretMessage?: string): boolean {
+  public authenticateWithSecret(secret: string, secretSource?: SecretSource, missingSecretMessage?: string): boolean {
     try {
-      this.tokenManager.setToken({ token: secret, type: 'secret' }, readSecret, missingSecretMessage);
+      this.tokenManager.setToken({ token: secret, type: 'secret' }, secretSource, missingSecretMessage);
       return true;
     } catch (error) {
       console.error('Failed to authenticate with secret', error);

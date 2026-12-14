@@ -306,7 +306,7 @@ describe('missingConfigMessage with a handler context', () => {
     // The token is the only gap named, and setting the variable alone would not fill it.
     expect(message).toContain(
       `incomplete: ctx.robot.accessToken is null (or set ${UiPathEnvVars.ACCESS_TOKEN}, with ` +
-        `${UiPathEnvVars.BASE_URL} naming the host of ctx.platform.baseUrl). `,
+        `${UiPathEnvVars.BASE_URL} naming the origin of ctx.platform.baseUrl). `,
     );
   });
 

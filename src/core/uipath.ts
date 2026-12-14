@@ -4,6 +4,7 @@ import { TRACE_CONTEXT_KEY } from './context/trace';
 import { createSessionTrace, type SessionTrace } from './context/session-trace';
 import { AuthService } from './auth/service';
 import { TokenInfo, LogoutOptions } from './auth/types';
+import type { SecretSource } from './auth/token-manager';
 import { NO_TOKEN_MESSAGE } from './auth/constants';
 import { AuthenticationError } from './errors';
 import type { DebugContext } from '../models/common/types';
@@ -184,12 +185,32 @@ export class UiPath implements IUiPath {
     }
   }
 
-  #functionTokenReader(): (() => string | undefined) | undefined {
+  #functionTokenSource(): SecretSource | undefined {
     const context = this.#functionContext;
     if (!context) return undefined;
 
     const fallbackSecret = this.#environmentToken;
-    return () => accessTokenFromFunctionContext(context) ?? fallbackSecret;
+    let answered: string | undefined;
+    return {
+      current: () => {
+        const own = accessTokenFromFunctionContext(context);
+        if (own === undefined) return fallbackSecret;
+        return typeof context.robot?.getAccessToken === 'function' ? answered ?? own : own;
+      },
+      next: async () => {
+        const own = accessTokenFromFunctionContext(context);
+        if (own === undefined) return fallbackSecret;
+        const robot = context.robot;
+        if (typeof robot?.getAccessToken !== 'function') return own;
+        const answer: unknown = await robot.getAccessToken();
+        const token = typeof answer === 'string' ? nonBlank(answer) : undefined;
+        if (token === undefined) {
+          throw new Error('ctx.robot.getAccessToken() answered with no token.');
+        }
+        answered = token;
+        return token;
+      },
+    };
   }
 
   #initializeWithConfig(config: ResolvedConfig): void {
@@ -279,7 +300,7 @@ export class UiPath implements IUiPath {
      * When an sdk call is made, the host passes the token to the sdk.
      */
     if (hasSecretAuth || isInActionCenter || hostEmbeddingOrigin) {
-      this.#authService.authenticateWithSecret(config.secret ?? '', this.#functionTokenReader(), this.#missingTokenMessage);
+      this.#authService.authenticateWithSecret(config.secret ?? '', this.#functionTokenSource(), this.#missingTokenMessage);
       this.#markInitialized();
     }
   }

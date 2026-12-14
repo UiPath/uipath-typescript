@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { TokenManager } from '@/core/auth/token-manager';
+import { TokenManager, type SecretSource } from '@/core/auth/token-manager';
 import { ExecutionContext } from '@/core/context/execution';
-import { AuthenticationError } from '@/core/errors';
+import { AuthenticationError, ValidationError } from '@/core/errors';
 import type { Config } from '@/core/config/config';
 import { TEST_CONSTANTS } from '@tests/utils/constants/common';
 
@@ -15,12 +15,46 @@ const CONFIG: Config = {
 };
 
 function createSecretManager(readSecret: () => string | undefined): TokenManager {
+  return managerWith({ current: readSecret, next: async () => readSecret() });
+}
+
+function managerWith(source: SecretSource): TokenManager {
   const manager = new TokenManager(new ExecutionContext(), CONFIG);
-  manager.setToken({ token: TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN, type: 'secret' }, readSecret);
+  manager.setToken({ token: TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN, type: 'secret' }, source);
   return manager;
 }
 
 describe('TokenManager with a secret reader', () => {
+  it('should send the secret the source gives for the next request, and report the current one', async () => {
+    const manager = managerWith({
+      current: () => TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN,
+      next: async () => TEST_CONSTANTS.REFRESHED_ACCESS_TOKEN,
+    });
+
+    await expect(manager.getValidToken()).resolves.toBe(TEST_CONSTANTS.REFRESHED_ACCESS_TOKEN);
+    expect(manager.getToken()).toBe(TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN);
+  });
+
+  it('should reject with an AuthenticationError naming the reason, and keeping it as the cause, when the source fails', async () => {
+    const reason = new Error('the host did not answer');
+    const manager = managerWith({
+      current: () => TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN,
+      next: async () => { throw reason; },
+    });
+
+    const rejection = manager.getValidToken();
+    await expect(rejection).rejects.toBeInstanceOf(AuthenticationError);
+    await expect(rejection).rejects.toThrow('Could not get an access token for this call: the host did not answer');
+    await expect(rejection).rejects.toHaveProperty('cause', reason);
+  });
+
+  it('should pass an SDK error from the source through unchanged', async () => {
+    const failure = new ValidationError({ message: 'not this invocation' });
+    const manager = managerWith({ current: () => undefined, next: async () => { throw failure; } });
+
+    await expect(manager.getValidToken()).rejects.toBe(failure);
+  });
+
   it('should return the secret the reader gives at the time of each call', async () => {
     let current: string = TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN;
     const manager = createSecretManager(() => current);
