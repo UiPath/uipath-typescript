@@ -134,14 +134,14 @@ Action Center applies its usual rules and resolves with status `failed` when the
 | Method | Allowed when the task is pending and… |
 |---|---|
 | `saveTask(data)` | it is assigned to the current user, is not read-only, and saving is enabled |
-| `forwardTask()` | it is assigned to the current user, is not read-only, and forwarding is enabled |
-| `reassignTask()` | the current user is a task admin |
+| `forwardTask(options?)` | it is assigned to the current user, is not read-only, and forwarding is enabled |
+| `reassignTask(options?)` | the current user is a task admin |
 | `unassignTask()` | it is assigned to the current user, or the current user is in the admin view |
 
-To suggest who to reassign to, pass a `recipient`: a username or email address. Action Center's Reassign dialog opens with that user or group already selected, and the admin confirms. If nobody in the task's folder matches, the dialog says so and the admin picks the assignee:
+To suggest who to forward or reassign to, pass a `recipient`: a username or email address. Action Center's dialog opens with its assignee search already run for it. If exactly one user or group in the task's folder matches, it is selected; otherwise the matches are listed and the user picks one. Either way the user confirms, and can choose someone else. A `recipient` longer than 64 characters (after trimming) is ignored, and the dialog opens with an empty search:
 
 ```ts
-const result = await service.reassignTask({ recipient: 'jane.doe@example.com' });
+const result = await service.reassignTask({ recipient: 'jane.doe@example.com' });   // or forwardTask({ recipient })
 
 if (result.status === TaskActionStatus.Success) {
   console.log(`Reassigned to ${result.assignee?.displayName}`);
@@ -166,8 +166,8 @@ After a successful forward, reassign or unassign, Action Center moves on to the 
 | `completeTask(actionTaken, data)` | Marks the task as complete with the given action label and final data. Returns `Promise<TaskCompleteResponse>`. Rejects if a call is already in progress. |
 | `showMessage(msg, type)` | Displays a toast message in Action Center with the given severity. |
 | `saveTask(data)` | Saves the task's data, as the header Save button does. Returns `Promise<TaskActionResponse>`. |
-| `forwardTask()` | Opens Action Center's Forward dialog. Returns `Promise<TaskActionResponse>`. |
-| `reassignTask(options?)` | Opens Action Center's Reassign dialog; `options.recipient` (username or email) preselects the assignee. Returns `Promise<TaskActionResponse>`. |
+| `forwardTask(options?)` | Opens Action Center's Forward dialog; `options.recipient` (username or email) starts its assignee search. Returns `Promise<TaskActionResponse>`. |
+| `reassignTask(options?)` | Opens Action Center's Reassign dialog; `options.recipient` (username or email) starts its assignee search. Returns `Promise<TaskActionResponse>`. |
 | `unassignTask()` | Unassigns the task after Action Center's confirmation. Returns `Promise<TaskActionResponse>`. |
 
 ---
@@ -257,8 +257,12 @@ interface UserLoginInfo {
   type: TaskUserType;              // 'User' | 'Robot' | 'DirectoryUser' | 'DirectoryGroup' | 'DirectoryRobot' | 'DirectoryExternalApplication'
 }
 
+type ForwardTaskOptions = {
+  recipient?: string;              // username or email address to search for in the Forward dialog (max 64 characters)
+};
+
 type ReassignTaskOptions = {
-  recipient?: string;              // username or email address to preselect in the Reassign dialog
+  recipient?: string;              // username or email address to search for in the Reassign dialog (max 64 characters)
 };
 ```
 

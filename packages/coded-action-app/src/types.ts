@@ -106,11 +106,24 @@ export type TaskActionResponse = {
   assignee?: UserLoginInfo;
 };
 
+/** Options for `forwardTask`. */
+export interface ForwardTaskOptions {
+  /**
+   * Username or email address to search for in Action Center's Forward dialog. If exactly one user or group in
+   * the task's folder matches, it is selected; otherwise the matches are listed for the user to pick from.
+   * The user still confirms, and can pick someone else. At most 64 characters after trimming; Action Center
+   * ignores a longer one and opens the dialog with an empty search.
+   */
+  recipient?: string;
+}
+
 /** Options for `reassignTask`. */
 export interface ReassignTaskOptions {
   /**
-   * Username or email address of the user or group to preselect in Action Center's Reassign dialog. The admin
-   * still confirms, and can pick someone else. If nobody in the task's folder matches, nothing is preselected.
+   * Username or email address to search for in Action Center's Reassign dialog. If exactly one user or group in
+   * the task's folder matches, it is selected; otherwise the matches are listed for the admin to pick from.
+   * The admin still confirms, and can pick someone else. At most 64 characters after trimming; Action Center
+   * ignores a longer one and opens the dialog with an empty search.
    */
   recipient?: string;
 }

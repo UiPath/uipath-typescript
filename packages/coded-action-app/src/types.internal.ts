@@ -1,4 +1,4 @@
-import { ReassignTaskOptions, Task, TaskAction, TaskActionResponse, TaskCompleteResponse } from "./types";
+import { ForwardTaskOptions, ReassignTaskOptions, Task, TaskAction, TaskActionResponse, TaskCompleteResponse } from "./types";
 
 export enum ActionCenterEventNames {
   INIT = 'AC.init',
@@ -43,6 +43,9 @@ export type TaskCompleteHookOptions = {
   postActionHook?: (response: TaskCompleteResponseWithHook) => Promise<void> | void;
 };
 
+/** forwardTask's options, plus the hook. */
+export type ForwardTaskHookOptions = ForwardTaskOptions & TaskActionHookOptions;
+
 /** reassignTask's options, plus the hook. */
 export type ReassignTaskHookOptions = ReassignTaskOptions & TaskActionHookOptions;
 
@@ -53,7 +56,7 @@ export type TaskActionRequest = {
   hasPostActionHook: boolean;
   /** The task data to save, from `saveTask(data)`. Sent only when `action` is Save; the other actions carry no data. */
   data?: unknown;
-  /** Reassign only: the username or email address the app asked Action Center's dialog to preselect. */
+  /** Forward and reassign only: the username or email address Action Center's dialog starts its search with. */
   recipient?: string;
 };
 

@@ -3,6 +3,7 @@ import {
   TaskAction,
   MessageSeverity,
   TaskActionResponse,
+  ForwardTaskOptions,
   ReassignTaskOptions,
   TaskCompleteResponse,
 } from './types';
@@ -155,6 +156,11 @@ export interface CodedActionAppServiceModel {
    * allowed for this task, the call resolves with status `failed`. After a successful forward, Action Center
    * moves on to the next task, which unloads the app.
    *
+   * Pass a `recipient` (a username or email address) to start the dialog's assignee search with it. If exactly
+   * one user or group in the task's folder matches, it is selected; otherwise the matches are listed for the
+   * user to pick from. The user still confirms.
+   *
+   * @param options - Optional forward options, e.g. the `recipient` to search for.
    * @returns A promise that resolves with a {@link TaskActionResponse} after the user confirms or cancels the dialog.
    *   Rejects if the page has no `basedomain` query parameter, `getTask()` has not resolved yet, or another
    *   save, forward, reassign or unassign call is still running.
@@ -162,24 +168,27 @@ export interface CodedActionAppServiceModel {
    * ```typescript
    * import { TaskActionStatus } from '@uipath/coded-action-app';
    *
-   * const result = await service.forwardTask();
+   * // Let the user pick the assignee
+   * await service.forwardTask();
    *
+   * // Start the search with the assignee the app suggests
+   * const result = await service.forwardTask({ recipient: 'jane.doe@example.com' });
    * if (result.status === TaskActionStatus.Success) {
    *   console.log(`Forwarded to ${result.assignee?.displayName}`);
    * }
    * ```
    */
-  forwardTask(): Promise<TaskActionResponse>;
+  forwardTask(options?: ForwardTaskOptions): Promise<TaskActionResponse>;
 
   /**
    * Opens Action Center's Reassign dialog for the current task. Only task admins can reassign;
    * for anyone else the call resolves with status `failed`.
    *
-   * Pass a `recipient` (a username or email address) to have the dialog open with that user or group already
-   * selected; the admin still confirms. If nobody in the task's folder matches, the dialog says so and the
-   * admin picks the assignee.
+   * Pass a `recipient` (a username or email address) to start the dialog's assignee search with it. If exactly
+   * one user or group in the task's folder matches, it is selected; otherwise the matches are listed for the
+   * admin to pick from. The admin still confirms.
    *
-   * @param options - Optional reassign options, e.g. the `recipient` to preselect.
+   * @param options - Optional reassign options, e.g. the `recipient` to search for.
    * @returns A promise that resolves with a {@link TaskActionResponse} after the user confirms or cancels the dialog.
    *   Rejects if the page has no `basedomain` query parameter, `getTask()` has not resolved yet, or another
    *   save, forward, reassign or unassign call is still running.
@@ -190,7 +199,7 @@ export interface CodedActionAppServiceModel {
    * // Let the admin pick the assignee
    * await service.reassignTask();
    *
-   * // Preselect the assignee the app suggests
+   * // Start the search with the assignee the app suggests
    * const result = await service.reassignTask({ recipient: 'jane.doe@example.com' });
    * if (result.status === TaskActionStatus.Success) {
    *   console.log(`Reassigned to ${result.assignee?.displayName}`);

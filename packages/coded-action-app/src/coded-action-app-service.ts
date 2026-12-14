@@ -3,6 +3,7 @@ import {
   MessageSeverity,
   TaskAction,
   TaskActionResponse,
+  ForwardTaskOptions,
   ReassignTaskOptions,
   TaskCompleteResponse,
 } from './types';
@@ -11,6 +12,7 @@ import {
   ActionCenterEventNames,
   ActionCenterEventResponsePayload,
   HookInstruction,
+  ForwardTaskHookOptions,
   ReassignTaskHookOptions,
   TaskActionHookOptions,
   TaskActionRequest,
@@ -140,10 +142,11 @@ export class CodedActionAppService implements CodedActionAppServiceModel {
     return this.performTaskAction(TaskAction.Save, options, data);
   }
 
-  forwardTask(): Promise<TaskActionResponse>;
+  forwardTask(options?: ForwardTaskOptions): Promise<TaskActionResponse>;
   @track('CodedActionApp.ForwardTask')
-  forwardTask(options?: TaskActionHookOptions): Promise<TaskActionResponseWithHook> {
-    return this.performTaskAction(TaskAction.Forward, options);
+  forwardTask(options?: ForwardTaskHookOptions): Promise<TaskActionResponseWithHook> {
+    const recipient = options?.recipient?.trim();
+    return this.performTaskAction(TaskAction.Forward, options, undefined, recipient || undefined);
   }
 
   reassignTask(options?: ReassignTaskOptions): Promise<TaskActionResponse>;
