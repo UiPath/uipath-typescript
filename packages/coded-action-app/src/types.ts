@@ -94,6 +94,8 @@ export type TaskActionResponse = {
   /**
    * Set only when a `postActionHook` was passed, the action succeeded or failed, and the hook threw or rejected.
    * Action Center never undoes or retries the action because of it.
+   *
+   * @internal
    */
   postActionHookError?: unknown;
 };
@@ -110,7 +112,11 @@ export type TaskConfig = {
   handledActions?: TaskAction[];
 };
 
-/** Options for `saveTask`, `forwardTask`, `reassignTask` and `unassignTask`. */
+/**
+ * Options for `saveTask`, `forwardTask`, `reassignTask` and `unassignTask`.
+ *
+ * @internal
+ */
 export type TaskActionOptions = {
   /**
    * Runs after Action Center reports that the action succeeded or failed, while the task is still on screen
@@ -122,7 +128,26 @@ export type TaskActionOptions = {
   postActionHook?: (response: TaskActionResponse) => Promise<void> | void;
 };
 
-/** How long Action Center waits for a `postActionHook` before it moves on to the next task. */
+/** Options for `reassignTask`. */
+export type ReassignTaskOptions = {
+  /**
+   * Username or email address of the user or group to preselect in Action Center's Reassign dialog. The admin
+   * still confirms, and can pick someone else. If nobody in the task's folder matches, nothing is preselected.
+   */
+  recipient?: string;
+  /**
+   * As in {@link TaskActionOptions}.
+   *
+   * @internal
+   */
+  postActionHook?: TaskActionOptions['postActionHook'];
+};
+
+/**
+ * How long Action Center waits for a `postActionHook` before it moves on to the next task.
+ *
+ * @internal
+ */
 export const POST_ACTION_HOOK_TIMEOUT_MS = 30_000;
 
 /** Response returned by Action Center after a task completion attempt. This type is used by coded-action-app package */
@@ -136,11 +161,17 @@ export type TaskCompleteResponse = {
   /**
    * Set only when a `postActionHook` was passed, the completion succeeded or failed, and the hook threw or rejected.
    * Action Center never undoes or retries the completion because of it.
+   *
+   * @internal
    */
   postActionHookError?: unknown,
 }
 
-/** Options for `completeTask`. */
+/**
+ * Options for `completeTask`.
+ *
+ * @internal
+ */
 export type TaskCompleteOptions = {
   /**
    * Runs after Action Center reports that the completion succeeded or failed, while the task is still on screen
@@ -148,6 +179,8 @@ export type TaskCompleteOptions = {
    * Action Center keeps the task locked until the hook resolves or rejects, or for at most 30 seconds
    * (`POST_ACTION_HOOK_TIMEOUT_MS`). After a successful completion it then moves on to the next task;
    * after a failure it simply unlocks. It is not called when the user dismisses Action Center's dialog.
+   *
+   * @internal
    */
   postActionHook?: (response: TaskCompleteResponse) => Promise<void> | void,
 }

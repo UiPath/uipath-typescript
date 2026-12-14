@@ -16,7 +16,7 @@ Action Center renders a coded action app within an iframe. `@uipath/coded-action
 - **Notify** - `setTaskData()` - Notify Action Center when task data changes (e.g. to enable the Save button).
 - **Complete** - `completeTask()` - Completes the task when user clicks on submit buttons (e.g. 'Approve' or 'Reject' buttons)
 - **Display** - `showMessage()` - Displays toast messages inside Action Center.
-- **Task actions** - `saveTask()`, `forwardTask()`, `reassignTask()`, `unassignTask()` - Run Action Center's own Save, Forward, Reassign or Unassign from a button in your app, optionally running a post-action hook before Action Center moves on.
+- **Task actions** - `saveTask()`, `forwardTask()`, `reassignTask()`, `unassignTask()` - Run Action Center's own Save, Forward, Reassign or Unassign from a button in your app.
 
 ## Usage
 
@@ -96,18 +96,7 @@ if (!result.success) {
 }
 ```
 
-After a successful completion Action Center moves on to the next task, which unloads your app. To do follow-up work first, such as recording the decision in your own system, pass a `postActionHook`. As with the task actions below, Action Center keeps the task on screen and locked until the hook resolves or rejects, or for at most 30 seconds. The hook runs after a success or a failure, not after the user dismisses the confirmation:
-
-```ts
-await service.completeTask('Approve', { approved: true }, {
-  postActionHook: async (response) => {
-    if (!response.success) return;
-    await fetch('https://my-system.example.com/api/decisions', { method: 'POST', body: JSON.stringify({ approved: true }) });
-  },
-});
-```
-
-> **Note:** Only one `completeTask` call may be in flight at a time. Calling it again before the previous call resolves (including while its `postActionHook` runs) rejects with `"A completeTask call is already in progress"`.
+> **Note:** Only one `completeTask` call may be in flight at a time. Calling it again before the previous call resolves rejects with `"A completeTask call is already in progress"`.
 
 ---
 
@@ -149,36 +138,19 @@ Action Center applies its usual rules and resolves with status `failed` when the
 | `reassignTask()` | the current user is a task admin |
 | `unassignTask()` | it is assigned to the current user, or the current user is in the admin view |
 
-After a forward, reassign or unassign, Action Center moves on to the next task, which unloads your app. To do follow-up work first, such as writing the change to your own system, pass a `postActionHook`. Action Center keeps the task on screen and locked until the hook resolves or rejects, or for at most 30 seconds (`POST_ACTION_HOOK_TIMEOUT_MS`). The hook runs after a success or a failure, not after the user cancels; check `response.status` to tell which. After a save, or after any failure, the task stays open, so the hook simply runs with the task locked, for example to save the same data in your own system:
+To suggest who to reassign to, pass a `recipient`: a username or email address. Action Center's Reassign dialog opens with that user or group already selected, and the admin confirms. If nobody in the task's folder matches, the dialog says so and the admin picks the assignee:
 
 ```ts
-await service.saveTask(formData, {
-  postActionHook: async (response) => {
-    if (response.status !== TaskActionStatus.Success) return;
-    await fetch('https://my-system.example.com/api/tasks/saved', { method: 'POST', body: JSON.stringify(formData) });
-  },
-});
-```
+const result = await service.reassignTask({ recipient: 'jane.doe@example.com' });
 
-```ts
-const result = await service.forwardTask({
-  postActionHook: async (response) => {
-    if (response.status !== TaskActionStatus.Success) return; // the forward failed: nothing to record
-    await fetch('https://my-system.example.com/api/tasks/forwarded', {
-      method: 'POST',
-      body: JSON.stringify({ assignee: response.assignee }),
-    });
-  },
-});
-
-if (result.postActionHookError) {
-  // The forward went through; only the follow-up failed.
+if (result.status === TaskActionStatus.Success) {
+  console.log(`Reassigned to ${result.assignee?.displayName}`);
 }
 ```
 
-> **Note:** When the hook runs, Action Center has already done the action (or failed to). A hook that throws or times out does not undo or retry it, so make your own system tolerate a missed or repeated write.
->
-> Only one task-action call may be in flight at a time. Calling another before the previous one resolves (including while its `postActionHook` runs) rejects with `"A save, forward, reassign or unassign call is already in progress"`. On the coded-app debug page these calls are simulated: Action Center opens its dialogs but calls no API, and you can choose to send an error back instead of success.
+After a successful forward, reassign or unassign, Action Center moves on to the next task, which unloads your app. After a save, the task stays open.
+
+> **Note:** Only one task-action call may be in flight at a time. Calling another before the previous one resolves rejects with `"A save, forward, reassign or unassign call is already in progress"`. On the coded-app debug page these calls are simulated: Action Center opens its dialogs but calls no API, and you can choose to send an error back instead of success.
 
 ---
 
@@ -191,12 +163,12 @@ if (result.postActionHookError) {
 | `getTask()` | Returns a `Promise<Task>` with the current task's metadata and form data. |
 | `setTaskConfig(config)` | Tells Action Center how the app works with the task. `config.handledActions` hides Action Center's header buttons for actions the app provides itself; only those may be called from the app. |
 | `setTaskData(data)` | Sends updated data to Action Center to signal that the form has changed. |
-| `completeTask(actionTaken, data, options?)` | Marks the task as complete with the given action label and final data; `options.postActionHook` runs before Action Center moves on. Returns `Promise<TaskCompleteResponse>`. Rejects if a call is already in progress. |
+| `completeTask(actionTaken, data)` | Marks the task as complete with the given action label and final data. Returns `Promise<TaskCompleteResponse>`. Rejects if a call is already in progress. |
 | `showMessage(msg, type)` | Displays a toast message in Action Center with the given severity. |
-| `saveTask(data, options?)` | Saves the task's data, as the header Save button does. Returns `Promise<TaskActionResponse>`. |
-| `forwardTask(options?)` | Opens Action Center's Forward dialog. Returns `Promise<TaskActionResponse>`. |
-| `reassignTask(options?)` | Opens Action Center's Reassign dialog. Returns `Promise<TaskActionResponse>`. |
-| `unassignTask(options?)` | Unassigns the task after Action Center's confirmation. Returns `Promise<TaskActionResponse>`. |
+| `saveTask(data)` | Saves the task's data, as the header Save button does. Returns `Promise<TaskActionResponse>`. |
+| `forwardTask()` | Opens Action Center's Forward dialog. Returns `Promise<TaskActionResponse>`. |
+| `reassignTask(options?)` | Opens Action Center's Reassign dialog; `options.recipient` (username or email) preselects the assignee. Returns `Promise<TaskActionResponse>`. |
+| `unassignTask()` | Unassigns the task after Action Center's confirmation. Returns `Promise<TaskActionResponse>`. |
 
 ---
 
@@ -256,11 +228,6 @@ type TaskCompleteResponse = {
   success: boolean;
   errorCode: number | null;        // 0 when the user dismissed the confirmation
   errorMessage: string | null;
-  postActionHookError?: unknown;   // set only when the hook ran (success or failure) and threw
-};
-
-type TaskCompleteOptions = {
-  postActionHook?: (response: TaskCompleteResponse) => Promise<void> | void;
 };
 ```
 
@@ -277,7 +244,6 @@ type TaskActionResponse = {
   errorCode: number | null;
   errorMessage: string | null;
   assignee?: TaskAssignee;         // set only on a successful forward or reassign
-  postActionHookError?: unknown;   // set only when the hook ran (success or failure) and threw
 };
 
 type TaskAssignee = {
@@ -288,8 +254,8 @@ type TaskAssignee = {
   isGroup: boolean;                // a directory group was picked: the task is offered to everyone in it
 };
 
-type TaskActionOptions = {
-  postActionHook?: (response: TaskActionResponse) => Promise<void> | void;
+type ReassignTaskOptions = {
+  recipient?: string;              // username or email address to preselect in the Reassign dialog
 };
 ```
 
