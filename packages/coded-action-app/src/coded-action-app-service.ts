@@ -170,7 +170,6 @@ export class CodedActionAppService implements CodedActionAppServiceModel {
    *
    * @param config - The {@link TaskConfig}. List your app's actions in `handledActions`.
    */
-  @track('CodedActionApp.SetTaskConfig')
   setTaskConfig(config: TaskConfig): void {
     this.sendMessageToParent(ActionCenterEventNames.SETTASKCONFIG, { handledActions: config?.handledActions ?? [] });
   }

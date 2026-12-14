@@ -42,9 +42,8 @@ export interface CodedActionAppServiceModel {
    * @param data - The final data payload to submit alongside the completion event.
    *
    * @returns A promise that resolves with a {@link TaskCompleteResponse} object
-   *   containing success and error message if any.
-   * @throws {Error} If the host origin (`basedomain` query parameter) is missing.
-   * @throws {Error} If a completeTask call is already in progress.
+   *   containing success and error message if any. Rejects if the page has no `basedomain`
+   *   query parameter, or another completeTask call is still running.
    * @example
    * ```typescript
    * // Approve a task
@@ -85,9 +84,8 @@ export interface CodedActionAppServiceModel {
    * Fetches the current opened task's details from Action Center.
    *
    * @returns A promise that resolves with a {@link Task} object
-   *   containing task metadata and data.
-   * @throws {Error} If the host origin (`basedomain` query parameter) is missing.
-   * @throws {Error} If Action Center does not respond within the allotted timeout.
+   *   containing task metadata and data. Rejects if the page has no `basedomain`
+   *   query parameter, or Action Center does not respond in time.
    * @example
    * ```typescript
    * // Call once when the app loads
@@ -136,9 +134,8 @@ export interface CodedActionAppServiceModel {
    *
    * @param data - The task data to save. Pass the full current task data.
    * @returns A promise that resolves with a {@link TaskActionResponse} once Action Center has saved (or failed to).
-   * @throws {Error} If the host origin (`basedomain` query parameter) is missing.
-   * @throws {Error} If `getTask()` has not resolved yet.
-   * @throws {Error} If a save / forward / reassign / unassign call is already in progress.
+   *   Rejects if the page has no `basedomain` query parameter, `getTask()` has not resolved yet, or another
+   *   save, forward, reassign or unassign call is still running.
    * @example
    * ```typescript
    * import { TaskActionStatus } from '@uipath/coded-action-app';
@@ -158,9 +155,8 @@ export interface CodedActionAppServiceModel {
    * moves on to the next task, which unloads the app.
    *
    * @returns A promise that resolves with a {@link TaskActionResponse} after the user confirms or cancels the dialog.
-   * @throws {Error} If the host origin (`basedomain` query parameter) is missing.
-   * @throws {Error} If `getTask()` has not resolved yet.
-   * @throws {Error} If a save / forward / reassign / unassign call is already in progress.
+   *   Rejects if the page has no `basedomain` query parameter, `getTask()` has not resolved yet, or another
+   *   save, forward, reassign or unassign call is still running.
    * @example
    * ```typescript
    * import { TaskActionStatus } from '@uipath/coded-action-app';
@@ -184,9 +180,8 @@ export interface CodedActionAppServiceModel {
    *
    * @param options - Optional {@link ReassignTaskOptions}, e.g. the `recipient` to preselect.
    * @returns A promise that resolves with a {@link TaskActionResponse} after the user confirms or cancels the dialog.
-   * @throws {Error} If the host origin (`basedomain` query parameter) is missing.
-   * @throws {Error} If `getTask()` has not resolved yet.
-   * @throws {Error} If a save / forward / reassign / unassign call is already in progress.
+   *   Rejects if the page has no `basedomain` query parameter, `getTask()` has not resolved yet, or another
+   *   save, forward, reassign or unassign call is still running.
    * @example
    * ```typescript
    * // Let the admin pick the assignee
@@ -203,9 +198,8 @@ export interface CodedActionAppServiceModel {
    * the task is assigned to the current user, or for a task admin in the admin view.
    *
    * @returns A promise that resolves with a {@link TaskActionResponse} after the user confirms or cancels the dialog.
-   * @throws {Error} If the host origin (`basedomain` query parameter) is missing.
-   * @throws {Error} If `getTask()` has not resolved yet.
-   * @throws {Error} If a save / forward / reassign / unassign call is already in progress.
+   *   Rejects if the page has no `basedomain` query parameter, `getTask()` has not resolved yet, or another
+   *   save, forward, reassign or unassign call is still running.
    * @example
    * ```typescript
    * const result = await service.unassignTask();
