@@ -352,6 +352,28 @@ describe('describeTarget', () => {
     expect(describeTarget(eventFrom(element({})))).toBe('button');
   });
 
+  it('names the clicked element, and says once by error class only, when the control lookup fails', async () => {
+    vi.resetModules();
+    const fresh = await import('@/core/tracing/click-window');
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const failing = {
+      tagName: 'SVG',
+      id: SESSION_TRACER_TEST_CONSTANTS.BUTTON_ID,
+      getAttribute: () => null,
+      closest: () => {
+        throw new SyntaxError('selector quoted here');
+      },
+    };
+
+    expect(fresh.describeTarget(eventFrom(failing))).toBe(`svg#${SESSION_TRACER_TEST_CONSTANTS.BUTTON_ID}`);
+    fresh.describeTarget(eventFrom(failing));
+
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('could not find the control'), 'SyntaxError');
+    expect(JSON.stringify(warn.mock.calls)).not.toContain('selector quoted here');
+    warn.mockRestore();
+  });
+
   it('names the button or link around the element that was clicked', () => {
     const button = element({}, SESSION_TRACER_TEST_CONSTANTS.BUTTON_ID);
 
