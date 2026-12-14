@@ -524,8 +524,14 @@ describe('TraceSender', () => {
         await vi.advanceTimersByTimeAsync(Math.min(TRACE_RETRY.MAX_DELAY_MS, TRACE_RETRY.MIN_DELAY_MS * 2 ** (attempt - 1)));
       }
 
-      expect(spanRequests()).toHaveLength(TRACE_RETRY.MAX_ATTEMPTS);
+      // After giving the batch up, the sender keeps trying to write the root alone; when the random waits
+      // come out short, that try falls inside the time advanced here, so only sends carrying the batch count.
+      const sendsOfA = () => spanRequests().filter((request) => request.records.some((sent) => sent.id === 'a'));
+      expect(sendsOfA()).toHaveLength(TRACE_RETRY.MAX_ATTEMPTS);
       expect(sender.dropped).toBe(1);
+
+      await vi.advanceTimersByTimeAsync(TRACE_RETRY.MAX_DELAY_MS * 2);
+      expect(sendsOfA()).toHaveLength(TRACE_RETRY.MAX_ATTEMPTS);
     });
 
     it.each([403, 404])('stops tracing when a batch answers %i', async (status) => {
