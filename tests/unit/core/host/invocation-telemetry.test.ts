@@ -232,4 +232,17 @@ describe('invocation telemetry', () => {
     expect(setUserId).not.toHaveBeenCalled();
     expect(emit).not.toHaveBeenCalled();
   });
+
+  it('should report nothing when the host cannot say which invocation is running', () => {
+    Reflect.set(globalThis, Symbol.for(INVOCATION_TEST_CONSTANTS.HOST_KEY), {
+      capability: (name: string): unknown => (name === 'invocation'
+        ? { current: (): never => { throw new Error(INVOCATION_TEST_CONSTANTS.HOST_ERROR_MESSAGE); } }
+        : undefined),
+    });
+    const { emit } = spyOnTelemetry();
+
+    trackEvent('Unplaced');
+
+    expect(emit).not.toHaveBeenCalled();
+  });
 });
