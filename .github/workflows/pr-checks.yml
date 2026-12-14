@@ -89,8 +89,6 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
-        with:
-          fetch-depth: 0
 
       - name: Setup Node.js
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4.4.0
@@ -103,12 +101,13 @@ jobs:
 
       - name: Classify public API changes
         id: check
+        env:
+          BASE_REF: ${{ github.base_ref || github.event.repository.default_branch }}
         run: |
-          git fetch --no-tags origin \
-            "+refs/heads/${{ github.base_ref }}:refs/remotes/origin/${{ github.base_ref }}"
+          bash scripts/fetch-check-history.sh "$BASE_REF"
           # `|| code=$?` keeps `bash -e` from aborting before the exit code is read
           code=0
-          node scripts/check-api-surface.mjs --base "origin/${{ github.base_ref }}" \
+          node scripts/check-api-surface.mjs --base "origin/$BASE_REF" \
             > api-surface-report.txt 2>&1 || code=$?
           echo "code=$code" >> "$GITHUB_OUTPUT"
           cat api-surface-report.txt
@@ -142,8 +141,6 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5  # v4.3.1
-        with:
-          fetch-depth: 0
 
       - name: Setup Node.js
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4.4.0
@@ -152,6 +149,11 @@ jobs:
           node-version: '24'
           # For the root npm ci; sample builds use a fresh cache each (build-samples.sh).
           cache: 'npm'
+
+      - name: Fetch history for sample comparisons
+        env:
+          BASE_REF: ${{ github.base_ref || 'main' }}
+        run: bash scripts/fetch-check-history.sh "$BASE_REF"
 
       # Runs before the root npm ci: a root node_modules would let a sample
       # resolve packages it never declared, hiding a missing dependency.
