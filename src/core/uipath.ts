@@ -8,7 +8,7 @@ import { NO_TOKEN_MESSAGE } from './auth/constants';
 import { AuthenticationError } from './errors';
 import type { DebugContext } from '../models/common/types';
 import { PartialUiPathConfig, BaseConfig, TracingFields, hasOAuthConfig, hasSecretConfig, isPublicMode } from './config/sdk-config';
-import { nonBlank, normalizeBaseUrl, isCompleteConfig, compactConfig, missingConfigMessage, conflictingAuthMessage, hasRequiredBaseFields, type ResolvedConfig } from './config/config-utils';
+import { nonBlank, normalizeBaseUrl, isCompleteConfig, compactConfig, contextTokenGap, missingConfigMessage, conflictingAuthMessage, hasRequiredBaseFields, type ResolvedConfig } from './config/config-utils';
 import { PublicAppClient } from './http/public-app-client';
 import { telemetryClient, trackEvent } from './telemetry';
 import { SDKInternalsRegistry } from './internals';
@@ -120,6 +120,8 @@ export class UiPath implements IUiPath {
   // The context the instance was built from, so a configuration that comes up
   // incomplete can be reported by the coordinate the context lacks.
   #functionContext?: CodedFunctionContext;
+  #environmentToken?: string;
+  #missingTokenMessage?: string;
   // Org/tenant ids captured from the meta tags before the constructor config
   // is merged in. Deployments inject the organization GUID as `uipath:org-id`
   // (`uipath:org-name` is the logical name) and the tenant GUID as
@@ -162,7 +164,7 @@ export class UiPath implements IUiPath {
 
     // Merge configuration: constructor config overrides meta tags, which
     // override the ambient execution-context environment contract.
-    const mergedConfig = UiPath.#mergeConfigSources(configFromMetaTags, resolved, this.#functionContext !== undefined);
+    const mergedConfig = this.#mergeConfigSources(configFromMetaTags, resolved);
 
     if (mergedConfig && (isCompleteConfig(mergedConfig) || (isPublicMode(mergedConfig) && hasRequiredBaseFields(mergedConfig)))) {
       this.#initializeWithConfig(mergedConfig);
@@ -180,10 +182,7 @@ export class UiPath implements IUiPath {
     const context = this.#functionContext;
     if (!context) return undefined;
 
-    const environment = loadFromEnvironment();
-    const fallbackSecret = environmentTokenServesContext(configFromFunctionContext(context), environment)
-      ? nonBlank(environment?.secret)
-      : undefined;
+    const fallbackSecret = this.#environmentToken;
     return () => accessTokenFromFunctionContext(context) ?? fallbackSecret;
   }
 
@@ -273,7 +272,7 @@ export class UiPath implements IUiPath {
      * When an sdk call is made, the host passes the token to the sdk.
      */
     if (hasSecretAuth || isInActionCenter || hostEmbeddingOrigin) {
-      this.#authService.authenticateWithSecret(config.secret ?? '', this.#functionTokenReader());
+      this.#authService.authenticateWithSecret(config.secret ?? '', this.#functionTokenReader(), this.#missingTokenMessage);
       this.#markInitialized();
     }
   }
@@ -285,15 +284,18 @@ export class UiPath implements IUiPath {
    * Each layer is compacted before merging so a sparse layer never blanks out
    * values from the layer beneath it.
    */
-  static #mergeConfigSources(
+  #mergeConfigSources(
     metaConfig?: PartialUiPathConfig | null,
     config?: PartialUiPathConfig | null,
-    fromFunctionContext = false,
   ): PartialUiPathConfig | undefined {
     const loaded = loadFromEnvironment();
-    const environment = fromFunctionContext && loaded && !environmentTokenServesContext(config, loaded)
-      ? { ...loaded, secret: undefined }
-      : loaded;
+    let environment = loaded;
+    if (this.#functionContext !== undefined) {
+      const tokenServesContext = environmentTokenServesContext(config, loaded);
+      this.#environmentToken = tokenServesContext ? nonBlank(loaded?.secret) : undefined;
+      this.#missingTokenMessage = `UiPath SDK has no access token for this call: ${contextTokenGap(loaded)}.`;
+      if (loaded && !tokenServesContext) environment = { ...loaded, secret: undefined };
+    }
     const layers = [environment, metaConfig, config]
       .filter((layer): layer is PartialUiPathConfig => Boolean(layer))
       .map((layer) => compactConfig(layer));
@@ -345,7 +347,7 @@ export class UiPath implements IUiPath {
     this.#metaTenantId = metaConfig?.tenantName;
 
     // Constructor config overrides meta tags, which override the environment.
-    const merged = UiPath.#mergeConfigSources(metaConfig, this.#partialConfig, this.#functionContext !== undefined);
+    const merged = this.#mergeConfigSources(metaConfig, this.#partialConfig);
 
     if (!merged || !isCompleteConfig(merged)) {
       throw new Error(missingConfigMessage(merged, this.#functionContext));

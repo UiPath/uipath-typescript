@@ -511,6 +511,18 @@ describe('UiPath constructed from a coded-function context', () => {
     );
   });
 
+  it('warns once about a context baseUrl that is not http(s)', () => {
+    setContract({ UIPATH_BASE_URL: BASE_URL });
+    // The shared test setup gives the whole file one console.warn mock.
+    const warn = vi.mocked(console.warn);
+    warn.mockClear();
+
+    const sdk = new UiPath(functionContext({ platform: { ...TEST_PLATFORM, baseUrl: TEST_CONSTANTS.BASE_URL_NON_HTTP } }));
+
+    expect(sdk.isInitialized()).toBe(true);
+    expect(warn.mock.calls.filter(([message]) => String(message).includes(TEST_CONSTANTS.BASE_URL_NON_HTTP))).toHaveLength(1);
+  });
+
   it('lets the environment fill a coordinate the context left blank', () => {
     setContract({ UIPATH_ORG_NAME: ORG_ID });
 

@@ -214,9 +214,9 @@ export class AuthService {
   /**
    * Authenticate using API secret
    */
-  public authenticateWithSecret(secret: string, readSecret?: () => string | undefined): boolean {
+  public authenticateWithSecret(secret: string, readSecret?: () => string | undefined, missingSecretMessage?: string): boolean {
     try {
-      this.tokenManager.setToken({ token: secret, type: 'secret' }, readSecret);
+      this.tokenManager.setToken({ token: secret, type: 'secret' }, readSecret, missingSecretMessage);
       return true;
     } catch (error) {
       console.error('Failed to authenticate with secret', error);

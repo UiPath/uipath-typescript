@@ -103,6 +103,9 @@ describe('UiPath.getValidToken()', () => {
       await expect(sdk.getValidToken()).resolves.toBe(fallback);
     } else {
       await expect(sdk.getValidToken()).rejects.toBeInstanceOf(AuthenticationError);
+      await expect(sdk.getValidToken()).rejects.toThrow(
+        `ctx.robot.accessToken is null (or set ${UiPathEnvVars.ACCESS_TOKEN})`,
+      );
     }
   });
 
@@ -116,6 +119,9 @@ describe('UiPath.getValidToken()', () => {
 
     expect(sdk.getToken()).toBeUndefined();
     await expect(sdk.getValidToken()).rejects.toBeInstanceOf(AuthenticationError);
+    await expect(sdk.getValidToken()).rejects.toThrow(
+      `${UiPathEnvVars.ACCESS_TOKEN} is used only when ${UiPathEnvVars.BASE_URL} names the host of ctx.platform.baseUrl`,
+    );
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
