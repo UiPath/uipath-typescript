@@ -276,9 +276,9 @@ Pass a `recipient` (a username or email address) to have the dialog open with th
 
 #### Parameters
 
-| Parameter  | Type                                             | Description                                                                                 |
-| ---------- | ------------------------------------------------ | ------------------------------------------------------------------------------------------- |
-| `options?` | [`ReassignTaskOptions`](../ReassignTaskOptions/) | Optional [ReassignTaskOptions](../ReassignTaskOptions/), e.g. the `recipient` to preselect. |
+| Parameter  | Type                                             | Description                                                   |
+| ---------- | ------------------------------------------------ | ------------------------------------------------------------- |
+| `options?` | [`ReassignTaskOptions`](../ReassignTaskOptions/) | Optional reassign options, e.g. the `recipient` to preselect. |
 
 #### Returns
 
@@ -345,9 +345,9 @@ Call it once when the app loads, before or after `getTask`. Calling it again rep
 
 #### Parameters
 
-| Parameter | Type                                           | Description                                                                                    |
-| --------- | ---------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| `config`  | [`TaskConfig`](../../type-aliases/TaskConfig/) | The [TaskConfig](../../type-aliases/TaskConfig/). List your app's actions in `handledActions`. |
+| Parameter | Type                                           | Description                                                               |
+| --------- | ---------------------------------------------- | ------------------------------------------------------------------------- |
+| `config`  | [`TaskConfig`](../../type-aliases/TaskConfig/) | Configuration for this task. List your app's actions in `handledActions`. |
 
 #### Returns
 
