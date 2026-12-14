@@ -15,14 +15,15 @@ import { BaseService } from '@/services/base';
  * This service is not folder-scoped — no folder headers are sent on requests.
  */
 export class FormTriggerService extends BaseService implements FormTriggerServiceModel {
+  /** @internal */
   @track('FormTriggers.GetSchema')
-  async getSchema(formTriggerId: string): Promise<FormTriggerGetSchemaResponse> {
-    const trimmedId = formTriggerId?.trim();
-    if (!trimmedId || !GUID_REGEX.test(trimmedId)) {
-      throw new ValidationError({ message: 'FormTriggers.getSchema: formTriggerId must be a GUID.' });
+  async getSchema(formTriggerKey: string): Promise<FormTriggerGetSchemaResponse> {
+    const trimmedKey = formTriggerKey?.trim();
+    if (!trimmedKey || !GUID_REGEX.test(trimmedKey)) {
+      throw new ValidationError({ message: 'FormTriggers.getSchema: formTriggerKey must be a GUID.' });
     }
 
-    const response = await this.get<Record<string, unknown>>(FORM_TRIGGER_ENDPOINTS.GET_SCHEMA(trimmedId));
+    const response = await this.get<Record<string, unknown>>(FORM_TRIGGER_ENDPOINTS.GET_SCHEMA(trimmedKey));
 
     const { '@odata.context': _odataContext, formDefinition, ...schema } =
       pascalToCamelCaseKeys(response.data) as RawFormTriggerSchema;

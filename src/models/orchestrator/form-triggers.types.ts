@@ -4,7 +4,7 @@
  */
 export interface FormTriggerGetSchemaResponse {
   /** Key of the Form Trigger. */
-  triggerId: string;
+  triggerKey: string;
   /** Name of the Form Trigger. */
   name: string;
   /** The form as its author designed it (fields, layout, validation, outcomes). */

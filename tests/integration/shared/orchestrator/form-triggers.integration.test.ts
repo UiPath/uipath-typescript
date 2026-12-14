@@ -18,14 +18,14 @@ describeIntegration('Orchestrator Form Triggers - Integration Tests', 'both', mo
 
   describe('getSchema', () => {
     it('should retrieve the form and the process it starts, with fields mapped to SDK names', async () => {
-      const formTriggerId = getTestConfig().formTriggerId;
-      if (!formTriggerId) {
+      const formTriggerKey = getTestConfig().formTriggerId;
+      if (!formTriggerKey) {
         throw new Error('INTEGRATION_TEST_FORM_TRIGGER_ID must be configured for getSchema');
       }
 
-      const result = await formTriggers.getSchema(formTriggerId);
+      const result = await formTriggers.getSchema(formTriggerKey);
 
-      expect(result.triggerId.toLowerCase()).toBe(formTriggerId.toLowerCase());
+      expect(result.triggerKey.toLowerCase()).toBe(formTriggerKey.toLowerCase());
       expect(typeof result.name).toBe('string');
       expect(typeof result.processKey).toBe('string');
       expect(typeof result.folderId).toBe('number');
@@ -34,6 +34,7 @@ describeIntegration('Orchestrator Form Triggers - Integration Tests', 'both', mo
       expect(result.inputArguments === null || typeof result.inputArguments === 'string').toBe(true);
 
       expect(result).not.toHaveProperty('TriggerId');
+      expect(result).not.toHaveProperty('triggerId');
       expect(result).not.toHaveProperty('ReleaseKey');
       expect(result).not.toHaveProperty('releaseKey');
       expect(result).not.toHaveProperty('FormDefinition');

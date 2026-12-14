@@ -13,7 +13,7 @@ import type { FormTriggerGetSchemaResponse } from './form-triggers.types';
  * import { FormTriggers } from '@uipath/uipath-typescript/form-triggers';
  *
  * const formTriggers = new FormTriggers(sdk);
- * const result = await formTriggers.getSchema('<formTriggerId>');
+ * const result = await formTriggers.getSchema('<formTriggerKey>');
  * ```
  */
 export interface FormTriggerServiceModel {
@@ -27,12 +27,12 @@ export interface FormTriggerServiceModel {
    *
    * @internal The endpoint is being rolled out and is not available in every environment yet.
    *
-   * @param formTriggerId - Key of the Form Trigger (GUID), as carried by its published form link
+   * @param formTriggerKey - Key of the Form Trigger (GUID), as carried by its published form link
    * @returns Promise resolving to a {@link FormTriggerGetSchemaResponse} with the form and the process it starts
    * @example
    * ```typescript
    * // Get the form of a published Form Trigger
-   * const result = await formTriggers.getSchema('<formTriggerId>');
+   * const result = await formTriggers.getSchema('<formTriggerKey>');
    *
    * console.log(result.name, result.formDefinition);
    * ```
@@ -42,7 +42,7 @@ export interface FormTriggerServiceModel {
    * // Start the process the form belongs to with the submitted values
    * import { Processes } from '@uipath/uipath-typescript/processes';
    *
-   * const result = await formTriggers.getSchema('<formTriggerId>');
+   * const result = await formTriggers.getSchema('<formTriggerKey>');
    * const processes = new Processes(sdk);
    *
    * await processes.start(
@@ -55,5 +55,5 @@ export interface FormTriggerServiceModel {
    * );
    * ```
    */
-  getSchema(formTriggerId: string): Promise<FormTriggerGetSchemaResponse>;
+  getSchema(formTriggerKey: string): Promise<FormTriggerGetSchemaResponse>;
 }

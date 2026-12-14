@@ -35,13 +35,14 @@ describe('FormTriggerService Unit Tests', () => {
 
       const result = await formTriggerService.getSchema(FORM_TRIGGER_TEST_CONSTANTS.FORM_TRIGGER_ID);
 
-      expect(result.triggerId).toBe(FORM_TRIGGER_TEST_CONSTANTS.FORM_TRIGGER_ID);
+      expect(result.triggerKey).toBe(FORM_TRIGGER_TEST_CONSTANTS.FORM_TRIGGER_ID);
       expect(result.name).toBe('Expense request');
       expect(result.processKey).toBe(FORM_TRIGGER_TEST_CONSTANTS.PROCESS_KEY);
       expect(result.folderId).toBe(456);
       expect(result.entryPointPath).toBe(FORM_TRIGGER_TEST_CONSTANTS.ENTRY_POINT_PATH);
       expect(result.inputArguments).toBe(FORM_TRIGGER_TEST_CONSTANTS.INPUT_ARGUMENTS);
       expect(result).not.toHaveProperty('TriggerId');
+      expect(result).not.toHaveProperty('triggerId');
       expect(result).not.toHaveProperty('ReleaseKey');
       expect(result).not.toHaveProperty('releaseKey');
       expect(result).not.toHaveProperty('FormDefinition');

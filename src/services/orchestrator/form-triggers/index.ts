@@ -13,7 +13,7 @@
  * await sdk.initialize();
  *
  * const formTriggers = new FormTriggers(sdk);
- * const result = await formTriggers.getSchema('<formTriggerId>');
+ * const result = await formTriggers.getSchema('<formTriggerKey>');
  * ```
  *
  * @module
