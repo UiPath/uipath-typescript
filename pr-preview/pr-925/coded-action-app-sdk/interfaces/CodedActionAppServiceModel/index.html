@@ -2926,10 +2926,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#settaskconfig" class="md-nav__link">
+  <a href="#sethandledactions" class="md-nav__link">
     <span class="md-ellipsis">
       
-        setTaskConfig()
+        setHandledActions()
       
     </span>
   </a>
@@ -4437,10 +4437,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#settaskconfig" class="md-nav__link">
+  <a href="#sethandledactions" class="md-nav__link">
     <span class="md-ellipsis">
       
-        setTaskConfig()
+        setHandledActions()
       
     </span>
   </a>
@@ -4698,15 +4698,16 @@ for this task, the call resolves with status <code>failed</code>.</p>
 <a id="__codelineno-5-7" name="__codelineno-5-7" href="#__codelineno-5-7"></a><span class="p">}</span>
 </code></pre></div>
 <hr />
-<h3 id="settaskconfig">setTaskConfig()<a class="headerlink" href="#settaskconfig" title="Permanent link">&para;</a></h3>
+<h3 id="sethandledactions">setHandledActions()<a class="headerlink" href="#sethandledactions" title="Permanent link">&para;</a></h3>
 <blockquote>
-<p><strong>setTaskConfig</strong>(<code>config</code>: <a href="../../type-aliases/TaskConfig/"><code>TaskConfig</code></a>): <code>void</code></p>
+<p><strong>setHandledActions</strong>(<code>actions</code>: <a href="../../enumerations/TaskAction/"><code>TaskAction</code></a>[]): <code>void</code></p>
 </blockquote>
 <p>Tells Action Center which task actions (Save, Forward, Reassign, Unassign) your app has its own buttons for.
 For the current task, Action Center then hides its own header buttons for those actions, so the user isn't
 offered the same action twice. The app can call <code>saveTask</code>, <code>forwardTask</code>, <code>reassignTask</code> and <code>unassignTask</code>
 only for the actions listed here.</p>
-<p>Call it once when the app loads, before or after <code>getTask</code>. Calling it again replaces the earlier list.</p>
+<p>Call it once when the app loads, before or after <code>getTask</code>. Calling it again replaces the earlier list. Until
+it is called, Action Center shows all its buttons and refuses these calls from the app.</p>
 <h4 id="parameters_3">Parameters<a class="headerlink" href="#parameters_3" title="Permanent link">&para;</a></h4>
 <table>
 <thead>
@@ -4718,9 +4719,9 @@ only for the actions listed here.</p>
 </thead>
 <tbody>
 <tr>
-<td><code>config</code></td>
-<td><a href="../../type-aliases/TaskConfig/"><code>TaskConfig</code></a></td>
-<td>Configuration for this task. List your app's actions in <code>handledActions</code>.</td>
+<td><code>actions</code></td>
+<td><a href="../../enumerations/TaskAction/"><code>TaskAction</code></a>[]</td>
+<td>The actions your app has its own buttons for.</td>
 </tr>
 </tbody>
 </table>
@@ -4730,7 +4731,7 @@ only for the actions listed here.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">TaskAction</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s1">&#39;@uipath/coded-action-app&#39;</span><span class="p">;</span>
 <a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>
 <a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="c1">// The app has its own Save and Forward buttons: hide Action Center&#39;s for this task</span>
-<a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a><span class="nx">service</span><span class="p">.</span><span class="nx">setTaskConfig</span><span class="p">({</span><span class="w"> </span><span class="nx">handledActions</span><span class="o">:</span><span class="w"> </span><span class="p">[</span><span class="nx">TaskAction</span><span class="p">.</span><span class="nx">Save</span><span class="p">,</span><span class="w"> </span><span class="nx">TaskAction</span><span class="p">.</span><span class="nx">Forward</span><span class="p">]</span><span class="w"> </span><span class="p">});</span>
+<a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a><span class="nx">service</span><span class="p">.</span><span class="nx">setHandledActions</span><span class="p">([</span><span class="nx">TaskAction</span><span class="p">.</span><span class="nx">Save</span><span class="p">,</span><span class="w"> </span><span class="nx">TaskAction</span><span class="p">.</span><span class="nx">Forward</span><span class="p">]);</span>
 </code></pre></div>
 <hr />
 <h3 id="settaskdata">setTaskData()<a class="headerlink" href="#settaskdata" title="Permanent link">&para;</a></h3>
