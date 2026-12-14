@@ -17,6 +17,7 @@ import { loadFromEnvironment } from './config/environment';
 import {
   accessTokenFromFunctionContext,
   configFromFunctionContext,
+  environmentTokenServesContext,
   folderKeyFromFunctionContext,
   isFunctionContext,
   robotKeyFromFunctionContext,
@@ -161,7 +162,7 @@ export class UiPath implements IUiPath {
 
     // Merge configuration: constructor config overrides meta tags, which
     // override the ambient execution-context environment contract.
-    const mergedConfig = UiPath.#mergeConfigSources(configFromMetaTags, resolved);
+    const mergedConfig = UiPath.#mergeConfigSources(configFromMetaTags, resolved, this.#functionContext !== undefined);
 
     if (mergedConfig && (isCompleteConfig(mergedConfig) || (isPublicMode(mergedConfig) && hasRequiredBaseFields(mergedConfig)))) {
       this.#initializeWithConfig(mergedConfig);
@@ -179,7 +180,10 @@ export class UiPath implements IUiPath {
     const context = this.#functionContext;
     if (!context) return undefined;
 
-    const fallbackSecret = nonBlank(loadFromEnvironment()?.secret);
+    const environment = loadFromEnvironment();
+    const fallbackSecret = environmentTokenServesContext(configFromFunctionContext(context), environment)
+      ? nonBlank(environment?.secret)
+      : undefined;
     return () => accessTokenFromFunctionContext(context) ?? fallbackSecret;
   }
 
@@ -284,8 +288,12 @@ export class UiPath implements IUiPath {
   static #mergeConfigSources(
     metaConfig?: PartialUiPathConfig | null,
     config?: PartialUiPathConfig | null,
+    fromFunctionContext = false,
   ): PartialUiPathConfig | undefined {
-    const environment = loadFromEnvironment();
+    const loaded = loadFromEnvironment();
+    const environment = fromFunctionContext && loaded && !environmentTokenServesContext(config, loaded)
+      ? { ...loaded, secret: undefined }
+      : loaded;
     const layers = [environment, metaConfig, config]
       .filter((layer): layer is PartialUiPathConfig => Boolean(layer))
       .map((layer) => compactConfig(layer));
@@ -337,7 +345,7 @@ export class UiPath implements IUiPath {
     this.#metaTenantId = metaConfig?.tenantName;
 
     // Constructor config overrides meta tags, which override the environment.
-    const merged = UiPath.#mergeConfigSources(metaConfig, this.#partialConfig);
+    const merged = UiPath.#mergeConfigSources(metaConfig, this.#partialConfig, this.#functionContext !== undefined);
 
     if (!merged || !isCompleteConfig(merged)) {
       throw new Error(missingConfigMessage(merged, this.#functionContext));

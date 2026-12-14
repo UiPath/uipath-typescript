@@ -88,6 +88,19 @@ export function configFromFunctionContext(
 }
 
 /**
+ * Whether the environment's token may stand in for the context's: only while the context names no base
+ * URL or the environment's own host, so that token never goes to a host only the context names.
+ */
+export function environmentTokenServesContext(
+  contextConfig: PartialUiPathConfig | null | undefined,
+  environment: PartialUiPathConfig | null,
+): boolean {
+  if (contextConfig?.baseUrl === undefined) return true;
+  const environmentBaseUrl = nonBlank(environment?.baseUrl);
+  return environmentBaseUrl !== undefined && toHttpOrigin(environmentBaseUrl) === contextConfig.baseUrl;
+}
+
+/**
  * The invocation's folder key off a coded-function context, or undefined when it carries none
  * (null, empty or whitespace — a folder header must never be sent blank).
  */

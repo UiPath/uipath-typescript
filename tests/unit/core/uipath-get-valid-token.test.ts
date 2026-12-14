@@ -87,7 +87,10 @@ describe('UiPath.getValidToken()', () => {
   });
 
   it.each([undefined, TEST_CONSTANTS.CLIENT_SECRET])('should use the configured fallback when a renewed token clears (%s)', async (fallback) => {
-    if (fallback) process.env[UiPathEnvVars.ACCESS_TOKEN] = fallback;
+    if (fallback) {
+      process.env[UiPathEnvVars.BASE_URL] = TEST_CONSTANTS.BASE_URL;
+      process.env[UiPathEnvVars.ACCESS_TOKEN] = fallback;
+    }
     const robot: CodedFunctionRobot = { accessToken: TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN };
     const sdk = new UiPath(functionContext({ robot }));
     robot.accessToken = TEST_CONSTANTS.REFRESHED_ACCESS_TOKEN;
@@ -103,7 +106,21 @@ describe('UiPath.getValidToken()', () => {
     }
   });
 
+  it('should not fall back to an environment token set for another host when a renewed token clears', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch');
+    process.env[UiPathEnvVars.BASE_URL] = TEST_CONSTANTS.BASE_URL_WITH_PORT;
+    process.env[UiPathEnvVars.ACCESS_TOKEN] = TEST_CONSTANTS.CLIENT_SECRET;
+    const robot: CodedFunctionRobot = { accessToken: TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN };
+    const sdk = new UiPath(functionContext({ robot }));
+    robot.accessToken = null;
+
+    expect(sdk.getToken()).toBeUndefined();
+    await expect(sdk.getValidToken()).rejects.toBeInstanceOf(AuthenticationError);
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
   it('should return the environment token when the function context holds none', async () => {
+    process.env[UiPathEnvVars.BASE_URL] = TEST_CONSTANTS.BASE_URL;
     process.env[UiPathEnvVars.ACCESS_TOKEN] = TEST_CONSTANTS.CLIENT_SECRET;
     const sdk = new UiPath(functionContext({ robot: { accessToken: null } }));
 

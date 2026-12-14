@@ -64,6 +64,7 @@ describe('SDKInternalsRegistry error reporting', () => {
     const sdk = new UiPath(functionContext({ robot: null }));
     expect(() => new EntityService(sdk)).toThrow(/was never configured/);
 
+    process.env[UiPathEnvVars.BASE_URL] = TEST_CONSTANTS.BASE_URL;
     process.env[UiPathEnvVars.ACCESS_TOKEN] = TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN;
     await sdk.initialize();
 
