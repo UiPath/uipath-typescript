@@ -2926,6 +2926,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#settaskconfig" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        setTaskConfig()
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#settaskdata" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -4426,6 +4437,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#settaskconfig" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        setTaskConfig()
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#settaskdata" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -4621,26 +4643,9 @@ keeps the task on screen until the hook resolves or rejects, or for at most 30 s
 <hr />
 <h3 id="gettask">getTask()<a class="headerlink" href="#gettask" title="Permanent link">&para;</a></h3>
 <blockquote>
-<p><strong>getTask</strong>(<code>options?</code>: <a href="../../type-aliases/GetTaskOptions/"><code>GetTaskOptions</code></a>): <code>Promise</code>&lt;<a href="../../type-aliases/Task/"><code>Task</code></a>&gt;</p>
+<p><strong>getTask</strong>(): <code>Promise</code>&lt;<a href="../../type-aliases/Task/"><code>Task</code></a>&gt;</p>
 </blockquote>
 <p>Fetches the current opened task's details from Action Center.</p>
-<h4 id="parameters_2">Parameters<a class="headerlink" href="#parameters_2" title="Permanent link">&para;</a></h4>
-<table>
-<thead>
-<tr>
-<th>Parameter</th>
-<th>Type</th>
-<th>Description</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>options?</code></td>
-<td><a href="../../type-aliases/GetTaskOptions/"><code>GetTaskOptions</code></a></td>
-<td>Optional <a href="../../type-aliases/GetTaskOptions/">GetTaskOptions</a>, e.g. <code>handledActions</code> to hide Action Center's header buttons for actions your app provides its own buttons for.</td>
-</tr>
-</tbody>
-</table>
 <h4 id="returns_2">Returns<a class="headerlink" href="#returns_2" title="Permanent link">&para;</a></h4>
 <p><code>Promise</code>&lt;<a href="../../type-aliases/Task/"><code>Task</code></a>&gt;</p>
 <p>A promise that resolves with a <a href="../../type-aliases/Task/">Task</a> object
@@ -4667,9 +4672,6 @@ keeps the task on screen until the hook resolves or rejects, or for at most 30 s
 <a id="__codelineno-3-15" name="__codelineno-3-15" href="#__codelineno-3-15"></a><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">task</span><span class="p">.</span><span class="nx">isReadOnly</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
 <a id="__codelineno-3-16" name="__codelineno-3-16" href="#__codelineno-3-16"></a><span class="w">  </span><span class="nx">disableForm</span><span class="p">();</span>
 <a id="__codelineno-3-17" name="__codelineno-3-17" href="#__codelineno-3-17"></a><span class="p">}</span>
-<a id="__codelineno-3-18" name="__codelineno-3-18" href="#__codelineno-3-18"></a>
-<a id="__codelineno-3-19" name="__codelineno-3-19" href="#__codelineno-3-19"></a><span class="c1">// The app has its own Save and Forward buttons: hide Action Center&#39;s for this task</span>
-<a id="__codelineno-3-20" name="__codelineno-3-20" href="#__codelineno-3-20"></a><span class="k">await</span><span class="w"> </span><span class="nx">service</span><span class="p">.</span><span class="nx">getTask</span><span class="p">({</span><span class="w"> </span><span class="nx">handledActions</span><span class="o">:</span><span class="w"> </span><span class="p">[</span><span class="nx">TaskAction</span><span class="p">.</span><span class="nx">Save</span><span class="p">,</span><span class="w"> </span><span class="nx">TaskAction</span><span class="p">.</span><span class="nx">Forward</span><span class="p">]</span><span class="w"> </span><span class="p">});</span>
 </code></pre></div>
 <hr />
 <h3 id="reassigntask">reassignTask()<a class="headerlink" href="#reassigntask" title="Permanent link">&para;</a></h3>
@@ -4678,7 +4680,7 @@ keeps the task on screen until the hook resolves or rejects, or for at most 30 s
 </blockquote>
 <p>Opens Action Center's Reassign dialog for the current task. Only task admins can reassign;
 for anyone else the call resolves with status <code>failed</code>. The <code>postActionHook</code> works as in <a href="#forwardtask">forwardTask</a>.</p>
-<h4 id="parameters_3">Parameters<a class="headerlink" href="#parameters_3" title="Permanent link">&para;</a></h4>
+<h4 id="parameters_2">Parameters<a class="headerlink" href="#parameters_2" title="Permanent link">&para;</a></h4>
 <table>
 <thead>
 <tr>
@@ -4718,7 +4720,7 @@ not read-only, and saving must be enabled. Otherwise the call resolves with stat
 <p>To also save the data elsewhere (for example, your own system), pass a <code>postActionHook</code>: it runs after
 Action Center has saved, while the task stays on screen and locked, for at most 30 seconds
 (<code>POST_ACTION_HOOK_TIMEOUT_MS</code>). The task stays open afterwards; nothing moves on.</p>
-<h4 id="parameters_4">Parameters<a class="headerlink" href="#parameters_4" title="Permanent link">&para;</a></h4>
+<h4 id="parameters_3">Parameters<a class="headerlink" href="#parameters_3" title="Permanent link">&para;</a></h4>
 <table>
 <thead>
 <tr>
@@ -4762,6 +4764,38 @@ Action Center has saved, while the task stays on screen and locked, for at most 
 <a id="__codelineno-5-9" name="__codelineno-5-9" href="#__codelineno-5-9"></a><span class="p">}</span>
 </code></pre></div>
 <hr />
+<h3 id="settaskconfig">setTaskConfig()<a class="headerlink" href="#settaskconfig" title="Permanent link">&para;</a></h3>
+<blockquote>
+<p><strong>setTaskConfig</strong>(<code>config</code>: <a href="../../type-aliases/TaskConfig/"><code>TaskConfig</code></a>): <code>void</code></p>
+</blockquote>
+<p>Tells Action Center how the app works with the current task. Call it when the app loads, before or
+after <code>getTask</code>; each call replaces the previous one.</p>
+<h4 id="parameters_4">Parameters<a class="headerlink" href="#parameters_4" title="Permanent link">&para;</a></h4>
+<table>
+<thead>
+<tr>
+<th>Parameter</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>config</code></td>
+<td><a href="../../type-aliases/TaskConfig/"><code>TaskConfig</code></a></td>
+<td>The <a href="../../type-aliases/TaskConfig/">TaskConfig</a>, e.g. <code>handledActions</code>: the actions your app provides its own buttons for. Action Center hides its matching header buttons, and only these may be called from the app.</td>
+</tr>
+</tbody>
+</table>
+<h4 id="returns_5">Returns<a class="headerlink" href="#returns_5" title="Permanent link">&para;</a></h4>
+<p><code>void</code></p>
+<h4 id="example_5">Example<a class="headerlink" href="#example_5" title="Permanent link">&para;</a></h4>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">TaskAction</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s1">&#39;@uipath/coded-action-app&#39;</span><span class="p">;</span>
+<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>
+<a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="c1">// The app has its own Save and Forward buttons: hide Action Center&#39;s for this task</span>
+<a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a><span class="nx">service</span><span class="p">.</span><span class="nx">setTaskConfig</span><span class="p">({</span><span class="w"> </span><span class="nx">handledActions</span><span class="o">:</span><span class="w"> </span><span class="p">[</span><span class="nx">TaskAction</span><span class="p">.</span><span class="nx">Save</span><span class="p">,</span><span class="w"> </span><span class="nx">TaskAction</span><span class="p">.</span><span class="nx">Forward</span><span class="p">]</span><span class="w"> </span><span class="p">});</span>
+</code></pre></div>
+<hr />
 <h3 id="settaskdata">setTaskData()<a class="headerlink" href="#settaskdata" title="Permanent link">&para;</a></h3>
 <blockquote>
 <p><strong>setTaskData</strong>(<code>data</code>: <code>unknown</code>): <code>void</code></p>
@@ -4785,11 +4819,11 @@ This is needed to enable the save button in Action Center when the task data has
 </tr>
 </tbody>
 </table>
-<h4 id="returns_5">Returns<a class="headerlink" href="#returns_5" title="Permanent link">&para;</a></h4>
+<h4 id="returns_6">Returns<a class="headerlink" href="#returns_6" title="Permanent link">&para;</a></h4>
 <p><code>void</code></p>
-<h4 id="example_5">Example<a class="headerlink" href="#example_5" title="Permanent link">&para;</a></h4>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="c1">// Call whenever the user modifies the form. Make sure to pass the full current task data</span>
-<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="nx">service</span><span class="p">.</span><span class="nx">setTaskData</span><span class="p">({</span><span class="w"> </span><span class="nx">name</span><span class="o">:</span><span class="w"> </span><span class="s1">&#39;John&#39;</span><span class="p">,</span><span class="w"> </span><span class="nx">approved</span><span class="o">:</span><span class="w"> </span><span class="kt">true</span><span class="p">,</span><span class="w"> </span><span class="nx">notes</span><span class="o">:</span><span class="w"> </span><span class="s1">&#39;Looks good&#39;</span><span class="w"> </span><span class="p">});</span>
+<h4 id="example_6">Example<a class="headerlink" href="#example_6" title="Permanent link">&para;</a></h4>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="c1">// Call whenever the user modifies the form. Make sure to pass the full current task data</span>
+<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="nx">service</span><span class="p">.</span><span class="nx">setTaskData</span><span class="p">({</span><span class="w"> </span><span class="nx">name</span><span class="o">:</span><span class="w"> </span><span class="s1">&#39;John&#39;</span><span class="p">,</span><span class="w"> </span><span class="nx">approved</span><span class="o">:</span><span class="w"> </span><span class="kt">true</span><span class="p">,</span><span class="w"> </span><span class="nx">notes</span><span class="o">:</span><span class="w"> </span><span class="s1">&#39;Looks good&#39;</span><span class="w"> </span><span class="p">});</span>
 </code></pre></div>
 <hr />
 <h3 id="showmessage">showMessage()<a class="headerlink" href="#showmessage" title="Permanent link">&para;</a></h3>
@@ -4819,15 +4853,15 @@ This is needed to enable the save button in Action Center when the task data has
 </tr>
 </tbody>
 </table>
-<h4 id="returns_6">Returns<a class="headerlink" href="#returns_6" title="Permanent link">&para;</a></h4>
+<h4 id="returns_7">Returns<a class="headerlink" href="#returns_7" title="Permanent link">&para;</a></h4>
 <p><code>void</code></p>
-<h4 id="example_6">Example<a class="headerlink" href="#example_6" title="Permanent link">&para;</a></h4>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">MessageSeverity</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s1">&#39;@uipath/coded-action-app&#39;</span><span class="p">;</span>
-<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a>
-<a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a><span class="nx">service</span><span class="p">.</span><span class="nx">showMessage</span><span class="p">(</span><span class="s1">&#39;Submitted successfully&#39;</span><span class="p">,</span><span class="w"> </span><span class="nx">MessageSeverity</span><span class="p">.</span><span class="nx">Success</span><span class="p">);</span>
-<a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a><span class="nx">service</span><span class="p">.</span><span class="nx">showMessage</span><span class="p">(</span><span class="s1">&#39;Submission failed&#39;</span><span class="p">,</span><span class="w"> </span><span class="nx">MessageSeverity</span><span class="p">.</span><span class="ne">Error</span><span class="p">);</span>
-<a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a><span class="nx">service</span><span class="p">.</span><span class="nx">showMessage</span><span class="p">(</span><span class="s1">&#39;Please review the details&#39;</span><span class="p">,</span><span class="w"> </span><span class="nx">MessageSeverity</span><span class="p">.</span><span class="nx">Warning</span><span class="p">);</span>
-<a id="__codelineno-7-6" name="__codelineno-7-6" href="#__codelineno-7-6"></a><span class="nx">service</span><span class="p">.</span><span class="nx">showMessage</span><span class="p">(</span><span class="s1">&#39;Auto-saved&#39;</span><span class="p">,</span><span class="w"> </span><span class="nx">MessageSeverity</span><span class="p">.</span><span class="nx">Info</span><span class="p">);</span>
+<h4 id="example_7">Example<a class="headerlink" href="#example_7" title="Permanent link">&para;</a></h4>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">MessageSeverity</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s1">&#39;@uipath/coded-action-app&#39;</span><span class="p">;</span>
+<a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a>
+<a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a><span class="nx">service</span><span class="p">.</span><span class="nx">showMessage</span><span class="p">(</span><span class="s1">&#39;Submitted successfully&#39;</span><span class="p">,</span><span class="w"> </span><span class="nx">MessageSeverity</span><span class="p">.</span><span class="nx">Success</span><span class="p">);</span>
+<a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a><span class="nx">service</span><span class="p">.</span><span class="nx">showMessage</span><span class="p">(</span><span class="s1">&#39;Submission failed&#39;</span><span class="p">,</span><span class="w"> </span><span class="nx">MessageSeverity</span><span class="p">.</span><span class="ne">Error</span><span class="p">);</span>
+<a id="__codelineno-8-5" name="__codelineno-8-5" href="#__codelineno-8-5"></a><span class="nx">service</span><span class="p">.</span><span class="nx">showMessage</span><span class="p">(</span><span class="s1">&#39;Please review the details&#39;</span><span class="p">,</span><span class="w"> </span><span class="nx">MessageSeverity</span><span class="p">.</span><span class="nx">Warning</span><span class="p">);</span>
+<a id="__codelineno-8-6" name="__codelineno-8-6" href="#__codelineno-8-6"></a><span class="nx">service</span><span class="p">.</span><span class="nx">showMessage</span><span class="p">(</span><span class="s1">&#39;Auto-saved&#39;</span><span class="p">,</span><span class="w"> </span><span class="nx">MessageSeverity</span><span class="p">.</span><span class="nx">Info</span><span class="p">);</span>
 </code></pre></div>
 <hr />
 <h3 id="unassigntask">unassignTask()<a class="headerlink" href="#unassigntask" title="Permanent link">&para;</a></h3>
@@ -4854,7 +4888,7 @@ works as in <a href="#forwardtask">forwardTask</a>.</p>
 </tr>
 </tbody>
 </table>
-<h4 id="returns_7">Returns<a class="headerlink" href="#returns_7" title="Permanent link">&para;</a></h4>
+<h4 id="returns_8">Returns<a class="headerlink" href="#returns_8" title="Permanent link">&para;</a></h4>
 <p><code>Promise</code>&lt;<a href="../../type-aliases/TaskActionResponse/"><code>TaskActionResponse</code></a>&gt;</p>
 <p>A promise that resolves with a <a href="../../type-aliases/TaskActionResponse/">TaskActionResponse</a>.</p>
 <h4 id="throws_13">Throws<a class="headerlink" href="#throws_13" title="Permanent link">&para;</a></h4>
@@ -4863,10 +4897,10 @@ works as in <a href="#forwardtask">forwardTask</a>.</p>
 <p>If <code>getTask()</code> has not resolved yet.</p>
 <h4 id="throws_15">Throws<a class="headerlink" href="#throws_15" title="Permanent link">&para;</a></h4>
 <p>If a save / forward / reassign / unassign call is already in progress.</p>
-<h4 id="example_7">Example<a class="headerlink" href="#example_7" title="Permanent link">&para;</a></h4>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="kd">const</span><span class="w"> </span><span class="nx">result</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">await</span><span class="w"> </span><span class="nx">service</span><span class="p">.</span><span class="nx">unassignTask</span><span class="p">({</span>
-<a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a><span class="w">  </span><span class="nx">postActionHook</span><span class="o">:</span><span class="w"> </span><span class="kt">async</span><span class="w"> </span><span class="p">({</span><span class="w"> </span><span class="nx">action</span><span class="w"> </span><span class="p">})</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">saveToMySystem</span><span class="p">(</span><span class="nx">action</span><span class="p">),</span>
-<a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a><span class="p">});</span>
+<h4 id="example_8">Example<a class="headerlink" href="#example_8" title="Permanent link">&para;</a></h4>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="kd">const</span><span class="w"> </span><span class="nx">result</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">await</span><span class="w"> </span><span class="nx">service</span><span class="p">.</span><span class="nx">unassignTask</span><span class="p">({</span>
+<a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a><span class="w">  </span><span class="nx">postActionHook</span><span class="o">:</span><span class="w"> </span><span class="kt">async</span><span class="w"> </span><span class="p">({</span><span class="w"> </span><span class="nx">action</span><span class="w"> </span><span class="p">})</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">saveToMySystem</span><span class="p">(</span><span class="nx">action</span><span class="p">),</span>
+<a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a><span class="p">});</span>
 </code></pre></div>
 
 

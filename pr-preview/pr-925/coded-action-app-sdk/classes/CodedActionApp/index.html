@@ -4285,6 +4285,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#settaskconfig" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        setTaskConfig()
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#settaskdata" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -4439,26 +4450,9 @@ signalling that the user has finished interacting with the task.</p>
 <hr />
 <h3 id="gettask">getTask()<a class="headerlink" href="#gettask" title="Permanent link">&para;</a></h3>
 <blockquote>
-<p><strong>getTask</strong>(<code>options?</code>: <a href="../../type-aliases/GetTaskOptions/"><code>GetTaskOptions</code></a>): <code>Promise</code>&lt;<a href="../../type-aliases/Task/"><code>Task</code></a>&gt;</p>
+<p><strong>getTask</strong>(): <code>Promise</code>&lt;<a href="../../type-aliases/Task/"><code>Task</code></a>&gt;</p>
 </blockquote>
 <p>Fetches the current opened task's details from Action Center.</p>
-<h4 id="parameters_2">Parameters<a class="headerlink" href="#parameters_2" title="Permanent link">&para;</a></h4>
-<table>
-<thead>
-<tr>
-<th>Parameter</th>
-<th>Type</th>
-<th>Description</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>options?</code></td>
-<td><a href="../../type-aliases/GetTaskOptions/"><code>GetTaskOptions</code></a></td>
-<td>Optional <a href="../../type-aliases/GetTaskOptions/">GetTaskOptions</a>, e.g. <code>handledActions</code> to hide Action Center's header buttons for actions your app provides its own buttons for.</td>
-</tr>
-</tbody>
-</table>
 <h4 id="returns_3">Returns<a class="headerlink" href="#returns_3" title="Permanent link">&para;</a></h4>
 <p><code>Promise</code>&lt;<a href="../../type-aliases/Task/"><code>Task</code></a>&gt;</p>
 <p>A promise that resolves with a <a href="../../type-aliases/Task/">Task</a> object
@@ -4476,7 +4470,7 @@ signalling that the user has finished interacting with the task.</p>
 </blockquote>
 <p>Opens Action Center's Reassign dialog for the current task. Only task admins can reassign;
 for anyone else the promise resolves with status <code>failed</code>.</p>
-<h4 id="parameters_3">Parameters<a class="headerlink" href="#parameters_3" title="Permanent link">&para;</a></h4>
+<h4 id="parameters_2">Parameters<a class="headerlink" href="#parameters_2" title="Permanent link">&para;</a></h4>
 <table>
 <thead>
 <tr>
@@ -4510,7 +4504,7 @@ for anyone else the promise resolves with status <code>failed</code>.</p>
 <p><strong>saveTask</strong>(<code>data</code>: <code>unknown</code>, <code>options?</code>: <a href="../../type-aliases/TaskActionOptions/"><code>TaskActionOptions</code></a>): <code>Promise</code>&lt;<a href="../../type-aliases/TaskActionResponse/"><code>TaskActionResponse</code></a>&gt;</p>
 </blockquote>
 <p>Saves the task's data in Action Center, as its header Save button does, without completing the task.</p>
-<h4 id="parameters_4">Parameters<a class="headerlink" href="#parameters_4" title="Permanent link">&para;</a></h4>
+<h4 id="parameters_3">Parameters<a class="headerlink" href="#parameters_3" title="Permanent link">&para;</a></h4>
 <table>
 <thead>
 <tr>
@@ -4545,6 +4539,34 @@ for anyone else the promise resolves with status <code>failed</code>.</p>
 <h4 id="implementation-of_4">Implementation of<a class="headerlink" href="#implementation-of_4" title="Permanent link">&para;</a></h4>
 <p><a href="../../interfaces/CodedActionAppServiceModel/"><code>CodedActionAppServiceModel</code></a>.<a href="../../interfaces/CodedActionAppServiceModel/#savetask"><code>saveTask</code></a></p>
 <hr />
+<h3 id="settaskconfig">setTaskConfig()<a class="headerlink" href="#settaskconfig" title="Permanent link">&para;</a></h3>
+<blockquote>
+<p><strong>setTaskConfig</strong>(<code>config</code>: <a href="../../type-aliases/TaskConfig/"><code>TaskConfig</code></a>): <code>void</code></p>
+</blockquote>
+<p>Tells Action Center how the app works with the current task, e.g. which actions it provides its own
+buttons for. Call it when the app loads, before or after <code>getTask</code>; each call replaces the previous one.</p>
+<h4 id="parameters_4">Parameters<a class="headerlink" href="#parameters_4" title="Permanent link">&para;</a></h4>
+<table>
+<thead>
+<tr>
+<th>Parameter</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>config</code></td>
+<td><a href="../../type-aliases/TaskConfig/"><code>TaskConfig</code></a></td>
+<td>The <a href="../../type-aliases/TaskConfig/">TaskConfig</a>. <code>handledActions</code> hides Action Center's matching header buttons, and only those actions may then be called from the app.</td>
+</tr>
+</tbody>
+</table>
+<h4 id="returns_6">Returns<a class="headerlink" href="#returns_6" title="Permanent link">&para;</a></h4>
+<p><code>void</code></p>
+<h4 id="implementation-of_5">Implementation of<a class="headerlink" href="#implementation-of_5" title="Permanent link">&para;</a></h4>
+<p><a href="../../interfaces/CodedActionAppServiceModel/"><code>CodedActionAppServiceModel</code></a>.<a href="../../interfaces/CodedActionAppServiceModel/#settaskconfig"><code>setTaskConfig</code></a></p>
+<hr />
 <h3 id="settaskdata">setTaskData()<a class="headerlink" href="#settaskdata" title="Permanent link">&para;</a></h3>
 <blockquote>
 <p><strong>setTaskData</strong>(<code>data</code>: <code>unknown</code>): <code>void</code></p>
@@ -4568,9 +4590,9 @@ This is needed to enable the save button in Action Center when the task data has
 </tr>
 </tbody>
 </table>
-<h4 id="returns_6">Returns<a class="headerlink" href="#returns_6" title="Permanent link">&para;</a></h4>
+<h4 id="returns_7">Returns<a class="headerlink" href="#returns_7" title="Permanent link">&para;</a></h4>
 <p><code>void</code></p>
-<h4 id="implementation-of_5">Implementation of<a class="headerlink" href="#implementation-of_5" title="Permanent link">&para;</a></h4>
+<h4 id="implementation-of_6">Implementation of<a class="headerlink" href="#implementation-of_6" title="Permanent link">&para;</a></h4>
 <p><a href="../../interfaces/CodedActionAppServiceModel/"><code>CodedActionAppServiceModel</code></a>.<a href="../../interfaces/CodedActionAppServiceModel/#settaskdata"><code>setTaskData</code></a></p>
 <hr />
 <h3 id="showmessage">showMessage()<a class="headerlink" href="#showmessage" title="Permanent link">&para;</a></h3>
@@ -4600,9 +4622,9 @@ This is needed to enable the save button in Action Center when the task data has
 </tr>
 </tbody>
 </table>
-<h4 id="returns_7">Returns<a class="headerlink" href="#returns_7" title="Permanent link">&para;</a></h4>
+<h4 id="returns_8">Returns<a class="headerlink" href="#returns_8" title="Permanent link">&para;</a></h4>
 <p><code>void</code></p>
-<h4 id="implementation-of_6">Implementation of<a class="headerlink" href="#implementation-of_6" title="Permanent link">&para;</a></h4>
+<h4 id="implementation-of_7">Implementation of<a class="headerlink" href="#implementation-of_7" title="Permanent link">&para;</a></h4>
 <p><a href="../../interfaces/CodedActionAppServiceModel/"><code>CodedActionAppServiceModel</code></a>.<a href="../../interfaces/CodedActionAppServiceModel/#showmessage"><code>showMessage</code></a></p>
 <hr />
 <h3 id="unassigntask">unassignTask()<a class="headerlink" href="#unassigntask" title="Permanent link">&para;</a></h3>
@@ -4627,7 +4649,7 @@ This is needed to enable the save button in Action Center when the task data has
 </tr>
 </tbody>
 </table>
-<h4 id="returns_8">Returns<a class="headerlink" href="#returns_8" title="Permanent link">&para;</a></h4>
+<h4 id="returns_9">Returns<a class="headerlink" href="#returns_9" title="Permanent link">&para;</a></h4>
 <p><code>Promise</code>&lt;<a href="../../type-aliases/TaskActionResponse/"><code>TaskActionResponse</code></a>&gt;</p>
 <p>A promise that resolves with a <a href="../../type-aliases/TaskActionResponse/">TaskActionResponse</a>; see <a href="#forwardtask">forwardTask</a>.</p>
 <h4 id="throws_13">Throws<a class="headerlink" href="#throws_13" title="Permanent link">&para;</a></h4>
@@ -4636,7 +4658,7 @@ This is needed to enable the save button in Action Center when the task data has
 <p>If <code>getTask()</code> has not resolved yet.</p>
 <h4 id="throws_15">Throws<a class="headerlink" href="#throws_15" title="Permanent link">&para;</a></h4>
 <p>If a save / forward / reassign / unassign call is already in progress.</p>
-<h4 id="implementation-of_7">Implementation of<a class="headerlink" href="#implementation-of_7" title="Permanent link">&para;</a></h4>
+<h4 id="implementation-of_8">Implementation of<a class="headerlink" href="#implementation-of_8" title="Permanent link">&para;</a></h4>
 <p><a href="../../interfaces/CodedActionAppServiceModel/"><code>CodedActionAppServiceModel</code></a>.<a href="../../interfaces/CodedActionAppServiceModel/#unassigntask"><code>unassignTask</code></a></p>
 
 

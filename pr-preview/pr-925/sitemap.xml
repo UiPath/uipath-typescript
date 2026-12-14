@@ -4209,10 +4209,6 @@
          <lastmod>2026-12-14</lastmod>
     </url>
     <url>
-         <loc>https://uipath.github.io/uipath-typescript/coded-action-app-sdk/type-aliases/GetTaskOptions/</loc>
-         <lastmod>2026-12-14</lastmod>
-    </url>
-    <url>
          <loc>https://uipath.github.io/uipath-typescript/coded-action-app-sdk/type-aliases/Task/</loc>
          <lastmod>2026-12-14</lastmod>
     </url>
@@ -4234,6 +4230,10 @@
     </url>
     <url>
          <loc>https://uipath.github.io/uipath-typescript/coded-action-app-sdk/type-aliases/TaskCompleteResponse/</loc>
+         <lastmod>2026-12-14</lastmod>
+    </url>
+    <url>
+         <loc>https://uipath.github.io/uipath-typescript/coded-action-app-sdk/type-aliases/TaskConfig/</loc>
          <lastmod>2026-12-14</lastmod>
     </url>
     <url>

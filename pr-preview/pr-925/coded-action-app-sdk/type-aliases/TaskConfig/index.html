@@ -10,7 +10,7 @@
         <meta name="author" content="UiPath">
       
       
-        <link rel="canonical" href="https://uipath.github.io/uipath-typescript/coded-action-app-sdk/type-aliases/GetTaskOptions/">
+        <link rel="canonical" href="https://uipath.github.io/uipath-typescript/coded-action-app-sdk/type-aliases/TaskConfig/">
       
       
       
@@ -23,7 +23,7 @@
     
     
       
-        <title>GetTaskOptions - UiPath TypeScript SDK</title>
+        <title>TaskConfig - UiPath TypeScript SDK</title>
       
     
     
@@ -114,7 +114,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              GetTaskOptions
+              TaskConfig
             
           </span>
         </div>
@@ -4226,12 +4226,12 @@
   
 
 
-  <h1>GetTaskOptions</h1>
+  <h1>TaskConfig</h1>
 
 <blockquote>
-<p><strong>GetTaskOptions</strong> = { <code>handledActions?</code>: <a href="../../enumerations/TaskAction/"><code>TaskAction</code></a>[]; }</p>
+<p><strong>TaskConfig</strong> = { <code>handledActions?</code>: <a href="../../enumerations/TaskAction/"><code>TaskAction</code></a>[]; }</p>
 </blockquote>
-<p>Options for <code>getTask</code>.</p>
+<p>How the app works with Action Center for the current task, set with <code>setTaskConfig</code>.</p>
 <h2 id="properties">Properties<a class="headerlink" href="#properties" title="Permanent link">&para;</a></h2>
 <h3 id="handledactions">handledActions?<a class="headerlink" href="#handledactions" title="Permanent link">&para;</a></h3>
 <blockquote>
@@ -4241,7 +4241,7 @@
 for this task, so the user is not offered the same action twice. Only the actions listed here may be
 called from the app: <code>saveTask</code>, <code>forwardTask</code>, <code>reassignTask</code> or <code>unassignTask</code> for any other action
 resolves with status <code>failed</code>, and that action stays with Action Center's header button.
-Action Center shows its buttons as usual until this arrives.</p>
+Until <code>setTaskConfig</code> is called, Action Center shows all its buttons and refuses these calls.</p>
 
 
 
