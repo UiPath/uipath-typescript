@@ -18,7 +18,6 @@ const VALID_DMN_XML =
 describeIntegration('BusinessRules - Integration Tests', 'both', modes, () => {
   let businessRules!: BusinessRuleService;
   let folderKey!: string;
-  let ruleName!: string;
 
   beforeAll(() => {
     const service = getServices().businessRules;
@@ -29,15 +28,21 @@ describeIntegration('BusinessRules - Integration Tests', 'both', modes, () => {
     if (!config.folderKey) {
       throw new Error('INTEGRATION_TEST_FOLDER_KEY must be configured to run BusinessRules integration tests');
     }
-    if (!config.businessRulesTestRuleName) {
-      throw new Error('BUSINESS_RULES_TEST_RULE_NAME must name a business rule deployed in INTEGRATION_TEST_FOLDER_KEY');
-    }
     businessRules = service;
     folderKey = config.folderKey;
-    ruleName = config.businessRulesTestRuleName;
   });
 
   describe('evaluate', () => {
+    let ruleName!: string;
+
+    beforeAll(() => {
+      const { businessRulesTestRuleName } = getTestConfig();
+      if (!businessRulesTestRuleName) {
+        throw new Error('BUSINESS_RULES_TEST_RULE_NAME must name a business rule deployed in INTEGRATION_TEST_FOLDER_KEY');
+      }
+      ruleName = businessRulesTestRuleName;
+    });
+
     it('should evaluate a deployed rule and return its decisions without response metadata', async () => {
       const evaluation = await businessRules.evaluate(ruleName, {}, { folderKey });
 
