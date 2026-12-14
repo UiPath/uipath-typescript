@@ -7,13 +7,19 @@ import { AgentHubService } from '@/services/agenthub/agenthub';
 import { AgentService } from '@/services/agents/agents';
 import { FeedbackService } from '@/services/agents/feedback/feedback';
 import { MemoryService } from '@/services/agents/memory/memory';
+import { ExchangeService } from '@/services/conversational-agent/conversations/exchanges';
+import { MessageService } from '@/services/conversational-agent/conversations/messages';
+import { UserSettingsService } from '@/services/conversational-agent/user/user';
 import { ChoiceSetService } from '@/services/data-fabric/choicesets';
+import { DataFabricDirectoryService } from '@/services/data-fabric/directory';
 import { EntityService } from '@/services/data-fabric/entities';
+import { DataFabricRoleService } from '@/services/data-fabric/roles';
 import { DocumentUnderstanding } from '@/services/document-understanding/validation';
 import { GovernanceService } from '@/services/governance/governance';
 import { ConnectionsService } from '@/services/integration-service/connections/connections';
 import { ConnectorsService } from '@/services/integration-service/connectors/connectors';
 import { ElementsService } from '@/services/integration-service/elements/elements';
+import { BusinessAppsService } from '@/services/maestro/business-apps/business-apps';
 import { CaseInstancesService } from '@/services/maestro/cases/case-instances';
 import { CasesService } from '@/services/maestro/cases/cases';
 import { ProcessIncidentsService } from '@/services/maestro/processes/process-incidents';
@@ -41,8 +47,8 @@ import { PlatformRoleService } from '@/services/platform/roles/roles';
 import { PlatformSettingService } from '@/services/platform/settings/settings';
 import { PlatformUserService } from '@/services/platform/users/users';
 
-// A service can be scoped to invocations only while every public member returns a promise, so adding a
-// getter, a field or a synchronous method to one of these services fails this file's type check.
+// A service fits invocationScoped only while every public member returns a promise; a field holding
+// an async function fits too, so scoped-services.test.ts catches that one.
 
 describe('invocationScoped', () => {
   it('scopes every service a coded function can use without a client', () => {
@@ -52,13 +58,19 @@ describe('invocationScoped', () => {
     expectTypeOf(invocationScoped(AgentService)).toEqualTypeOf<AgentService>();
     expectTypeOf(invocationScoped(FeedbackService)).toEqualTypeOf<FeedbackService>();
     expectTypeOf(invocationScoped(MemoryService)).toEqualTypeOf<MemoryService>();
+    expectTypeOf(invocationScoped(ExchangeService)).toEqualTypeOf<ExchangeService>();
+    expectTypeOf(invocationScoped(MessageService)).toEqualTypeOf<MessageService>();
+    expectTypeOf(invocationScoped(UserSettingsService)).toEqualTypeOf<UserSettingsService>();
     expectTypeOf(invocationScoped(ChoiceSetService)).toEqualTypeOf<ChoiceSetService>();
+    expectTypeOf(invocationScoped(DataFabricDirectoryService)).toEqualTypeOf<DataFabricDirectoryService>();
     expectTypeOf(invocationScoped(EntityService)).toEqualTypeOf<EntityService>();
+    expectTypeOf(invocationScoped(DataFabricRoleService)).toEqualTypeOf<DataFabricRoleService>();
     expectTypeOf(invocationScoped(DocumentUnderstanding)).toEqualTypeOf<DocumentUnderstanding>();
     expectTypeOf(invocationScoped(GovernanceService)).toEqualTypeOf<GovernanceService>();
     expectTypeOf(invocationScoped(ConnectionsService)).toEqualTypeOf<ConnectionsService>();
     expectTypeOf(invocationScoped(ConnectorsService)).toEqualTypeOf<ConnectorsService>();
     expectTypeOf(invocationScoped(ElementsService)).toEqualTypeOf<ElementsService>();
+    expectTypeOf(invocationScoped(BusinessAppsService)).toEqualTypeOf<BusinessAppsService>();
     expectTypeOf(invocationScoped(CaseInstancesService)).toEqualTypeOf<CaseInstancesService>();
     expectTypeOf(invocationScoped(CasesService)).toEqualTypeOf<CasesService>();
     expectTypeOf(invocationScoped(ProcessIncidentsService)).toEqualTypeOf<ProcessIncidentsService>();

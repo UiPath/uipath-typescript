@@ -125,6 +125,9 @@ The wrapped service acts for the invocation that calls it, with that invocation'
 organization, tenant, folder and token, so it can live at module scope even when
 the runtime serves several invocations at the same time.
 
+!!! warning "Preview"
+    The coded functions entry point is experimental and may change or be removed in future releases.
+
 ```typescript
 import { defineFunction } from '@uipath/coded-functions-js-sdk';
 import { Assets } from '@uipath/uipath-typescript/assets';
@@ -155,12 +158,16 @@ Only SDK services are scoped to the invocation. Other state at module level, suc
 as a cache or a variable, is shared by every invocation the process serves at the
 same time.
 
-A wrapped service needs `@uipath/coded-functions-js-runtime` 0.13.0 or later;
-on an older runtime, a call fails with a `ValidationError` that says so. Outside
-a coded functions runtime, such as in a script or a test, the service uses the
-[environment contract](#server-side-and-scripts-environment-contract). A service
-with members that answer without a promise, such as Conversational Agent, takes an
-explicit client.
+A wrapped service needs `@uipath/coded-functions-js-runtime` 0.13.0 or later,
+which `@uipath/coded-functions-js-cli` 0.3.6 and later run. Outside a coded
+functions runtime, such as in a script or a test, the service uses the
+[environment contract](#server-side-and-scripts-environment-contract). An older
+runtime cannot name the invocation. From 0.9.5 to 0.12, a call fails with a
+`ValidationError` that names 0.13.0, except in code that runs before the runtime
+installs its host, such as at a served module's top level, which uses the
+environment contract. A runtime older than 0.9.5 installs no host, so every call
+there uses the environment contract. A service with members that answer without
+a promise, such as Conversational Agent, takes an explicit client.
 
 The coded functions entry point also exports `execute()`, `executeActivity()` and
 `executeHttp()`, which take the connection first and no client, as

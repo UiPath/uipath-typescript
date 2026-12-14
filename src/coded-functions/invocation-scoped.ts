@@ -2,9 +2,17 @@ import { invocationClient } from '@/core/host/invocation-client';
 import type { IUiPath } from '@/core/types';
 
 /**
- * A service that a coded function can scope to its invocations: every public member is a method that
- * returns a promise, so each call can wait for the client of the invocation that makes it. A getter, a
- * field or a method that answers synchronously makes a service's type fail this constraint.
+ * A service that a coded function can scope to its invocations: every public member returns a promise,
+ * so each call can wait for the client of the invocation that makes it. A getter, a method that answers
+ * synchronously or a field that holds anything but such a function makes a service's type fail this
+ * constraint. Only methods are scoped, so a field that holds an async function, which passes it, is
+ * missing from the scoped service: declare it as a method.
+ *
+ * @experimental
+ *
+ * /// warning
+ * Preview: This type is experimental and may change or be removed in future releases.
+ * ///
  */
 export type InvocationScopable<T> = {
   [K in keyof T]: T[K] extends (...args: never[]) => Promise<unknown> ? T[K] : never;
