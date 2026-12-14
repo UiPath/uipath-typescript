@@ -85,20 +85,24 @@ export class CodedActionAppService implements CodedActionAppServiceModel {
       }
 
       const messageListener = async (event: MessageEvent<ActionCenterEventResponsePayload>) => {
-        if (event.origin !== this.parentOrigin) return;
+        if (!this.isFromActionCenter(event)) return;
         if (event.data?.eventType !== ActionCenterEventNames.COMPLETERESPONSE) return;
-        const { runPostActionHook: shouldRunHook, ...response } = event.data.content as TaskCompleteResponseWithHook & HookInstruction;
 
         this.cleanup(messageListener);
 
-        // An older Action Center does not say, and cannot tell a cancel from a failure: run the hook only on success.
-        const runsHook = shouldRunHook ?? response.success;
-        if (runsHook && postActionHook) {
-          await this.runPostActionHook(response, postActionHook);
+        try {
+          const { runPostActionHook: shouldRunHook, ...response } = event.data.content as TaskCompleteResponseWithHook & HookInstruction;
+          // An older Action Center does not say, and cannot tell a cancel from a failure: run the hook only on success.
+          const runsHook = shouldRunHook ?? response.success;
+          if (runsHook && postActionHook) {
+            await this.runPostActionHook(response, postActionHook);
+          }
+          resolve(response);
+        } catch (error) {
+          reject(error);
+        } finally {
+          this.isCompletingTask = false;
         }
-
-        this.isCompletingTask = false;
-        resolve(response);
       };
 
       window.addEventListener('message', messageListener);
@@ -137,7 +141,7 @@ export class CodedActionAppService implements CodedActionAppServiceModel {
       }
 
       const messageListener = (event: MessageEvent<ActionCenterEventResponsePayload>) => {
-        if (event.origin !== this.parentOrigin) return;
+        if (!this.isFromActionCenter(event)) return;
         if (event.data?.eventType !== ActionCenterEventNames.LOADAPP) return;
 
         clearTimeout(timer);
@@ -171,7 +175,7 @@ export class CodedActionAppService implements CodedActionAppServiceModel {
    * @param config - The {@link TaskConfig}. List your app's actions in `handledActions`.
    */
   setTaskConfig(config: TaskConfig): void {
-    this.sendMessageToParent(ActionCenterEventNames.SETTASKCONFIG, { handledActions: config?.handledActions ?? [] });
+    this.sendMessageToParent(ActionCenterEventNames.SETTASKCONFIG, { handledActions: config.handledActions ?? [] });
   }
 
   /**
@@ -274,25 +278,34 @@ export class CodedActionAppService implements CodedActionAppServiceModel {
       ...(recipient ? { recipient } : {}),
     };
 
-    return new Promise<TaskActionResponseWithHook>((resolve) => {
+    return new Promise<TaskActionResponseWithHook>((resolve, reject) => {
       const messageListener = async (event: MessageEvent<ActionCenterEventResponsePayload>) => {
-        if (event.origin !== this.parentOrigin) return;
+        if (!this.isFromActionCenter(event)) return;
         if (event.data?.eventType !== ActionCenterEventNames.TASKACTIONRESPONSE) return;
-        const { runPostActionHook: shouldRunHook, ...response } = event.data.content as TaskActionResponseWithHook & HookInstruction;
 
         this.cleanup(messageListener);
 
-        if (shouldRunHook && postActionHook) {
-          await this.runPostActionHook(response, postActionHook);
+        try {
+          const { runPostActionHook: shouldRunHook, ...response } = event.data.content as TaskActionResponseWithHook & HookInstruction;
+          if (shouldRunHook && postActionHook) {
+            await this.runPostActionHook(response, postActionHook);
+          }
+          resolve(response);
+        } catch (error) {
+          reject(error);
+        } finally {
+          this.isPerformingTaskAction = false;
         }
-
-        this.isPerformingTaskAction = false;
-        resolve(response);
       };
 
       window.addEventListener('message', messageListener);
       this.sendMessageToParent(ActionCenterEventNames.TASKACTION, request);
     });
+  }
+
+  // Only Action Center's frame hosting this app may answer: the right origin, and the parent window itself
+  private isFromActionCenter(event: MessageEvent): boolean {
+    return event.origin === this.parentOrigin && event.source === window.parent;
   }
 
   /**
