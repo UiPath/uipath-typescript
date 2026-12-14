@@ -221,11 +221,11 @@ describe('executeActivity', () => {
     const { instance } = createServiceTestDependencies();
     fetchSpy.mockResolvedValue(buildResponse({ body: '{}' }));
 
-    await executeActivity(instance, IS_TEST_CONSTANTS.CONNECTION_ID, 'curated_get_issue/APPS-34728');
+    await executeActivity(instance, IS_TEST_CONSTANTS.CONNECTION_ID, 'customers/123');
 
     const [url] = fetchSpy.mock.calls[0];
     expect(url).toContain(
-      `/elements_/v3/element/instances/${IS_TEST_CONSTANTS.CONNECTION_ID}/curated_get_issue/APPS-34728`,
+      `/elements_/v3/element/instances/${IS_TEST_CONSTANTS.CONNECTION_ID}/customers/123`,
     );
     expect(url).not.toContain('%2F');
   });
