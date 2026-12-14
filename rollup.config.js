@@ -116,6 +116,7 @@ const configs = [
       format: 'cjs',
       exports: 'named',
       inlineDynamicImports: true,
+      dynamicImportInCjs: false,
       plugins: [requireOnly]
     },
     plugins: createPlugins(false),
