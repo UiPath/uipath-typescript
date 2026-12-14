@@ -12,6 +12,7 @@ import { SESSION_TRACER_KEY } from '@/core/tracing/constants';
 import type { SessionTracer } from '@/core/tracing/types';
 import { TRACE_CONTEXT_TEST_CONSTANTS, TRACEPARENT_REGEX } from '@tests/utils/constants/tracing';
 import { ValidationError } from '@/core/errors/validation';
+import { NotFoundError } from '@/core/errors/not-found';
 import { IDENTITY_API_BASE, IDENTITY_BASE, ORCHESTRATOR_BASE } from '@/utils/constants/endpoints';
 
 const mockTokenManager = {
@@ -244,7 +245,7 @@ describe('ApiClient session tracer', () => {
       new Response(JSON.stringify({ message: 'nope' }), { status: 404, headers: { 'Content-Type': 'application/json' } })
     ));
 
-    await expect(createClient({}, recordedContext()).get('/test')).rejects.toThrow();
+    await expect(createClient({}, recordedContext()).get('/test')).rejects.toBeInstanceOf(NotFoundError);
 
     expect(end).toHaveBeenCalledWith({ statusCode: 404, error: expect.objectContaining({ type: 'NotFoundError' }) });
   });

@@ -6,7 +6,8 @@ import { SESSION_TRACER_TEST_CONSTANTS as C } from '@tests/utils/constants/traci
 function fakeWindow(): { target: Window; pushState: ReturnType<typeof vi.fn>; replaceState: ReturnType<typeof vi.fn> } {
   const pushState = vi.fn();
   const replaceState = vi.fn();
-  const target = Object.assign(new EventTarget(), { history: { pushState, replaceState } }) as unknown as Window;
+  // @ts-expect-error -- the watcher only uses events and the two history methods, not the rest of Window
+  const target: Window = Object.assign(new EventTarget(), { history: { pushState, replaceState } });
   return { target, pushState, replaceState };
 }
 
@@ -80,7 +81,8 @@ describe('watchRoutes', () => {
   });
 
   it('watches a window that has no history', () => {
-    const bare = new EventTarget() as unknown as Window;
+    // @ts-expect-error -- a bare event target stands in for a window without history
+    const bare: Window = new EventTarget();
 
     watchRoutes(bare, onNavigate);
     bare.dispatchEvent(new Event('popstate'));

@@ -217,7 +217,6 @@ describe('TraceSender', () => {
       expect(onTraceId).not.toHaveBeenCalled();
       expect(warn).toHaveBeenCalledWith(expect.stringContaining('no usable trace session'), { traceIdIsString: true, hasSessionToken: true });
       expect(JSON.stringify(warn.mock.calls)).not.toContain(C.SESSION_TOKEN);
-      warn.mockRestore();
     });
   });
 
@@ -265,7 +264,7 @@ describe('TraceSender', () => {
       await settle();
 
       const sizes = spanRequests().map((request) => request.records.length);
-      expect(sizes).toEqual([TRACE_LIMITS.MAX_RECORDS_PER_BATCH, 51]);
+      expect(sizes).toEqual([TRACE_LIMITS.MAX_RECORDS_PER_BATCH, 151 - TRACE_LIMITS.MAX_RECORDS_PER_BATCH]);
     });
 
     it('keeps each batch under the size the server accepts', async () => {
@@ -623,7 +622,6 @@ describe('TraceSender', () => {
 
       expect(() => sender.close([record('closed')])).not.toThrow();
       expect(warn).toHaveBeenCalledWith(expect.stringContaining('last send as the page closed failed'), expect.any(TypeError));
-      warn.mockRestore();
     });
   });
 

@@ -152,6 +152,10 @@ describe('referenceBaggage', () => {
 });
 
 describe('traceHeaders', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it('sends a one-off id on both trace headers for an untraced call', () => {
     const headers = traceHeaders(undefined, C.API_URL, C.API_BASE_URL);
 
@@ -187,6 +191,5 @@ describe('traceHeaders', () => {
     expect(warn).toHaveBeenCalledTimes(1);
     expect(warn).toHaveBeenCalledWith(expect.stringContaining('could not read a request address'), 'TypeError');
     expect(JSON.stringify(warn.mock.calls)).not.toContain('not a url');
-    warn.mockRestore();
   });
 });

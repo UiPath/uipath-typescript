@@ -291,7 +291,6 @@ describe('watchClicks', () => {
 
     expect(() => page.dispatchEvent(new Event('click'))).not.toThrow();
     expect(warn).toHaveBeenCalledWith(expect.stringContaining('could not record a click'), expect.any(Error));
-    warn.mockRestore();
   });
 
   it('stops watching when asked', () => {
@@ -311,8 +310,15 @@ const element = (attributes: Record<string, string>, id = '') => ({
 });
 
 describe('ClickWindow call count', () => {
-  it('tells the owner how many SDK calls were made under the click', () => {
+  beforeEach(() => {
     vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('tells the owner how many SDK calls were made under the click', () => {
     const onClose = vi.fn();
     const window = new ClickWindow<number>({ onOpen: () => 1, onClose }, { maxActiveMs: 1000 });
 
@@ -324,7 +330,6 @@ describe('ClickWindow call count', () => {
     vi.advanceTimersByTime(0);
 
     expect(onClose).toHaveBeenCalledWith(1, 2);
-    vi.useRealTimers();
   });
 });
 
@@ -337,6 +342,10 @@ const inside = (control: unknown, tagName = 'SVG') => ({
 });
 
 describe('describeTarget', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it('names the element by its tag and id', () => {
     const event = eventFrom(element({}, SESSION_TRACER_TEST_CONSTANTS.BUTTON_ID));
 
@@ -371,7 +380,6 @@ describe('describeTarget', () => {
     expect(warn).toHaveBeenCalledTimes(1);
     expect(warn).toHaveBeenCalledWith(expect.stringContaining('could not find the control'), 'SyntaxError');
     expect(JSON.stringify(warn.mock.calls)).not.toContain('selector quoted here');
-    warn.mockRestore();
   });
 
   it('names the button or link around the element that was clicked', () => {
