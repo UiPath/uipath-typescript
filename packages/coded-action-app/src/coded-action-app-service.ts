@@ -83,12 +83,12 @@ export class CodedActionAppService implements CodedActionAppServiceModel {
       const messageListener = async (event: MessageEvent<ActionCenterEventResponsePayload>) => {
         if (event.origin !== this.parentOrigin) return;
         if (event.data?.eventType !== ActionCenterEventNames.COMPLETERESPONSE) return;
-        const { awaitsPostActionHook, ...response } = event.data.content as TaskCompleteResponse & HookInstruction;
+        const { runPostActionHook: shouldRunHook, ...response } = event.data.content as TaskCompleteResponse & HookInstruction;
 
         this.cleanup(messageListener);
 
         // An older Action Center does not say, and cannot tell a cancel from a failure: run the hook only on success.
-        const runsHook = awaitsPostActionHook ?? response.success;
+        const runsHook = shouldRunHook ?? response.success;
         if (runsHook && postActionHook) {
           await this.runPostActionHook(response, postActionHook);
         }
@@ -265,11 +265,11 @@ export class CodedActionAppService implements CodedActionAppServiceModel {
       const messageListener = async (event: MessageEvent<ActionCenterEventResponsePayload>) => {
         if (event.origin !== this.parentOrigin) return;
         if (event.data?.eventType !== ActionCenterEventNames.TASKACTIONRESPONSE) return;
-        const { awaitsPostActionHook, ...response } = event.data.content as TaskActionResponse & HookInstruction;
+        const { runPostActionHook: shouldRunHook, ...response } = event.data.content as TaskActionResponse & HookInstruction;
 
         this.cleanup(messageListener);
 
-        if (awaitsPostActionHook && postActionHook) {
+        if (shouldRunHook && postActionHook) {
           await this.runPostActionHook(response, postActionHook);
         }
 

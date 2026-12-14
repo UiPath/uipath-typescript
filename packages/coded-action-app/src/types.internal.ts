@@ -19,7 +19,7 @@ export enum ActionCenterEventNames {
  * reaches the app: true exactly when Action Center waits for the post-action hook, so the hook runs only then
  * (never after a dismissed dialog, which the app sees as a failure).
  */
-export type HookInstruction = { awaitsPostActionHook?: boolean };
+export type HookInstruction = { runPostActionHook?: boolean };
 
 export type TaskActionRequest = {
   action: TaskAction;
