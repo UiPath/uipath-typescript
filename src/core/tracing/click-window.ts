@@ -200,11 +200,19 @@ export function describeTarget(event: Event): string {
   return description.slice(0, TRACE_LIMITS.MAX_EVENT_TARGET_LENGTH);
 }
 
+/** Whether a failed control lookup was reported: it runs on every click, so the console gets it once per page. */
+let controlLookupReported = false;
+
 function nearestControl(target: Partial<Element>): Partial<Element> {
   try {
     const control = target.closest?.(CONTROL_SELECTOR);
     return control && typeof control.tagName === 'string' ? control : target;
-  } catch {
+  } catch (error) {
+    if (!controlLookupReported) {
+      controlLookupReported = true;
+      // Only the error's class: the element's text and attributes stay out of the console.
+      warnTracing('could not find the control a click came from, so the clicked element is named instead', error instanceof Error ? error.name : typeof error);
+    }
     return target;
   }
 }

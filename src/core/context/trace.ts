@@ -1,6 +1,7 @@
 import { isRecord } from '@/utils/object';
 import { TRACEPARENT, UIPATH_TRACEBAGGAGE, UIPATH_TRACEPARENT_ID } from '@/utils/constants/headers';
 import { GUID_REGEX } from '@/utils/validation/guid';
+import { warnTracing } from '../tracing/warn';
 import type { ExecutionContext } from './execution';
 
 /**
@@ -92,10 +93,18 @@ export function traceHeaders(trace: TraceContext | undefined, url: string, apiBa
   };
 }
 
+/** Whether an unreadable address was reported: every request checks one, so the console gets it once per page. */
+let originCheckReported = false;
+
 function sameOrigin(url: string, baseUrl: string): boolean {
   try {
     return new URL(url).origin === new URL(baseUrl).origin;
-  } catch {
+  } catch (error) {
+    if (!originCheckReported) {
+      originCheckReported = true;
+      // Only the error's class: its message can quote the address.
+      warnTracing('could not read a request address, so the call goes without trace headers', error instanceof Error ? error.name : typeof error);
+    }
     return false;
   }
 }
