@@ -45,10 +45,13 @@ Vercel builds the app from the files it receives, so `uipath.json` must be among
 === "From v0"
 
     1. In the chat header, select **Publish**.
-    2. Confirm the Vercel project name, the visibility, and the `vercel.app` domain.
-    3. Select **Publish** to start the production deployment.
+    2. Enter the **Project name**, which becomes the Vercel project name, and select **Continue**.
+    3. Check **Visibility** and the `vercel.app` domain under **Domains**, and then select **Publish**.
 
-    To ship later changes, select **Publish Changes**. The production URL does not change between deployments.
+    v0 shows the production deployment and its domain when it is ready. To ship later changes, select **Publish**, and then **Update**. The production URL does not change between deployments.
+
+    !!! note "The preview in v0"
+        v0's in-chat preview runs the Vite dev server on a `vercel.run` address. Vite refuses that host with `Blocked request. This host is not allowed` until the host is added to `server.allowedHosts` in the Vite config. This affects the preview only: the published site is the production build.
 
 === "From Git"
 
@@ -86,7 +89,7 @@ If you add a custom domain under **Settings → Domains**, register that URL as 
 ## Troubleshooting
 
 - **404 when refreshing a route.** `vercel.json` is missing or is not at the project root.
-- **Blank page on a nested route.** The build uses relative asset paths. See Step 2.
+- **Blank page on a nested route.** The build uses relative asset paths. See Step 1.
 - **`UiPath SDK configuration not found`.** `uipath.json` is not in the repository Vercel builds from.
 - **Sign-in works on the production domain but fails on a preview URL.** The preview URL is not registered as a redirect URL.
 - **A value set under Environment Variables is not visible in the app.** In a Vite app only variables prefixed with `VITE_` reach browser code, and a changed variable applies only to new deployments. Never put a secret in a `VITE_` variable.
