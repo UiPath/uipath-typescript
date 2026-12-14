@@ -29,7 +29,7 @@ Marks the current task as complete in Action Center. Sends the final action and 
 
 A promise that resolves with a [TaskCompleteResponse](../../type-aliases/TaskCompleteResponse/) object containing success and error message if any. Rejects if the page has no `basedomain` query parameter, or another completeTask call is still running.
 
-#### Example
+#### Examples
 
 ```
 // Approve a task
@@ -38,7 +38,9 @@ const result = await service.completeTask('Approve', { approved: true, notes: 'L
 if (!result.success) {
   console.error(`Failed (code ${result.errorCode}): ${result.errorMessage}`);
 }
+```
 
+```
 // Reject a task
 const result = await service.completeTask('Reject', { approved: false, reason: 'Missing info' });
 
@@ -69,13 +71,15 @@ Pass a `recipient` (a username or email address) to start the dialog's assignee 
 
 A promise that resolves with a [TaskActionResponse](../../type-aliases/TaskActionResponse/) after the user confirms or cancels the dialog. Rejects if the page has no `basedomain` query parameter, `getTask()` has not resolved yet, or another save, forward, reassign or unassign call is still running.
 
-#### Example
+#### Examples
+
+```
+// Let the user pick the assignee
+await service.forwardTask();
+```
 
 ```
 import { TaskActionStatus } from '@uipath/coded-action-app';
-
-// Let the user pick the assignee
-await service.forwardTask();
 
 // Start the search with the assignee the app suggests
 const result = await service.forwardTask({ recipient: 'jane.doe@example.com' });
@@ -142,13 +146,15 @@ Pass a `recipient` (a username or email address) to start the dialog's assignee 
 
 A promise that resolves with a [TaskActionResponse](../../type-aliases/TaskActionResponse/) after the user confirms or cancels the dialog. Rejects if the page has no `basedomain` query parameter, `getTask()` has not resolved yet, or another save, forward, reassign or unassign call is still running.
 
-#### Example
+#### Examples
+
+```
+// Let the admin pick the assignee
+await service.reassignTask();
+```
 
 ```
 import { TaskActionStatus } from '@uipath/coded-action-app';
-
-// Let the admin pick the assignee
-await service.reassignTask();
 
 // Start the search with the assignee the app suggests
 const result = await service.reassignTask({ recipient: 'jane.doe@example.com' });
