@@ -44,20 +44,20 @@ The command prints the app's default hostname.
 
 === "SWA CLI"
 
-    Build the app, then upload `dist` with the [Static Web Apps CLI](https://learn.microsoft.com/azure/static-web-apps/static-web-apps-cli-deploy):
+    Build the app, then upload `dist` with the [Static Web Apps CLI](https://learn.microsoft.com/azure/static-web-apps/static-web-apps-cli-deploy). The CLI reads the deployment token from the `SWA_CLI_DEPLOYMENT_TOKEN` environment variable:
 
     ```bash
     npm run build -- --base=/
-    npx @azure/static-web-apps-cli deploy ./dist --env production --deployment-token <deployment-token>
+    npx @azure/static-web-apps-cli deploy ./dist --env production
     ```
 
-    `--env` defaults to `preview`, so pass `production` to update the live site. Get the deployment token from the portal (**Overview → Manage deployment token**) or with:
+    `--env` defaults to `preview`, so pass `production` to update the live site.
+
+    The deployment token is a deploy credential: anyone who has it can publish to the site. Keep it in your CI secret store and expose it to this step as `SWA_CLI_DEPLOYMENT_TOKEN`. Do not pass it with `--deployment-token`, because a value on the command line ends up in shell history and process listings. Get the token from the portal (**Overview → Manage deployment token**) or with:
 
     ```bash
     az staticwebapp secrets list --name <app-name> --query "properties.apiKey"
     ```
-
-    The token is a deploy credential. Keep it in your CI secret store, and pass it through the `SWA_CLI_DEPLOYMENT_TOKEN` environment variable instead of the command line.
 
 === "GitHub Actions"
 
