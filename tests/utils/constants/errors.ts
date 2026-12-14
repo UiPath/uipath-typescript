@@ -15,4 +15,8 @@ export const ERROR_PARSER_TEST_CONSTANTS = {
     '<?xml version="1.0" encoding="utf-8"?><Error><Code>AuthenticationFailed</Code>' +
     '<Message>Signature not valid in the specified time frame</Message></Error>',
   XML_ERROR_STATUS_TEXT: 'Server failed to authenticate the request.',
+
+  // Business Rules nests the message under error: { error: { code, message } }
+  NESTED_ERROR_CODE: 'RULE_NOT_FOUND',
+  NESTED_ERROR_MESSAGE: 'no business rule was found for this request',
 } as const;

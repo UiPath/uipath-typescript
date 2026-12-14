@@ -163,6 +163,7 @@ jobs:
           echo "tasks_test_user_id=${{ secrets.UIPATH_TASKS_TEST_USER_ID_DEV || secrets.UIPATH_TASKS_TEST_USER_ID }}" >> $GITHUB_OUTPUT
           echo "functions_test_folder_id=${{ secrets.UIPATH_FUNCTIONS_TEST_FOLDER_ID_DEV || secrets.UIPATH_FUNCTIONS_TEST_FOLDER_ID }}" >> $GITHUB_OUTPUT
           echo "functions_test_function_name=${{ secrets.UIPATH_FUNCTIONS_TEST_FUNCTION_NAME_DEV || secrets.UIPATH_FUNCTIONS_TEST_FUNCTION_NAME }}" >> $GITHUB_OUTPUT
+          echo "business_rules_test_rule_name=${{ secrets.UIPATH_BUSINESS_RULES_TEST_RULE_NAME_DEV || secrets.UIPATH_BUSINESS_RULES_TEST_RULE_NAME }}" >> $GITHUB_OUTPUT
           echo "identity_test_user_id=${{ secrets.UIPATH_IDENTITY_TEST_USER_ID_DEV || secrets.UIPATH_IDENTITY_TEST_USER_ID }}" >> $GITHUB_OUTPUT
           echo "identity_mutable_test_user_id=${{ secrets.UIPATH_IDENTITY_MUTABLE_TEST_USER_ID_DEV || secrets.UIPATH_IDENTITY_MUTABLE_TEST_USER_ID }}" >> $GITHUB_OUTPUT
           echo "integration_service_test_connector_key=${{ secrets.UIPATH_INTEGRATION_SERVICE_TEST_CONNECTOR_KEY_DEV || secrets.UIPATH_INTEGRATION_SERVICE_TEST_CONNECTOR_KEY }}" >> $GITHUB_OUTPUT
@@ -220,6 +221,7 @@ jobs:
           TASKS_TEST_USER_ID=${{ steps.config.outputs.tasks_test_user_id }}
           FUNCTIONS_TEST_FOLDER_ID=${{ steps.config.outputs.functions_test_folder_id }}
           FUNCTIONS_TEST_FUNCTION_NAME=${{ steps.config.outputs.functions_test_function_name }}
+          BUSINESS_RULES_TEST_RULE_NAME=${{ steps.config.outputs.business_rules_test_rule_name }}
           IDENTITY_TEST_USER_ID=${{ steps.config.outputs.identity_test_user_id }}
           IDENTITY_MUTABLE_TEST_USER_ID=${{ steps.config.outputs.identity_mutable_test_user_id }}
           INTEGRATION_SERVICE_TEST_CONNECTOR_KEY=${{ steps.config.outputs.integration_service_test_connector_key }}

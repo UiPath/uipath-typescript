@@ -61,6 +61,13 @@ This page lists the specific OAuth scopes required in external app for each SDK 
 | `deleteFile()` | `OR.Buckets` or `OR.Buckets.Write` |
 | `getFiles()` | `OR.Buckets` or `OR.Buckets.Read` |
 
+## Business Rules
+
+| Method | OAuth Scope |
+|--------|-------------|
+| `evaluate()` | `BusinessRule.Evaluation` |
+| `validate()` | `BusinessRule.Evaluation` or `BusinessRule.Resource.Write` |
+
 ## ChoiceSets
 
 | Method | OAuth Scope |

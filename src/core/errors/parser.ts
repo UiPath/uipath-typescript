@@ -109,7 +109,9 @@ class GenericErrorParser implements ErrorParsingStrategy {
 
   parse(errorBody: unknown, response: Response): ParsedErrorInfo {
     // For unknown error formats, just pass through the raw error with fallback message
-    const bodyMessage = (errorBody as { message?: unknown } | null)?.message;
+    const body = errorBody as { message?: unknown; error?: { message?: unknown } } | null;
+    // Business Rules nests the message: { error: { code, message } }
+    const bodyMessage = body?.message ?? body?.error?.message;
     const message = (typeof bodyMessage === 'string' && bodyMessage) || response?.statusText || 'An error occurred';
 
     return {

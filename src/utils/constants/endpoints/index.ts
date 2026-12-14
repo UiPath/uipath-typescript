@@ -49,6 +49,7 @@ export * from './observability/traces';
 
 // Ontology
 export * from './ontology/ontology';
+export * from './business-rules/business-rules';
 
 // Orchestrator
 export * from './orchestrator/orchestrator';
