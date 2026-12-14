@@ -3,7 +3,7 @@ import { ValidationError } from '../errors/validation';
 import type { IUiPath } from '@/core/types';
 import { UiPathEnvVars } from '@/core/config/environment';
 import type { CodedFunctionContext } from '@/core/config/function-context';
-import { currentInvocation, invocationAccessToken, type HostInvocation } from './invocation';
+import { currentInvocation, invocationAccessToken, invocationCompleted, type HostInvocation } from './invocation';
 
 // A global symbol key so every separately bundled subpath shares one client per invocation.
 const CLIENTS_KEY: unique symbol = Symbol.for('@uipath/sdk-invocation-clients');
@@ -32,6 +32,11 @@ export async function invocationClient(): Promise<IUiPath> {
   const { UiPath } = await import('@/core/index');
   const store = clients();
   if (!invocation) {
+    if (invocationCompleted()) {
+      throw new AuthenticationError({
+        message: 'This call belongs to a function invocation that has already completed. Await SDK calls before the handler returns.',
+      });
+    }
     return (store.outsideInvocation ??= initialized(new UiPath()));
   }
 

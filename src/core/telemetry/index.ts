@@ -6,7 +6,7 @@ import {
 } from '@uipath/core-telemetry';
 import type { TelemetryAttributes, TelemetryContext } from '@uipath/core-telemetry';
 
-import { currentInvocation, type HostInvocation } from '../host/invocation';
+import { currentInvocation, invocationCompleted, type HostInvocation } from '../host/invocation';
 import {
     CLOUD_ROLE_NAME,
     SDK_LOGGER_NAME,
@@ -17,6 +17,14 @@ import {
 
 const sdkClient = getOrCreateClient(CLOUD_ROLE_NAME);
 
+class DiscardingClient extends TelemetryClient {
+    override initialize(): void {}
+
+    override setUserId(): void {}
+}
+
+const discardingClient = new DiscardingClient();
+
 // Independently bundled service subpaths must see the client initialized by core.
 // A completed invocation can be collected once its pending events have flushed.
 const CLIENTS_KEY: unique symbol = Symbol.for('@uipath/sdk-invocation-telemetry');
@@ -24,7 +32,7 @@ type TelemetryStore = { [CLIENTS_KEY]?: WeakMap<HostInvocation, TelemetryClient>
 
 function clientForCall(): TelemetryClient {
     const invocation = currentInvocation();
-    if (!invocation) return sdkClient;
+    if (!invocation) return invocationCompleted() ? discardingClient : sdkClient;
 
     const store = globalThis as typeof globalThis & TelemetryStore;
     const clients = store[CLIENTS_KEY] ??= new WeakMap();

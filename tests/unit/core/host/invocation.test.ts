@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { currentInvocation, invocationAccessToken } from '@/core/host/invocation';
+import { currentInvocation, invocationAccessToken, invocationCompleted } from '@/core/host/invocation';
 import { TEST_CONSTANTS } from '@tests/utils/constants/common';
 import { INVOCATION_TEST_CONSTANTS } from '@tests/utils/constants/invocation';
 import { testInvocation } from '@tests/utils/invocation-host';
@@ -74,6 +74,37 @@ describe('currentInvocation', () => {
 
     expect(currentInvocation()).toBeUndefined();
     expect(console.warn).toHaveBeenCalledWith(expect.stringContaining('current invocation'), expect.any(Error));
+  });
+});
+
+describe('invocationCompleted', () => {
+  it('returns false when no host is installed', () => {
+    expect(invocationCompleted()).toBe(false);
+  });
+
+  it('returns true when the host says the call\'s invocation completed', () => {
+    serve({ invocation: { completed: () => true } });
+
+    expect(invocationCompleted()).toBe(true);
+  });
+
+  it('returns false for a capability that has no completed function', () => {
+    serve({ invocation: { current: () => undefined } });
+
+    expect(invocationCompleted()).toBe(false);
+  });
+
+  it('returns false for an answer that is not a boolean', () => {
+    serve({ invocation: { completed: () => INVOCATION_TEST_CONSTANTS.NOT_A_BOOLEAN } });
+
+    expect(invocationCompleted()).toBe(false);
+  });
+
+  it('warns and returns false when the host throws answering', () => {
+    serve({ invocation: { completed: failing } });
+
+    expect(invocationCompleted()).toBe(false);
+    expect(console.warn).toHaveBeenCalledWith(expect.stringContaining('invocation completed'), expect.any(Error));
   });
 });
 

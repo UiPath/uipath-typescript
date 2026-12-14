@@ -25,6 +25,22 @@ export function currentInvocation(): HostInvocation | undefined {
 }
 
 /** @internal */
+export function invocationCompleted(): boolean {
+  const invocation = hostCapability('invocation', 1);
+  if (!isRecord(invocation) || typeof invocation.completed !== 'function') {
+    return false;
+  }
+
+  try {
+    const completed: unknown = invocation.completed();
+    return completed === true;
+  } catch (error) {
+    console.warn('[UiPath SDK] Could not read whether the invocation completed:', error);
+    return false;
+  }
+}
+
+/** @internal */
 export function invocationAccessToken(): string | undefined {
   const auth = hostCapability('auth', 1);
   if (!isRecord(auth) || typeof auth.accessToken !== 'function') {

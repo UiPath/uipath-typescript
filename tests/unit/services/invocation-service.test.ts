@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Assets, AssetService } from '@/services/orchestrator/assets';
 import { CaseInstances } from '@/services/maestro/cases';
 import { UiPath } from '@/core/uipath';
+import { AuthenticationError } from '@/core/errors/authentication';
 import { ValidationError } from '@/core/errors/validation';
 import { UiPathEnvVars } from '@/core/config/environment';
 import type { CodedFunctionPlatform } from '@/core/config/function-context';
@@ -9,7 +10,7 @@ import { FOLDER_KEY } from '@/utils/constants/headers';
 import { TEST_CONSTANTS } from '@tests/utils/constants/common';
 import { ASSET_TEST_CONSTANTS } from '@tests/utils/constants/assets';
 import { INVOCATION_TEST_CONSTANTS } from '@tests/utils/constants/invocation';
-import { clearContractEnv } from '@tests/utils/env-contract';
+import { clearContractEnv, setContractEnv } from '@tests/utils/env-contract';
 import { TEST_PLATFORM, functionContext } from '@tests/utils/function-context';
 import { OTHER_PLATFORM, installTestHost, testInvocation, uninstallTestHost } from '@tests/utils/invocation-host';
 
@@ -127,14 +128,26 @@ describe('services constructed without a client', () => {
   });
 
   it('should use the environment outside a coded function', async () => {
-    process.env[UiPathEnvVars.BASE_URL] = TEST_CONSTANTS.BASE_URL;
-    process.env[UiPathEnvVars.ORG_NAME] = TEST_CONSTANTS.ORGANIZATION_ID;
-    process.env[UiPathEnvVars.TENANT_NAME] = TEST_CONSTANTS.TENANT_ID;
-    process.env[UiPathEnvVars.ACCESS_TOKEN] = INVOCATION_TEST_CONSTANTS.ENVIRONMENT_ACCESS_TOKEN;
+    setContractEnv();
 
     await assets.getByName(ASSET_TEST_CONSTANTS.ASSET_NAME, { folderKey: TEST_CONSTANTS.FOLDER_KEY });
 
     expect(requests).toEqual([sentTo(FIRST_PLATFORM, INVOCATION_TEST_CONSTANTS.ENVIRONMENT_ACCESS_TOKEN)]);
+  });
+
+  it('should reject a call that outlives its invocation without sending the environment token', async () => {
+    setContractEnv();
+    const host = installTestHost();
+    const invocation = testInvocation(FIRST_PLATFORM, null, TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN);
+
+    const lateCall = host.run(invocation, async () => {
+      await Promise.resolve();
+      return assets.getByName(ASSET_TEST_CONSTANTS.ASSET_NAME, { folderKey: TEST_CONSTANTS.FOLDER_KEY });
+    });
+    invocation.completed = true;
+
+    await expect(lateCall).rejects.toThrow(AuthenticationError);
+    expect(requests).toEqual([]);
   });
 
   it('should reject a call that nothing configures', async () => {

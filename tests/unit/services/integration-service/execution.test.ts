@@ -6,7 +6,7 @@ import type { CodedFunctionContext } from '../../../../src/core/config/function-
 import { createServiceTestDependencies } from '../../../utils/setup';
 import { IS_TEST_CONSTANTS } from '../../../utils/mocks';
 import { HTTP_TEST_CONSTANTS, TEST_CONSTANTS } from '../../../utils/constants';
-import { clearContractEnv } from '../../../utils/env-contract';
+import { clearContractEnv, setContractEnv } from '../../../utils/env-contract';
 import { functionContext, TEST_PLATFORM } from '../../../utils/function-context';
 import {
   FOLDER_ID,
@@ -593,10 +593,7 @@ describe('execute', () => {
     });
 
     it('uses the environment outside a coded function', async () => {
-      process.env[UiPathEnvVars.BASE_URL] = TEST_CONSTANTS.BASE_URL;
-      process.env[UiPathEnvVars.ORG_NAME] = TEST_CONSTANTS.ORGANIZATION_ID;
-      process.env[UiPathEnvVars.TENANT_NAME] = TEST_CONSTANTS.TENANT_ID;
-      process.env[UiPathEnvVars.ACCESS_TOKEN] = INVOCATION_TEST_CONSTANTS.ENVIRONMENT_ACCESS_TOKEN;
+      setContractEnv();
 
       await execute(IS_TEST_CONSTANTS.CONNECTION_ID, OBJECT_NAME);
 

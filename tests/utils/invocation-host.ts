@@ -15,10 +15,11 @@ export const OTHER_PLATFORM: CodedFunctionPlatform = {
   folderKey: INVOCATION_TEST_CONSTANTS.OTHER_FOLDER_KEY,
 };
 
-/** One invocation of the test host, with a token a test may renew. */
+/** One invocation of the test host, with a token a test may renew and an end a test may reach. */
 export interface TestInvocation {
   readonly scope: HostInvocation;
   accessToken: string | undefined;
+  completed: boolean;
 }
 
 export function testInvocation(
@@ -32,6 +33,7 @@ export function testInvocation(
       robot: robotKey === null ? null : Object.freeze({ key: robotKey }),
     }),
     accessToken,
+    completed: false,
   };
 }
 
@@ -39,12 +41,16 @@ export interface TestHost {
   run<T>(invocation: TestInvocation, fn: () => T): T;
 }
 
-/** Installs a test host that answers for the invocation each `run` call starts. */
+/** Installs a test host that answers for the invocation each `run` call starts, until it completes. */
 export function installTestHost(): TestHost {
   const invocations = new AsyncLocalStorage<TestInvocation>();
+  const running = (): TestInvocation | undefined => {
+    const invocation = invocations.getStore();
+    return invocation?.completed ? undefined : invocation;
+  };
   const capabilities = new Map<string, unknown>([
-    ['invocation', { current: () => invocations.getStore()?.scope }],
-    ['auth', { accessToken: () => invocations.getStore()?.accessToken }],
+    ['invocation', { current: () => running()?.scope, completed: () => invocations.getStore()?.completed === true }],
+    ['auth', { accessToken: () => running()?.accessToken }],
   ]);
   Reflect.set(globalThis, HOST_KEY, {
     capability: (name: string, major: number): unknown => (major === 1 ? capabilities.get(name) : undefined),

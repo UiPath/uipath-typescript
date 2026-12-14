@@ -1,4 +1,6 @@
 import { UiPathEnvVars } from '@/core/config/environment';
+import { TEST_CONSTANTS } from './constants/common';
+import { INVOCATION_TEST_CONSTANTS } from './constants/invocation';
 
 /**
  * The execution-context environment contract the SDK reads outside the browser.
@@ -27,4 +29,12 @@ export function clearContractEnv(): () => void {
       else process.env[key] = value;
     }
   };
+}
+
+/** Sets the contract variables to a complete configuration with the environment's own token. */
+export function setContractEnv(): void {
+  process.env[UiPathEnvVars.BASE_URL] = TEST_CONSTANTS.BASE_URL;
+  process.env[UiPathEnvVars.ORG_NAME] = TEST_CONSTANTS.ORGANIZATION_ID;
+  process.env[UiPathEnvVars.TENANT_NAME] = TEST_CONSTANTS.TENANT_ID;
+  process.env[UiPathEnvVars.ACCESS_TOKEN] = INVOCATION_TEST_CONSTANTS.ENVIRONMENT_ACCESS_TOKEN;
 }

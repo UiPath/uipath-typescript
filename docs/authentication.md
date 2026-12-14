@@ -139,6 +139,15 @@ export default defineFunction({
 });
 ```
 
+Each call acts for the invocation it runs in. Await every call before the handler
+returns: a call that starts after its invocation completes fails with an
+`AuthenticationError`. That includes a call in a timer the handler left running,
+and a call that produces a streamed response body, which is read after the
+handler returns. Catch errors in any work the handler leaves running, because an
+unhandled rejection can stop the process and the other invocations it serves. An event listener runs in the
+invocation that emits the event, so give a listener on a shared emitter a client
+[built from its own handler's context](#with-your-own-instance).
+
 Outside a coded function, the service uses the [environment contract](#server-side-and-scripts-environment-contract).
 On an older runtime, [create a client with the handler's context](#with-your-own-instance)
 and pass it to the constructor. Conversational Agent services also take an explicit client.

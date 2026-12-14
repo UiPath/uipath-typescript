@@ -15,6 +15,7 @@ export const INVOCATION_TEST_CONSTANTS = {
   ENVIRONMENT_ACCESS_TOKEN: 'environment-access-token',
 
   NOT_A_TENANT_ID: 42,
+  NOT_A_BOOLEAN: 'true',
   HOST_ERROR_MESSAGE: 'host down',
   REPLACED_CALL_MESSAGE: 'replaced by the test',
 } as const;
