@@ -147,12 +147,14 @@ Only SDK services are scoped to the invocation. Other state at module level, suc
 as a cache or a variable, is shared by every invocation the process serves at the
 same time.
 
-Inside an invocation, a wrapped service never mixes the invocation's coordinates
-or token with `UIPATH_*` variables:
+Inside an invocation, a wrapped service never takes a coordinate from `UIPATH_*`
+variables when the invocation names a platform, and never sends the invocation's
+token to coordinates those variables name:
 
 - It takes the base URL, organization, tenant and folder from the invocation's
-  platform. A blank or invalid coordinate fails the call with a
-  `ValidationError` instead of being taken from the environment.
+  platform. A blank base URL, organization or tenant, or a base URL that is not
+  http(s), fails the call with a `ValidationError` instead of being taken from
+  the environment.
 - It sends the invocation's token. While the invocation has none,
   `UIPATH_ACCESS_TOKEN` stands in only if `UIPATH_BASE_URL` names the platform's
   host, as when `uip function serve` runs locally and takes the platform from
@@ -223,7 +225,9 @@ call names, and the connection a function uses often lives in another folder.
 Explicit `folderId`, `folderKey` or `folderPath` options still win. On a local
 run, where `ctx.platform` is null, the constructor
 falls through to the environment contract below; when neither supplies a
-coordinate, the error names it.
+coordinate, the error names it. If such a context still has a token, the
+instance sends it to the coordinates the environment names, a case a
+[wrapped service](#coded-functions) refuses.
 
 ## Server-side and scripts (environment contract)
 
