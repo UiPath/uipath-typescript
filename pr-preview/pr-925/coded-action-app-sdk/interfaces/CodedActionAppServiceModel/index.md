@@ -134,11 +134,16 @@ A promise that resolves with a [TaskActionResponse](../../type-aliases/TaskActio
 #### Example
 
 ```
+import { TaskActionStatus } from '@uipath/coded-action-app';
+
 // Let the admin pick the assignee
 await service.reassignTask();
 
 // Preselect the assignee the app suggests
 const result = await service.reassignTask({ recipient: 'jane.doe@example.com' });
+if (result.status === TaskActionStatus.Success) {
+  console.log(`Reassigned to ${result.assignee?.displayName}`);
+}
 ```
 
 ______________________________________________________________________
@@ -274,5 +279,11 @@ A promise that resolves with a [TaskActionResponse](../../type-aliases/TaskActio
 #### Example
 
 ```
+import { TaskActionStatus } from '@uipath/coded-action-app';
+
 const result = await service.unassignTask();
+
+if (result.status === TaskActionStatus.Failed) {
+  console.error(result.errorMessage);
+}
 ```
