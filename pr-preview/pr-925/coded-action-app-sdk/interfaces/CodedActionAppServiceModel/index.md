@@ -12,22 +12,25 @@ const service = new CodedActionApp();
 
 ### completeTask()
 
-> **completeTask**(`actionTaken`: `string`, `data`: `unknown`): `Promise`\<[`TaskCompleteResponse`](../../type-aliases/TaskCompleteResponse/)>
+> **completeTask**(`actionTaken`: `string`, `data`: `unknown`, `options?`: [`TaskCompleteOptions`](../../type-aliases/TaskCompleteOptions/)): `Promise`\<[`TaskCompleteResponse`](../../type-aliases/TaskCompleteResponse/)>
 
 Marks the current task as complete in Action Center. Sends the final action and associated data to Action Center, signalling that the user has finished interacting with the task.
 
+After a successful completion Action Center moves on to the next task, which unloads your app. To do follow-up work first (for example, write the outcome to your own system), pass a `postActionHook`: Action Center keeps the task on screen and locked until the hook resolves or rejects, or for at most 30 seconds (`POST_ACTION_HOOK_TIMEOUT_MS`). It runs after a success or a failure, not after a cancel.
+
 #### Parameters
 
-| Parameter     | Type      | Description                                                                        |
-| ------------- | --------- | ---------------------------------------------------------------------------------- |
-| `actionTaken` | `string`  | A string identifying the action the user performed (e.g. `"Approve"`, `"Reject"`). |
-| `data`        | `unknown` | The final data payload to submit alongside the completion event.                   |
+| Parameter     | Type                                                             | Description                                                                                       |
+| ------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `actionTaken` | `string`                                                         | A string identifying the action the user performed (e.g. `"Approve"`, `"Reject"`).                |
+| `data`        | `unknown`                                                        | The final data payload to submit alongside the completion event.                                  |
+| `options?`    | [`TaskCompleteOptions`](../../type-aliases/TaskCompleteOptions/) | Optional [TaskCompleteOptions](../../type-aliases/TaskCompleteOptions/), e.g. a `postActionHook`. |
 
 #### Returns
 
 `Promise`\<[`TaskCompleteResponse`](../../type-aliases/TaskCompleteResponse/)>
 
-A promise that resolves with a [TaskCompleteResponse](../../type-aliases/TaskCompleteResponse/) object containing success and error message if any.
+A promise that resolves with a [TaskCompleteResponse](../../type-aliases/TaskCompleteResponse/) object containing success and error message if any, and, unless it was cancelled, once its `postActionHook` has finished.
 
 #### Throws
 
@@ -53,6 +56,14 @@ const result = await service.completeTask('Reject', { approved: false, reason: '
 if (!result.success) {
   console.error(`Failed (code ${result.errorCode}): ${result.errorMessage}`);
 }
+
+// Record the decision in your own system before Action Center moves on
+await service.completeTask('Approve', { approved: true }, {
+  postActionHook: async (response) => {
+    if (response.status !== TaskActionStatus.Success) return;
+    await fetch('https://my-system.example.com/api/decisions', { method: 'POST', body: JSON.stringify({ approved: true }) });
+  },
+});
 ```
 
 ______________________________________________________________________
@@ -75,7 +86,7 @@ On success Action Center moves on to the next task, which unloads the app. To do
 
 `Promise`\<[`TaskActionResponse`](../../type-aliases/TaskActionResponse/)>
 
-A promise that resolves with a [TaskActionResponse](../../type-aliases/TaskActionResponse/) after the user confirms or cancels the dialog, and, after a success with a `postActionHook`, once that hook has finished.
+A promise that resolves with a [TaskActionResponse](../../type-aliases/TaskActionResponse/) after the user confirms or cancels the dialog, and, unless it was cancelled, once its `postActionHook` has finished.
 
 #### Throws
 
@@ -114,9 +125,15 @@ ______________________________________________________________________
 
 ### getTask()
 
-> **getTask**(): `Promise`\<[`Task`](../../type-aliases/Task/)>
+> **getTask**(`options?`: [`GetTaskOptions`](../../type-aliases/GetTaskOptions/)): `Promise`\<[`Task`](../../type-aliases/Task/)>
 
 Fetches the current opened task's details from Action Center.
+
+#### Parameters
+
+| Parameter  | Type                                                   | Description                                                                                                                                                                    |
+| ---------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `options?` | [`GetTaskOptions`](../../type-aliases/GetTaskOptions/) | Optional [GetTaskOptions](../../type-aliases/GetTaskOptions/), e.g. `handledActions` to hide Action Center's header buttons for actions your app provides its own buttons for. |
 
 #### Returns
 
@@ -152,6 +169,9 @@ console.log(task.theme);      // Theme enum — current Action Center UI theme
 if (task.isReadOnly) {
   disableForm();
 }
+
+// The app has its own Save and Forward buttons: hide Action Center's for this task
+await service.getTask({ handledActions: [TaskAction.Save, TaskAction.Forward] });
 ```
 
 ______________________________________________________________________
@@ -213,7 +233,7 @@ To also save the data elsewhere (for example, your own system), pass a `postActi
 
 `Promise`\<[`TaskActionResponse`](../../type-aliases/TaskActionResponse/)>
 
-A promise that resolves with a [TaskActionResponse](../../type-aliases/TaskActionResponse/) once Action Center has saved (or failed to), and, after a success with a `postActionHook`, once that hook has finished.
+A promise that resolves with a [TaskActionResponse](../../type-aliases/TaskActionResponse/) once Action Center has saved (or failed to), and, unless it was cancelled, once its `postActionHook` has finished.
 
 #### Throws
 

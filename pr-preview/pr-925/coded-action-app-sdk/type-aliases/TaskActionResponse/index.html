@@ -4202,6 +4202,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#assignee" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        assignee?
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#errorcode" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -4273,7 +4284,7 @@
   <h1>TaskActionResponse</h1>
 
 <blockquote>
-<p><strong>TaskActionResponse</strong> = { <code>action</code>: <a href="../../enumerations/TaskAction/"><code>TaskAction</code></a>; <code>errorCode</code>: <code>number</code> | <code>null</code>; <code>errorMessage</code>: <code>string</code> | <code>null</code>; <code>postActionHookError?</code>: <code>unknown</code>; <code>status</code>: <a href="../../enumerations/TaskActionStatus/"><code>TaskActionStatus</code></a>; }</p>
+<p><strong>TaskActionResponse</strong> = { <code>action</code>: <a href="../../enumerations/TaskAction/"><code>TaskAction</code></a>; <code>assignee?</code>: <a href="../TaskAssignee/"><code>TaskAssignee</code></a>; <code>errorCode</code>: <code>number</code> | <code>null</code>; <code>errorMessage</code>: <code>string</code> | <code>null</code>; <code>postActionHookError?</code>: <code>unknown</code>; <code>status</code>: <a href="../../enumerations/TaskActionStatus/"><code>TaskActionStatus</code></a>; }</p>
 </blockquote>
 <p>Response returned by Action Center after a save, forward, reassign or unassign attempt.</p>
 <h2 id="properties">Properties<a class="headerlink" href="#properties" title="Permanent link">&para;</a></h2>
@@ -4282,6 +4293,12 @@
 <p><strong>action</strong>: <a href="../../enumerations/TaskAction/"><code>TaskAction</code></a></p>
 </blockquote>
 <p>The action that was attempted.</p>
+<hr />
+<h3 id="assignee">assignee?<a class="headerlink" href="#assignee" title="Permanent link">&para;</a></h3>
+<blockquote>
+<p><code>optional</code> <strong>assignee?</strong>: <a href="../TaskAssignee/"><code>TaskAssignee</code></a></p>
+</blockquote>
+<p>Set only on a successful forward or reassign: who the task now belongs to.</p>
 <hr />
 <h3 id="errorcode">errorCode<a class="headerlink" href="#errorcode" title="Permanent link">&para;</a></h3>
 <blockquote>
@@ -4299,8 +4316,8 @@
 <blockquote>
 <p><code>optional</code> <strong>postActionHookError?</strong>: <code>unknown</code></p>
 </blockquote>
-<p>Set only when a <code>postActionHook</code> was passed, the action succeeded, and the hook threw or rejected.
-The action itself stays done: Action Center does not undo it.</p>
+<p>Set only when a <code>postActionHook</code> was passed, the action succeeded or failed, and the hook threw or rejected.
+Action Center never undoes or retries the action because of it.</p>
 <hr />
 <h3 id="status">status<a class="headerlink" href="#status" title="Permanent link">&para;</a></h3>
 <blockquote>

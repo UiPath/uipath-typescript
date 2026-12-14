@@ -4359,7 +4359,7 @@
 <h2 id="methods">Methods<a class="headerlink" href="#methods" title="Permanent link">&para;</a></h2>
 <h3 id="completetask">completeTask()<a class="headerlink" href="#completetask" title="Permanent link">&para;</a></h3>
 <blockquote>
-<p><strong>completeTask</strong>(<code>actionTaken</code>: <code>string</code>, <code>data</code>: <code>unknown</code>): <code>Promise</code>&lt;<a href="../../type-aliases/TaskCompleteResponse/"><code>TaskCompleteResponse</code></a>&gt;</p>
+<p><strong>completeTask</strong>(<code>actionTaken</code>: <code>string</code>, <code>data</code>: <code>unknown</code>, <code>options?</code>: <a href="../../type-aliases/TaskCompleteOptions/"><code>TaskCompleteOptions</code></a>): <code>Promise</code>&lt;<a href="../../type-aliases/TaskCompleteResponse/"><code>TaskCompleteResponse</code></a>&gt;</p>
 </blockquote>
 <p>Marks the current task as complete in Action Center.
 Sends the final action and associated data to Action Center,
@@ -4384,12 +4384,17 @@ signalling that the user has finished interacting with the task.</p>
 <td><code>unknown</code></td>
 <td>The final data payload to submit alongside the completion event.</td>
 </tr>
+<tr>
+<td><code>options?</code></td>
+<td><a href="../../type-aliases/TaskCompleteOptions/"><code>TaskCompleteOptions</code></a></td>
+<td>Optional <a href="../../type-aliases/TaskCompleteOptions/">TaskCompleteOptions</a>, e.g. a <code>postActionHook</code> to run after the completion succeeds or fails.</td>
+</tr>
 </tbody>
 </table>
 <h4 id="returns_1">Returns<a class="headerlink" href="#returns_1" title="Permanent link">&para;</a></h4>
 <p><code>Promise</code>&lt;<a href="../../type-aliases/TaskCompleteResponse/"><code>TaskCompleteResponse</code></a>&gt;</p>
 <p>A promise that resolves with a <a href="../../type-aliases/TaskCompleteResponse/">TaskCompleteResponse</a> object
-  containing success and error message if any.</p>
+  containing success and error message if any, and, unless it was cancelled, once its <code>postActionHook</code> has finished.</p>
 <h4 id="throws">Throws<a class="headerlink" href="#throws" title="Permanent link">&para;</a></h4>
 <p>If the host origin (<code>basedomain</code> query parameter) is missing.</p>
 <h4 id="throws_1">Throws<a class="headerlink" href="#throws_1" title="Permanent link">&para;</a></h4>
@@ -4415,14 +4420,14 @@ signalling that the user has finished interacting with the task.</p>
 <tr>
 <td><code>options?</code></td>
 <td><a href="../../type-aliases/TaskActionOptions/"><code>TaskActionOptions</code></a></td>
-<td>Optional <a href="../../type-aliases/TaskActionOptions/">TaskActionOptions</a>, e.g. a <code>postActionHook</code> to run after a successful forward.</td>
+<td>Optional <a href="../../type-aliases/TaskActionOptions/">TaskActionOptions</a>, e.g. a <code>postActionHook</code> to run after the forward succeeds or fails.</td>
 </tr>
 </tbody>
 </table>
 <h4 id="returns_2">Returns<a class="headerlink" href="#returns_2" title="Permanent link">&para;</a></h4>
 <p><code>Promise</code>&lt;<a href="../../type-aliases/TaskActionResponse/"><code>TaskActionResponse</code></a>&gt;</p>
 <p>A promise that resolves with a <a href="../../type-aliases/TaskActionResponse/">TaskActionResponse</a> once the user confirms or cancels
-  the dialog, and, after a success with a <code>postActionHook</code>, once that hook has finished.</p>
+  the dialog, and, unless it was cancelled, once its <code>postActionHook</code> has finished.</p>
 <h4 id="throws_2">Throws<a class="headerlink" href="#throws_2" title="Permanent link">&para;</a></h4>
 <p>If the host origin (<code>basedomain</code> query parameter) is missing.</p>
 <h4 id="throws_3">Throws<a class="headerlink" href="#throws_3" title="Permanent link">&para;</a></h4>
@@ -4434,9 +4439,26 @@ signalling that the user has finished interacting with the task.</p>
 <hr />
 <h3 id="gettask">getTask()<a class="headerlink" href="#gettask" title="Permanent link">&para;</a></h3>
 <blockquote>
-<p><strong>getTask</strong>(): <code>Promise</code>&lt;<a href="../../type-aliases/Task/"><code>Task</code></a>&gt;</p>
+<p><strong>getTask</strong>(<code>options?</code>: <a href="../../type-aliases/GetTaskOptions/"><code>GetTaskOptions</code></a>): <code>Promise</code>&lt;<a href="../../type-aliases/Task/"><code>Task</code></a>&gt;</p>
 </blockquote>
 <p>Fetches the current opened task's details from Action Center.</p>
+<h4 id="parameters_2">Parameters<a class="headerlink" href="#parameters_2" title="Permanent link">&para;</a></h4>
+<table>
+<thead>
+<tr>
+<th>Parameter</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>options?</code></td>
+<td><a href="../../type-aliases/GetTaskOptions/"><code>GetTaskOptions</code></a></td>
+<td>Optional <a href="../../type-aliases/GetTaskOptions/">GetTaskOptions</a>, e.g. <code>handledActions</code> to hide Action Center's header buttons for actions your app provides its own buttons for.</td>
+</tr>
+</tbody>
+</table>
 <h4 id="returns_3">Returns<a class="headerlink" href="#returns_3" title="Permanent link">&para;</a></h4>
 <p><code>Promise</code>&lt;<a href="../../type-aliases/Task/"><code>Task</code></a>&gt;</p>
 <p>A promise that resolves with a <a href="../../type-aliases/Task/">Task</a> object
@@ -4454,7 +4476,7 @@ signalling that the user has finished interacting with the task.</p>
 </blockquote>
 <p>Opens Action Center's Reassign dialog for the current task. Only task admins can reassign;
 for anyone else the promise resolves with status <code>failed</code>.</p>
-<h4 id="parameters_2">Parameters<a class="headerlink" href="#parameters_2" title="Permanent link">&para;</a></h4>
+<h4 id="parameters_3">Parameters<a class="headerlink" href="#parameters_3" title="Permanent link">&para;</a></h4>
 <table>
 <thead>
 <tr>
@@ -4467,7 +4489,7 @@ for anyone else the promise resolves with status <code>failed</code>.</p>
 <tr>
 <td><code>options?</code></td>
 <td><a href="../../type-aliases/TaskActionOptions/"><code>TaskActionOptions</code></a></td>
-<td>Optional <a href="../../type-aliases/TaskActionOptions/">TaskActionOptions</a>, e.g. a <code>postActionHook</code> to run after a successful reassign.</td>
+<td>Optional <a href="../../type-aliases/TaskActionOptions/">TaskActionOptions</a>, e.g. a <code>postActionHook</code> to run after the reassign succeeds or fails.</td>
 </tr>
 </tbody>
 </table>
@@ -4488,7 +4510,7 @@ for anyone else the promise resolves with status <code>failed</code>.</p>
 <p><strong>saveTask</strong>(<code>data</code>: <code>unknown</code>, <code>options?</code>: <a href="../../type-aliases/TaskActionOptions/"><code>TaskActionOptions</code></a>): <code>Promise</code>&lt;<a href="../../type-aliases/TaskActionResponse/"><code>TaskActionResponse</code></a>&gt;</p>
 </blockquote>
 <p>Saves the task's data in Action Center, as its header Save button does, without completing the task.</p>
-<h4 id="parameters_3">Parameters<a class="headerlink" href="#parameters_3" title="Permanent link">&para;</a></h4>
+<h4 id="parameters_4">Parameters<a class="headerlink" href="#parameters_4" title="Permanent link">&para;</a></h4>
 <table>
 <thead>
 <tr>
@@ -4513,7 +4535,7 @@ for anyone else the promise resolves with status <code>failed</code>.</p>
 <h4 id="returns_5">Returns<a class="headerlink" href="#returns_5" title="Permanent link">&para;</a></h4>
 <p><code>Promise</code>&lt;<a href="../../type-aliases/TaskActionResponse/"><code>TaskActionResponse</code></a>&gt;</p>
 <p>A promise that resolves with a <a href="../../type-aliases/TaskActionResponse/">TaskActionResponse</a> once Action Center has saved (or failed to),
-  and, after a success with a <code>postActionHook</code>, once that hook has finished.</p>
+  and, unless it was cancelled, once its <code>postActionHook</code> has finished.</p>
 <h4 id="throws_10">Throws<a class="headerlink" href="#throws_10" title="Permanent link">&para;</a></h4>
 <p>If the host origin (<code>basedomain</code> query parameter) is missing.</p>
 <h4 id="throws_11">Throws<a class="headerlink" href="#throws_11" title="Permanent link">&para;</a></h4>
@@ -4529,7 +4551,7 @@ for anyone else the promise resolves with status <code>failed</code>.</p>
 </blockquote>
 <p>Notifies Action Center that the task data has been changed by the user.
 This is needed to enable the save button in Action Center when the task data has changed</p>
-<h4 id="parameters_4">Parameters<a class="headerlink" href="#parameters_4" title="Permanent link">&para;</a></h4>
+<h4 id="parameters_5">Parameters<a class="headerlink" href="#parameters_5" title="Permanent link">&para;</a></h4>
 <table>
 <thead>
 <tr>
@@ -4556,7 +4578,7 @@ This is needed to enable the save button in Action Center when the task data has
 <p><strong>showMessage</strong>(<code>msg</code>: <code>string</code>, <code>type</code>: <a href="../../enumerations/MessageSeverity/"><code>MessageSeverity</code></a>): <code>void</code></p>
 </blockquote>
 <p>Displays a toast message inside Action Center.</p>
-<h4 id="parameters_5">Parameters<a class="headerlink" href="#parameters_5" title="Permanent link">&para;</a></h4>
+<h4 id="parameters_6">Parameters<a class="headerlink" href="#parameters_6" title="Permanent link">&para;</a></h4>
 <table>
 <thead>
 <tr>
@@ -4588,7 +4610,7 @@ This is needed to enable the save button in Action Center when the task data has
 <p><strong>unassignTask</strong>(<code>options?</code>: <a href="../../type-aliases/TaskActionOptions/"><code>TaskActionOptions</code></a>): <code>Promise</code>&lt;<a href="../../type-aliases/TaskActionResponse/"><code>TaskActionResponse</code></a>&gt;</p>
 </blockquote>
 <p>Asks Action Center to unassign the current task, after its usual confirmation dialog.</p>
-<h4 id="parameters_6">Parameters<a class="headerlink" href="#parameters_6" title="Permanent link">&para;</a></h4>
+<h4 id="parameters_7">Parameters<a class="headerlink" href="#parameters_7" title="Permanent link">&para;</a></h4>
 <table>
 <thead>
 <tr>
@@ -4601,7 +4623,7 @@ This is needed to enable the save button in Action Center when the task data has
 <tr>
 <td><code>options?</code></td>
 <td><a href="../../type-aliases/TaskActionOptions/"><code>TaskActionOptions</code></a></td>
-<td>Optional <a href="../../type-aliases/TaskActionOptions/">TaskActionOptions</a>, e.g. a <code>postActionHook</code> to run after a successful unassign.</td>
+<td>Optional <a href="../../type-aliases/TaskActionOptions/">TaskActionOptions</a>, e.g. a <code>postActionHook</code> to run after the unassign succeeds or fails.</td>
 </tr>
 </tbody>
 </table>
