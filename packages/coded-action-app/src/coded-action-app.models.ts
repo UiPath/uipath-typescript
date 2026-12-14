@@ -117,7 +117,7 @@ export interface CodedActionAppServiceModel {
    *
    * Call it once when the app loads, before or after `getTask`. Calling it again replaces the earlier list.
    *
-   * @param config - The {@link TaskConfig}. List your app's actions in `handledActions`.
+   * @param config - Configuration for this task. List your app's actions in `handledActions`.
    * @example
    * ```typescript
    * import { TaskAction } from '@uipath/coded-action-app';
@@ -178,7 +178,7 @@ export interface CodedActionAppServiceModel {
    * selected; the admin still confirms. If nobody in the task's folder matches, the dialog says so and the
    * admin picks the assignee.
    *
-   * @param options - Optional {@link ReassignTaskOptions}, e.g. the `recipient` to preselect.
+   * @param options - Optional reassign options, e.g. the `recipient` to preselect.
    * @returns A promise that resolves with a {@link TaskActionResponse} after the user confirms or cancels the dialog.
    *   Rejects if the page has no `basedomain` query parameter, `getTask()` has not resolved yet, or another
    *   save, forward, reassign or unassign call is still running.
