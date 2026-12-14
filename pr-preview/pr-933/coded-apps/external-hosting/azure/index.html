@@ -4782,14 +4782,14 @@
 <div class="tabbed-set tabbed-alternate" data-tabs="1:3"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><input id="__tabbed_1_3" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">SWA CLI</label><label for="__tabbed_1_2">GitHub Actions</label><label for="__tabbed_1_3">Azure Pipelines</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
-<p>Build the app, then upload <code>dist</code> with the <a href="https://learn.microsoft.com/azure/static-web-apps/static-web-apps-cli-deploy">Static Web Apps CLI</a>:</p>
+<p>Build the app, then upload <code>dist</code> with the <a href="https://learn.microsoft.com/azure/static-web-apps/static-web-apps-cli-deploy">Static Web Apps CLI</a>. The CLI reads the deployment token from the <code>SWA_CLI_DEPLOYMENT_TOKEN</code> environment variable:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>npm<span class="w"> </span>run<span class="w"> </span>build<span class="w"> </span>--<span class="w"> </span>--base<span class="o">=</span>/
-<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>npx<span class="w"> </span>@azure/static-web-apps-cli<span class="w"> </span>deploy<span class="w"> </span>./dist<span class="w"> </span>--env<span class="w"> </span>production<span class="w"> </span>--deployment-token<span class="w"> </span>&lt;deployment-token&gt;
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>npx<span class="w"> </span>@azure/static-web-apps-cli<span class="w"> </span>deploy<span class="w"> </span>./dist<span class="w"> </span>--env<span class="w"> </span>production
 </code></pre></div>
-<p><code>--env</code> defaults to <code>preview</code>, so pass <code>production</code> to update the live site. Get the deployment token from the portal (<strong>Overview → Manage deployment token</strong>) or with:</p>
+<p><code>--env</code> defaults to <code>preview</code>, so pass <code>production</code> to update the live site.</p>
+<p>The deployment token is a deploy credential: anyone who has it can publish to the site. Keep it in your CI secret store and expose it to this step as <code>SWA_CLI_DEPLOYMENT_TOKEN</code>. Do not pass it with <code>--deployment-token</code>, because a value on the command line ends up in shell history and process listings. Get the token from the portal (<strong>Overview → Manage deployment token</strong>) or with:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>az<span class="w"> </span>staticwebapp<span class="w"> </span>secrets<span class="w"> </span>list<span class="w"> </span>--name<span class="w"> </span>&lt;app-name&gt;<span class="w"> </span>--query<span class="w"> </span><span class="s2">&quot;properties.apiKey&quot;</span>
 </code></pre></div>
-<p>The token is a deploy credential. Keep it in your CI secret store, and pass it through the <code>SWA_CLI_DEPLOYMENT_TOKEN</code> environment variable instead of the command line.</p>
 </div>
 <div class="tabbed-block">
 <p>When you connect a repository, Azure adds a workflow to it. Set the app and output locations and the build command on its deploy step:</p>
