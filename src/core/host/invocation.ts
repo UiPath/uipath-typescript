@@ -1,6 +1,6 @@
 import { isRecord } from '@/utils/object';
 import type { CodedFunctionPlatform } from '@/core/config/function-context';
-import { hostCapability, hostInstalled, readHostCapability } from './host';
+import { hostInstalled, readHostCapability } from './host';
 
 /** @internal */
 export interface HostInvocation {
@@ -56,20 +56,26 @@ export function currentInvocation(): HostInvocation | undefined {
   return placement.kind === 'invocation' ? placement.invocation : undefined;
 }
 
-/** @internal */
+/**
+ * The calling invocation's workload token, or undefined when the invocation has none. Throws when the
+ * host cannot answer, so a caller never mistakes that for an invocation without a token.
+ *
+ * @internal
+ */
 export function invocationAccessToken(): string | undefined {
-  const auth = hostCapability('auth', 1);
+  const auth = readHostCapability('auth', 1);
   if (!isRecord(auth) || typeof auth.accessToken !== 'function') {
-    return undefined;
+    throw new TypeError('the host has no auth@1 capability');
   }
 
-  try {
-    const token: unknown = auth.accessToken();
-    return typeof token === 'string' ? token : undefined;
-  } catch (error) {
-    console.warn('[UiPath SDK] Could not read the access token:', error);
-    return undefined;
+  const token: unknown = auth.accessToken();
+  if (token !== undefined && typeof token !== 'string') {
+    throw new TypeError('the host answered the access token in a shape this SDK does not know');
   }
+  if (token?.trim() === '') {
+    throw new TypeError('the host answered a blank access token');
+  }
+  return token;
 }
 
 // A runtime older than completed() cannot say, and the call then counts as outside any invocation.

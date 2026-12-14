@@ -74,6 +74,16 @@ export class SDKInternalsRegistry {
   }
 
   /**
+   * Why an instance resolved no configuration, as {@link setUnconfigured} recorded it.
+   *
+   * @param instance - The UiPath instance to ask about
+   * @returns The recorded message, or undefined when none was recorded
+   */
+  static unconfiguredReason(instance: object): string | undefined {
+    return this.unconfigured.get(instance);
+  }
+
+  /**
    * Retrieve SDK instance internals
    * Called by BaseService constructor
    */

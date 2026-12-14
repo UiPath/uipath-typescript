@@ -174,16 +174,45 @@ describe('invocationScoped', () => {
     expect(requests).toEqual([]);
   });
 
+  it.each([
+    ['has no auth@1', undefined],
+    ['throws while it answers', { accessToken: (): never => { throw new Error(INVOCATION_TEST_CONSTANTS.HOST_ERROR_MESSAGE); } }],
+    ['answers in a shape the SDK does not know', { accessToken: () => INVOCATION_TEST_CONSTANTS.NOT_A_TENANT_ID }],
+    ['answers a blank token', { accessToken: () => '' }],
+  ])('should reject a call whose token the host %s, without sending the environment token', async (_case, auth) => {
+    setContractEnv();
+    const host = installTestHost({ auth });
+    const invocation = testInvocation(FIRST_PLATFORM, null, TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN);
+
+    await expect(host.run(invocation, () => assets.getByName(ASSET_TEST_CONSTANTS.ASSET_NAME)))
+      .rejects.toThrow(AuthenticationError);
+    expect(requests).toEqual([]);
+  });
+
+  it('should send the environment token for the invocation\'s own host when the invocation has none', async () => {
+    setContractEnv();
+    const host = installTestHost();
+
+    await host.run(testInvocation(FIRST_PLATFORM, null, undefined), () => assets.getByName(ASSET_TEST_CONSTANTS.ASSET_NAME));
+
+    expect(requests).toEqual([sentTo(FIRST_PLATFORM, INVOCATION_TEST_CONSTANTS.ENVIRONMENT_ACCESS_TOKEN)]);
+  });
+
   it('should reject a call that nothing configures', async () => {
-    await expect(assets.getByName(ASSET_TEST_CONSTANTS.ASSET_NAME)).rejects.toThrow(UiPathEnvVars.ACCESS_TOKEN);
+    const call = assets.getByName(ASSET_TEST_CONSTANTS.ASSET_NAME);
+
+    await expect(call).rejects.toThrow(ValidationError);
+    await expect(call).rejects.toThrow(UiPathEnvVars.ACCESS_TOKEN);
     expect(requests).toEqual([]);
   });
 
   it('should reject a call in an invocation without coordinates, naming the variables that could supply them', async () => {
     const host = installTestHost();
 
-    await expect(host.run(testInvocation(null, null, undefined), () => assets.getByName(ASSET_TEST_CONSTANTS.ASSET_NAME)))
-      .rejects.toThrow(UiPathEnvVars.BASE_URL);
+    const call = host.run(testInvocation(null, null, undefined), () => assets.getByName(ASSET_TEST_CONSTANTS.ASSET_NAME));
+
+    await expect(call).rejects.toThrow(ValidationError);
+    await expect(call).rejects.toThrow(`ctx.platform is null (or set ${UiPathEnvVars.BASE_URL}`);
     expect(requests).toEqual([]);
   });
 });

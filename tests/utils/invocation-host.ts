@@ -41,8 +41,11 @@ export interface TestHost {
   run<T>(invocation: TestInvocation, fn: () => T): T;
 }
 
-/** Installs a test host that answers for the invocation each `run` call starts, until it completes. */
-export function installTestHost(): TestHost {
+/**
+ * Installs a test host that answers for the invocation each `run` call starts, until it completes.
+ * An `auth` option, even an undefined one, replaces the host's auth@1 capability.
+ */
+export function installTestHost(options: { auth?: unknown } = {}): TestHost {
   const invocations = new AsyncLocalStorage<TestInvocation>();
   const running = (): TestInvocation | undefined => {
     const invocation = invocations.getStore();
@@ -50,7 +53,7 @@ export function installTestHost(): TestHost {
   };
   const capabilities = new Map<string, unknown>([
     ['invocation', { current: () => running()?.scope, completed: () => invocations.getStore()?.completed === true }],
-    ['auth', { accessToken: () => running()?.accessToken }],
+    ['auth', 'auth' in options ? options.auth : { accessToken: () => running()?.accessToken }],
   ]);
   Reflect.set(globalThis, HOST_KEY, {
     capability: (name: string, major: number): unknown => (major === 1 ? capabilities.get(name) : undefined),

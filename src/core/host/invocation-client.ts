@@ -3,6 +3,8 @@ import { ValidationError } from '../errors/validation';
 import type { UiPathError } from '../errors/base';
 import type { IUiPath } from '@/core/types';
 import { UiPathEnvVars } from '@/core/config/environment';
+import { missingConfigMessage } from '@/core/config/config-utils';
+import { SDKInternalsRegistry } from '@/core/internals/registry';
 import type { CodedFunctionContext } from '@/core/config/function-context';
 import { SDK_VERSION } from '@/core/telemetry/constants';
 import { callPlacement, currentInvocation, invocationAccessToken, type CallPlacement, type HostInvocation } from './invocation';
@@ -15,8 +17,9 @@ import { callPlacement, currentInvocation, invocationAccessToken, type CallPlace
  */
 export const INVOCATION_CLIENTS_KEY: unique symbol = Symbol.for(`@uipath/sdk-invocation-clients@${SDK_VERSION}`);
 
-/** The runtime release that first tells the SDK which invocation a call belongs to. */
+/** The runtime release that first tells the SDK which invocation a call belongs to, and the CLI that runs it. */
 const INVOCATION_RUNTIME_VERSION = '0.13.0';
+const INVOCATION_CLI_VERSION = '0.3.6';
 
 interface InvocationClients {
   byInvocation: WeakMap<HostInvocation, IUiPath>;
@@ -56,6 +59,9 @@ export async function invocationClient(): Promise<IUiPath> {
     client = new UiPath(contextOf(invocation));
     store.byInvocation.set(invocation, client);
   }
+  if (!client.isInitialized()) {
+    throw new ValidationError({ message: SDKInternalsRegistry.unconfiguredReason(client) ?? missingConfigMessage() });
+  }
   return client;
 }
 
@@ -73,14 +79,18 @@ function placementError(placement: Exclude<CallPlacement, { kind: 'invocation' |
     case 'unsupported':
       return new ValidationError({
         message: `A service without a client needs @uipath/coded-functions-js-runtime ${INVOCATION_RUNTIME_VERSION} or later ` +
-          'to act for the invocation that calls it. Run the function with a newer CLI, or pass the service an initialized ' +
-          'UiPath instance.',
+          `to act for the invocation that calls it. Run the function with @uipath/coded-functions-js-cli ${INVOCATION_CLI_VERSION} ` +
+          'or later, or pass the service an initialized UiPath instance.',
       });
     case 'unreadable':
       return new AuthenticationError({
         message: `Could not tell which function invocation this call belongs to, so it was not sent: ${placement.reason}.`,
       });
   }
+}
+
+function reasonOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
 }
 
 function initialized(client: IUiPath): IUiPath {
@@ -105,7 +115,13 @@ function contextOf(invocation: HostInvocation): CodedFunctionContext {
         if (currentInvocation() !== invocation) {
           throw new AuthenticationError({ message: 'This client belongs to a different or completed function invocation.' });
         }
-        return invocationAccessToken() ?? null;
+        try {
+          return invocationAccessToken() ?? null;
+        } catch (error) {
+          throw new AuthenticationError({
+            message: `Could not read this invocation's access token, so the call was not sent: ${reasonOf(error)}.`,
+          });
+        }
       },
     },
   };

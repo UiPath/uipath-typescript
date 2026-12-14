@@ -102,12 +102,12 @@ describe('callPlacement', () => {
 });
 
 describe('invocationAccessToken', () => {
-  it('returns undefined when no host is installed', () => {
-    expect(invocationAccessToken()).toBeUndefined();
+  it('throws when no host is installed', () => {
+    expect(() => invocationAccessToken()).toThrow('not a UiPath host');
   });
 
   it('returns the token the host gives at the time of each call', () => {
-    let token = TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN;
+    let token: string = TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN;
     serve({ auth: { accessToken: () => token } });
 
     expect(invocationAccessToken()).toBe(TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN);
@@ -117,16 +117,33 @@ describe('invocationAccessToken', () => {
     expect(invocationAccessToken()).toBe(TEST_CONSTANTS.REFRESHED_ACCESS_TOKEN);
   });
 
-  it('returns undefined for an answer that is not a string', () => {
-    serve({ auth: { accessToken: () => INVOCATION_TEST_CONSTANTS.NOT_A_TENANT_ID } });
+  it('returns undefined when the invocation has no token', () => {
+    serve({ auth: { accessToken: () => undefined } });
 
     expect(invocationAccessToken()).toBeUndefined();
   });
 
-  it('warns and returns undefined when the host throws answering', () => {
+  it('throws when the host has no auth@1', () => {
+    serve({});
+
+    expect(() => invocationAccessToken()).toThrow('no auth@1');
+  });
+
+  it('throws for an answer that is not a string', () => {
+    serve({ auth: { accessToken: () => INVOCATION_TEST_CONSTANTS.NOT_A_TENANT_ID } });
+
+    expect(() => invocationAccessToken()).toThrow('shape');
+  });
+
+  it.each(['', '   '])('throws for a blank answer %j', (blank) => {
+    serve({ auth: { accessToken: () => blank } });
+
+    expect(() => invocationAccessToken()).toThrow('blank');
+  });
+
+  it('throws when the host throws answering', () => {
     serve({ auth: { accessToken: failing } });
 
-    expect(invocationAccessToken()).toBeUndefined();
-    expect(console.warn).toHaveBeenCalledWith(expect.stringContaining('access token'), expect.any(Error));
+    expect(() => invocationAccessToken()).toThrow(INVOCATION_TEST_CONSTANTS.HOST_ERROR_MESSAGE);
   });
 });
