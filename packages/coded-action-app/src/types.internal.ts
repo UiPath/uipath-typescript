@@ -51,8 +51,6 @@ export type ReassignTaskHookOptions = ReassignTaskOptions & TaskActionHookOption
 
 export type TaskActionRequest = {
   action: TaskAction;
-  /** Action Center refuses the request if this no longer matches the task on screen. */
-  taskId: number;
   hasPostActionHook: boolean;
   /** The task data to save, from `saveTask(data)`. Sent only when `action` is Save; the other actions carry no data. */
   data?: unknown;

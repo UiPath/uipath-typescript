@@ -33,7 +33,7 @@ export class CodedActionAppService implements CodedActionAppServiceModel {
   private readonly parentOrigin = new URLSearchParams(window.location.search).get('basedomain');
   private isCompletingTask = false;
   private isPerformingTaskAction = false;
-  private currentTaskId: number | null = null;
+  private hasLoadedTask = false;
 
   constructor() {
     const metaConfig = loadFromMetaTags();
@@ -118,7 +118,7 @@ export class CodedActionAppService implements CodedActionAppServiceModel {
 
         const task = event.data?.content as TaskWithCloudUserId;
         telemetryClient.setUserId(task?.cloudUserId ?? '');
-        this.currentTaskId = task?.taskId ?? null;
+        this.hasLoadedTask = true;
         resolve(task);
       };
 
@@ -186,7 +186,7 @@ export class CodedActionAppService implements CodedActionAppServiceModel {
     if (!this.parentOrigin) {
       return Promise.reject(new Error(`Cannot ${action} task: basedomain query parameter is missing`));
     }
-    if (this.currentTaskId === null) {
+    if (!this.hasLoadedTask) {
       return Promise.reject(new Error(`Cannot ${action} task: call getTask() first`));
     }
     if (this.isPerformingTaskAction) {
@@ -197,7 +197,6 @@ export class CodedActionAppService implements CodedActionAppServiceModel {
     const postActionHook = options?.postActionHook;
     const request: TaskActionRequest = {
       action,
-      taskId: this.currentTaskId,
       hasPostActionHook: !!postActionHook,
       ...(action === TaskAction.Save ? { data } : {}),
       ...(recipient ? { recipient } : {}),
