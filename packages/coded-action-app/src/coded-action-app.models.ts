@@ -53,7 +53,9 @@ export interface CodedActionAppServiceModel {
    * if (!result.success) {
    *   console.error(`Failed (code ${result.errorCode}): ${result.errorMessage}`);
    * }
-   *
+   * ```
+   * @example
+   * ```typescript
    * // Reject a task
    * const result = await service.completeTask('Reject', { approved: false, reason: 'Missing info' });
    *
@@ -166,10 +168,12 @@ export interface CodedActionAppServiceModel {
    *   save, forward, reassign or unassign call is still running.
    * @example
    * ```typescript
-   * import { TaskActionStatus } from '@uipath/coded-action-app';
-   *
    * // Let the user pick the assignee
    * await service.forwardTask();
+   * ```
+   * @example
+   * ```typescript
+   * import { TaskActionStatus } from '@uipath/coded-action-app';
    *
    * // Start the search with the assignee the app suggests
    * const result = await service.forwardTask({ recipient: 'jane.doe@example.com' });
@@ -194,10 +198,12 @@ export interface CodedActionAppServiceModel {
    *   save, forward, reassign or unassign call is still running.
    * @example
    * ```typescript
-   * import { TaskActionStatus } from '@uipath/coded-action-app';
-   *
    * // Let the admin pick the assignee
    * await service.reassignTask();
+   * ```
+   * @example
+   * ```typescript
+   * import { TaskActionStatus } from '@uipath/coded-action-app';
    *
    * // Start the search with the assignee the app suggests
    * const result = await service.reassignTask({ recipient: 'jane.doe@example.com' });
