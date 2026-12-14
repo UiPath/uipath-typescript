@@ -2,10 +2,10 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { expect, type vi } from 'vitest';
 import type { CodedFunctionPlatform } from '@/core/config/function-context';
 import type { HostInvocation } from '@/core/host/invocation';
+import { INVOCATION_CLIENTS_KEY } from '@/core/host/invocation-client';
 import { INVOCATION_TEST_CONSTANTS } from './constants/invocation';
 
 const HOST_KEY = Symbol.for(INVOCATION_TEST_CONSTANTS.HOST_KEY);
-const CLIENTS_KEY = Symbol.for(INVOCATION_TEST_CONSTANTS.CLIENTS_KEY);
 
 /** A platform other than the default test platform, for a second invocation. */
 export const OTHER_PLATFORM: CodedFunctionPlatform = {
@@ -58,10 +58,15 @@ export function installTestHost(): TestHost {
   return { run: (invocation, fn) => invocations.run(invocation, fn) };
 }
 
+/** Installs a host that answers for no capability, as a coded functions runtime older than invocations does. */
+export function installHostWithoutInvocations(): void {
+  Reflect.set(globalThis, HOST_KEY, { capability: (): unknown => undefined });
+}
+
 /** Removes the test host and drops the clients the SDK built, so each test starts with none. */
 export function uninstallTestHost(): void {
   Reflect.deleteProperty(globalThis, HOST_KEY);
-  Reflect.deleteProperty(globalThis, CLIENTS_KEY);
+  Reflect.deleteProperty(globalThis, INVOCATION_CLIENTS_KEY);
 }
 
 /** Where a request went and the token it carried. */

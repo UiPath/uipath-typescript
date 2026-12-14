@@ -7,7 +7,13 @@ import { TEST_CONSTANTS } from '@tests/utils/constants/common';
 import { INVOCATION_TEST_CONSTANTS } from '@tests/utils/constants/invocation';
 import { clearContractEnv, setContractEnv } from '@tests/utils/env-contract';
 import { TEST_PLATFORM } from '@tests/utils/function-context';
-import { OTHER_PLATFORM, installTestHost, testInvocation, uninstallTestHost } from '@tests/utils/invocation-host';
+import {
+  OTHER_PLATFORM,
+  installHostWithoutInvocations,
+  installTestHost,
+  testInvocation,
+  uninstallTestHost,
+} from '@tests/utils/invocation-host';
 
 // The UiPath instances and their auth are real here; the network is never reached.
 
@@ -73,10 +79,50 @@ describe('invocationClient', () => {
       invocation.completed = true;
 
       await expect(lateCall).rejects.toThrow(AuthenticationError);
+      await expect(lateCall).rejects.toThrow('already completed');
     });
   });
 
-  describe('outside an invocation', () => {
+  describe('under a host that names no running invocation', () => {
+    it('should reject a call outside a handler even with an environment token', async () => {
+      setContractEnv();
+      installTestHost();
+
+      const outside = invocationClient();
+
+      await expect(outside).rejects.toThrow(AuthenticationError);
+      await expect(outside).rejects.toThrow('outside a function handler');
+    });
+
+    it('should name the runtime release a host without invocations needs', async () => {
+      setContractEnv();
+      installHostWithoutInvocations();
+
+      const unsupported = invocationClient();
+
+      await expect(unsupported).rejects.toThrow(ValidationError);
+      await expect(unsupported).rejects.toThrow(INVOCATION_TEST_CONSTANTS.INVOCATION_RUNTIME_VERSION);
+    });
+
+    it('should reject a call when the host cannot answer, even with an environment token', async () => {
+      setContractEnv();
+      const invocation = {
+        current: (): never => {
+          throw new Error(INVOCATION_TEST_CONSTANTS.HOST_ERROR_MESSAGE);
+        },
+      };
+      Reflect.set(globalThis, Symbol.for(INVOCATION_TEST_CONSTANTS.HOST_KEY), {
+        capability: (name: string): unknown => (name === 'invocation' ? invocation : undefined),
+      });
+
+      const unreadable = invocationClient();
+
+      await expect(unreadable).rejects.toThrow(AuthenticationError);
+      await expect(unreadable).rejects.toThrow(INVOCATION_TEST_CONSTANTS.HOST_ERROR_MESSAGE);
+    });
+  });
+
+  describe('outside a coded function', () => {
     it('should return one client configured from the environment', async () => {
       setContractEnv();
 
@@ -84,13 +130,6 @@ describe('invocationClient', () => {
 
       await expect(invocationClient()).resolves.toBe(client);
       await expect(client.getValidToken()).resolves.toBe(INVOCATION_TEST_CONSTANTS.ENVIRONMENT_ACCESS_TOKEN);
-    });
-
-    it('should use the environment when no invocation is running', async () => {
-      setContractEnv();
-      installTestHost();
-
-      await expect((await invocationClient()).getValidToken()).resolves.toBe(INVOCATION_TEST_CONSTANTS.ENVIRONMENT_ACCESS_TOKEN);
     });
 
     it('should name the environment variables when nothing configures the call, and retry on the next call', async () => {

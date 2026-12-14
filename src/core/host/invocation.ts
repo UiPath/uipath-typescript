@@ -1,6 +1,6 @@
 import { isRecord } from '@/utils/object';
 import type { CodedFunctionPlatform } from '@/core/config/function-context';
-import { hostCapability } from './host';
+import { hostCapability, hostInstalled, readHostCapability } from './host';
 
 /** @internal */
 export interface HostInvocation {
@@ -8,36 +8,52 @@ export interface HostInvocation {
   readonly robot: { readonly key: string } | null;
 }
 
+/**
+ * Where a call runs, as the host reports it. `unhosted` means no coded functions runtime hosts the
+ * process; every other kind but `invocation` means the host cannot name the invocation the call
+ * belongs to, so the call must not act for anyone.
+ *
+ * @internal
+ */
+export type CallPlacement =
+  | { readonly kind: 'unhosted' }
+  | { readonly kind: 'invocation'; readonly invocation: HostInvocation }
+  | { readonly kind: 'outside' }
+  | { readonly kind: 'completed' }
+  | { readonly kind: 'unsupported' }
+  | { readonly kind: 'unreadable'; readonly reason: string };
+
 /** @internal */
-export function currentInvocation(): HostInvocation | undefined {
-  const invocation = hostCapability('invocation', 1);
-  if (!isRecord(invocation) || typeof invocation.current !== 'function') {
-    return undefined;
+export function callPlacement(): CallPlacement {
+  if (!hostInstalled()) {
+    return { kind: 'unhosted' };
   }
 
   try {
-    const current: unknown = invocation.current();
-    return isHostInvocation(current) ? current : undefined;
+    return placementFrom(readHostCapability('invocation', 1));
   } catch (error) {
-    console.warn('[UiPath SDK] Could not read the current invocation:', error);
-    return undefined;
+    return { kind: 'unreadable', reason: error instanceof Error ? error.message : String(error) };
   }
 }
 
-/** @internal */
-export function invocationCompleted(): boolean {
-  const invocation = hostCapability('invocation', 1);
-  if (!isRecord(invocation) || typeof invocation.completed !== 'function') {
-    return false;
+function placementFrom(capability: unknown): CallPlacement {
+  if (!isRecord(capability) || typeof capability.current !== 'function') {
+    return { kind: 'unsupported' };
   }
 
-  try {
-    const completed: unknown = invocation.completed();
-    return completed === true;
-  } catch (error) {
-    console.warn('[UiPath SDK] Could not read whether the invocation completed:', error);
-    return false;
+  const current: unknown = capability.current();
+  if (current === undefined || current === null) {
+    return startedByCompletedInvocation(capability) ? { kind: 'completed' } : { kind: 'outside' };
   }
+  return isHostInvocation(current)
+    ? { kind: 'invocation', invocation: current }
+    : { kind: 'unreadable', reason: 'the host described the invocation in a shape this SDK does not know' };
+}
+
+/** @internal */
+export function currentInvocation(): HostInvocation | undefined {
+  const placement = callPlacement();
+  return placement.kind === 'invocation' ? placement.invocation : undefined;
 }
 
 /** @internal */
@@ -53,6 +69,19 @@ export function invocationAccessToken(): string | undefined {
   } catch (error) {
     console.warn('[UiPath SDK] Could not read the access token:', error);
     return undefined;
+  }
+}
+
+// A runtime older than completed() cannot say, and the call then counts as outside any invocation.
+function startedByCompletedInvocation(capability: Record<string, unknown>): boolean {
+  if (typeof capability.completed !== 'function') {
+    return false;
+  }
+
+  try {
+    return capability.completed() === true;
+  } catch {
+    return false;
   }
 }
 

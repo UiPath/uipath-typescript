@@ -3,7 +3,6 @@
  */
 export const INVOCATION_TEST_CONSTANTS = {
   HOST_KEY: 'uipath.host.v1',
-  CLIENTS_KEY: '@uipath/sdk-invocation-clients',
 
   OTHER_BASE_URL: 'https://other.uipath.com',
   OTHER_ORG_ID: 'other-org-id',
@@ -18,4 +17,5 @@ export const INVOCATION_TEST_CONSTANTS = {
   NOT_A_BOOLEAN: 'true',
   HOST_ERROR_MESSAGE: 'host down',
   REPLACED_CALL_MESSAGE: 'replaced by the test',
+  INVOCATION_RUNTIME_VERSION: '0.13.0',
 } as const;

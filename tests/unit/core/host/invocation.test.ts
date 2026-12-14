@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { currentInvocation, invocationAccessToken, invocationCompleted } from '@/core/host/invocation';
+import { callPlacement, currentInvocation, invocationAccessToken } from '@/core/host/invocation';
 import { TEST_CONSTANTS } from '@tests/utils/constants/common';
 import { INVOCATION_TEST_CONSTANTS } from '@tests/utils/constants/invocation';
 import { testInvocation } from '@tests/utils/invocation-host';
@@ -24,9 +24,9 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe('currentInvocation', () => {
-  it('returns undefined when no host is installed', () => {
-    expect(currentInvocation()).toBeUndefined();
+describe('callPlacement', () => {
+  it('reports no host when none is installed', () => {
+    expect(callPlacement()).toEqual({ kind: 'unhosted' });
   });
 
   it('returns the running invocation', () => {
@@ -37,6 +37,7 @@ describe('currentInvocation', () => {
     );
     serve({ invocation: { current: () => scope } });
 
+    expect(callPlacement()).toEqual({ kind: 'invocation', invocation: scope });
     expect(currentInvocation()).toBe(scope);
   });
 
@@ -47,64 +48,56 @@ describe('currentInvocation', () => {
     expect(currentInvocation()).toBe(scope);
   });
 
-  it('returns undefined when no invocation is running', () => {
-    serve({ invocation: { current: () => undefined } });
+  it.each([undefined, null])('places a call outside any invocation when the host answers %s', (answer) => {
+    serve({ invocation: { current: () => answer, completed: () => false } });
 
+    expect(callPlacement()).toEqual({ kind: 'outside' });
     expect(currentInvocation()).toBeUndefined();
   });
 
-  it('returns undefined for an answer that is not an invocation', () => {
+  it('places a call started by an invocation that has completed', () => {
+    serve({ invocation: { current: () => undefined, completed: () => true } });
+
+    expect(callPlacement()).toEqual({ kind: 'completed' });
+  });
+
+  it('places a call outside any invocation when the host cannot say whether one completed', () => {
+    for (const completed of [undefined, () => INVOCATION_TEST_CONSTANTS.NOT_A_BOOLEAN, failing]) {
+      serve({ invocation: { current: () => undefined, completed } });
+
+      expect(callPlacement()).toEqual({ kind: 'outside' });
+    }
+  });
+
+  it('reports a host without the invocation capability as unsupported', () => {
+    for (const invocation of [undefined, {}]) {
+      serve({ invocation });
+
+      expect(callPlacement()).toEqual({ kind: 'unsupported' });
+    }
+  });
+
+  it('reports an answer that is not an invocation as unreadable', () => {
     serve({
       invocation: {
         current: () => ({ platform: { ...TEST_PLATFORM, tenantId: INVOCATION_TEST_CONSTANTS.NOT_A_TENANT_ID }, robot: null }),
       },
     });
 
+    expect(callPlacement()).toEqual({ kind: 'unreadable', reason: expect.stringContaining('shape') });
     expect(currentInvocation()).toBeUndefined();
   });
 
-  it('returns undefined for a capability that has no current function', () => {
-    serve({ invocation: {} });
-
-    expect(currentInvocation()).toBeUndefined();
-  });
-
-  it('warns and returns undefined when the host throws answering', () => {
+  it('reports a host that throws answering as unreadable', () => {
     serve({ invocation: { current: failing } });
 
-    expect(currentInvocation()).toBeUndefined();
-    expect(console.warn).toHaveBeenCalledWith(expect.stringContaining('current invocation'), expect.any(Error));
-  });
-});
-
-describe('invocationCompleted', () => {
-  it('returns false when no host is installed', () => {
-    expect(invocationCompleted()).toBe(false);
+    expect(callPlacement()).toEqual({ kind: 'unreadable', reason: INVOCATION_TEST_CONSTANTS.HOST_ERROR_MESSAGE });
   });
 
-  it('returns true when the host says the call\'s invocation completed', () => {
-    serve({ invocation: { completed: () => true } });
+  it('reports a value in the host slot that is not a host as unreadable', () => {
+    Reflect.set(globalThis, HOST_KEY, INVOCATION_TEST_CONSTANTS.HOST_ERROR_MESSAGE);
 
-    expect(invocationCompleted()).toBe(true);
-  });
-
-  it('returns false for a capability that has no completed function', () => {
-    serve({ invocation: { current: () => undefined } });
-
-    expect(invocationCompleted()).toBe(false);
-  });
-
-  it('returns false for an answer that is not a boolean', () => {
-    serve({ invocation: { completed: () => INVOCATION_TEST_CONSTANTS.NOT_A_BOOLEAN } });
-
-    expect(invocationCompleted()).toBe(false);
-  });
-
-  it('warns and returns false when the host throws answering', () => {
-    serve({ invocation: { completed: failing } });
-
-    expect(invocationCompleted()).toBe(false);
-    expect(console.warn).toHaveBeenCalledWith(expect.stringContaining('invocation completed'), expect.any(Error));
+    expect(callPlacement()).toEqual({ kind: 'unreadable', reason: expect.stringContaining('not a UiPath host') });
   });
 });
 

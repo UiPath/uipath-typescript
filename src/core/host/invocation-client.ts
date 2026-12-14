@@ -1,12 +1,22 @@
 import { AuthenticationError } from '../errors/authentication';
 import { ValidationError } from '../errors/validation';
+import type { UiPathError } from '../errors/base';
 import type { IUiPath } from '@/core/types';
 import { UiPathEnvVars } from '@/core/config/environment';
 import type { CodedFunctionContext } from '@/core/config/function-context';
-import { currentInvocation, invocationAccessToken, invocationCompleted, type HostInvocation } from './invocation';
+import { SDK_VERSION } from '@/core/telemetry/constants';
+import { callPlacement, currentInvocation, invocationAccessToken, type CallPlacement, type HostInvocation } from './invocation';
 
-// A global symbol key so every separately bundled subpath shares one client per invocation.
-const CLIENTS_KEY: unique symbol = Symbol.for('@uipath/sdk-invocation-clients');
+/**
+ * A global symbol key, so every separately bundled subpath of one SDK version shares one client per
+ * invocation. The version keeps another installed SDK version from handing out clients of its own.
+ *
+ * @internal
+ */
+export const INVOCATION_CLIENTS_KEY: unique symbol = Symbol.for(`@uipath/sdk-invocation-clients@${SDK_VERSION}`);
+
+/** The runtime release that first tells the SDK which invocation a call belongs to. */
+const INVOCATION_RUNTIME_VERSION = '0.13.0';
 
 interface InvocationClients {
   byInvocation: WeakMap<HostInvocation, IUiPath>;
@@ -14,38 +24,63 @@ interface InvocationClients {
 }
 
 interface GlobalStores {
-  [CLIENTS_KEY]?: InvocationClients;
+  [INVOCATION_CLIENTS_KEY]?: InvocationClients;
 }
 
 const clients = (): InvocationClients =>
-  ((globalThis as typeof globalThis & GlobalStores)[CLIENTS_KEY] ??= { byInvocation: new WeakMap() });
+  ((globalThis as typeof globalThis & GlobalStores)[INVOCATION_CLIENTS_KEY] ??= { byInvocation: new WeakMap() });
 
 /**
  * The client for the current call: the invocation's own client in a coded function, otherwise one
- * client configured from the environment.
+ * client configured from the environment. In a coded function, a call that the host cannot place in
+ * a running invocation fails instead of acting for anyone.
  *
  * @internal
  */
 export async function invocationClient(): Promise<IUiPath> {
-  const invocation = currentInvocation();
+  const placement = callPlacement();
+  if (placement.kind !== 'invocation' && placement.kind !== 'unhosted') {
+    throw placementError(placement);
+  }
+
   // The build keeps this import out of the service bundles, which load the core bundle here instead.
   const { UiPath } = await import('@/core/index');
   const store = clients();
-  if (!invocation) {
-    if (invocationCompleted()) {
-      throw new AuthenticationError({
-        message: 'This call belongs to a function invocation that has already completed. Await SDK calls before the handler returns.',
-      });
-    }
+  if (placement.kind === 'unhosted') {
     return (store.outsideInvocation ??= initialized(new UiPath()));
   }
 
+  const { invocation } = placement;
   let client = store.byInvocation.get(invocation);
   if (!client) {
     client = new UiPath(contextOf(invocation));
     store.byInvocation.set(invocation, client);
   }
   return client;
+}
+
+function placementError(placement: Exclude<CallPlacement, { kind: 'invocation' | 'unhosted' }>): UiPathError {
+  switch (placement.kind) {
+    case 'completed':
+      return new AuthenticationError({
+        message: 'This call belongs to a function invocation that has already completed. Await SDK calls before the handler returns.',
+      });
+    case 'outside':
+      return new AuthenticationError({
+        message: 'This call ran outside a function handler, so it belongs to no invocation. Make the call from the handler, ' +
+          'or pass the service an initialized UiPath instance.',
+      });
+    case 'unsupported':
+      return new ValidationError({
+        message: `A service without a client needs @uipath/coded-functions-js-runtime ${INVOCATION_RUNTIME_VERSION} or later ` +
+          'to act for the invocation that calls it. Run the function with a newer CLI, or pass the service an initialized ' +
+          'UiPath instance.',
+      });
+    case 'unreadable':
+      return new AuthenticationError({
+        message: `Could not tell which function invocation this call belongs to, so it was not sent: ${placement.reason}.`,
+      });
+  }
 }
 
 function initialized(client: IUiPath): IUiPath {
