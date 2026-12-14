@@ -117,7 +117,7 @@ service.showMessage('User information', MessageSeverity.Info);
 
 ### Save, forward, reassign or unassign a task
 
-These do what Action Center's header toolbar does, for the actions your app listed with `setTaskConfig({ handledActions })`; any other action is refused. `saveTask(data)` saves the data you pass, without completing the task. The other three open the same dialogs as the toolbar, so the user picks the assignee and adds a comment there. Each call resolves with a `TaskActionResponse` once Action Center has saved, or once the user confirms or cancels. Call `getTask()` first.
+These do what Action Center's header toolbar does, for the actions your app listed with `setTaskConfig({ handledActions })`; any other action is refused. `saveTask(data)` saves the data you pass, without completing the task. The other three open the same dialog as the toolbar: Forward and Reassign let the user pick the assignee (Forward also asks for a comment), and Unassign asks the user to confirm. Each call resolves with a `TaskActionResponse` once Action Center has saved, or once the user confirms or cancels. Call `getTask()` first.
 
 ```ts
 import { TaskActionStatus } from '@uipath/coded-action-app';
