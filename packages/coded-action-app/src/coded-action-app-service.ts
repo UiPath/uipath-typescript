@@ -43,29 +43,10 @@ export class CodedActionAppService implements CodedActionAppServiceModel {
     );
   }
 
-  /**
-   * Notifies Action Center that the task data has been changed by the user.
-   * This is needed to enable the save button in Action Center when the task data has changed
-   *
-   * @param data - The updated data payload to send to Action Center.
-   */
   setTaskData(data: unknown): void {
     this.sendMessageToParent(ActionCenterEventNames.DATACHANGED, data);
   }
 
-  /**
-   * Marks the current task as complete in Action Center.
-   * Sends the final action and associated data to Action Center,
-   * signalling that the user has finished interacting with the task.
-   *
-   * @param actionTaken - A string identifying the action the user performed (e.g. `"Approve"`, `"Reject"`).
-   * @param data - The final data payload to submit alongside the completion event.
-   *
-   * @returns A promise that resolves with a {@link TaskCompleteResponse} object
-   *   containing success and error message if any.
-   * @throws {Error} If the host origin (`basedomain` query parameter) is missing.
-   * @throws {Error} If a completeTask call is already in progress.
-   */
   completeTask(actionTaken: string, data: unknown): Promise<TaskCompleteResponse>;
   @track('CodedActionApp.CompleteTask')
   completeTask(actionTaken: string, data: unknown, options?: TaskCompleteHookOptions): Promise<TaskCompleteResponseWithHook> {
@@ -110,12 +91,6 @@ export class CodedActionAppService implements CodedActionAppServiceModel {
     });
   }
 
-  /**
-   * Displays a toast message inside Action Center.
-   *
-   * @param msg - The message text to display.
-   * @param type - The severity/style of the message (`info`, `success`, `warning`, or `error`).
-   */
   showMessage(msg: string, type: MessageSeverity): void {
     const content = {
       msg,
@@ -124,14 +99,6 @@ export class CodedActionAppService implements CodedActionAppServiceModel {
     this.sendMessageToParent(ActionCenterEventNames.DISPLAYMESSAGE, content);
   }
 
-  /**
-   * Fetches the current opened task's details from Action Center.
-   *
-   * @returns A promise that resolves with a {@link Task} object
-   *   containing task metadata and data.
-   * @throws {Error} If the host origin (`basedomain` query parameter) is missing.
-   * @throws {Error} If Action Center does not respond within the allotted timeout.
-   */
   @track('CodedActionApp.GetTask')
   getTask(): Promise<Task> {
     return new Promise((resolve, reject) => {
@@ -164,59 +131,22 @@ export class CodedActionAppService implements CodedActionAppServiceModel {
     });
   }
 
-  /**
-   * Tells Action Center which task actions (Save, Forward, Reassign, Unassign) your app has its own buttons for.
-   * For the current task, Action Center then hides its own header buttons for those actions, so the user isn't
-   * offered the same action twice. The app can call `saveTask`, `forwardTask`, `reassignTask` and `unassignTask`
-   * only for the actions listed here.
-   *
-   * Call it once when the app loads, before or after `getTask`. Calling it again replaces the earlier list.
-   *
-   * @param config - The {@link TaskConfig}. List your app's actions in `handledActions`.
-   */
   setTaskConfig(config: TaskConfig): void {
     this.sendMessageToParent(ActionCenterEventNames.SETTASKCONFIG, { handledActions: config.handledActions ?? [] });
   }
 
-  /**
-   * Saves the task's data in Action Center, as its header Save button does, without completing the task.
-   *
-   * @param data - The task data to save. Pass the full current task data.
-   * @returns A promise that resolves with a {@link TaskActionResponse} once Action Center has saved (or failed to).
-   * @throws {Error} If the host origin (`basedomain` query parameter) is missing.
-   * @throws {Error} If `getTask()` has not resolved yet.
-   * @throws {Error} If a save / forward / reassign / unassign call is already in progress.
-   */
   saveTask(data: unknown): Promise<TaskActionResponse>;
   @track('CodedActionApp.SaveTask')
   saveTask(data: unknown, options?: TaskActionHookOptions): Promise<TaskActionResponseWithHook> {
     return this.performTaskAction(TaskAction.Save, options, data);
   }
 
-  /**
-   * Opens Action Center's Forward dialog for the current task, the same one as its header toolbar.
-   *
-   * @returns A promise that resolves with a {@link TaskActionResponse} once the user confirms or cancels the dialog.
-   * @throws {Error} If the host origin (`basedomain` query parameter) is missing.
-   * @throws {Error} If `getTask()` has not resolved yet.
-   * @throws {Error} If a save / forward / reassign / unassign call is already in progress.
-   */
   forwardTask(): Promise<TaskActionResponse>;
   @track('CodedActionApp.ForwardTask')
   forwardTask(options?: TaskActionHookOptions): Promise<TaskActionResponseWithHook> {
     return this.performTaskAction(TaskAction.Forward, options);
   }
 
-  /**
-   * Opens Action Center's Reassign dialog for the current task. Only task admins can reassign;
-   * for anyone else the promise resolves with status `failed`.
-   *
-   * @param options - Optional {@link ReassignTaskOptions}, e.g. a `recipient` (username or email) for the dialog to preselect.
-   * @returns A promise that resolves with a {@link TaskActionResponse}; see {@link forwardTask}.
-   * @throws {Error} If the host origin (`basedomain` query parameter) is missing.
-   * @throws {Error} If `getTask()` has not resolved yet.
-   * @throws {Error} If a save / forward / reassign / unassign call is already in progress.
-   */
   reassignTask(options?: ReassignTaskOptions): Promise<TaskActionResponse>;
   @track('CodedActionApp.ReassignTask')
   reassignTask(options?: ReassignTaskHookOptions): Promise<TaskActionResponseWithHook> {
@@ -224,14 +154,6 @@ export class CodedActionAppService implements CodedActionAppServiceModel {
     return this.performTaskAction(TaskAction.Reassign, options, undefined, recipient || undefined);
   }
 
-  /**
-   * Asks Action Center to unassign the current task, after its usual confirmation dialog.
-   *
-   * @returns A promise that resolves with a {@link TaskActionResponse}; see {@link forwardTask}.
-   * @throws {Error} If the host origin (`basedomain` query parameter) is missing.
-   * @throws {Error} If `getTask()` has not resolved yet.
-   * @throws {Error} If a save / forward / reassign / unassign call is already in progress.
-   */
   unassignTask(): Promise<TaskActionResponse>;
   @track('CodedActionApp.UnassignTask')
   unassignTask(options?: TaskActionHookOptions): Promise<TaskActionResponseWithHook> {
