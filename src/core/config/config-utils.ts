@@ -2,7 +2,7 @@ import { PartialUiPathConfig, BaseConfig, hasOAuthConfig, hasSecretConfig } from
 import type { CodedFunctionContext } from './function-context';
 import { isBrowser } from '../../utils/platform';
 import { UiPathMetaTags } from '../../utils/runtime/constants';
-import { UiPathEnvVars } from './environment';
+import { UiPathEnvVars, loadFromEnvironment } from './environment';
 
 /** Base fields every configuration needs. Without a tenant, only organization-level calls work. */
 const BASE_FIELDS = ['baseUrl', 'orgName'] as const;
@@ -207,7 +207,11 @@ function missingContextMessage(config: PartialUiPathConfig, context: CodedFuncti
     }
   }
   if (!hasSecretConfig(config) && !hasOAuthConfig(config)) {
-    missing.push(`ctx.robot.accessToken is null (or set ${UiPathEnvVars.ACCESS_TOKEN})`);
+    // The merge withholds the environment's token from a base URL that only the context names.
+    missing.push(loadFromEnvironment()?.secret
+      ? `ctx.robot.accessToken is null, and ${UiPathEnvVars.ACCESS_TOKEN} is used only when ` +
+        `${UiPathEnvVars.BASE_URL} names the host of ctx.platform.baseUrl`
+      : `ctx.robot.accessToken is null (or set ${UiPathEnvVars.ACCESS_TOKEN})`);
   }
   if (missing.length === 0) {
     return 'UiPath SDK configuration is incomplete: ' +
