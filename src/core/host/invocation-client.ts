@@ -3,7 +3,7 @@ import { ValidationError } from '../errors/validation';
 import type { UiPathError } from '../errors/base';
 import type { IUiPath } from '@/core/types';
 import { UiPathEnvVars } from '@/core/config/environment';
-import { missingConfigMessage } from '@/core/config/config-utils';
+import { joinNames, missingConfigMessage } from '@/core/config/config-utils';
 import { SDKInternalsRegistry } from '@/core/internals/registry';
 import { configFromFunctionContext, type CodedFunctionContext, type CodedFunctionPlatform } from '@/core/config/function-context';
 import { SDK_VERSION } from '@/core/telemetry/constants';
@@ -54,7 +54,8 @@ export async function invocationClient(): Promise<IUiPath> {
   }
 
   const { invocation } = placement;
-  if (invocation.platform === null && invocationToken() !== undefined) {
+  const { platform } = invocation;
+  if (platform === null && invocationToken() !== undefined) {
     throw new ValidationError({
       message: 'This invocation has an access token but a null ctx.platform, and the SDK never sends an invocation\'s ' +
         'token to coordinates that only the environment names, so the call was not sent. Give the invocation its platform ' +
@@ -64,18 +65,19 @@ export async function invocationClient(): Promise<IUiPath> {
   }
   let client = store.byInvocation.get(invocation);
   if (!client) {
-    const unusable = invocation.platform === null ? [] : unusableCoordinates(invocation.platform);
+    const unusable = platform === null ? [] : unusableCoordinates(platform);
     if (unusable.length > 0) {
       throw new ValidationError({
-        message: `This invocation's ctx.platform has no usable ${unusable.join(', ')}, and the SDK does not take an ` +
+        message: `This invocation's ctx.platform has no usable ${joinNames(unusable)}, and the SDK does not take an ` +
           'invocation\'s coordinates from the environment, so the call was not sent.',
       });
     }
-    client = new UiPath(contextOf(invocation));
+    client = new UiPath(contextOf(invocation, platform));
+    // Kept only once configured, so a token the host supplies later gets a client built with it.
+    if (!client.isInitialized()) {
+      throw new ValidationError({ message: SDKInternalsRegistry.unconfiguredReason(client) ?? missingConfigMessage() });
+    }
     store.byInvocation.set(invocation, client);
-  }
-  if (!client.isInitialized()) {
-    throw new ValidationError({ message: SDKInternalsRegistry.unconfiguredReason(client) ?? missingConfigMessage() });
   }
   return client;
 }
@@ -138,18 +140,19 @@ function invocationToken(): string | undefined {
   }
 }
 
-function contextOf(invocation: HostInvocation): CodedFunctionContext {
+// Without a platform the client runs on the environment as a whole, with no robot key or token of the invocation.
+function contextOf(invocation: HostInvocation, platform: HostInvocation['platform']): CodedFunctionContext {
   return {
-    platform: invocation.platform,
+    platform,
     robot: {
-      key: invocation.robot?.key ?? null,
+      key: platform === null ? null : invocation.robot?.key ?? null,
       // Answered only within its own invocation, so a client kept past it never sends the token of
-      // the invocation running now. Without a platform the client runs on the environment's coordinates.
+      // the invocation running now.
       get accessToken() {
         if (currentInvocation() !== invocation) {
           throw new AuthenticationError({ message: 'This client belongs to a different or completed function invocation.' });
         }
-        return invocation.platform === null ? null : invocationToken() ?? null;
+        return platform === null ? null : invocationToken() ?? null;
       },
     },
   };

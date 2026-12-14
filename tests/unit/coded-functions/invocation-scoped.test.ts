@@ -174,18 +174,34 @@ describe('invocationScoped', () => {
     expect(requests).toEqual([]);
   });
 
+  const throwingAuth = { accessToken: (): never => { throw new Error(INVOCATION_TEST_CONSTANTS.HOST_ERROR_MESSAGE); } };
+
   it.each([
-    ['has no auth@1', undefined],
-    ['throws while it answers', { accessToken: (): never => { throw new Error(INVOCATION_TEST_CONSTANTS.HOST_ERROR_MESSAGE); } }],
-    ['answers in a shape the SDK does not know', { accessToken: () => INVOCATION_TEST_CONSTANTS.NOT_A_TENANT_ID }],
-    ['answers a blank token', { accessToken: () => '' }],
-  ])('should reject a call whose token the host %s, without sending the environment token', async (_case, auth) => {
+    ['has no auth@1', undefined, FIRST_PLATFORM],
+    ['throws while it answers', throwingAuth, FIRST_PLATFORM],
+    ['answers in a shape the SDK does not know', { accessToken: () => INVOCATION_TEST_CONSTANTS.NOT_A_TENANT_ID }, FIRST_PLATFORM],
+    ['answers a blank token', { accessToken: () => '' }, FIRST_PLATFORM],
+    ['throws while it answers for an invocation that names no platform', throwingAuth, null],
+  ])('should reject a call whose token the host %s, without sending the environment token', async (_case, auth, platform) => {
     setContractEnv();
     const host = installTestHost({ auth });
-    const invocation = testInvocation(FIRST_PLATFORM, null, TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN);
+    const invocation = testInvocation(platform, null, TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN);
 
-    await expect(host.run(invocation, () => assets.getByName(ASSET_TEST_CONSTANTS.ASSET_NAME)))
+    await expect(host.run(invocation, () => assets.getByName(ASSET_TEST_CONSTANTS.ASSET_NAME, { folderKey: TEST_CONSTANTS.FOLDER_KEY })))
       .rejects.toThrow(AuthenticationError);
+    expect(requests).toEqual([]);
+  });
+
+  it('should not send the invocation\'s robot key to the environment\'s Orchestrator when the invocation names no platform', async () => {
+    setContractEnv();
+    const host = installTestHost();
+
+    const call = host.run(
+      testInvocation(null, TEST_CONSTANTS.ROBOT_KEY, undefined),
+      () => assets.getSecretValue(ASSET_TEST_CONSTANTS.ASSET_NAME, { folderKey: TEST_CONSTANTS.FOLDER_KEY }),
+    );
+
+    await expect(call).rejects.toThrow('needs the robot identity of a running job');
     expect(requests).toEqual([]);
   });
 

@@ -7,12 +7,14 @@ import { TEST_CONSTANTS } from '@tests/utils/constants/common';
 import { INVOCATION_TEST_CONSTANTS } from '@tests/utils/constants/invocation';
 import { clearContractEnv, setContractEnv } from '@tests/utils/env-contract';
 import { TEST_PLATFORM } from '@tests/utils/function-context';
+import type { CodedFunctionPlatform } from '@/core/config/function-context';
 import {
   OTHER_PLATFORM,
   installHostWithoutInvocations,
   installTestHost,
   testInvocation,
   uninstallTestHost,
+  type TestInvocation,
 } from '@tests/utils/invocation-host';
 
 // The UiPath instances and their auth are real here; the network is never reached.
@@ -64,6 +66,19 @@ describe('invocationClient', () => {
       await expect(host.run(second, () => client.getValidToken())).rejects.toThrow(AuthenticationError);
       await expect(client.getValidToken()).rejects.toThrow(AuthenticationError);
     });
+
+    it('should build a client once the host supplies a token that an earlier call lacked', async () => {
+      setContractEnv();
+      const host = installTestHost();
+      const invocation = testInvocation(OTHER_PLATFORM, null, undefined);
+
+      await expect(host.run(invocation, invocationClient)).rejects.toThrow(ValidationError);
+
+      invocation.accessToken = INVOCATION_TEST_CONSTANTS.OTHER_ACCESS_TOKEN;
+      const client = await host.run(invocation, invocationClient);
+
+      await expect(host.run(invocation, () => client.getValidToken())).resolves.toBe(INVOCATION_TEST_CONSTANTS.OTHER_ACCESS_TOKEN);
+    });
   });
 
   describe('inside an invocation that names no platform', () => {
@@ -90,6 +105,20 @@ describe('invocationClient', () => {
       await expect(call).rejects.toThrow(ValidationError);
       await expect(call).rejects.toThrow('null ctx.platform');
     });
+
+    it('should keep the invocation\'s token off the environment\'s coordinates if the host names a platform later', async () => {
+      setContractEnv();
+      const host = installTestHost();
+      const scope: { platform: CodedFunctionPlatform | null; robot: null } = { platform: null, robot: null };
+      const invocation: TestInvocation = { scope, accessToken: undefined, completed: false };
+      const client = await host.run(invocation, invocationClient);
+
+      scope.platform = TEST_PLATFORM;
+      invocation.accessToken = TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN;
+
+      await expect(host.run(invocation, invocationClient)).resolves.toBe(client);
+      await expect(host.run(invocation, () => client.getValidToken())).resolves.toBe(INVOCATION_TEST_CONSTANTS.ENVIRONMENT_ACCESS_TOKEN);
+    });
   });
 
   describe('inside an invocation whose platform has an unusable coordinate', () => {
@@ -97,6 +126,7 @@ describe('invocationClient', () => {
       ['baseUrl', { baseUrl: TEST_CONSTANTS.BASE_URL_NON_HTTP }],
       ['orgId', { orgId: '' }],
       ['tenantId', { tenantId: ' ' }],
+      ['orgId and tenantId', { orgId: '', tenantId: ' ' }],
     ])('should refuse a blank or invalid %s instead of taking it from the environment', async (field, override) => {
       setContractEnv();
       vi.spyOn(console, 'warn').mockImplementation(() => undefined);
