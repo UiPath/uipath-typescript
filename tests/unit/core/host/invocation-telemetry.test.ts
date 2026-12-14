@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { getOrCreateClient, TelemetryClient } from '@uipath/core-telemetry';
 import type { TelemetryAttributes } from '@uipath/core-telemetry';
+import { ValidationError } from '@/core/errors/validation';
 import { invocationClient } from '@/core/host/invocation-client';
 import { track, trackEvent } from '@/core/telemetry';
 import { CLOUD_ROLE_NAME, TENANT_ATTRIBUTES, UNKNOWN_ATTRIBUTE } from '@/core/telemetry/constants';
@@ -138,7 +139,7 @@ describe('invocation telemetry', () => {
         await host.run(testInvocation(null, null, createTestJwt({})), async () => {
           OTHER_TENANT_CLIENTS[kind]();
           trackEvent('Before');
-          await invocationClient();
+          await expect(invocationClient()).rejects.toThrow(ValidationError);
           trackEvent('Inside');
         });
 

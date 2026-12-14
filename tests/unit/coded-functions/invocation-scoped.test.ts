@@ -198,6 +198,40 @@ describe('invocationScoped', () => {
     expect(requests).toEqual([sentTo(FIRST_PLATFORM, INVOCATION_TEST_CONSTANTS.ENVIRONMENT_ACCESS_TOKEN)]);
   });
 
+  it('should send a call in an invocation without platform or token to the environment\'s coordinates and token', async () => {
+    setContractEnv();
+    const host = installTestHost();
+
+    await host.run(testInvocation(null, null, undefined),
+      () => assets.getByName(ASSET_TEST_CONSTANTS.ASSET_NAME, { folderKey: TEST_CONSTANTS.FOLDER_KEY }));
+
+    expect(requests).toEqual([sentTo(FIRST_PLATFORM, INVOCATION_TEST_CONSTANTS.ENVIRONMENT_ACCESS_TOKEN)]);
+  });
+
+  it('should not send an invocation\'s token to the environment\'s coordinates when the invocation names no platform', async () => {
+    setContractEnv();
+    const host = installTestHost();
+
+    const call = host.run(testInvocation(null, null, TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN),
+      () => assets.getByName(ASSET_TEST_CONSTANTS.ASSET_NAME, { folderKey: TEST_CONSTANTS.FOLDER_KEY }));
+
+    await expect(call).rejects.toThrow(ValidationError);
+    await expect(call).rejects.toThrow('null ctx.platform');
+    expect(requests).toEqual([]);
+  });
+
+  it('should not fill a blank coordinate of the invocation\'s platform from the environment', async () => {
+    setContractEnv();
+    const host = installTestHost();
+
+    const call = host.run(testInvocation({ ...FIRST_PLATFORM, tenantId: '' }, null, TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN),
+      () => assets.getByName(ASSET_TEST_CONSTANTS.ASSET_NAME));
+
+    await expect(call).rejects.toThrow(ValidationError);
+    await expect(call).rejects.toThrow('no usable tenantId');
+    expect(requests).toEqual([]);
+  });
+
   it('should reject a call that nothing configures', async () => {
     const call = assets.getByName(ASSET_TEST_CONSTANTS.ASSET_NAME);
 

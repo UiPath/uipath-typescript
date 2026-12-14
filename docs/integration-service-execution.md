@@ -121,7 +121,7 @@ A vendor error status is returned as the result and is not retried, a 429 or 5xx
 
 ## In a Coded Function
 
-In a coded function, import these functions from `@uipath/uipath-typescript/coded-functions` and call them with the connection first, without a client. Each call acts for the invocation that makes it, with that invocation's organization, tenant and token, so make it from a handler, as [Coded Functions](authentication.md#coded-functions) explains. Outside a coded functions runtime, such as in a script or a test, a call uses the [environment contract](authentication.md#server-side-and-scripts-environment-contract).
+In a coded function, import these functions from `@uipath/uipath-typescript/coded-functions` and call them with the connection first, without a client. Each call acts for the invocation that makes it, with that invocation's organization, tenant and token, so make it from a handler. [Coded Functions](authentication.md#coded-functions) explains this, and when a call inside an invocation uses the environment instead, such as on a local run. Outside a coded functions runtime, such as in a script or a test, a call uses the [environment contract](authentication.md#server-side-and-scripts-environment-contract).
 
 ```typescript
 import { defineFunction } from '@uipath/coded-functions-js-sdk';

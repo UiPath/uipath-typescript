@@ -147,6 +147,22 @@ Only SDK services are scoped to the invocation. Other state at module level, suc
 as a cache or a variable, is shared by every invocation the process serves at the
 same time.
 
+Inside an invocation, a wrapped service never mixes the invocation's coordinates
+or token with `UIPATH_*` variables:
+
+- It takes the base URL, organization, tenant and folder from the invocation's
+  platform. A blank or invalid coordinate fails the call with a
+  `ValidationError` instead of being taken from the environment.
+- It sends the invocation's token. While the invocation has none,
+  `UIPATH_ACCESS_TOKEN` stands in only if `UIPATH_BASE_URL` names the platform's
+  host, as when `uip function serve` runs locally and takes the platform from
+  those variables.
+- An invocation with neither a platform nor a token, such as a local
+  `uip function run` without a context, uses the environment contract as a whole.
+- An invocation with a token but no platform fails the call with a
+  `ValidationError`, so its token never goes to coordinates that only the
+  environment names.
+
 A wrapped service needs `@uipath/coded-functions-js-runtime` 0.13.0 or later,
 which `@uipath/coded-functions-js-cli` 0.3.6 and later run. Outside a coded
 functions runtime, such as in a script or a test, the service uses the

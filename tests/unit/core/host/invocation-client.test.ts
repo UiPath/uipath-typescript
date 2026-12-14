@@ -66,6 +66,49 @@ describe('invocationClient', () => {
     });
   });
 
+  describe('inside an invocation that names no platform', () => {
+    it('should run on the environment and never send the invocation\'s own token there', async () => {
+      setContractEnv();
+      const host = installTestHost();
+      const invocation = testInvocation(null, null, undefined);
+      const client = await host.run(invocation, invocationClient);
+
+      await expect(host.run(invocation, () => client.getValidToken())).resolves.toBe(INVOCATION_TEST_CONSTANTS.ENVIRONMENT_ACCESS_TOKEN);
+
+      invocation.accessToken = TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN;
+
+      await expect(host.run(invocation, () => client.getValidToken())).resolves.toBe(INVOCATION_TEST_CONSTANTS.ENVIRONMENT_ACCESS_TOKEN);
+      await expect(host.run(invocation, invocationClient)).rejects.toThrow(ValidationError);
+    });
+
+    it('should refuse an invocation that has a token, even with a complete environment', async () => {
+      setContractEnv();
+      const host = installTestHost();
+
+      const call = host.run(testInvocation(null, null, TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN), invocationClient);
+
+      await expect(call).rejects.toThrow(ValidationError);
+      await expect(call).rejects.toThrow('null ctx.platform');
+    });
+  });
+
+  describe('inside an invocation whose platform has an unusable coordinate', () => {
+    it.each([
+      ['baseUrl', { baseUrl: TEST_CONSTANTS.BASE_URL_NON_HTTP }],
+      ['orgId', { orgId: '' }],
+      ['tenantId', { tenantId: ' ' }],
+    ])('should refuse a blank or invalid %s instead of taking it from the environment', async (field, override) => {
+      setContractEnv();
+      vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+      const host = installTestHost();
+
+      const call = host.run(testInvocation({ ...TEST_PLATFORM, ...override }, null, TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN), invocationClient);
+
+      await expect(call).rejects.toThrow(ValidationError);
+      await expect(call).rejects.toThrow(`no usable ${field}`);
+    });
+  });
+
   describe('after its invocation completes', () => {
     it('should reject a call even with an environment token', async () => {
       setContractEnv();

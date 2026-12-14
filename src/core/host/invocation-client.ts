@@ -5,7 +5,7 @@ import type { IUiPath } from '@/core/types';
 import { UiPathEnvVars } from '@/core/config/environment';
 import { missingConfigMessage } from '@/core/config/config-utils';
 import { SDKInternalsRegistry } from '@/core/internals/registry';
-import type { CodedFunctionContext } from '@/core/config/function-context';
+import { configFromFunctionContext, type CodedFunctionContext, type CodedFunctionPlatform } from '@/core/config/function-context';
 import { SDK_VERSION } from '@/core/telemetry/constants';
 import { callPlacement, currentInvocation, invocationAccessToken, type CallPlacement, type HostInvocation } from './invocation';
 
@@ -54,8 +54,23 @@ export async function invocationClient(): Promise<IUiPath> {
   }
 
   const { invocation } = placement;
+  if (invocation.platform === null && invocationToken() !== undefined) {
+    throw new ValidationError({
+      message: 'This invocation has an access token but a null ctx.platform, and the SDK never sends an invocation\'s ' +
+        'token to coordinates that only the environment names, so the call was not sent. Give the invocation its platform ' +
+        `coordinates, or leave out its token to run on ${UiPathEnvVars.BASE_URL}, ${UiPathEnvVars.ORG_NAME}, ` +
+        `${UiPathEnvVars.TENANT_NAME} and ${UiPathEnvVars.ACCESS_TOKEN}.`,
+    });
+  }
   let client = store.byInvocation.get(invocation);
   if (!client) {
+    const unusable = invocation.platform === null ? [] : unusableCoordinates(invocation.platform);
+    if (unusable.length > 0) {
+      throw new ValidationError({
+        message: `This invocation's ctx.platform has no usable ${unusable.join(', ')}, and the SDK does not take an ` +
+          'invocation\'s coordinates from the environment, so the call was not sent.',
+      });
+    }
     client = new UiPath(contextOf(invocation));
     store.byInvocation.set(invocation, client);
   }
@@ -104,24 +119,37 @@ function initialized(client: IUiPath): IUiPath {
   return client;
 }
 
+function unusableCoordinates(platform: CodedFunctionPlatform): string[] {
+  const usable = configFromFunctionContext({ platform, robot: null });
+  return [
+    usable?.baseUrl ? undefined : 'baseUrl',
+    usable?.orgName ? undefined : 'orgId',
+    usable?.tenantName ? undefined : 'tenantId',
+  ].filter((field): field is string => field !== undefined);
+}
+
+function invocationToken(): string | undefined {
+  try {
+    return invocationAccessToken();
+  } catch (error) {
+    throw new AuthenticationError({
+      message: `Could not read this invocation's access token, so the call was not sent: ${reasonOf(error)}.`,
+    });
+  }
+}
+
 function contextOf(invocation: HostInvocation): CodedFunctionContext {
   return {
     platform: invocation.platform,
     robot: {
       key: invocation.robot?.key ?? null,
       // Answered only within its own invocation, so a client kept past it never sends the token of
-      // the invocation running now.
+      // the invocation running now. Without a platform the client runs on the environment's coordinates.
       get accessToken() {
         if (currentInvocation() !== invocation) {
           throw new AuthenticationError({ message: 'This client belongs to a different or completed function invocation.' });
         }
-        try {
-          return invocationAccessToken() ?? null;
-        } catch (error) {
-          throw new AuthenticationError({
-            message: `Could not read this invocation's access token, so the call was not sent: ${reasonOf(error)}.`,
-          });
-        }
+        return invocation.platform === null ? null : invocationToken() ?? null;
       },
     },
   };
