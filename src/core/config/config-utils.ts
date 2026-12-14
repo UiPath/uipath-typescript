@@ -67,6 +67,17 @@ export function toHttpOrigin(value: string): string | null {
   return url.origin;
 }
 
+/** The origin of an http(s) URL, or undefined for anything else, without the warning `toHttpOrigin` logs. */
+export function httpOriginOf(value: string | undefined): string | undefined {
+  if (value === undefined) return undefined;
+  try {
+    const url = new URL(value);
+    return HTTP_PROTOCOLS.has(url.protocol) ? url.origin : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /** `names` as prose: "A", "A and B", "A, B and C". */
 function joinNames(names: string[]): string {
   if (names.length <= 1) return names.join('');

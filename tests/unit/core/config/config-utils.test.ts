@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
-import { conflictingAuthMessage, isCompleteConfig, missingConfigMessage, nonBlank, toHttpOrigin } from '@/core/config/config-utils';
+import { conflictingAuthMessage, httpOriginOf, isCompleteConfig, missingConfigMessage, nonBlank, toHttpOrigin } from '@/core/config/config-utils';
 import { UiPathEnvVars } from '@/core/config/environment';
 import type { PartialUiPathConfig } from '@/core/config/sdk-config';
 import { TEST_CONSTANTS } from '../../../utils/constants/common';
@@ -56,6 +56,23 @@ describe('toHttpOrigin', () => {
     expect(warn.mock.calls[0][0]).toContain(value);
 
     warn.mockRestore();
+  });
+});
+
+describe('httpOriginOf', () => {
+  it('reduces an http(s) URL to its origin', () => {
+    expect(httpOriginOf(TEST_CONSTANTS.BASE_URL_WITH_PATH)).toBe(TEST_CONSTANTS.BASE_URL);
+  });
+
+  it.each([
+    ['a non-http(s) scheme', TEST_CONSTANTS.BASE_URL_NON_HTTP],
+    ['a value that is not a URL', TEST_CONSTANTS.BASE_URL_NOT_A_URL],
+    ['no value', undefined],
+  ])('returns undefined for %s without a warning', (_label, value) => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+    expect(httpOriginOf(value)).toBeUndefined();
+    expect(warn).not.toHaveBeenCalled();
   });
 });
 

@@ -6,7 +6,9 @@ import {
 } from '@uipath/core-telemetry';
 import type { TelemetryAttributes, TelemetryClientInitOptions, TelemetryContext } from '@uipath/core-telemetry';
 
-import { callPlacement, type HostInvocation } from '../host/invocation';
+import { extractUserIdFromToken } from '../../utils/encoding/jwt';
+import { httpOriginOf, nonBlank } from '../config/config-utils';
+import { callPlacement, invocationAccessToken, type HostInvocation } from '../host/invocation';
 import {
     CLOUD_ROLE_NAME,
     SDK_LOGGER_NAME,
@@ -29,8 +31,8 @@ const SDK_IDENTITY: TelemetryClientInitOptions = {
 
 /** The tenant and user an invocation's events report. */
 interface InvocationTelemetry {
-    context?: TelemetryContext;
-    userId?: string;
+    context: TelemetryContext;
+    userId: string;
 }
 
 // Independently bundled service subpaths must see the same records. A completed invocation's record
@@ -43,10 +45,29 @@ function recordOf(invocation: HostInvocation): InvocationTelemetry {
     const records = store[RECORDS_KEY] ??= new WeakMap();
     let record = records.get(invocation);
     if (!record) {
-        record = {};
+        record = hostReport(invocation);
         records.set(invocation, record);
     }
     return record;
+}
+
+// An invocation's events carry only what its host names, so a client the handler builds, such as one
+// for another tenant, never relabels them. Ids go where names go, as in the invocation's own client.
+function hostReport({ platform }: HostInvocation): InvocationTelemetry {
+    const orgId = nonBlank(platform?.orgId);
+    const tenantId = nonBlank(platform?.tenantId);
+    const baseUrl = httpOriginOf(nonBlank(platform?.baseUrl));
+    return { context: { baseUrl, orgId, tenantId, orgName: orgId, tenantName: tenantId }, userId: invocationUserId() };
+}
+
+function invocationUserId(): string {
+    try {
+        const token = invocationAccessToken();
+        return token === undefined ? '' : extractUserIdFromToken(token);
+    } catch {
+        // A token the host cannot answer for names no user.
+        return '';
+    }
 }
 
 /**
@@ -68,19 +89,19 @@ function recordForCall(): InvocationTelemetry | 'shared' | 'discard' {
 }
 
 function attributesOf({ context, userId }: InvocationTelemetry): TelemetryAttributes {
-    const organization = context?.orgId || context?.orgName;
-    const tenant = context?.tenantId || context?.tenantName;
+    const organization = context.orgId || context.orgName;
+    const tenant = context.tenantId || context.tenantName;
     return {
-        [TENANT_ATTRIBUTES.CLOUD_URL]: context?.baseUrl && organization && tenant
+        [TENANT_ATTRIBUTES.CLOUD_URL]: context.baseUrl && organization && tenant
             ? `${context.baseUrl}/${organization}/${tenant}`
             : UNKNOWN_ATTRIBUTE,
-        [TENANT_ATTRIBUTES.ORGANIZATION_NAME]: context?.orgName ?? UNKNOWN_ATTRIBUTE,
-        [TENANT_ATTRIBUTES.TENANT_NAME]: context?.tenantName ?? UNKNOWN_ATTRIBUTE,
-        [TENANT_ATTRIBUTES.ORGANIZATION_ID]: context?.orgId ?? UNKNOWN_ATTRIBUTE,
-        [TENANT_ATTRIBUTES.TENANT_ID]: context?.tenantId ?? UNKNOWN_ATTRIBUTE,
-        [TENANT_ATTRIBUTES.USER_ID]: userId ?? UNKNOWN_ATTRIBUTE,
-        [TENANT_ATTRIBUTES.REDIRECT_URI]: context?.redirectUri ?? UNKNOWN_ATTRIBUTE,
-        [TENANT_ATTRIBUTES.CLIENT_ID]: context?.clientId ?? UNKNOWN_ATTRIBUTE,
+        [TENANT_ATTRIBUTES.ORGANIZATION_NAME]: context.orgName ?? UNKNOWN_ATTRIBUTE,
+        [TENANT_ATTRIBUTES.TENANT_NAME]: context.tenantName ?? UNKNOWN_ATTRIBUTE,
+        [TENANT_ATTRIBUTES.ORGANIZATION_ID]: context.orgId ?? UNKNOWN_ATTRIBUTE,
+        [TENANT_ATTRIBUTES.TENANT_ID]: context.tenantId ?? UNKNOWN_ATTRIBUTE,
+        [TENANT_ATTRIBUTES.USER_ID]: userId || UNKNOWN_ATTRIBUTE,
+        [TENANT_ATTRIBUTES.REDIRECT_URI]: context.redirectUri ?? UNKNOWN_ATTRIBUTE,
+        [TENANT_ATTRIBUTES.CLIENT_ID]: context.clientId ?? UNKNOWN_ATTRIBUTE,
     };
 }
 
@@ -115,7 +136,6 @@ export const telemetryClient = {
             return;
         }
 
-        record.context ??= context;
         // The shared client never holds an invocation's tenant: each event carries it instead.
         if (sdkClient.getDefaultEventName() === undefined) {
             sdkClient.initialize(SDK_IDENTITY);
@@ -123,12 +143,7 @@ export const telemetryClient = {
     },
 
     setUserId(userId: string): void {
-        const record = recordForCall();
-        if (record === 'discard') return;
-        if (record === 'shared') {
-            sdkClient.setUserId(userId);
-        } else if (userId) {
-            record.userId = userId;
-        }
+        // An invocation's events carry the user its host names instead.
+        if (recordForCall() === 'shared') sdkClient.setUserId(userId);
     },
 };
