@@ -4516,15 +4516,11 @@
 <h2 id="methods">Methods<a class="headerlink" href="#methods" title="Permanent link">&para;</a></h2>
 <h3 id="completetask">completeTask()<a class="headerlink" href="#completetask" title="Permanent link">&para;</a></h3>
 <blockquote>
-<p><strong>completeTask</strong>(<code>actionTaken</code>: <code>string</code>, <code>data</code>: <code>unknown</code>, <code>options?</code>: <a href="../../type-aliases/TaskCompleteOptions/"><code>TaskCompleteOptions</code></a>): <code>Promise</code>&lt;<a href="../../type-aliases/TaskCompleteResponse/"><code>TaskCompleteResponse</code></a>&gt;</p>
+<p><strong>completeTask</strong>(<code>actionTaken</code>: <code>string</code>, <code>data</code>: <code>unknown</code>, <code>options?</code>: <code>TaskCompleteOptions</code>): <code>Promise</code>&lt;<a href="../../type-aliases/TaskCompleteResponse/"><code>TaskCompleteResponse</code></a>&gt;</p>
 </blockquote>
 <p>Marks the current task as complete in Action Center.
 Sends the final action and associated data to Action Center,
 signalling that the user has finished interacting with the task.</p>
-<p>After a successful completion Action Center moves on to the next task, which unloads your app. To do
-follow-up work first (for example, write the outcome to your own system), pass a <code>postActionHook</code>:
-Action Center keeps the task on screen and locked until the hook resolves or rejects, or for at most
-30 seconds (<code>POST_ACTION_HOOK_TIMEOUT_MS</code>). It runs after a success or a failure, not after a cancel.</p>
 <h4 id="parameters">Parameters<a class="headerlink" href="#parameters" title="Permanent link">&para;</a></h4>
 <table>
 <thead>
@@ -4547,15 +4543,15 @@ Action Center keeps the task on screen and locked until the hook resolves or rej
 </tr>
 <tr>
 <td><code>options?</code></td>
-<td><a href="../../type-aliases/TaskCompleteOptions/"><code>TaskCompleteOptions</code></a></td>
-<td>Optional <a href="../../type-aliases/TaskCompleteOptions/">TaskCompleteOptions</a>, e.g. a <code>postActionHook</code>.</td>
+<td><code>TaskCompleteOptions</code></td>
+<td>-</td>
 </tr>
 </tbody>
 </table>
 <h4 id="returns">Returns<a class="headerlink" href="#returns" title="Permanent link">&para;</a></h4>
 <p><code>Promise</code>&lt;<a href="../../type-aliases/TaskCompleteResponse/"><code>TaskCompleteResponse</code></a>&gt;</p>
 <p>A promise that resolves with a <a href="../../type-aliases/TaskCompleteResponse/">TaskCompleteResponse</a> object
-  containing success and error message if any, and, unless it was cancelled, once its <code>postActionHook</code> has finished.</p>
+  containing success and error message if any.</p>
 <h4 id="throws">Throws<a class="headerlink" href="#throws" title="Permanent link">&para;</a></h4>
 <p>If the host origin (<code>basedomain</code> query parameter) is missing.</p>
 <h4 id="throws_1">Throws<a class="headerlink" href="#throws_1" title="Permanent link">&para;</a></h4>
@@ -4574,48 +4570,34 @@ Action Center keeps the task on screen and locked until the hook resolves or rej
 <a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="nx">result</span><span class="p">.</span><span class="nx">success</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
 <a id="__codelineno-1-12" name="__codelineno-1-12" href="#__codelineno-1-12"></a><span class="w">  </span><span class="nx">console</span><span class="p">.</span><span class="nx">error</span><span class="p">(</span><span class="sb">`Failed (code </span><span class="si">${</span><span class="nx">result</span><span class="p">.</span><span class="nx">errorCode</span><span class="si">}</span><span class="sb">): </span><span class="si">${</span><span class="nx">result</span><span class="p">.</span><span class="nx">errorMessage</span><span class="si">}</span><span class="sb">`</span><span class="p">);</span>
 <a id="__codelineno-1-13" name="__codelineno-1-13" href="#__codelineno-1-13"></a><span class="p">}</span>
-<a id="__codelineno-1-14" name="__codelineno-1-14" href="#__codelineno-1-14"></a>
-<a id="__codelineno-1-15" name="__codelineno-1-15" href="#__codelineno-1-15"></a><span class="c1">// Record the decision in your own system before Action Center moves on</span>
-<a id="__codelineno-1-16" name="__codelineno-1-16" href="#__codelineno-1-16"></a><span class="k">await</span><span class="w"> </span><span class="nx">service</span><span class="p">.</span><span class="nx">completeTask</span><span class="p">(</span><span class="s1">&#39;Approve&#39;</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">approved</span><span class="o">:</span><span class="w"> </span><span class="kt">true</span><span class="w"> </span><span class="p">},</span><span class="w"> </span><span class="p">{</span>
-<a id="__codelineno-1-17" name="__codelineno-1-17" href="#__codelineno-1-17"></a><span class="w">  </span><span class="nx">postActionHook</span><span class="o">:</span><span class="w"> </span><span class="kt">async</span><span class="w"> </span><span class="p">(</span><span class="nx">response</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
-<a id="__codelineno-1-18" name="__codelineno-1-18" href="#__codelineno-1-18"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">response</span><span class="p">.</span><span class="nx">status</span><span class="w"> </span><span class="o">!==</span><span class="w"> </span><span class="nx">TaskActionStatus</span><span class="p">.</span><span class="nx">Success</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="p">;</span>
-<a id="__codelineno-1-19" name="__codelineno-1-19" href="#__codelineno-1-19"></a><span class="w">    </span><span class="k">await</span><span class="w"> </span><span class="nx">fetch</span><span class="p">(</span><span class="s1">&#39;https://my-system.example.com/api/decisions&#39;</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">method</span><span class="o">:</span><span class="w"> </span><span class="s1">&#39;POST&#39;</span><span class="p">,</span><span class="w"> </span><span class="nx">body</span><span class="o">:</span><span class="w"> </span><span class="kt">JSON.stringify</span><span class="p">({</span><span class="w"> </span><span class="nx">approved</span><span class="o">:</span><span class="w"> </span><span class="kt">true</span><span class="w"> </span><span class="p">})</span><span class="w"> </span><span class="p">});</span>
-<a id="__codelineno-1-20" name="__codelineno-1-20" href="#__codelineno-1-20"></a><span class="w">  </span><span class="p">},</span>
-<a id="__codelineno-1-21" name="__codelineno-1-21" href="#__codelineno-1-21"></a><span class="p">});</span>
 </code></pre></div>
 <hr />
 <h3 id="forwardtask">forwardTask()<a class="headerlink" href="#forwardtask" title="Permanent link">&para;</a></h3>
 <blockquote>
-<p><strong>forwardTask</strong>(<code>options?</code>: <a href="../../type-aliases/TaskActionOptions/"><code>TaskActionOptions</code></a>): <code>Promise</code>&lt;<a href="../../type-aliases/TaskActionResponse/"><code>TaskActionResponse</code></a>&gt;</p>
+<p><strong>forwardTask</strong>(<code>options?</code>: <code>TaskActionOptions</code>): <code>Promise</code>&lt;<a href="../../type-aliases/TaskActionResponse/"><code>TaskActionResponse</code></a>&gt;</p>
 </blockquote>
 <p>Opens Action Center's Forward dialog for the current task, the same dialog as its header toolbar.
 Action Center applies its usual rules: the task must be pending, assigned to the current user,
-not read-only, and forwarding must be enabled. Otherwise the call resolves with status <code>failed</code>.</p>
-<p>On success Action Center moves on to the next task, which unloads the app. To do follow-up work
-first (for example, write the change to your own system), pass a <code>postActionHook</code>: Action Center
-keeps the task on screen until the hook resolves or rejects, or for at most 30 seconds
-(<code>POST_ACTION_HOOK_TIMEOUT_MS</code>). The forward itself is already done by then and is never undone.</p>
+not read-only, and forwarding must be enabled. Otherwise the call resolves with status <code>failed</code>.
+After a successful forward Action Center moves on to the next task, which unloads the app.</p>
 <h4 id="parameters_1">Parameters<a class="headerlink" href="#parameters_1" title="Permanent link">&para;</a></h4>
 <table>
 <thead>
 <tr>
 <th>Parameter</th>
 <th>Type</th>
-<th>Description</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td><code>options?</code></td>
-<td><a href="../../type-aliases/TaskActionOptions/"><code>TaskActionOptions</code></a></td>
-<td>Optional <a href="../../type-aliases/TaskActionOptions/">TaskActionOptions</a>.</td>
+<td><code>TaskActionOptions</code></td>
 </tr>
 </tbody>
 </table>
 <h4 id="returns_1">Returns<a class="headerlink" href="#returns_1" title="Permanent link">&para;</a></h4>
 <p><code>Promise</code>&lt;<a href="../../type-aliases/TaskActionResponse/"><code>TaskActionResponse</code></a>&gt;</p>
-<p>A promise that resolves with a <a href="../../type-aliases/TaskActionResponse/">TaskActionResponse</a> after the user confirms or cancels
-  the dialog, and, unless it was cancelled, once its <code>postActionHook</code> has finished.</p>
+<p>A promise that resolves with a <a href="../../type-aliases/TaskActionResponse/">TaskActionResponse</a> after the user confirms or cancels the dialog.</p>
 <h4 id="throws_2">Throws<a class="headerlink" href="#throws_2" title="Permanent link">&para;</a></h4>
 <p>If the host origin (<code>basedomain</code> query parameter) is missing.</p>
 <h4 id="throws_3">Throws<a class="headerlink" href="#throws_3" title="Permanent link">&para;</a></h4>
@@ -4625,20 +4607,11 @@ keeps the task on screen until the hook resolves or rejects, or for at most 30 s
 <h4 id="example_1">Example<a class="headerlink" href="#example_1" title="Permanent link">&para;</a></h4>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">TaskActionStatus</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s1">&#39;@uipath/coded-action-app&#39;</span><span class="p">;</span>
 <a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>
-<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="k">await</span><span class="w"> </span><span class="nx">service</span><span class="p">.</span><span class="nx">getTask</span><span class="p">();</span>
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="kd">const</span><span class="w"> </span><span class="nx">result</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">await</span><span class="w"> </span><span class="nx">service</span><span class="p">.</span><span class="nx">forwardTask</span><span class="p">();</span>
 <a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a>
-<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="kd">const</span><span class="w"> </span><span class="nx">result</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">await</span><span class="w"> </span><span class="nx">service</span><span class="p">.</span><span class="nx">forwardTask</span><span class="p">({</span>
-<a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="w">  </span><span class="nx">postActionHook</span><span class="o">:</span><span class="w"> </span><span class="kt">async</span><span class="w"> </span><span class="p">()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
-<a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="w">    </span><span class="k">await</span><span class="w"> </span><span class="nx">fetch</span><span class="p">(</span><span class="s1">&#39;https://my-system.example.com/api/tasks/forwarded&#39;</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">method</span><span class="o">:</span><span class="w"> </span><span class="s1">&#39;POST&#39;</span><span class="w"> </span><span class="p">});</span>
-<a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a><span class="w">  </span><span class="p">},</span>
-<a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a><span class="p">});</span>
-<a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a>
-<a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">result</span><span class="p">.</span><span class="nx">status</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="nx">TaskActionStatus</span><span class="p">.</span><span class="nx">Failed</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
-<a id="__codelineno-2-12" name="__codelineno-2-12" href="#__codelineno-2-12"></a><span class="w">  </span><span class="nx">console</span><span class="p">.</span><span class="nx">error</span><span class="p">(</span><span class="sb">`Forward failed (code </span><span class="si">${</span><span class="nx">result</span><span class="p">.</span><span class="nx">errorCode</span><span class="si">}</span><span class="sb">): </span><span class="si">${</span><span class="nx">result</span><span class="p">.</span><span class="nx">errorMessage</span><span class="si">}</span><span class="sb">`</span><span class="p">);</span>
-<a id="__codelineno-2-13" name="__codelineno-2-13" href="#__codelineno-2-13"></a><span class="p">}</span>
-<a id="__codelineno-2-14" name="__codelineno-2-14" href="#__codelineno-2-14"></a><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">result</span><span class="p">.</span><span class="nx">postActionHookError</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
-<a id="__codelineno-2-15" name="__codelineno-2-15" href="#__codelineno-2-15"></a><span class="w">  </span><span class="nx">console</span><span class="p">.</span><span class="nx">error</span><span class="p">(</span><span class="s1">&#39;Forward went through, but the follow-up failed&#39;</span><span class="p">,</span><span class="w"> </span><span class="nx">result</span><span class="p">.</span><span class="nx">postActionHookError</span><span class="p">);</span>
-<a id="__codelineno-2-16" name="__codelineno-2-16" href="#__codelineno-2-16"></a><span class="p">}</span>
+<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">result</span><span class="p">.</span><span class="nx">status</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="nx">TaskActionStatus</span><span class="p">.</span><span class="nx">Success</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="w">  </span><span class="nx">console</span><span class="p">.</span><span class="nx">log</span><span class="p">(</span><span class="sb">`Forwarded to </span><span class="si">${</span><span class="nx">result</span><span class="p">.</span><span class="nx">assignee</span><span class="o">?</span><span class="p">.</span><span class="nx">displayName</span><span class="si">}</span><span class="sb">`</span><span class="p">);</span>
+<a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="p">}</span>
 </code></pre></div>
 <hr />
 <h3 id="gettask">getTask()<a class="headerlink" href="#gettask" title="Permanent link">&para;</a></h3>
@@ -4676,10 +4649,13 @@ keeps the task on screen until the hook resolves or rejects, or for at most 30 s
 <hr />
 <h3 id="reassigntask">reassignTask()<a class="headerlink" href="#reassigntask" title="Permanent link">&para;</a></h3>
 <blockquote>
-<p><strong>reassignTask</strong>(<code>options?</code>: <a href="../../type-aliases/TaskActionOptions/"><code>TaskActionOptions</code></a>): <code>Promise</code>&lt;<a href="../../type-aliases/TaskActionResponse/"><code>TaskActionResponse</code></a>&gt;</p>
+<p><strong>reassignTask</strong>(<code>options?</code>: <a href="../../type-aliases/ReassignTaskOptions/"><code>ReassignTaskOptions</code></a>): <code>Promise</code>&lt;<a href="../../type-aliases/TaskActionResponse/"><code>TaskActionResponse</code></a>&gt;</p>
 </blockquote>
 <p>Opens Action Center's Reassign dialog for the current task. Only task admins can reassign;
-for anyone else the call resolves with status <code>failed</code>. The <code>postActionHook</code> works as in <a href="#forwardtask">forwardTask</a>.</p>
+for anyone else the call resolves with status <code>failed</code>.</p>
+<p>Pass a <code>recipient</code> (a username or email address) to have the dialog open with that user or group already
+selected; the admin still confirms. If nobody in the task's folder matches, the dialog says so and the
+admin picks the assignee.</p>
 <h4 id="parameters_2">Parameters<a class="headerlink" href="#parameters_2" title="Permanent link">&para;</a></h4>
 <table>
 <thead>
@@ -4692,14 +4668,14 @@ for anyone else the call resolves with status <code>failed</code>. The <code>pos
 <tbody>
 <tr>
 <td><code>options?</code></td>
-<td><a href="../../type-aliases/TaskActionOptions/"><code>TaskActionOptions</code></a></td>
-<td>Optional <a href="../../type-aliases/TaskActionOptions/">TaskActionOptions</a>.</td>
+<td><a href="../../type-aliases/ReassignTaskOptions/"><code>ReassignTaskOptions</code></a></td>
+<td>Optional <a href="../../type-aliases/ReassignTaskOptions/">ReassignTaskOptions</a>, e.g. the <code>recipient</code> to preselect.</td>
 </tr>
 </tbody>
 </table>
 <h4 id="returns_3">Returns<a class="headerlink" href="#returns_3" title="Permanent link">&para;</a></h4>
 <p><code>Promise</code>&lt;<a href="../../type-aliases/TaskActionResponse/"><code>TaskActionResponse</code></a>&gt;</p>
-<p>A promise that resolves with a <a href="../../type-aliases/TaskActionResponse/">TaskActionResponse</a>.</p>
+<p>A promise that resolves with a <a href="../../type-aliases/TaskActionResponse/">TaskActionResponse</a> after the user confirms or cancels the dialog.</p>
 <h4 id="throws_7">Throws<a class="headerlink" href="#throws_7" title="Permanent link">&para;</a></h4>
 <p>If the host origin (<code>basedomain</code> query parameter) is missing.</p>
 <h4 id="throws_8">Throws<a class="headerlink" href="#throws_8" title="Permanent link">&para;</a></h4>
@@ -4707,19 +4683,21 @@ for anyone else the call resolves with status <code>failed</code>. The <code>pos
 <h4 id="throws_9">Throws<a class="headerlink" href="#throws_9" title="Permanent link">&para;</a></h4>
 <p>If a save / forward / reassign / unassign call is already in progress.</p>
 <h4 id="example_3">Example<a class="headerlink" href="#example_3" title="Permanent link">&para;</a></h4>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="kd">const</span><span class="w"> </span><span class="nx">result</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">await</span><span class="w"> </span><span class="nx">service</span><span class="p">.</span><span class="nx">reassignTask</span><span class="p">();</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="c1">// Let the admin pick the assignee</span>
+<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="k">await</span><span class="w"> </span><span class="nx">service</span><span class="p">.</span><span class="nx">reassignTask</span><span class="p">();</span>
+<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a>
+<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="c1">// Preselect the assignee the app suggests</span>
+<a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="kd">const</span><span class="w"> </span><span class="nx">result</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">await</span><span class="w"> </span><span class="nx">service</span><span class="p">.</span><span class="nx">reassignTask</span><span class="p">({</span><span class="w"> </span><span class="nx">recipient</span><span class="o">:</span><span class="w"> </span><span class="s1">&#39;jane.doe@example.com&#39;</span><span class="w"> </span><span class="p">});</span>
 </code></pre></div>
 <hr />
 <h3 id="savetask">saveTask()<a class="headerlink" href="#savetask" title="Permanent link">&para;</a></h3>
 <blockquote>
-<p><strong>saveTask</strong>(<code>data</code>: <code>unknown</code>, <code>options?</code>: <a href="../../type-aliases/TaskActionOptions/"><code>TaskActionOptions</code></a>): <code>Promise</code>&lt;<a href="../../type-aliases/TaskActionResponse/"><code>TaskActionResponse</code></a>&gt;</p>
+<p><strong>saveTask</strong>(<code>data</code>: <code>unknown</code>, <code>options?</code>: <code>TaskActionOptions</code>): <code>Promise</code>&lt;<a href="../../type-aliases/TaskActionResponse/"><code>TaskActionResponse</code></a>&gt;</p>
 </blockquote>
 <p>Saves the task's data in Action Center, as its header Save button does, without completing the task.
 Action Center applies the Save button's rules: the task must be pending, assigned to the current user,
-not read-only, and saving must be enabled. Otherwise the call resolves with status <code>failed</code>.</p>
-<p>To also save the data elsewhere (for example, your own system), pass a <code>postActionHook</code>: it runs after
-Action Center has saved, while the task stays on screen and locked, for at most 30 seconds
-(<code>POST_ACTION_HOOK_TIMEOUT_MS</code>). The task stays open afterwards; nothing moves on.</p>
+not read-only, and saving must be enabled. Otherwise the call resolves with status <code>failed</code>.
+The task stays open afterwards.</p>
 <h4 id="parameters_3">Parameters<a class="headerlink" href="#parameters_3" title="Permanent link">&para;</a></h4>
 <table>
 <thead>
@@ -4737,15 +4715,14 @@ Action Center has saved, while the task stays on screen and locked, for at most 
 </tr>
 <tr>
 <td><code>options?</code></td>
-<td><a href="../../type-aliases/TaskActionOptions/"><code>TaskActionOptions</code></a></td>
-<td>Optional <a href="../../type-aliases/TaskActionOptions/">TaskActionOptions</a>.</td>
+<td><code>TaskActionOptions</code></td>
+<td>-</td>
 </tr>
 </tbody>
 </table>
 <h4 id="returns_4">Returns<a class="headerlink" href="#returns_4" title="Permanent link">&para;</a></h4>
 <p><code>Promise</code>&lt;<a href="../../type-aliases/TaskActionResponse/"><code>TaskActionResponse</code></a>&gt;</p>
-<p>A promise that resolves with a <a href="../../type-aliases/TaskActionResponse/">TaskActionResponse</a> once Action Center has saved
-  (or failed to), and, unless it was cancelled, once its <code>postActionHook</code> has finished.</p>
+<p>A promise that resolves with a <a href="../../type-aliases/TaskActionResponse/">TaskActionResponse</a> once Action Center has saved (or failed to).</p>
 <h4 id="throws_10">Throws<a class="headerlink" href="#throws_10" title="Permanent link">&para;</a></h4>
 <p>If the host origin (<code>basedomain</code> query parameter) is missing.</p>
 <h4 id="throws_11">Throws<a class="headerlink" href="#throws_11" title="Permanent link">&para;</a></h4>
@@ -4753,15 +4730,13 @@ Action Center has saved, while the task stays on screen and locked, for at most 
 <h4 id="throws_12">Throws<a class="headerlink" href="#throws_12" title="Permanent link">&para;</a></h4>
 <p>If a save / forward / reassign / unassign call is already in progress.</p>
 <h4 id="example_4">Example<a class="headerlink" href="#example_4" title="Permanent link">&para;</a></h4>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="kd">const</span><span class="w"> </span><span class="nx">result</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">await</span><span class="w"> </span><span class="nx">service</span><span class="p">.</span><span class="nx">saveTask</span><span class="p">(</span><span class="nx">formData</span><span class="p">,</span><span class="w"> </span><span class="p">{</span>
-<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="w">  </span><span class="nx">postActionHook</span><span class="o">:</span><span class="w"> </span><span class="kt">async</span><span class="w"> </span><span class="p">()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
-<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="w">    </span><span class="k">await</span><span class="w"> </span><span class="nx">fetch</span><span class="p">(</span><span class="s1">&#39;https://my-system.example.com/api/tasks/saved&#39;</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">method</span><span class="o">:</span><span class="w"> </span><span class="s1">&#39;POST&#39;</span><span class="p">,</span><span class="w"> </span><span class="nx">body</span><span class="o">:</span><span class="w"> </span><span class="kt">JSON.stringify</span><span class="p">(</span><span class="nx">formData</span><span class="p">)</span><span class="w"> </span><span class="p">});</span>
-<a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="w">  </span><span class="p">},</span>
-<a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a><span class="p">});</span>
-<a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a>
-<a id="__codelineno-5-7" name="__codelineno-5-7" href="#__codelineno-5-7"></a><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">result</span><span class="p">.</span><span class="nx">status</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="nx">TaskActionStatus</span><span class="p">.</span><span class="nx">Failed</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
-<a id="__codelineno-5-8" name="__codelineno-5-8" href="#__codelineno-5-8"></a><span class="w">  </span><span class="nx">console</span><span class="p">.</span><span class="nx">error</span><span class="p">(</span><span class="sb">`Save failed (code </span><span class="si">${</span><span class="nx">result</span><span class="p">.</span><span class="nx">errorCode</span><span class="si">}</span><span class="sb">): </span><span class="si">${</span><span class="nx">result</span><span class="p">.</span><span class="nx">errorMessage</span><span class="si">}</span><span class="sb">`</span><span class="p">);</span>
-<a id="__codelineno-5-9" name="__codelineno-5-9" href="#__codelineno-5-9"></a><span class="p">}</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">TaskActionStatus</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s1">&#39;@uipath/coded-action-app&#39;</span><span class="p">;</span>
+<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>
+<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="kd">const</span><span class="w"> </span><span class="nx">result</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">await</span><span class="w"> </span><span class="nx">service</span><span class="p">.</span><span class="nx">saveTask</span><span class="p">(</span><span class="nx">formData</span><span class="p">);</span>
+<a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a>
+<a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">result</span><span class="p">.</span><span class="nx">status</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="nx">TaskActionStatus</span><span class="p">.</span><span class="nx">Failed</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a><span class="w">  </span><span class="nx">console</span><span class="p">.</span><span class="nx">error</span><span class="p">(</span><span class="sb">`Save failed (code </span><span class="si">${</span><span class="nx">result</span><span class="p">.</span><span class="nx">errorCode</span><span class="si">}</span><span class="sb">): </span><span class="si">${</span><span class="nx">result</span><span class="p">.</span><span class="nx">errorMessage</span><span class="si">}</span><span class="sb">`</span><span class="p">);</span>
+<a id="__codelineno-5-7" name="__codelineno-5-7" href="#__codelineno-5-7"></a><span class="p">}</span>
 </code></pre></div>
 <hr />
 <h3 id="settaskconfig">setTaskConfig()<a class="headerlink" href="#settaskconfig" title="Permanent link">&para;</a></h3>
@@ -4866,31 +4841,28 @@ This is needed to enable the save button in Action Center when the task data has
 <hr />
 <h3 id="unassigntask">unassignTask()<a class="headerlink" href="#unassigntask" title="Permanent link">&para;</a></h3>
 <blockquote>
-<p><strong>unassignTask</strong>(<code>options?</code>: <a href="../../type-aliases/TaskActionOptions/"><code>TaskActionOptions</code></a>): <code>Promise</code>&lt;<a href="../../type-aliases/TaskActionResponse/"><code>TaskActionResponse</code></a>&gt;</p>
+<p><strong>unassignTask</strong>(<code>options?</code>: <code>TaskActionOptions</code>): <code>Promise</code>&lt;<a href="../../type-aliases/TaskActionResponse/"><code>TaskActionResponse</code></a>&gt;</p>
 </blockquote>
 <p>Asks Action Center to unassign the current task, after its usual confirmation dialog. Allowed when
-the task is assigned to the current user, or for a task admin in the admin view. The <code>postActionHook</code>
-works as in <a href="#forwardtask">forwardTask</a>.</p>
+the task is assigned to the current user, or for a task admin in the admin view.</p>
 <h4 id="parameters_7">Parameters<a class="headerlink" href="#parameters_7" title="Permanent link">&para;</a></h4>
 <table>
 <thead>
 <tr>
 <th>Parameter</th>
 <th>Type</th>
-<th>Description</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td><code>options?</code></td>
-<td><a href="../../type-aliases/TaskActionOptions/"><code>TaskActionOptions</code></a></td>
-<td>Optional <a href="../../type-aliases/TaskActionOptions/">TaskActionOptions</a>.</td>
+<td><code>TaskActionOptions</code></td>
 </tr>
 </tbody>
 </table>
 <h4 id="returns_8">Returns<a class="headerlink" href="#returns_8" title="Permanent link">&para;</a></h4>
 <p><code>Promise</code>&lt;<a href="../../type-aliases/TaskActionResponse/"><code>TaskActionResponse</code></a>&gt;</p>
-<p>A promise that resolves with a <a href="../../type-aliases/TaskActionResponse/">TaskActionResponse</a>.</p>
+<p>A promise that resolves with a <a href="../../type-aliases/TaskActionResponse/">TaskActionResponse</a> after the user confirms or cancels the dialog.</p>
 <h4 id="throws_13">Throws<a class="headerlink" href="#throws_13" title="Permanent link">&para;</a></h4>
 <p>If the host origin (<code>basedomain</code> query parameter) is missing.</p>
 <h4 id="throws_14">Throws<a class="headerlink" href="#throws_14" title="Permanent link">&para;</a></h4>
@@ -4898,9 +4870,7 @@ works as in <a href="#forwardtask">forwardTask</a>.</p>
 <h4 id="throws_15">Throws<a class="headerlink" href="#throws_15" title="Permanent link">&para;</a></h4>
 <p>If a save / forward / reassign / unassign call is already in progress.</p>
 <h4 id="example_8">Example<a class="headerlink" href="#example_8" title="Permanent link">&para;</a></h4>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="kd">const</span><span class="w"> </span><span class="nx">result</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">await</span><span class="w"> </span><span class="nx">service</span><span class="p">.</span><span class="nx">unassignTask</span><span class="p">({</span>
-<a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a><span class="w">  </span><span class="nx">postActionHook</span><span class="o">:</span><span class="w"> </span><span class="kt">async</span><span class="w"> </span><span class="p">({</span><span class="w"> </span><span class="nx">action</span><span class="w"> </span><span class="p">})</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">saveToMySystem</span><span class="p">(</span><span class="nx">action</span><span class="p">),</span>
-<a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a><span class="p">});</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="kd">const</span><span class="w"> </span><span class="nx">result</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">await</span><span class="w"> </span><span class="nx">service</span><span class="p">.</span><span class="nx">unassignTask</span><span class="p">();</span>
 </code></pre></div>
 
 

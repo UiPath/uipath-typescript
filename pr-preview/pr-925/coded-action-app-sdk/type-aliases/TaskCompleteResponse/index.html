@@ -4213,17 +4213,6 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#postactionhookerror" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        postActionHookError?
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
   <a href="#success" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -4262,7 +4251,7 @@
   <h1>TaskCompleteResponse</h1>
 
 <blockquote>
-<p><strong>TaskCompleteResponse</strong> = { <code>errorCode</code>: <code>number</code> | <code>null</code>; <code>errorMessage</code>: <code>string</code> | <code>null</code>; <code>postActionHookError?</code>: <code>unknown</code>; <code>success</code>: <code>boolean</code>; }</p>
+<p><strong>TaskCompleteResponse</strong> = { <code>errorCode</code>: <code>number</code> | <code>null</code>; <code>errorMessage</code>: <code>string</code> | <code>null</code>; <code>success</code>: <code>boolean</code>; }</p>
 </blockquote>
 <p>Response returned by Action Center after a task completion attempt. This type is used by coded-action-app package</p>
 <h2 id="properties">Properties<a class="headerlink" href="#properties" title="Permanent link">&para;</a></h2>
@@ -4277,13 +4266,6 @@
 <p><strong>errorMessage</strong>: <code>string</code> | <code>null</code></p>
 </blockquote>
 <p>Human-readable error message returned on failure or cancellation, null when successful.</p>
-<hr />
-<h3 id="postactionhookerror">postActionHookError?<a class="headerlink" href="#postactionhookerror" title="Permanent link">&para;</a></h3>
-<blockquote>
-<p><code>optional</code> <strong>postActionHookError?</strong>: <code>unknown</code></p>
-</blockquote>
-<p>Set only when a <code>postActionHook</code> was passed, the completion succeeded or failed, and the hook threw or rejected.
-Action Center never undoes or retries the completion because of it.</p>
 <hr />
 <h3 id="success">success<a class="headerlink" href="#success" title="Permanent link">&para;</a></h3>
 <blockquote>

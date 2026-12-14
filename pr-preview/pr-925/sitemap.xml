@@ -4209,11 +4209,11 @@
          <lastmod>2026-12-14</lastmod>
     </url>
     <url>
-         <loc>https://uipath.github.io/uipath-typescript/coded-action-app-sdk/type-aliases/Task/</loc>
+         <loc>https://uipath.github.io/uipath-typescript/coded-action-app-sdk/type-aliases/ReassignTaskOptions/</loc>
          <lastmod>2026-12-14</lastmod>
     </url>
     <url>
-         <loc>https://uipath.github.io/uipath-typescript/coded-action-app-sdk/type-aliases/TaskActionOptions/</loc>
+         <loc>https://uipath.github.io/uipath-typescript/coded-action-app-sdk/type-aliases/Task/</loc>
          <lastmod>2026-12-14</lastmod>
     </url>
     <url>
@@ -4225,19 +4225,11 @@
          <lastmod>2026-12-14</lastmod>
     </url>
     <url>
-         <loc>https://uipath.github.io/uipath-typescript/coded-action-app-sdk/type-aliases/TaskCompleteOptions/</loc>
-         <lastmod>2026-12-14</lastmod>
-    </url>
-    <url>
          <loc>https://uipath.github.io/uipath-typescript/coded-action-app-sdk/type-aliases/TaskCompleteResponse/</loc>
          <lastmod>2026-12-14</lastmod>
     </url>
     <url>
          <loc>https://uipath.github.io/uipath-typescript/coded-action-app-sdk/type-aliases/TaskConfig/</loc>
-         <lastmod>2026-12-14</lastmod>
-    </url>
-    <url>
-         <loc>https://uipath.github.io/uipath-typescript/coded-action-app-sdk/variables/POST_ACTION_HOOK_TIMEOUT_MS/</loc>
          <lastmod>2026-12-14</lastmod>
     </url>
     <url>

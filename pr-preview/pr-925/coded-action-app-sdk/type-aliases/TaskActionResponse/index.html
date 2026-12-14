@@ -4235,17 +4235,6 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#postactionhookerror" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        postActionHookError?
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
   <a href="#status" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -4284,7 +4273,7 @@
   <h1>TaskActionResponse</h1>
 
 <blockquote>
-<p><strong>TaskActionResponse</strong> = { <code>action</code>: <a href="../../enumerations/TaskAction/"><code>TaskAction</code></a>; <code>assignee?</code>: <a href="../TaskAssignee/"><code>TaskAssignee</code></a>; <code>errorCode</code>: <code>number</code> | <code>null</code>; <code>errorMessage</code>: <code>string</code> | <code>null</code>; <code>postActionHookError?</code>: <code>unknown</code>; <code>status</code>: <a href="../../enumerations/TaskActionStatus/"><code>TaskActionStatus</code></a>; }</p>
+<p><strong>TaskActionResponse</strong> = { <code>action</code>: <a href="../../enumerations/TaskAction/"><code>TaskAction</code></a>; <code>assignee?</code>: <a href="../TaskAssignee/"><code>TaskAssignee</code></a>; <code>errorCode</code>: <code>number</code> | <code>null</code>; <code>errorMessage</code>: <code>string</code> | <code>null</code>; <code>status</code>: <a href="../../enumerations/TaskActionStatus/"><code>TaskActionStatus</code></a>; }</p>
 </blockquote>
 <p>Response returned by Action Center after a save, forward, reassign or unassign attempt.</p>
 <h2 id="properties">Properties<a class="headerlink" href="#properties" title="Permanent link">&para;</a></h2>
@@ -4311,13 +4300,6 @@
 <p><strong>errorMessage</strong>: <code>string</code> | <code>null</code></p>
 </blockquote>
 <p>Human-readable error message returned on failure or cancellation, null on success.</p>
-<hr />
-<h3 id="postactionhookerror">postActionHookError?<a class="headerlink" href="#postactionhookerror" title="Permanent link">&para;</a></h3>
-<blockquote>
-<p><code>optional</code> <strong>postActionHookError?</strong>: <code>unknown</code></p>
-</blockquote>
-<p>Set only when a <code>postActionHook</code> was passed, the action succeeded or failed, and the hook threw or rejected.
-Action Center never undoes or retries the action because of it.</p>
 <hr />
 <h3 id="status">status<a class="headerlink" href="#status" title="Permanent link">&para;</a></h3>
 <blockquote>
