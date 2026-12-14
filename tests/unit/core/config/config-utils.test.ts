@@ -303,8 +303,24 @@ describe('missingConfigMessage with a handler context', () => {
 
     const message = missingConfigMessage(merged, functionContext({ robot: null }));
 
-    expect(message).toContain(`ctx.robot.accessToken is null (or set ${UiPathEnvVars.ACCESS_TOKEN})`);
-    expect(message).not.toContain('ctx.platform');
+    // The token is the only gap named, and setting the variable alone would not fill it.
+    expect(message).toContain(
+      `incomplete: ctx.robot.accessToken is null (or set ${UiPathEnvVars.ACCESS_TOKEN}, with ` +
+        `${UiPathEnvVars.BASE_URL} naming the host of ctx.platform.baseUrl). `,
+    );
+  });
+
+  it('asks only for the environment token when the context names no http(s) base URL', () => {
+    const merged: PartialUiPathConfig = {
+      baseUrl: TEST_PLATFORM.baseUrl,
+      orgName: TEST_PLATFORM.orgId,
+      tenantName: TEST_PLATFORM.tenantId,
+    };
+    const context = functionContext({ platform: { ...TEST_PLATFORM, baseUrl: 'ftp://files.example.com' }, robot: null });
+
+    const message = missingConfigMessage(merged, context);
+
+    expect(message).toContain(`incomplete: ctx.robot.accessToken is null (or set ${UiPathEnvVars.ACCESS_TOKEN}). `);
   });
 
   it('does not name a coordinate the environment supplied', () => {
