@@ -9,6 +9,9 @@ export const  FOLDER_ID = 'X-UIPATH-OrganizationUnitId';
 export const  INSTANCE_ID = 'X-UIPATH-InstanceId';
 export const  TRACEPARENT = 'traceparent';
 export const  UIPATH_TRACEPARENT_ID = 'x-uipath-traceparent-id';
+export const  UIPATH_TRACEBAGGAGE = 'x-uipath-tracebaggage';
+/** Carries the signed trace session on every span write. A header, so it stays out of access logs. */
+export const  UIPATH_TRACE_SESSION = 'X-UiPath-Trace-Session';
 
 /**
  * Content type constants for HTTP requests/responses
