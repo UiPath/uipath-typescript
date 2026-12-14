@@ -14,7 +14,23 @@ export enum ActionCenterEventNames {
   UNASSIGN = 'AC.unassign',
   TASKACTIONRESPONSE = 'AC.taskActionResponse',
   TASKACTIONHOOKCOMPLETE = 'AC.taskActionHookComplete',
+  APPERROR = 'AC.appError',
 }
+
+export enum AppErrorKind {
+  UncaughtError = 'uncaughtError',
+  UnhandledRejection = 'unhandledRejection',
+  ConsoleError = 'consoleError',
+}
+
+/** An error in the app, sent to Action Center's diagnostic log. */
+export type AppErrorReport = {
+  kind: AppErrorKind;
+  message: string;
+  /** ISO time the error happened in the app. */
+  time: string;
+  stack?: string;
+};
 
 export const TASK_ACTION_EVENTS: Record<TaskAction, ActionCenterEventNames> = {
   [TaskAction.Save]: ActionCenterEventNames.SAVE,

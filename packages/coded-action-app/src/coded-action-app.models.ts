@@ -1,8 +1,10 @@
 import {
+  GetTaskOptions,
   Task,
   MessageSeverity,
   TaskActionOptions,
   TaskActionResponse,
+  TaskCompleteOptions,
   TaskCompleteResponse,
 } from './types';
 
@@ -37,11 +39,17 @@ export interface CodedActionAppServiceModel {
    * Sends the final action and associated data to Action Center,
    * signalling that the user has finished interacting with the task.
    *
+   * After a successful completion Action Center moves on to the next task, which unloads your app. To do
+   * follow-up work first (for example, write the outcome to your own system), pass a `postActionHook`:
+   * Action Center keeps the task on screen and locked until the hook resolves or rejects, or for at most
+   * 30 seconds (`POST_ACTION_HOOK_TIMEOUT_MS`). It runs after a success or a failure, not after a cancel.
+   *
    * @param actionTaken - A string identifying the action the user performed (e.g. `"Approve"`, `"Reject"`).
    * @param data - The final data payload to submit alongside the completion event.
+   * @param options - Optional {@link TaskCompleteOptions}, e.g. a `postActionHook`.
    *
    * @returns A promise that resolves with a {@link TaskCompleteResponse} object
-   *   containing success and error message if any.
+   *   containing success and error message if any, and, unless it was cancelled, once its `postActionHook` has finished.
    * @throws {Error} If the host origin (`basedomain` query parameter) is missing.
    * @throws {Error} If a completeTask call is already in progress.
    * @example
@@ -59,9 +67,17 @@ export interface CodedActionAppServiceModel {
    * if (!result.success) {
    *   console.error(`Failed (code ${result.errorCode}): ${result.errorMessage}`);
    * }
+   *
+   * // Record the decision in your own system before Action Center moves on
+   * await service.completeTask('Approve', { approved: true }, {
+   *   postActionHook: async (response) => {
+   *     if (response.status !== TaskActionStatus.Success) return;
+   *     await fetch('https://my-system.example.com/api/decisions', { method: 'POST', body: JSON.stringify({ approved: true }) });
+   *   },
+   * });
    * ```
    */
-  completeTask(actionTaken: string, data: unknown): Promise<TaskCompleteResponse>;
+  completeTask(actionTaken: string, data: unknown, options?: TaskCompleteOptions): Promise<TaskCompleteResponse>;
 
   /**
    * Displays a toast message inside Action Center.
@@ -83,6 +99,8 @@ export interface CodedActionAppServiceModel {
   /**
    * Fetches the current opened task's details from Action Center.
    *
+   * @param options - Optional {@link GetTaskOptions}, e.g. `handledActions` to hide Action Center's header
+   *   buttons for actions your app provides its own buttons for.
    * @returns A promise that resolves with a {@link Task} object
    *   containing task metadata and data.
    * @throws {Error} If the host origin (`basedomain` query parameter) is missing.
@@ -106,9 +124,12 @@ export interface CodedActionAppServiceModel {
    * if (task.isReadOnly) {
    *   disableForm();
    * }
+   *
+   * // The app has its own Save and Forward buttons: hide Action Center's for this task
+   * await service.getTask({ handledActions: [TaskAction.Save, TaskAction.Forward] });
    * ```
    */
-  getTask(): Promise<Task>;
+  getTask(options?: GetTaskOptions): Promise<Task>;
 
   /**
    * Saves the task's data in Action Center, as its header Save button does, without completing the task.
@@ -122,7 +143,7 @@ export interface CodedActionAppServiceModel {
    * @param data - The task data to save. Pass the full current task data.
    * @param options - Optional {@link TaskActionOptions}.
    * @returns A promise that resolves with a {@link TaskActionResponse} once Action Center has saved
-   *   (or failed to), and, after a success with a `postActionHook`, once that hook has finished.
+   *   (or failed to), and, unless it was cancelled, once its `postActionHook` has finished.
    * @throws {Error} If the host origin (`basedomain` query parameter) is missing.
    * @throws {Error} If `getTask()` has not resolved yet.
    * @throws {Error} If a save / forward / reassign / unassign call is already in progress.
@@ -153,7 +174,7 @@ export interface CodedActionAppServiceModel {
    *
    * @param options - Optional {@link TaskActionOptions}.
    * @returns A promise that resolves with a {@link TaskActionResponse} after the user confirms or cancels
-   *   the dialog, and, after a success with a `postActionHook`, once that hook has finished.
+   *   the dialog, and, unless it was cancelled, once its `postActionHook` has finished.
    * @throws {Error} If the host origin (`basedomain` query parameter) is missing.
    * @throws {Error} If `getTask()` has not resolved yet.
    * @throws {Error} If a save / forward / reassign / unassign call is already in progress.

@@ -64,6 +64,20 @@ export enum TaskActionStatus {
   Failed = 'failed',
 }
 
+/** The user or group a forward or reassign gave the task to. */
+export type TaskAssignee = {
+  /** Orchestrator id of the user or group. */
+  id: number;
+  /** Identity key of the user or group, when Action Center has one. */
+  key: string | null;
+  /** Name shown in Action Center's user picker. */
+  displayName: string;
+  /** Email address, when known. Usually null for a group. */
+  emailAddress: string | null;
+  /** True when a directory group was picked: the task is then offered to everyone in it. */
+  isGroup: boolean;
+};
+
 /** Response returned by Action Center after a save, forward, reassign or unassign attempt. */
 export type TaskActionResponse = {
   /** The action that was attempted. */
@@ -74,21 +88,35 @@ export type TaskActionResponse = {
   errorCode: number | null;
   /** Human-readable error message returned on failure or cancellation, null on success. */
   errorMessage: string | null;
+  /** Set only on a successful forward or reassign: who the task now belongs to. */
+  assignee?: TaskAssignee;
   /**
-   * Set only when a `postActionHook` was passed, the action succeeded, and the hook threw or rejected.
-   * The action itself stays done: Action Center does not undo it.
+   * Set only when a `postActionHook` was passed, the action succeeded or failed, and the hook threw or rejected.
+   * Action Center never undoes or retries the action because of it.
    */
   postActionHookError?: unknown;
+};
+
+/** Options for `getTask`. */
+export type GetTaskOptions = {
+  /**
+   * The actions your app provides its own buttons for. Action Center hides its header buttons for them,
+   * for this task, so the user is not offered the same action twice. Only the actions listed here may be
+   * called from the app: `saveTask`, `forwardTask`, `reassignTask` or `unassignTask` for any other action
+   * resolves with status `failed`, and that action stays with Action Center's header button.
+   * Action Center shows its buttons as usual until this arrives.
+   */
+  handledActions?: TaskAction[];
 };
 
 /** Options for `saveTask`, `forwardTask`, `reassignTask` and `unassignTask`. */
 export type TaskActionOptions = {
   /**
-   * Runs after Action Center reports that the action succeeded, while the task is still on screen
-   * (for example, to write the change to your own system). Action Center keeps the task locked until
-   * the hook resolves or rejects, or for at most 30 seconds (`POST_ACTION_HOOK_TIMEOUT_MS`). It then
-   * moves on to the next task after a forward, reassign or unassign, and simply unlocks after a save.
-   * It is not called when the action is cancelled or fails.
+   * Runs after Action Center reports that the action succeeded or failed, while the task is still on screen
+   * (for example, to write the outcome to your own system); check `response.status` to tell which.
+   * Action Center keeps the task locked until the hook resolves or rejects, or for at most 30 seconds
+   * (`POST_ACTION_HOOK_TIMEOUT_MS`). After a successful forward, reassign or unassign it then moves on
+   * to the next task; after a save or a failure it simply unlocks. It is not called when the user cancels.
    */
   postActionHook?: (response: TaskActionResponse) => Promise<void> | void;
 };
@@ -100,8 +128,27 @@ export const POST_ACTION_HOOK_TIMEOUT_MS = 30_000;
 export type TaskCompleteResponse = {
   /** Whether the task was completed successfully. */
   success: boolean,
-  /** Error code returned on failure, null when successful */
+  /** Whether the completion went through, was cancelled by the user, or failed. */
+  status: TaskActionStatus,
+  /** Error code returned on failure or cancellation (0 when cancelled), null when successful */
   errorCode: number | null,
-  /** Human-readable error message returned on failure, null when successful. */
+  /** Human-readable error message returned on failure or cancellation, null when successful. */
   errorMessage: string | null,
+  /**
+   * Set only when a `postActionHook` was passed, the completion succeeded or failed, and the hook threw or rejected.
+   * Action Center never undoes or retries the completion because of it.
+   */
+  postActionHookError?: unknown,
+}
+
+/** Options for `completeTask`. */
+export type TaskCompleteOptions = {
+  /**
+   * Runs after Action Center reports that the completion succeeded or failed, while the task is still on screen
+   * (for example, to write the outcome to your own system); check `response.status` to tell which.
+   * Action Center keeps the task locked until the hook resolves or rejects, or for at most 30 seconds
+   * (`POST_ACTION_HOOK_TIMEOUT_MS`). After a successful completion it then moves on to the next task;
+   * after a failure it simply unlocks. It is not called when the user cancels.
+   */
+  postActionHook?: (response: TaskCompleteResponse) => Promise<void> | void,
 }

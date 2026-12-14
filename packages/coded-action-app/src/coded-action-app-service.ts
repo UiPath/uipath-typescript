@@ -1,10 +1,12 @@
 import {
+  GetTaskOptions,
   Task,
   MessageSeverity,
   TaskAction,
   TaskActionOptions,
   TaskActionResponse,
   TaskActionStatus,
+  TaskCompleteOptions,
   TaskCompleteResponse,
 } from './types';
 import { CodedActionAppServiceModel } from './coded-action-app.models';
@@ -16,6 +18,7 @@ import {
   TaskWithCloudUserId,
 } from './types.internal';
 import { telemetryClient, track } from './telemetry';
+import { installAppErrorReporting } from './app-error-reporting';
 import { loadFromMetaTags } from './telemetry/runtime';
 
 const INIT_TIMEOUT = 3000;
@@ -36,6 +39,9 @@ export class CodedActionAppService implements CodedActionAppServiceModel {
         ? { ...metaConfig, orgId: metaConfig.orgName, tenantId: metaConfig.tenantName }
         : undefined,
     );
+    if (this.parentOrigin) {
+      installAppErrorReporting(report => this.sendMessageToParent(ActionCenterEventNames.APPERROR, report));
+    }
   }
 
   /**
@@ -55,20 +61,22 @@ export class CodedActionAppService implements CodedActionAppServiceModel {
    *
    * @param actionTaken - A string identifying the action the user performed (e.g. `"Approve"`, `"Reject"`).
    * @param data - The final data payload to submit alongside the completion event.
-   * 
+   * @param options - Optional {@link TaskCompleteOptions}, e.g. a `postActionHook` to run after the completion succeeds or fails.
+   *
    * @returns A promise that resolves with a {@link TaskCompleteResponse} object
-   *   containing success and error message if any.
+   *   containing success and error message if any, and, unless it was cancelled, once its `postActionHook` has finished.
    * @throws {Error} If the host origin (`basedomain` query parameter) is missing.
    * @throws {Error} If a completeTask call is already in progress.
    */
   @track('CodedActionApp.CompleteTask')
-  completeTask(actionTaken: string, data: unknown): Promise<TaskCompleteResponse> {
+  completeTask(actionTaken: string, data: unknown, options?: TaskCompleteOptions): Promise<TaskCompleteResponse> {
     if (this.isCompletingTask) {
       return Promise.reject(new Error('A completeTask call is already in progress'));
     }
     this.isCompletingTask = true;
 
-    const content = { data, action: actionTaken };
+    const postActionHook = options?.postActionHook;
+    const content = { data, action: actionTaken, hasPostActionHook: !!postActionHook };
 
     return new Promise<TaskCompleteResponse>((resolve, reject) => {
       if (!this.parentOrigin) {
@@ -77,13 +85,21 @@ export class CodedActionAppService implements CodedActionAppServiceModel {
         return;
       }
 
-      const messageListener = (event: MessageEvent<ActionCenterEventResponsePayload>) => {
+      const messageListener = async (event: MessageEvent<ActionCenterEventResponsePayload>) => {
         if (event.origin !== this.parentOrigin) return;
         if (event.data?.eventType !== ActionCenterEventNames.COMPLETERESPONSE) return;
+        const response = { ...(event.data.content as TaskCompleteResponse) };
 
         this.cleanup(messageListener);
+
+        // An Action Center without `status` cannot tell a cancel from a failure, so run the hook only on success.
+        const runsHook = response.status ? response.status !== TaskActionStatus.Cancelled : response.success;
+        if (runsHook && postActionHook) {
+          await this.runPostActionHook(response, postActionHook);
+        }
+
         this.isCompletingTask = false;
-        resolve(event.data?.content as TaskCompleteResponse);
+        resolve(response);
       };
 
       window.addEventListener('message', messageListener);
@@ -108,13 +124,15 @@ export class CodedActionAppService implements CodedActionAppServiceModel {
   /**
    * Fetches the current opened task's details from Action Center.
    *
+   * @param options - Optional {@link GetTaskOptions}, e.g. `handledActions` to hide Action Center's header
+   *   buttons for actions your app provides its own buttons for.
    * @returns A promise that resolves with a {@link Task} object
    *   containing task metadata and data.
    * @throws {Error} If the host origin (`basedomain` query parameter) is missing.
    * @throws {Error} If Action Center does not respond within the allotted timeout.
    */
   @track('CodedActionApp.GetTask')
-  getTask(): Promise<Task> {
+  getTask(options?: GetTaskOptions): Promise<Task> {
     return new Promise((resolve, reject) => {
       if (!this.parentOrigin) {
         reject(new Error('Cannot get task: basedomain query parameter is missing'));
@@ -141,7 +159,7 @@ export class CodedActionAppService implements CodedActionAppServiceModel {
       }, INIT_TIMEOUT);
 
       window.addEventListener('message', messageListener);
-      this.sendMessageToParent(ActionCenterEventNames.INIT);
+      this.sendMessageToParent(ActionCenterEventNames.INIT, { handledActions: options?.handledActions ?? [] });
     });
   }
 
@@ -151,7 +169,7 @@ export class CodedActionAppService implements CodedActionAppServiceModel {
    * @param data - The task data to save. Pass the full current task data.
    * @param options - Optional {@link TaskActionOptions}, e.g. a `postActionHook` to also save the data in your own system.
    * @returns A promise that resolves with a {@link TaskActionResponse} once Action Center has saved (or failed to),
-   *   and, after a success with a `postActionHook`, once that hook has finished.
+   *   and, unless it was cancelled, once its `postActionHook` has finished.
    * @throws {Error} If the host origin (`basedomain` query parameter) is missing.
    * @throws {Error} If `getTask()` has not resolved yet.
    * @throws {Error} If a save / forward / reassign / unassign call is already in progress.
@@ -164,9 +182,9 @@ export class CodedActionAppService implements CodedActionAppServiceModel {
   /**
    * Opens Action Center's Forward dialog for the current task, the same one as its header toolbar.
    *
-   * @param options - Optional {@link TaskActionOptions}, e.g. a `postActionHook` to run after a successful forward.
+   * @param options - Optional {@link TaskActionOptions}, e.g. a `postActionHook` to run after the forward succeeds or fails.
    * @returns A promise that resolves with a {@link TaskActionResponse} once the user confirms or cancels
-   *   the dialog, and, after a success with a `postActionHook`, once that hook has finished.
+   *   the dialog, and, unless it was cancelled, once its `postActionHook` has finished.
    * @throws {Error} If the host origin (`basedomain` query parameter) is missing.
    * @throws {Error} If `getTask()` has not resolved yet.
    * @throws {Error} If a save / forward / reassign / unassign call is already in progress.
@@ -180,7 +198,7 @@ export class CodedActionAppService implements CodedActionAppServiceModel {
    * Opens Action Center's Reassign dialog for the current task. Only task admins can reassign;
    * for anyone else the promise resolves with status `failed`.
    *
-   * @param options - Optional {@link TaskActionOptions}, e.g. a `postActionHook` to run after a successful reassign.
+   * @param options - Optional {@link TaskActionOptions}, e.g. a `postActionHook` to run after the reassign succeeds or fails.
    * @returns A promise that resolves with a {@link TaskActionResponse}; see {@link forwardTask}.
    * @throws {Error} If the host origin (`basedomain` query parameter) is missing.
    * @throws {Error} If `getTask()` has not resolved yet.
@@ -194,7 +212,7 @@ export class CodedActionAppService implements CodedActionAppServiceModel {
   /**
    * Asks Action Center to unassign the current task, after its usual confirmation dialog.
    *
-   * @param options - Optional {@link TaskActionOptions}, e.g. a `postActionHook` to run after a successful unassign.
+   * @param options - Optional {@link TaskActionOptions}, e.g. a `postActionHook` to run after the unassign succeeds or fails.
    * @returns A promise that resolves with a {@link TaskActionResponse}; see {@link forwardTask}.
    * @throws {Error} If the host origin (`basedomain` query parameter) is missing.
    * @throws {Error} If `getTask()` has not resolved yet.
@@ -206,6 +224,19 @@ export class CodedActionAppService implements CodedActionAppServiceModel {
   }
 
   // TASKACTIONHOOKCOMPLETE is sent even if the hook throws, so Action Center does not wait for its timeout.
+  private async runPostActionHook<T extends { postActionHookError?: unknown }>(
+    response: T,
+    postActionHook: (response: T) => Promise<void> | void,
+  ): Promise<void> {
+    try {
+      await postActionHook(response);
+    } catch (error) {
+      response.postActionHookError = error;
+    } finally {
+      this.sendMessageToParent(ActionCenterEventNames.TASKACTIONHOOKCOMPLETE);
+    }
+  }
+
   private performTaskAction(action: TaskAction, options?: TaskActionOptions, data?: unknown): Promise<TaskActionResponse> {
     if (!this.parentOrigin) {
       return Promise.reject(new Error(`Cannot ${action} task: basedomain query parameter is missing`));
@@ -233,14 +264,8 @@ export class CodedActionAppService implements CodedActionAppServiceModel {
 
         this.cleanup(messageListener);
 
-        if (response.status === TaskActionStatus.Success && postActionHook) {
-          try {
-            await postActionHook(response);
-          } catch (error) {
-            response.postActionHookError = error;
-          } finally {
-            this.sendMessageToParent(ActionCenterEventNames.TASKACTIONHOOKCOMPLETE);
-          }
+        if (response.status !== TaskActionStatus.Cancelled && postActionHook) {
+          await this.runPostActionHook(response, postActionHook);
         }
 
         this.isPerformingTaskAction = false;
