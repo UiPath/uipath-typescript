@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { fetchWithRetry, wait } from '../../../../src/utils/http/fetch-with-retry';
-import { DEFAULT_RETRY_OPTIONS } from '../../../../src/utils/http/retry-policy';
+import { fetchWithRetry, wait } from '@/utils/http/fetch-with-retry';
+import { DEFAULT_RETRY_OPTIONS } from '@/utils/http/retry-policy';
 import { HTTP_TEST_CONSTANTS } from '../../../utils/constants';
 
 afterEach(() => {

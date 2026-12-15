@@ -2,7 +2,7 @@
 import { describe, it, expect } from 'vitest';
 import { ServerError } from '@/core/errors/server';
 import { ErrorMessages, HttpStatus } from '@/core/errors/constants';
-import { ERROR_PARSER_TEST_CONSTANTS } from '../../../utils/constants/errors';
+import { ERROR_PARSER_TEST_CONSTANTS } from '@tests/utils/constants/errors';
 
 // ===== TEST SUITE =====
 describe('ServerError', () => {

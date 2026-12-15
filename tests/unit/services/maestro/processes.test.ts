@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { MaestroProcessesService } from '../../../../src/services/maestro/processes';
 import { MAESTRO_ENDPOINTS } from '../../../../src/utils/constants/endpoints';
 import { ApiClient } from '../../../../src/core/http/api-client';
-import { FOLDER_KEY } from '../../../../src/utils/constants/headers';
+import { FOLDER_KEY } from '@/utils/constants/headers';
 import { TimeInterval } from '../../../../src/models/maestro';
 import {
   MAESTRO_TEST_CONSTANTS,

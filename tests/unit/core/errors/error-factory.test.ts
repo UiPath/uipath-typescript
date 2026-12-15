@@ -12,7 +12,7 @@ import {
 } from '@/core/errors';
 import { ErrorMessages, ErrorNames, HttpStatus } from '@/core/errors/constants';
 import type { ParsedErrorInfo } from '@/core/errors/types';
-import { ERROR_PARSER_TEST_CONSTANTS } from '../../../utils/constants/errors';
+import { ERROR_PARSER_TEST_CONSTANTS } from '@tests/utils/constants/errors';
 
 // ===== TEST SUITE =====
 describe('ErrorFactory', () => {

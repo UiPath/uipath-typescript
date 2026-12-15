@@ -12,7 +12,7 @@ import {
   TaskGetAllOptions,
   TaskGetUsersOptions
 } from '../../../../src/models/action-center/tasks.types';
-import type { TaskGetResponse } from '../../../../src/models/action-center/tasks.models';
+import type { TaskGetResponse } from '@/models/action-center/tasks.models';
 import { PaginationHelpers } from '../../../../src/utils/pagination/helpers';
 import { ApiClient } from '../../../../src/core/http/api-client';
 import { createServiceTestDependencies, createMockApiClient } from '../../../utils/setup';

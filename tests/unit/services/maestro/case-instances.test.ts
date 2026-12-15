@@ -41,7 +41,7 @@ import type {
 import { CaseInstanceMessageName } from '../../../../src/models/maestro';
 import type { PaginatedResponse } from '../../../../src/utils/pagination/types';
 import { ProcessType } from '../../../../src/models/maestro/cases.internal-types';
-import type { SlaSummaryResponse } from '../../../../src/models/maestro/case-instances.types';
+import type { SlaSummaryResponse } from '@/models/maestro/case-instances.types';
 import { SlaSummaryStatus } from '../../../../src/models/maestro/case-instances.types';
 import { PaginationType } from '../../../../src/utils/pagination/internal-types';
 
@@ -76,7 +76,6 @@ describe('CaseInstancesService', () => {
   });
 
   afterEach(() => {
-    vi.clearAllMocks();
     vi.restoreAllMocks();
   });
 

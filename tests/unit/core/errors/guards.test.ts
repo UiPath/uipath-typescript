@@ -3,7 +3,7 @@ import { describe, it, expect, beforeAll, vi } from 'vitest';
 import * as guards from '@/core/errors/guards';
 import { UiPathError } from '@/core/errors/base';
 import { ServerError } from '@/core/errors/server';
-import { ERROR_PARSER_TEST_CONSTANTS } from '../../../utils/constants/errors';
+import { ERROR_PARSER_TEST_CONSTANTS } from '@tests/utils/constants/errors';
 
 type Errors = typeof import('@/core/errors');
 

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { TEST_CONSTANTS } from '../../../utils/constants/common';
+import { TEST_CONSTANTS } from '@tests/utils/constants/common';
 
 const ASCII_TEXT = 'Shared/Finance';
 const ASCII_BASE64 = 'U2hhcmVkL0ZpbmFuY2U=';

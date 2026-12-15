@@ -22,7 +22,7 @@ import { JOB_ENDPOINTS, ORCHESTRATOR_ATTACHMENT_ENDPOINTS } from '../../../../sr
 import { StopStrategy } from '../../../../src/models/orchestrator/processes.types';
 import { JOB_KEY_RESOLUTION_CHUNK_SIZE } from '../../../../src/models/orchestrator/jobs.constants';
 import { FOLDER_ID } from '../../../../src/utils/constants/headers';
-import { ServerError, ValidationError } from '../../../../src/core/errors';
+import { ServerError, ValidationError } from '@/core/errors';
 
 // ===== MOCKING =====
 vi.mock('../../../../src/core/http/api-client');

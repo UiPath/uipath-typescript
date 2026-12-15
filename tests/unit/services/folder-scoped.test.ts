@@ -1,6 +1,6 @@
 // ===== IMPORTS =====
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { FolderScopedService } from '../../../src/services/folder-scoped';
+import { FolderScopedService } from '@/services/folder-scoped';
 import { AssetService } from '../../../src/services/orchestrator/assets';
 import { ApiClient } from '../../../src/core/http/api-client';
 import { createMockRawAsset } from '../../utils/mocks/assets';

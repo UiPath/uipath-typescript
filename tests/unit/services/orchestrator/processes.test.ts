@@ -20,7 +20,7 @@ import {
 } from '../../../utils/constants';
 import { createServiceTestDependencies, createMockApiClient } from '../../../utils/setup';
 import { createHeldSessionLicense } from '../../../utils/mocks/session-license';
-import { JobPriority, ProcessGetAllOptions, ProcessGetResponse, ProcessGetByIdOptions, ProcessRef, ProcessStartRefOptions, ProcessStartRequest } from '../../../../src/models/orchestrator/processes.types';
+import { JobPriority, ProcessGetAllOptions, ProcessGetResponse, ProcessGetByIdOptions, ProcessRef, ProcessStartRefOptions, ProcessStartRequest } from '@/models/orchestrator/processes.types';
 import { FOLDER_ID, FOLDER_KEY, FOLDER_PATH_ENCODED, JOB_KEY } from '../../../../src/utils/constants/headers';
 import { DEBUG_CONTEXT_KEY } from '../../../../src/core/context/execution';
 import { TRACE_CONTEXT_KEY } from '@/core/context/trace';
