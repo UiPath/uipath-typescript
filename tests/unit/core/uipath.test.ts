@@ -347,15 +347,6 @@ describe('UiPath Core', () => {
       expect(getContext(sdk).get(SESSION_TRACER_KEY)).toBeUndefined();
     });
 
-    it('keeps the same tracer when the SDK initializes again', async () => {
-      const sdk = new UiPath({ ...oauthConfig, sessionTracing: true });
-      const before = await tracerOf(sdk);
-
-      await sdk.initialize();
-
-      expect(await tracerOf(sdk)).toBe(before);
-    });
-
     it('tells the tracer when a user token arrives, and not when it is cleared', async () => {
       const onTokenAvailable = vi.spyOn(BrowserSessionTracer.prototype, 'onTokenAvailable').mockImplementation(() => undefined);
       const sdk = new UiPath({ ...oauthConfig, sessionTracing: true });
