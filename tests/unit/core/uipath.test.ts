@@ -36,11 +36,21 @@ const mockTokenManager = {
 
 const mockLogout = vi.fn();
 const mockAuthenticate = vi.fn().mockResolvedValue(true);
+const mockHasValidToken = vi.fn(() => true);
+
+const OAUTH_CONFIG = {
+  baseUrl: TEST_CONSTANTS.BASE_URL,
+  orgName: TEST_CONSTANTS.ORGANIZATION_ID,
+  tenantName: TEST_CONSTANTS.TENANT_ID,
+  clientId: TEST_CONSTANTS.CLIENT_ID,
+  redirectUri: TEST_CONSTANTS.REDIRECT_URI,
+  scope: TEST_CONSTANTS.OAUTH_SCOPE,
+};
 
 vi.mock('../../../src/core/auth/service', () => {
   const AuthService: any = vi.fn().mockImplementation(function () { return ({
     getTokenManager: () => mockTokenManager,
-    hasValidToken: () => true,
+    hasValidToken: () => mockHasValidToken(),
     getToken: () => 'mock-access-token',
     authenticateWithSecret: vi.fn(),
     authenticate: mockAuthenticate,
@@ -358,6 +368,188 @@ describe('UiPath Core', () => {
 
       listener({ token: TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN });
       expect(onTokenAvailable).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('Session tracer startup', () => {
+    beforeEach(() => {
+      mockPlatform.isBrowser = true;
+      vi.stubGlobal('window', { location: { search: '' } });
+      mockGetValidToken.mockReset();
+    });
+
+    afterEach(() => {
+      mockPlatform.isBrowser = false;
+      vi.unstubAllGlobals();
+      vi.restoreAllMocks();
+    });
+
+    it('keeps the app running and warns when the tracer cannot start', async () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+      const failure = new Error(TEST_CONSTANTS.ERROR_MESSAGE);
+      vi.spyOn(BrowserSessionTracer.prototype, 'start').mockImplementation(() => {
+        throw failure;
+      });
+
+      const sdk = new UiPath({ ...OAUTH_CONFIG, sessionTracing: true });
+
+      await vi.waitFor(() => expect(warn).toHaveBeenCalledWith(expect.stringContaining('Session tracing could not start'), failure));
+      expect(sdk).toBeInstanceOf(UiPath);
+    });
+
+    it('reads the token for the tracer from the token manager when it sends', async () => {
+      mockGetValidToken.mockResolvedValue(TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN);
+      vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 500 })));
+
+      mockTokenManager.onTokenChange.mockClear();
+      const sdk = new UiPath({ ...OAUTH_CONFIG, sessionTracing: true });
+      await vi.waitFor(() => expect(getContext(sdk).get(SESSION_TRACER_KEY)).toBeDefined());
+      const [listener] = mockTokenManager.onTokenChange.mock.calls.at(-1) as [(tokenInfo?: { token: string }) => void];
+
+      listener({ token: TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN });
+
+      await vi.waitFor(() => expect(mockGetValidToken).toHaveBeenCalled());
+    });
+  });
+
+  describe('initialize() sign-in flow', () => {
+    beforeEach(() => {
+      mockAuthenticate.mockClear();
+    });
+
+    afterEach(() => {
+      mockHasValidToken.mockReset();
+      mockHasValidToken.mockReturnValue(true);
+      mockAuthenticate.mockReset();
+      mockAuthenticate.mockResolvedValue(true);
+      vi.mocked(AuthService.isInOAuthCallback).mockReturnValue(false);
+      mockLoadFromMetaTags.mockReset();
+    });
+
+    it('completes the OAuth callback and stops there when the sign-in succeeds', async () => {
+      vi.mocked(AuthService.isInOAuthCallback).mockReturnValue(true);
+      const sdk = new UiPath(OAUTH_CONFIG);
+
+      await sdk.initialize();
+
+      expect(mockAuthenticate).toHaveBeenCalledTimes(1);
+      expect(sdk.isInitialized()).toBe(true);
+    });
+
+    it('starts a new sign-in when the OAuth callback does not yield a session', async () => {
+      vi.mocked(AuthService.isInOAuthCallback).mockReturnValue(true);
+      mockHasValidToken.mockReturnValue(false);
+      mockAuthenticate.mockResolvedValue(false);
+      const sdk = new UiPath(OAUTH_CONFIG);
+
+      await sdk.initialize();
+
+      expect(mockAuthenticate).toHaveBeenCalledTimes(2);
+      expect(sdk.isInitialized()).toBe(false);
+    });
+
+    it('starts a sign-in and becomes initialized once it yields a session', async () => {
+      mockHasValidToken.mockReturnValueOnce(false).mockReturnValue(true);
+      const sdk = new UiPath(OAUTH_CONFIG);
+
+      await sdk.initialize();
+
+      expect(mockAuthenticate).toHaveBeenCalledWith(expect.objectContaining({ clientId: TEST_CONSTANTS.CLIENT_ID }));
+      expect(sdk.isInitialized()).toBe(true);
+    });
+
+    it('does not start a sign-in when a valid token already exists', async () => {
+      const sdk = new UiPath(OAUTH_CONFIG);
+
+      await sdk.initialize();
+
+      expect(mockAuthenticate).not.toHaveBeenCalled();
+      expect(sdk.isInitialized()).toBe(true);
+    });
+
+    it('stays uninitialized when the sign-in redirects away without a session', async () => {
+      mockHasValidToken.mockReturnValue(false);
+      mockAuthenticate.mockResolvedValue(false);
+      const sdk = new UiPath(OAUTH_CONFIG);
+
+      await sdk.initialize();
+
+      expect(sdk.isInitialized()).toBe(false);
+    });
+
+    it('wraps an authentication error with the initialization failure message', async () => {
+      mockHasValidToken.mockReturnValue(false);
+      mockAuthenticate.mockRejectedValue(new Error(TEST_CONSTANTS.ERROR_MESSAGE));
+      const sdk = new UiPath(OAUTH_CONFIG);
+
+      await expect(sdk.initialize()).rejects.toThrow(`Failed to initialize UiPath SDK: ${TEST_CONSTANTS.ERROR_MESSAGE}`);
+    });
+
+    it('reports an unknown error when a non-Error value is thrown during initialization', async () => {
+      mockHasValidToken.mockReturnValue(false);
+      mockAuthenticate.mockRejectedValue(TEST_CONSTANTS.ERROR_MESSAGE);
+      const sdk = new UiPath(OAUTH_CONFIG);
+
+      await expect(sdk.initialize()).rejects.toThrow('Failed to initialize UiPath SDK: An unknown error occurred');
+    });
+  });
+
+  describe('completeOAuth()', () => {
+    afterEach(() => {
+      mockHasValidToken.mockReset();
+      mockHasValidToken.mockReturnValue(true);
+      mockAuthenticate.mockReset();
+      mockAuthenticate.mockResolvedValue(true);
+      vi.mocked(AuthService.isInOAuthCallback).mockReturnValue(false);
+      mockLoadFromMetaTags.mockReset();
+    });
+
+    it('rejects when the page is not an OAuth callback', async () => {
+      const sdk = new UiPath(OAUTH_CONFIG);
+
+      await expect(sdk.completeOAuth()).rejects.toThrow('Not in OAuth callback state');
+      expect(mockAuthenticate).not.toHaveBeenCalled();
+    });
+
+    it('resolves to false when the sign-in does not yield a session', async () => {
+      vi.mocked(AuthService.isInOAuthCallback).mockReturnValue(true);
+      mockAuthenticate.mockResolvedValue(false);
+      const sdk = new UiPath(OAUTH_CONFIG);
+
+      await expect(sdk.completeOAuth()).resolves.toBe(false);
+
+      expect(sdk.isInitialized()).toBe(false);
+    });
+
+    it('wraps an authentication error with the OAuth failure message', async () => {
+      vi.mocked(AuthService.isInOAuthCallback).mockReturnValue(true);
+      mockAuthenticate.mockRejectedValue(new Error(TEST_CONSTANTS.ERROR_MESSAGE));
+      const sdk = new UiPath(OAUTH_CONFIG);
+
+      await expect(sdk.completeOAuth()).rejects.toThrow(`Failed to complete OAuth: ${TEST_CONSTANTS.ERROR_MESSAGE}`);
+    });
+
+    it('reports an unknown error when a non-Error value is thrown during the sign-in', async () => {
+      vi.mocked(AuthService.isInOAuthCallback).mockReturnValue(true);
+      mockAuthenticate.mockRejectedValue(TEST_CONSTANTS.ERROR_MESSAGE);
+      const sdk = new UiPath(OAUTH_CONFIG);
+
+      await expect(sdk.completeOAuth()).rejects.toThrow('Failed to complete OAuth: An unknown error occurred');
+    });
+
+    it('loads the configuration from the page first when the constructor did not receive a complete one', async () => {
+      vi.mocked(AuthService.isInOAuthCallback).mockReturnValue(true);
+      mockLoadFromMetaTags.mockReturnValueOnce(null).mockReturnValue({
+        baseUrl: TEST_CONSTANTS.BASE_URL,
+        orgName: TEST_CONSTANTS.ORGANIZATION_ID,
+        tenantName: TEST_CONSTANTS.TENANT_ID,
+      });
+      const sdk = new UiPath({ clientId: TEST_CONSTANTS.CLIENT_ID, redirectUri: TEST_CONSTANTS.REDIRECT_URI, scope: TEST_CONSTANTS.OAUTH_SCOPE });
+
+      await expect(sdk.completeOAuth()).resolves.toBe(true);
+
+      expect(getConfig(sdk).baseUrl).toBe(TEST_CONSTANTS.BASE_URL);
+      expect(sdk.isInitialized()).toBe(true);
     });
   });
 
@@ -899,6 +1091,16 @@ describe('UiPath Core', () => {
       await sdk.initialize();
 
       expect(getContext(sdk).get(DEBUG_CONTEXT_KEY)).toBeUndefined();
+    });
+
+    it('keeps a debug context the host already delivered ahead of the jobKey on the page', async () => {
+      openPage(debugSearch, DEBUG_SOURCE);
+      const sdk = new UiPath(oauthConfig);
+      getContext(sdk).set(DEBUG_CONTEXT_KEY, { jobKey: JOB_TEST_CONSTANTS.JOB_KEY_2 });
+
+      await sdk.initialize();
+
+      expect(getContext(sdk).get(DEBUG_CONTEXT_KEY)).toEqual({ jobKey: JOB_TEST_CONSTANTS.JOB_KEY_2 });
     });
 
     it('ignores a jobKey that is not a GUID', async () => {

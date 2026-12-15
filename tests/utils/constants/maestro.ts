@@ -286,3 +286,42 @@ export const MAESTRO_TEST_CONSTANTS = {
     }
   }
 } as const;
+/** Process incident summary values (`processIncidents.getAll`). */
+export const PROCESS_INCIDENT_TEST_CONSTANTS = {
+  COUNT: 3,
+  ERROR_MESSAGE: 'Activity failed with an unhandled exception',
+  FIRST_TIME_UTC: '2000-01-01T00:00:00.000Z',
+  ERROR_INCIDENTS_FAILED: 'Failed to fetch incident summary',
+} as const;
+
+/** BPMN incident-enrichment values (`BpmnHelpers`). */
+export const BPMN_INCIDENT_TEST_CONSTANTS = {
+  INSTANCE_ID: 'instance-a',
+  OTHER_INSTANCE_ID: 'instance-b',
+  FOLDER_KEY: 'folder-key-1',
+  TASK_ELEMENT_ID: 'Task_1',
+  TASK_ELEMENT_NAME: 'Send invoice',
+  TASK_ELEMENT_TYPE: 'Service Task',
+  GATEWAY_ELEMENT_ID: 'Gateway_1',
+  GATEWAY_ELEMENT_TYPE: 'Exclusive Gateway',
+  MISSING_ELEMENT_ID: 'Missing_1',
+  ERROR_TIME_UTC: '2000-01-01T00:00:00.000Z',
+  ERROR_MESSAGE: 'BPMN fetch failed',
+  /** One named task, one gateway with no name, and one tag without an id (skipped). */
+  BPMN_XML: '<bpmn:definitions id="Definitions_1"><bpmn:process id="Process_1"><bpmn:serviceTask id="Task_1" name="Send invoice" /><bpmn:exclusiveGateway id="Gateway_1"></bpmn:exclusiveGateway><bpmn:sequenceFlow sourceRef="Task_1" /></bpmn:process></bpmn:definitions>',
+} as const;
+
+/** Extra case stage and SLA values for branches the shared fixtures do not reach. */
+export const CASE_COVERAGE_TEST_CONSTANTS = {
+  /** A task name that is not a `=bindings.` expression, so it is used as written. */
+  PLAIN_TASK_NAME: 'Plain task name',
+  /** A malformed task group: the API sends a task where a list of tasks belongs. */
+  MALFORMED_TASK_GROUP: 'not-a-task-group',
+  /** A case app overview that is not a list, which the enrichment cannot map over. */
+  MALFORMED_OVERVIEW: 'not-a-list',
+  /** The ISO form of `MAESTRO_TEST_CONSTANTS.SLA_DUE_TIME` and `SLA_LAST_MODIFIED_TIME`. */
+  SLA_DUE_TIME_ISO: '2026-05-08T11:20:17.000Z',
+  SLA_LAST_MODIFIED_TIME_ISO: '2026-04-28T11:20:17.000Z',
+  SLA_WINDOW_START: new Date('2026-04-01T00:00:00Z'),
+  SLA_WINDOW_END: new Date('2026-05-01T00:00:00Z'),
+} as const;

@@ -3,9 +3,11 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { MaestroProcessesService } from '../../../../src/services/maestro/processes';
 import { MAESTRO_ENDPOINTS } from '../../../../src/utils/constants/endpoints';
 import { ApiClient } from '../../../../src/core/http/api-client';
+import { FOLDER_KEY } from '../../../../src/utils/constants/headers';
 import { TimeInterval } from '../../../../src/models/maestro';
 import {
   MAESTRO_TEST_CONSTANTS,
+  BPMN_INCIDENT_TEST_CONSTANTS,
   createMockProcess,
   createMockProcessesApiResponse,
   createMockTopRunCountResponse,
@@ -194,6 +196,47 @@ describe('MaestroProcessesService', () => {
         MAESTRO_ENDPOINTS.PROCESSES.GET_ALL,
         { params: { packageId: MAESTRO_TEST_CONSTANTS.PACKAGE_ID } }
       );
+    });
+  });
+
+  describe('getIncidents', () => {
+    const incident = {
+      instanceId: BPMN_INCIDENT_TEST_CONSTANTS.INSTANCE_ID,
+      elementId: BPMN_INCIDENT_TEST_CONSTANTS.TASK_ELEMENT_ID,
+      errorTimeUtc: BPMN_INCIDENT_TEST_CONSTANTS.ERROR_TIME_UTC,
+    };
+
+    it('should fetch the process incidents and annotate them with BPMN element details', async () => {
+      mockApiClient.get
+        .mockResolvedValueOnce([incident])
+        .mockResolvedValueOnce(BPMN_INCIDENT_TEST_CONSTANTS.BPMN_XML);
+
+      const result = await service.getIncidents(MAESTRO_TEST_CONSTANTS.PROCESS_KEY, BPMN_INCIDENT_TEST_CONSTANTS.FOLDER_KEY);
+
+      expect(mockApiClient.get).toHaveBeenNthCalledWith(
+        1,
+        MAESTRO_ENDPOINTS.INCIDENTS.GET_BY_PROCESS(MAESTRO_TEST_CONSTANTS.PROCESS_KEY),
+        { headers: expect.objectContaining({ [FOLDER_KEY]: BPMN_INCIDENT_TEST_CONSTANTS.FOLDER_KEY }) }
+      );
+      expect(result).toHaveLength(1);
+      expect(result[0].errorTime).toBe(BPMN_INCIDENT_TEST_CONSTANTS.ERROR_TIME_UTC);
+      expect(result[0].incidentElementActivityName).toBe(BPMN_INCIDENT_TEST_CONSTANTS.TASK_ELEMENT_NAME);
+    });
+
+    it('should return no incidents when the response carries none', async () => {
+      mockApiClient.get.mockResolvedValueOnce(null);
+
+      await expect(
+        service.getIncidents(MAESTRO_TEST_CONSTANTS.PROCESS_KEY, BPMN_INCIDENT_TEST_CONSTANTS.FOLDER_KEY)
+      ).resolves.toEqual([]);
+    });
+
+    it('should handle API errors', async () => {
+      mockApiClient.get.mockRejectedValue(new Error(TEST_CONSTANTS.ERROR_MESSAGE));
+
+      await expect(
+        service.getIncidents(MAESTRO_TEST_CONSTANTS.PROCESS_KEY, BPMN_INCIDENT_TEST_CONSTANTS.FOLDER_KEY)
+      ).rejects.toThrow(TEST_CONSTANTS.ERROR_MESSAGE);
     });
   });
 

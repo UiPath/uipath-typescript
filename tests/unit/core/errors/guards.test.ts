@@ -2,6 +2,8 @@
 import { describe, it, expect, beforeAll, vi } from 'vitest';
 import * as guards from '@/core/errors/guards';
 import { UiPathError } from '@/core/errors/base';
+import { ServerError } from '@/core/errors/server';
+import { ERROR_PARSER_TEST_CONSTANTS } from '../../../utils/constants/errors';
 
 type Errors = typeof import('@/core/errors');
 
@@ -66,5 +68,28 @@ describe('error type guards', () => {
     const error = new otherCopy.ServerError({ message: 'boom', statusCode: 503 });
 
     expect(guards.getErrorDetails(error)).toEqual({ message: 'boom', statusCode: 503 });
+  });
+  describe('getErrorDetails', () => {
+    it('should return the message and status code of a UiPathError', () => {
+      const error = new ServerError({ message: ERROR_PARSER_TEST_CONSTANTS.FACTORY_MESSAGE, statusCode: 503 });
+
+      expect(guards.getErrorDetails(error)).toEqual({
+        message: ERROR_PARSER_TEST_CONSTANTS.FACTORY_MESSAGE,
+        statusCode: 503,
+      });
+    });
+
+    it('should return only the message of a plain Error', () => {
+      const details = guards.getErrorDetails(new Error(ERROR_PARSER_TEST_CONSTANTS.FACTORY_MESSAGE));
+
+      expect(details).toEqual({ message: ERROR_PARSER_TEST_CONSTANTS.FACTORY_MESSAGE });
+      expect(details).not.toHaveProperty('statusCode');
+    });
+
+    it('should stringify a non-Error value', () => {
+      expect(guards.getErrorDetails(ERROR_PARSER_TEST_CONSTANTS.FACTORY_MESSAGE)).toEqual({
+        message: ERROR_PARSER_TEST_CONSTANTS.FACTORY_MESSAGE,
+      });
+    });
   });
 });

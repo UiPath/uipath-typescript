@@ -4,7 +4,7 @@ import { AssetService } from '@/services/orchestrator/assets';
 import { createServiceTestDependencies } from '@tests/utils/setup';
 import { ASSET_TEST_CONSTANTS } from '@tests/utils/constants/assets';
 import { TEST_CONSTANTS } from '@tests/utils/constants/common';
-import { AuthorizationError, NotFoundError, ServerError, UiPathError } from '@/core/errors';
+import { AuthorizationError, NetworkError, NotFoundError, ServerError, UiPathError } from '@/core/errors';
 
 // The ApiClient is real here, so the errors come from the transport and not from a mock.
 
@@ -80,5 +80,14 @@ describe('AssetService.getSecretValue error surface', () => {
     expect((error as AuthorizationError).statusCode).toBe(403);
     expect(vi.mocked(fetch)).toHaveBeenCalledTimes(2);
     expect(surface(error as AuthorizationError)).not.toContain(DUMMY_SECRET_START);
+  });
+
+  it('should return a network failure as it is, as no response was read', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError(TEST_CONSTANTS.ERROR_MESSAGE)));
+
+    const error = await readSecret();
+
+    expect(error).toBeInstanceOf(NetworkError);
+    expect((error as NetworkError).message).toBe(TEST_CONSTANTS.ERROR_MESSAGE);
   });
 });

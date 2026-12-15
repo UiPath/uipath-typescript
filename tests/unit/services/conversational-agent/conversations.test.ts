@@ -15,6 +15,8 @@ import {
 import { createServiceTestDependencies, createMockApiClient } from '@tests/utils/setup';
 import { CONVERSATION_ENDPOINTS, ATTACHMENT_ENDPOINTS } from '@/utils/constants/endpoints';
 import { ConversationEndReason } from '@/models/conversational-agent';
+import { LogLevel } from '@/core/websocket';
+import { SessionManager } from '@/services/conversational-agent/conversations/session/session-manager';
 import type { ConversationGetAllOptions } from '@/models/conversational-agent';
 
 // ===== MOCKING =====
@@ -802,6 +804,82 @@ describe('ConversationalAgent.conversations Unit Tests', () => {
       conversationalAgent.conversations.disconnect();
 
       expect(sessionManager.disconnect).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('real-time sessions', () => {
+    const getSessionManagerMock = () => vi.mocked(SessionManager).mock.results.at(-1)!.value;
+
+    it('should start a session and emit a startSession event through the session manager', () => {
+      const sessionManager = getSessionManagerMock();
+
+      const session = conversationalAgent.conversations.startSession(CONVERSATIONAL_AGENT_TEST_CONSTANTS.CONVERSATION_ID);
+
+      expect(session.conversationId).toBe(CONVERSATIONAL_AGENT_TEST_CONSTANTS.CONVERSATION_ID);
+      expect(sessionManager.setEventDispatcher).toHaveBeenCalledTimes(1);
+      expect(sessionManager.emitEvent).toHaveBeenCalledWith(
+        expect.objectContaining({
+          conversationId: CONVERSATIONAL_AGENT_TEST_CONSTANTS.CONVERSATION_ID,
+          startSession: expect.any(Object),
+        })
+      );
+      expect(sessionManager.setLogLevel).not.toHaveBeenCalled();
+    });
+
+    it('should apply logLevel to the session manager and not forward it in the start event', () => {
+      const sessionManager = getSessionManagerMock();
+
+      conversationalAgent.conversations.startSession(
+        CONVERSATIONAL_AGENT_TEST_CONSTANTS.CONVERSATION_ID,
+        { logLevel: LogLevel.Debug }
+      );
+
+      expect(sessionManager.setLogLevel).toHaveBeenCalledWith(LogLevel.Debug);
+      const emitted = sessionManager.emitEvent.mock.calls[0][0];
+      expect(emitted.startSession).not.toHaveProperty('logLevel');
+    });
+
+    it('should return the active session via getSession and undefined for unknown conversations', () => {
+      const session = conversationalAgent.conversations.startSession(CONVERSATIONAL_AGENT_TEST_CONSTANTS.CONVERSATION_ID);
+
+      expect(conversationalAgent.conversations.getSession(CONVERSATIONAL_AGENT_TEST_CONSTANTS.CONVERSATION_ID)).toBe(session);
+      expect(conversationalAgent.conversations.getSession(TEST_CONSTANTS.NON_EXISTENT_ID)).toBeUndefined();
+    });
+
+    it('should iterate active sessions through the sessions getter', () => {
+      const session = conversationalAgent.conversations.startSession(CONVERSATIONAL_AGENT_TEST_CONSTANTS.CONVERSATION_ID);
+
+      expect(Array.from(conversationalAgent.conversations.sessions)).toEqual([session]);
+    });
+
+    it('should send a session end event when endSession is called for an active session', () => {
+      const sessionManager = getSessionManagerMock();
+      conversationalAgent.conversations.startSession(CONVERSATIONAL_AGENT_TEST_CONSTANTS.CONVERSATION_ID);
+      sessionManager.emitEvent.mockClear();
+
+      conversationalAgent.conversations.endSession(CONVERSATIONAL_AGENT_TEST_CONSTANTS.CONVERSATION_ID);
+
+      expect(sessionManager.emitEvent).toHaveBeenCalledWith(
+        expect.objectContaining({
+          conversationId: CONVERSATIONAL_AGENT_TEST_CONSTANTS.CONVERSATION_ID,
+          endSession: expect.any(Object),
+        })
+      );
+    });
+
+    it('should do nothing when endSession is called for an unknown conversation', () => {
+      const sessionManager = getSessionManagerMock();
+
+      conversationalAgent.conversations.endSession(TEST_CONSTANTS.NON_EXISTENT_ID);
+
+      expect(sessionManager.emitEvent).not.toHaveBeenCalled();
+    });
+
+    it('should expose the same event helper manager instance through the events getter', () => {
+      const events = conversationalAgent.conversations.events;
+
+      expect(events).toBe(conversationalAgent.conversations.events);
+      expect(getSessionManagerMock().setEventDispatcher).toHaveBeenCalledWith(events);
     });
   });
 });

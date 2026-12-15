@@ -12,6 +12,7 @@ import {
   TaskGetAllOptions,
   TaskGetUsersOptions
 } from '../../../../src/models/action-center/tasks.types';
+import type { TaskGetResponse } from '../../../../src/models/action-center/tasks.models';
 import { PaginationHelpers } from '../../../../src/utils/pagination/helpers';
 import { ApiClient } from '../../../../src/core/http/api-client';
 import { createServiceTestDependencies, createMockApiClient } from '../../../utils/setup';
@@ -1374,6 +1375,77 @@ describe('TaskService Unit Tests', () => {
       vi.mocked(PaginationHelpers.getAll).mockRejectedValue(error);
 
       await expect(taskService.getUsers(TEST_CONSTANTS.FOLDER_ID)).rejects.toThrow(TEST_CONSTANTS.ERROR_MESSAGE);
+    });
+  });
+
+  describe('pagination configuration closures', () => {
+    beforeEach(async () => {
+      await useRealTransforms();
+    });
+
+    afterEach(() => {
+      useIdentityTransforms();
+    });
+
+    it('should resolve the users endpoint from the folder id and camelCase user items in getUsers', async () => {
+      vi.mocked(PaginationHelpers.getAll).mockResolvedValue({ items: [], totalCount: 0 });
+      await taskService.getUsers(TEST_CONSTANTS.FOLDER_ID);
+
+      const [[config]] = vi.mocked(PaginationHelpers.getAll).mock.calls;
+      const user = config.transformFn!({
+        Id: 7,
+        DisplayName: TASK_TEST_CONSTANTS.USER_DISPLAY_NAME_PREFIX,
+        EmailAddress: `${TASK_TEST_CONSTANTS.USER_USERNAME_PREFIX}@example.com`
+      });
+
+      expect(config.getEndpoint(TEST_CONSTANTS.FOLDER_ID)).toBe(TASK_ENDPOINTS.GET_TASK_USERS(TEST_CONSTANTS.FOLDER_ID));
+      expect(user).toEqual({
+        id: 7,
+        displayName: TASK_TEST_CONSTANTS.USER_DISPLAY_NAME_PREFIX,
+        emailAddress: `${TASK_TEST_CONSTANTS.USER_USERNAME_PREFIX}@example.com`
+      });
+      expect(user).not.toHaveProperty('DisplayName');
+    });
+
+    it('should rename fields, map status and attach bound methods for items returned by getAll', async () => {
+      vi.mocked(PaginationHelpers.getAll).mockResolvedValue({ items: [], totalCount: 0 });
+      await taskService.getAll();
+
+      const [[config]] = vi.mocked(PaginationHelpers.getAll).mock.calls;
+      const task = config.transformFn!({
+        Id: TASK_TEST_CONSTANTS.TASK_ID,
+        Title: TASK_TEST_CONSTANTS.TASK_TITLE,
+        Status: 1,
+        CreationTime: TASK_TEST_CONSTANTS.CREATION_TIME,
+        OrganizationUnitId: TEST_CONSTANTS.FOLDER_ID
+      }) as TaskGetResponse;
+
+      expect(task.id).toBe(TASK_TEST_CONSTANTS.TASK_ID);
+      expect(task.title).toBe(TASK_TEST_CONSTANTS.TASK_TITLE);
+      expect(task.status).toBe(TaskStatus.Pending);
+      expect(task.createdTime).toBe(TASK_TEST_CONSTANTS.CREATION_TIME);
+      expect(task.folderId).toBe(TEST_CONSTANTS.FOLDER_ID);
+      expect(task).not.toHaveProperty('CreationTime');
+      expect(task).not.toHaveProperty('OrganizationUnitId');
+      expect(typeof task.assign).toBe('function');
+      expect(typeof task.complete).toBe('function');
+    });
+  });
+
+  describe('getById with an unrecognised task type', () => {
+    it('should return the task from the generic endpoint response with bound methods without a type-specific lookup', async () => {
+      const unknownType = 'FutureTask';
+      mockApiClient.get.mockResolvedValue(createMockTaskGetResponse({
+        id: TASK_TEST_CONSTANTS.TASK_ID,
+        type: unknownType
+      }));
+
+      const result = await taskService.getById(TASK_TEST_CONSTANTS.TASK_ID, {}, TEST_CONSTANTS.FOLDER_ID);
+
+      expect(mockApiClient.get).toHaveBeenCalledTimes(1);
+      expect(result.id).toBe(TASK_TEST_CONSTANTS.TASK_ID);
+      expect(result.type).toBe(unknownType);
+      expect(typeof result.assign).toBe('function');
     });
   });
 });

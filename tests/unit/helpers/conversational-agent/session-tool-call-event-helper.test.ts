@@ -528,4 +528,31 @@ describe('AsyncToolCallEventHelper', () => {
       }).not.toThrow();
     });
   });
+
+  describe('deprecated end alias', () => {
+    it('should emit endToolCall when sendEndToolCall is called', () => {
+      const { emitSpy, toolCall } = createAsyncToolCall();
+
+      toolCall.sendEndToolCall();
+
+      expect(toolCall.ended).toBe(true);
+      expect(toolCall.deleted).toBe(true);
+      expect(emitSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          asyncToolCall: expect.objectContaining({ toolCallId: TOOL_CALL_ID, endToolCall: {} }),
+        })
+      );
+    });
+  });
+
+  describe('error scope', () => {
+    it('should report inErrorScope from the parent session', () => {
+      const { session, toolCall } = createAsyncToolCall();
+      expect(toolCall.inErrorScope).toBe(false);
+
+      session.sendErrorStart({ errorId: 'session-err-1', message: 'session error' });
+
+      expect(toolCall.inErrorScope).toBe(true);
+    });
+  });
 });

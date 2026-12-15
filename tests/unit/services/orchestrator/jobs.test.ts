@@ -22,7 +22,7 @@ import { JOB_ENDPOINTS, ORCHESTRATOR_ATTACHMENT_ENDPOINTS } from '../../../../sr
 import { StopStrategy } from '../../../../src/models/orchestrator/processes.types';
 import { JOB_KEY_RESOLUTION_CHUNK_SIZE } from '../../../../src/models/orchestrator/jobs.constants';
 import { FOLDER_ID } from '../../../../src/utils/constants/headers';
-import { ValidationError } from '../../../../src/core/errors';
+import { ServerError, ValidationError } from '../../../../src/core/errors';
 
 // ===== MOCKING =====
 vi.mock('../../../../src/core/http/api-client');
@@ -319,6 +319,41 @@ describe('JobService Unit Tests', () => {
   });
 
   describe('getOutput', () => {
+    it('should throw ValidationError when folderId is omitted outside a public app', async () => {
+      await expect(jobService.getOutput(JOB_TEST_CONSTANTS.JOB_KEY)).rejects.toBeInstanceOf(ValidationError);
+      expect(mockApiClient.get).not.toHaveBeenCalled();
+    });
+
+    it('should throw ServerError when OutputArguments is not valid JSON', async () => {
+      mockApiClient.get.mockResolvedValueOnce({
+        OutputArguments: JOB_TEST_CONSTANTS.INVALID_JSON_CONTENT,
+        OutputFile: null,
+      });
+
+      await expect(jobService.getOutput(JOB_TEST_CONSTANTS.JOB_KEY, TEST_CONSTANTS.FOLDER_ID)).rejects.toBeInstanceOf(ServerError);
+    });
+
+    it('should throw ServerError when the output file is not valid JSON', async () => {
+      mockApiClient.get.mockResolvedValueOnce({
+        OutputArguments: null,
+        OutputFile: JOB_TEST_CONSTANTS.OUTPUT_FILE_KEY,
+      });
+      mockApiClient.get.mockResolvedValueOnce({
+        Name: 'output.json',
+        BlobFileAccess: {
+          Uri: JOB_TEST_CONSTANTS.BLOB_URI,
+          Headers: { Keys: [], Values: [] },
+          RequiresAuth: false,
+        },
+      });
+      vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+        ok: true,
+        text: () => Promise.resolve(JOB_TEST_CONSTANTS.INVALID_JSON_CONTENT),
+      }));
+
+      await expect(jobService.getOutput(JOB_TEST_CONSTANTS.JOB_KEY, TEST_CONSTANTS.FOLDER_ID)).rejects.toBeInstanceOf(ServerError);
+    });
+
     it('should return parsed inline output when OutputArguments is set', async () => {
       mockApiClient.get.mockResolvedValueOnce({
         OutputArguments: JOB_TEST_CONSTANTS.OUTPUT_ARGUMENTS,

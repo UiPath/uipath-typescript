@@ -32,7 +32,8 @@ describe('Process Instance Models', () => {
       pause: vi.fn(),
       resume: vi.fn(),
       retry: vi.fn(),
-      getVariables: vi.fn()
+      getVariables: vi.fn(),
+      getIncidents: vi.fn()
     } as any;
   });
 
@@ -284,6 +285,35 @@ describe('Process Instance Models', () => {
         const invalidInstance = createProcessInstanceWithMethods(invalidInstanceData, mockService);
 
         await expect(invalidInstance.retry()).rejects.toThrow('Process instance folder key is undefined');
+      });
+    });
+
+    describe('processInstance.getIncidents()', () => {
+      it('should call service.getIncidents with bound instanceId and folderKey', async () => {
+        const instance = createProcessInstanceWithMethods(createMockProcessInstance(), mockService);
+        mockService.getIncidents = vi.fn().mockResolvedValue([]);
+
+        const result = await instance.getIncidents();
+
+        expect(mockService.getIncidents).toHaveBeenCalledWith(
+          MAESTRO_TEST_CONSTANTS.INSTANCE_ID,
+          MAESTRO_TEST_CONSTANTS.FOLDER_KEY
+        );
+        expect(result).toEqual([]);
+      });
+
+      it('should throw error if instanceId is undefined', async () => {
+        const instance = createProcessInstanceWithMethods(createMockProcessInstance({ instanceId: undefined }), mockService);
+
+        await expect(instance.getIncidents()).rejects.toThrow('Process instance ID is undefined');
+        expect(mockService.getIncidents).not.toHaveBeenCalled();
+      });
+
+      it('should throw error if folderKey is undefined', async () => {
+        const instance = createProcessInstanceWithMethods(createMockProcessInstance({ folderKey: undefined }), mockService);
+
+        await expect(instance.getIncidents()).rejects.toThrow('Process instance folder key is undefined');
+        expect(mockService.getIncidents).not.toHaveBeenCalled();
       });
     });
 

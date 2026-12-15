@@ -20,7 +20,7 @@ import {
 } from '../../../utils/constants';
 import { createServiceTestDependencies, createMockApiClient } from '../../../utils/setup';
 import { createHeldSessionLicense } from '../../../utils/mocks/session-license';
-import { JobPriority, ProcessGetAllOptions, ProcessGetByIdOptions, ProcessRef, ProcessStartRefOptions, ProcessStartRequest } from '../../../../src/models/orchestrator/processes.types';
+import { JobPriority, ProcessGetAllOptions, ProcessGetResponse, ProcessGetByIdOptions, ProcessRef, ProcessStartRefOptions, ProcessStartRequest } from '../../../../src/models/orchestrator/processes.types';
 import { FOLDER_ID, FOLDER_KEY, FOLDER_PATH_ENCODED, JOB_KEY } from '../../../../src/utils/constants/headers';
 import { DEBUG_CONTEXT_KEY } from '../../../../src/core/context/execution';
 import { TRACE_CONTEXT_KEY } from '@/core/context/trace';
@@ -142,6 +142,32 @@ describe('ProcessService Unit Tests', () => {
 
       expect(result).toEqual(mockResponse);
       expect(result.items).toHaveLength(2);
+    });
+
+    it('should transform each raw process to SDK field names', async () => {
+      vi.mocked(PaginationHelpers.getAll).mockResolvedValue({ items: [], totalCount: 0 });
+
+      await service.getAll();
+
+      const { transformFn } = vi.mocked(PaginationHelpers.getAll).mock.calls[0][0];
+      const transformed = transformFn!(createMockRawOrchestratorProcess()) as ProcessGetResponse;
+
+      expect(transformed.id).toBe(PROCESS_TEST_CONSTANTS.PROCESS_ID);
+      expect(transformed.packageKey).toBe(PROCESS_TEST_CONSTANTS.PROCESS_KEY);
+      expect(transformed.packageVersion).toBe(PROCESS_TEST_CONSTANTS.PACKAGE_VERSION);
+      expect(transformed.createdTime).toBe(PROCESS_TEST_CONSTANTS.TIME);
+      expect(transformed).not.toHaveProperty('ProcessVersion');
+      expect(transformed).not.toHaveProperty('CreationTime');
+    });
+
+    it('should list processes from the same endpoint whether or not a folder is given', async () => {
+      vi.mocked(PaginationHelpers.getAll).mockResolvedValue({ items: [], totalCount: 0 });
+
+      await service.getAll();
+
+      const { getEndpoint } = vi.mocked(PaginationHelpers.getAll).mock.calls[0][0];
+      expect(getEndpoint(undefined)).toBe(PROCESS_ENDPOINTS.GET_ALL);
+      expect(getEndpoint(TEST_CONSTANTS.FOLDER_ID)).toBe(PROCESS_ENDPOINTS.GET_ALL);
     });
 
     it('should handle folderId filter', async () => {
@@ -906,6 +932,30 @@ describe('ProcessService Unit Tests', () => {
       } finally {
         delete (globalThis as Record<symbol, unknown>)[OVERRIDE_KEY];
       }
+    });
+
+    it('rejects a missing first argument with ValidationError before hitting the API', async () => {
+      // @ts-expect-error -- deliberately malformed: a null identity is neither a ProcessRef nor a request
+      await expect(service.start(null, { folderId: TEST_CONSTANTS.FOLDER_ID })).rejects.toBeInstanceOf(ValidationError);
+
+      expect(mockApiClient.post).not.toHaveBeenCalled();
+    });
+
+    it('rejects a first argument that is not an object with ValidationError before hitting the API', async () => {
+      // @ts-expect-error -- deliberately malformed: a string is neither a ProcessRef nor a request
+      await expect(service.start(PROCESS_TEST_CONSTANTS.PROCESS_NAME, { folderId: TEST_CONSTANTS.FOLDER_ID })).rejects.toBeInstanceOf(ValidationError);
+
+      expect(mockApiClient.post).not.toHaveBeenCalled();
+    });
+
+    it('sends the legacy request unchanged when it carries an empty identity and no override applies', async () => {
+      mockApiClient.post.mockResolvedValue(createMockProcessStartApiResponse([createMockProcessStartResponse()]));
+
+      await service.start({ processKey: '' }, { folderId: TEST_CONSTANTS.FOLDER_ID });
+
+      const [, body] = mockApiClient.post.mock.calls[0];
+      expect(body.startInfo.releaseName).toBeUndefined();
+      expect(body.startInfo.releaseKey).toBe('');
     });
 
     it('rejects an empty ProcessRef with ValidationError before hitting the API', async () => {

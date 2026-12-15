@@ -42,6 +42,8 @@ export default defineConfig({
     ],
     coverage: {
       provider: "v8",
+      // Report every source file, as SonarCloud does, so a file no test imports shows at 0% instead of being left out
+      include: ["src/**"],
       reporter: ["text", "json", "html", "lcov"],
       reportsDirectory: "coverage-integration",
       exclude: [

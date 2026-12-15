@@ -167,6 +167,20 @@ describe('AssetService Unit Tests', () => {
       expect(result).toEqual(mockResponse);
     });
 
+    it('should transform each raw asset to SDK field names', async () => {
+      vi.mocked(PaginationHelpers.getAll).mockResolvedValue(createMockTransformedAssetCollection(1));
+
+      await assetService.getAll();
+
+      const { transformFn } = vi.mocked(PaginationHelpers.getAll).mock.calls[0][0];
+      const transformed = transformFn!(createMockRawAsset({ CreationTime: ASSET_TEST_CONSTANTS.CREATED_TIME })) as AssetGetResponse;
+
+      expect(transformed.name).toBe(ASSET_TEST_CONSTANTS.ASSET_NAME);
+      expect(transformed.createdTime).toBe(ASSET_TEST_CONSTANTS.CREATED_TIME);
+      expect(transformed).not.toHaveProperty('Name');
+      expect(transformed).not.toHaveProperty('CreationTime');
+    });
+
     it('should return assets filtered by folder ID', async () => {
       const mockResponse = createMockTransformedAssetCollection();
       

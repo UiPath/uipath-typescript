@@ -3,6 +3,7 @@ import { TokenManager } from '@/core/auth/token-manager';
 import { ExecutionContext } from '@/core/context/execution';
 import type { Config } from '@/core/config/config';
 import { TEST_CONSTANTS } from '@tests/utils/constants/common';
+import { JOB_TEST_CONSTANTS } from '@tests/utils/constants/jobs';
 
 // ---------------------------------------------------------------------------
 // Mock platform — control isInActionCenter, isHostEmbedded, embeddingOrigin
@@ -127,6 +128,60 @@ describe('TokenManager — EmbeddedTokenManager wiring', () => {
     makeManager();
     expect(ActionCenterTokenManager).toHaveBeenCalledOnce();
     expect(EmbeddedTokenManager).not.toHaveBeenCalled();
+  });
+
+  it('stores a token pushed by the embedded host', () => {
+    vi.mocked(platform).isInActionCenter = false;
+    vi.mocked(platform).isHostEmbedded = true;
+    vi.mocked(platform).embeddingOrigin = PARENT_ORIGIN;
+    const manager = makeManager();
+    const onToken = vi.mocked(EmbeddedTokenManager).mock.calls[0][2];
+
+    onToken({ token: TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN, type: TEST_CONSTANTS.OAUTH_TOKEN_TYPE });
+
+    expect(manager.getToken()).toBe(TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN);
+  });
+
+  it('stores a token pushed by Action Center', () => {
+    vi.mocked(platform).isInActionCenter = true;
+    vi.mocked(platform).isHostEmbedded = false;
+    vi.mocked(platform).embeddingOrigin = null;
+    const manager = makeManager();
+    const onToken = vi.mocked(ActionCenterTokenManager).mock.calls[0][1];
+
+    onToken({ token: TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN, type: TEST_CONSTANTS.OAUTH_TOKEN_TYPE });
+
+    expect(manager.getToken()).toBe(TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN);
+  });
+
+  it('forwards the debug job key sent by Action Center to every registered listener', () => {
+    vi.mocked(platform).isInActionCenter = true;
+    vi.mocked(platform).isHostEmbedded = false;
+    vi.mocked(platform).embeddingOrigin = null;
+    const manager = makeManager();
+    const first = vi.fn();
+    const second = vi.fn();
+    manager.onDebugJobKey(first);
+    manager.onDebugJobKey(second);
+    const onDebugJobKey = vi.mocked(ActionCenterTokenManager).mock.calls[0][2]!;
+
+    onDebugJobKey(JOB_TEST_CONSTANTS.JOB_KEY);
+
+    expect(first).toHaveBeenCalledWith(JOB_TEST_CONSTANTS.JOB_KEY);
+    expect(second).toHaveBeenCalledWith(JOB_TEST_CONSTANTS.JOB_KEY);
+  });
+
+  it('getValidToken delegates to ActionCenterTokenManager when in Action Center', async () => {
+    vi.mocked(platform).isInActionCenter = true;
+    vi.mocked(platform).isHostEmbedded = false;
+    vi.mocked(platform).embeddingOrigin = null;
+    const manager = makeManager();
+    const tokenInfo = { token: TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN, type: TEST_CONSTANTS.OAUTH_TOKEN_TYPE };
+    manager.setToken(tokenInfo);
+
+    const result = await manager.getValidToken();
+
+    expect(result).toBe('ac-token');
   });
 
   // ---- getValidToken routing ----
