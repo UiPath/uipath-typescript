@@ -1,9 +1,9 @@
 import {
   Task,
-  TaskAction,
   MessageSeverity,
   TaskActionResponse,
   ForwardTaskOptions,
+  InitOptions,
   ReassignTaskOptions,
   TaskCompleteResponse,
 } from './types';
@@ -113,24 +113,26 @@ export interface CodedActionAppServiceModel {
   getTask(): Promise<Task>;
 
   /**
-   * Tells Action Center which task actions (Save, Forward, Reassign, Unassign) your app has its own buttons for.
-   * For the current task, Action Center then hides its own header buttons for those actions, so the user isn't
-   * offered the same action twice. The app can call `saveTask`, `forwardTask`, `reassignTask` and `unassignTask`
-   * only for the actions listed here.
+   * Configures how Action Center behaves around your app for the current task.
    *
-   * Call it once when the app loads, before or after `getTask`. Calling it again replaces the earlier list. Until
-   * it is called, Action Center shows all its buttons and refuses these calls from the app.
+   * `hideHeaderActions` lists the task actions (Save, Forward, Reassign, Unassign) your app has its own buttons
+   * for. Action Center hides its own header buttons for those actions, so the user isn't offered the same action
+   * twice. The app can call `saveTask`, `forwardTask`, `reassignTask` and `unassignTask` only for the actions
+   * listed here.
    *
-   * @param actions - The actions your app has its own buttons for.
+   * Call it once when the app loads, before or after `getTask`. Calling it again replaces the earlier
+   * configuration. Until it is called, Action Center shows all its buttons and refuses these calls from the app.
+   *
+   * @param options - What to change in Action Center for this task.
    * @example
    * ```typescript
    * import { TaskAction } from '@uipath/coded-action-app';
    *
    * // The app has its own Save and Forward buttons: hide Action Center's for this task
-   * service.setHandledActions([TaskAction.Save, TaskAction.Forward]);
+   * service.init({ hideHeaderActions: [TaskAction.Save, TaskAction.Forward] });
    * ```
    */
-  setHandledActions(actions: TaskAction[]): void;
+  init(options?: InitOptions): void;
 
   /**
    * Directly saves the task's data without completing it, like Action Center's Save button. If Save isn't allowed
@@ -157,6 +159,12 @@ export interface CodedActionAppServiceModel {
    * Opens Action Center's Forward dialog for the current task, like its Forward button. If Forward isn't
    * allowed for this task, the call resolves with status `failed`. After a successful forward, Action Center
    * moves on to the next task, which unloads the app.
+   *
+   * Forward is a save and a reassign in a single operation: the task's data and its new assignee are sent to
+   * Action Center in one request, so the task is never left saved but not reassigned, or the other way round.
+   * If the app has sent changes with `setTaskData` that are not saved yet, the dialog warns the user and offers
+   * "Save and Forward", which saves the latest data and forwards, or "Forward", which forwards without them.
+   * You don't need to call `saveTask` first.
    *
    * Pass a `recipient` (a username or email address) to start the dialog's assignee search with it. If exactly
    * one user or group in the task's folder matches, it is selected; otherwise the matches are listed for the

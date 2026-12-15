@@ -106,6 +106,16 @@ export type TaskActionResponse = {
   assignee?: UserLoginInfo;
 };
 
+/** Options for `init`. */
+export interface InitOptions {
+  /**
+   * The task actions your app has its own buttons for. Action Center hides its header buttons for them on the
+   * current task, and only these may be called from the app with `saveTask`, `forwardTask`, `reassignTask` or
+   * `unassignTask`.
+   */
+  hideHeaderActions?: TaskAction[];
+}
+
 /** Options for `forwardTask`. */
 export interface ForwardTaskOptions {
   /**
