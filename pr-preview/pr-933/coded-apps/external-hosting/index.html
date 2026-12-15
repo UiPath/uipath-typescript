@@ -4948,7 +4948,7 @@
 <hr />
 <h2 id="calls-that-need-a-folder">Calls that need a folder<a class="headerlink" href="#calls-that-need-a-folder" title="Permanent link">&para;</a></h2>
 <p>On UiPath hosting the platform tells the SDK which Orchestrator folder the app is deployed in, and a call that needs a folder and names none uses that folder. An externally hosted app is not deployed in a folder, so such a call fails with an error that asks for a folder context.</p>
-<p>Pass <code>folderId</code>, <code>folderKey</code> or <code>folderPath</code> on those calls. To set a default for the whole app instead, add <code>folderKey</code> to <code>uipath.json</code>:</p>
+<p>Pass <code>folderId</code>, <code>folderKey</code> or <code>folderPath</code> on those calls. To set a default for the whole app instead, add <code>folderKey</code> to <code>uipath.json</code>. The build writes it into the page as the <code>uipath:folder-key</code> meta tag, and the SDK uses that as the default folder:</p>
 <div class="highlight"><span class="filename">uipath.json</span><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="p">{</span>
 <a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="w">  </span><span class="nt">&quot;folderKey&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;&lt;folder-key&gt;&quot;</span>
 <a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a><span class="p">}</span>
