@@ -62,12 +62,12 @@ console.log(taskData.theme);      // Theme enum — the UI theme Action Center i
 
 ### Hide the header buttons your app replaces
 
-If your app has its own buttons for saving, forwarding, reassigning or unassigning, call `init` with `hideHeaderActions` when the app loads, so Action Center hides its matching header buttons for this task and the user is not offered the same action twice:
+If your app has its own buttons for saving, forwarding, reassigning or unassigning, call `init` with `hideActions` when the app loads, so Action Center hides its matching header buttons for this task and the user is not offered the same action twice:
 
 ```ts
 import { TaskAction } from '@uipath/coded-action-app';
 
-service.init({ hideHeaderActions: [TaskAction.Save, TaskAction.Forward] });
+service.init({ hideActions: [TaskAction.Save, TaskAction.Forward] });
 ```
 
 You can call it before or after `getTask`; each call replaces the previous one. Until it is called, Action Center shows all its header buttons. Only the actions you list may be called from the app: calling `saveTask`, `forwardTask`, `reassignTask` or `unassignTask` for any other action resolves with status `failed`, and the user uses Action Center's header button for it instead.
@@ -117,7 +117,7 @@ service.showMessage('User information', MessageSeverity.Info);
 
 ### Save, forward, reassign or unassign a task
 
-These do what Action Center's header toolbar does, for the actions your app listed in `init`'s `hideHeaderActions`; any other action is refused. `saveTask(data)` saves the data you pass, without completing the task. The other three open the same dialog as the toolbar: Forward and Reassign let the user pick the assignee (Forward also asks for a comment), and Unassign asks the user to confirm.
+These do what Action Center's header toolbar does, for the actions your app listed in `init`'s `hideActions`; any other action is refused. `saveTask(data)` saves the data you pass, without completing the task. The other three open the same dialog as the toolbar: Forward and Reassign let the user pick the assignee (Forward also asks for a comment), and Unassign asks the user to confirm.
 
 Forward is a save and a reassign in a single operation: the task's data and its new assignee go to Action Center in one request, so the task is never left saved but not reassigned, or the other way round. If the app has sent changes with `setTaskData` that are not saved yet, the Forward dialog warns the user and offers **Save and Forward**, which saves the latest data and forwards, or **Forward**, which forwards without them. You don't need to call `saveTask` before `forwardTask`. Reassign only changes the assignee and never saves. Each call resolves with a `TaskActionResponse` once Action Center has saved, or once the user confirms or cancels. Call `getTask()` first.
 
@@ -165,7 +165,7 @@ After a successful forward, reassign or unassign, Action Center moves on to the 
 | Method | Description |
 |---|---|
 | `getTask()` | Returns a `Promise<Task>` with the current task's metadata and form data. |
-| `init(options)` | Configures Action Center for the current task. `hideHeaderActions` lists the actions the app has its own buttons for: Action Center hides its header buttons for them, and only those may be called from the app. |
+| `init(options)` | Configures Action Center for the current task. `hideActions` lists the actions the app has its own buttons for: Action Center hides its header buttons for them, and only those may be called from the app. |
 | `setTaskData(data)` | Sends updated data to Action Center to signal that the form has changed. |
 | `completeTask(actionTaken, data)` | Marks the task as complete with the given action label and final data. Returns `Promise<TaskCompleteResponse>`. Rejects if a call is already in progress. |
 | `showMessage(msg, type)` | Displays a toast message in Action Center with the given severity. |

@@ -4,7 +4,7 @@ import {
   TaskAction,
   TaskActionResponse,
   ForwardTaskOptions,
-  InitOptions,
+  ActionCenterOptions,
   ReassignTaskOptions,
   TaskCompleteResponse,
 } from './types';
@@ -133,8 +133,8 @@ export class CodedActionAppService implements CodedActionAppServiceModel {
     });
   }
 
-  init(options: InitOptions = {}): void {
-    this.sendMessageToParent(ActionCenterEventNames.SETCONFIG, { hideHeaderActions: options.hideHeaderActions ?? [] });
+  init(options: ActionCenterOptions = {}): void {
+    this.sendMessageToParent(ActionCenterEventNames.SETCONFIG, { hideActions: options.hideActions ?? [] });
   }
 
   saveTask(data: unknown): Promise<TaskActionResponse>;
