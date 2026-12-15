@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import { getServices, getTestConfig, describeIntegration, InitMode } from '@tests/integration/config/unified-setup';
 import { isNotFoundError } from '@/core/errors';
-import { FormTriggers } from '@/services/orchestrator/form-triggers';
+import { FormTriggers } from '@/services/orchestrator/triggers';
 
 const modes: InitMode[] = ['v1'];
 

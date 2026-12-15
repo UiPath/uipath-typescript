@@ -30,7 +30,7 @@ import { ConnectionsService } from '../../../src/services/integration-service/co
 import { ElementsService } from '../../../src/services/integration-service/elements/elements';
 import { Functions } from '../../../src/services/orchestrator/functions';
 import { Folders } from '../../../src/services/orchestrator/folders';
-import { FormTriggers } from '../../../src/services/orchestrator/form-triggers';
+import { FormTriggers } from '../../../src/services/orchestrator/triggers';
 import { OrchestratorUsers } from '../../../src/services/orchestrator/users';
 import { Settings } from '../../../src/services/platform/settings';
 import { Directory } from '../../../src/services/platform/directory';

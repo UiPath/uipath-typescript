@@ -1,6 +1,6 @@
 // ===== IMPORTS =====
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { FormTriggerService } from '@/services/orchestrator/form-triggers/form-triggers';
+import { FormTriggerService } from '@/services/orchestrator/triggers/form-triggers';
 import { ApiClient } from '@/core/http/api-client';
 import { FORM_TRIGGER_ENDPOINTS } from '@/utils/constants/endpoints';
 import { NotFoundError, ServerError, ValidationError } from '@/core/errors';
@@ -71,7 +71,7 @@ describe('FormTriggerService Unit Tests', () => {
       expect(result.inputArguments).toBeNull();
     });
 
-    it('should call the schema endpoint with the trimmed id and no folder headers', async () => {
+    it('should call the schema endpoint with the trimmed key and no folder headers', async () => {
       mockApiClient.get.mockResolvedValue(FORM_TRIGGER_TEST_CONSTANTS.RAW_SCHEMA);
 
       await formTriggerService.getSchemaByKey(`  ${FORM_TRIGGER_TEST_CONSTANTS.FORM_TRIGGER_KEY} `);
@@ -82,17 +82,17 @@ describe('FormTriggerService Unit Tests', () => {
       );
     });
 
-    it('should reject a non-GUID id', async () => {
+    it('should reject a non-GUID key', async () => {
       await expect(formTriggerService.getSchemaByKey('not-a-guid')).rejects.toBeInstanceOf(ValidationError);
       expect(mockApiClient.get).not.toHaveBeenCalled();
     });
 
-    it('should reject an empty id', async () => {
+    it('should reject an empty key', async () => {
       await expect(formTriggerService.getSchemaByKey('')).rejects.toBeInstanceOf(ValidationError);
       expect(mockApiClient.get).not.toHaveBeenCalled();
     });
 
-    it('should reject a whitespace-only id', async () => {
+    it('should reject a whitespace-only key', async () => {
       await expect(formTriggerService.getSchemaByKey('   ')).rejects.toBeInstanceOf(ValidationError);
       expect(mockApiClient.get).not.toHaveBeenCalled();
     });

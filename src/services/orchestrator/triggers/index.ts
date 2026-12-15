@@ -1,13 +1,13 @@
 /**
- * Form Triggers Module
+ * Triggers Module
  *
- * Provides access to published UiPath Form Triggers: the form its author
- * designed and the process the form starts.
+ * Provides access to UiPath triggers, one service per trigger type. Form Triggers
+ * expose the form its author designed and the process the form starts.
  *
  * @example
  * ```typescript
  * import { UiPath } from '@uipath/uipath-typescript/core';
- * import { FormTriggers } from '@uipath/uipath-typescript/form-triggers';
+ * import { FormTriggers } from '@uipath/uipath-typescript/triggers';
  *
  * const sdk = new UiPath(config);
  * await sdk.initialize();

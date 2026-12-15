@@ -10,11 +10,13 @@ import type { FormTriggerGetSchemaResponse } from './form-triggers.types';
  * Prerequisites: Initialize the SDK first - see [Getting Started](/uipath-typescript/getting-started/#import-initialize)
  *
  * ```typescript
- * import { FormTriggers } from '@uipath/uipath-typescript/form-triggers';
+ * import { FormTriggers } from '@uipath/uipath-typescript/triggers';
  *
  * const formTriggers = new FormTriggers(sdk);
  * const result = await formTriggers.getSchemaByKey('<formTriggerKey>');
  * ```
+ *
+ * @internal
  */
 export interface FormTriggerServiceModel {
   /**

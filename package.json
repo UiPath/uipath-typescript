@@ -136,14 +136,14 @@
                 "default": "./dist/folders/index.cjs"
             }
         },
-        "./form-triggers": {
+        "./triggers": {
             "import": {
-                "types": "./dist/form-triggers/index.d.ts",
-                "default": "./dist/form-triggers/index.mjs"
+                "types": "./dist/triggers/index.d.ts",
+                "default": "./dist/triggers/index.mjs"
             },
             "require": {
-                "types": "./dist/form-triggers/index.d.ts",
-                "default": "./dist/form-triggers/index.cjs"
+                "types": "./dist/triggers/index.d.ts",
+                "default": "./dist/triggers/index.cjs"
             }
         },
         "./orchestrator-users": {
