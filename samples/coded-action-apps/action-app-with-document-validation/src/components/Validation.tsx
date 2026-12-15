@@ -30,7 +30,7 @@ const VALIDATION_STATION_OPTIONS: IValidationStationOptions = {
   hideReportAsExceptionButton: true,
 
   // Adds "Download document" to the document viewer's menu, which saves the original file.
-  // Off by default; needs @uipath/du-validation-station-wc 1.0.0-rc.6 or later.
+  // Off by default; needs @uipath/du-validation-station-wc 1.0.0 or later.
   documentViewerOptions: {
     floatingButtonsOptions: { showDownloadButton: true },
   },

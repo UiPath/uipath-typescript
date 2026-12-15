@@ -21,7 +21,7 @@ type PendingAction = 'save' | 'submit' | 'report';
 const VALIDATION_STATION_OPTIONS: IValidationStationOptions = {
   emitDtoStateChanges: true,
   // Adds "Download document" to the document viewer's menu, which saves the
-  // original file. Off by default; needs du-validation-station-wc 1.0.0-rc.6+.
+  // original file. Off by default; needs du-validation-station-wc 1.0.0+.
   documentViewerOptions: {
     floatingButtonsOptions: { showDownloadButton: true },
   },
