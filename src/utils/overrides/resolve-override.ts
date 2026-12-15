@@ -46,6 +46,11 @@ export function resolveOverride(
   };
 }
 
+/** Whether the override table has an entry under `type.key`, the key a binding is published under. */
+export function hasOverrideKey(resourceType: string, key: string): boolean {
+  return Boolean(readOverrides()?.[`${resourceType.toLowerCase()}.${key}`]);
+}
+
 const CONNECTION_PREFIX = 'connection.';
 
 /**
