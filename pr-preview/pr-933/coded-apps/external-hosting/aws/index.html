@@ -5067,9 +5067,9 @@
 </code></pre></div>
 <p>The invalidation makes CloudFront fetch the new <code>index.html</code> instead of serving a cached copy.</p>
 <h3 id="step-4-register-the-redirect-url">Step 4: Register the redirect URL<a class="headerlink" href="#step-4-register-the-redirect-url" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>https://&lt;distribution-id&gt;.cloudfront.net
+<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>https://&lt;distribution-domain-name&gt;
 </code></pre></div>
-<p>Register the distribution's domain name on the non-confidential external application, with and without a trailing slash, and use it as the app's <code>redirectUri</code>. If you attach your own domain to the distribution, register that URL as well.</p>
+<p>The distribution domain name is on the distribution's <strong>General</strong> tab and looks like <code>d1234567890abc.cloudfront.net</code>. It is not the distribution ID that you pass to <code>create-invalidation</code>. Register the URL on the non-confidential external application, with and without a trailing slash, and use it as the app's <code>redirectUri</code>. If you attach your own domain to the distribution, register that URL as well.</p>
 <hr />
 <h2 id="troubleshooting">Troubleshooting<a class="headerlink" href="#troubleshooting" title="Permanent link">&para;</a></h2>
 <ul>
