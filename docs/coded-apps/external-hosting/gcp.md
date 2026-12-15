@@ -98,16 +98,42 @@ The second command makes `index.html` both the main page and the error page. The
 
 ### Step 2: Create the load balancer
 
-Reserve an address, create the backend bucket and URL map, and request a Google-managed certificate for your domain:
+Reserve a global address:
 
 ```bash
 gcloud compute addresses create <ip-name> --network-tier=PREMIUM --ip-version=IPV4 --global
+gcloud compute addresses describe <ip-name> --global --format="value(address)"
+```
+
+The certificate needs a domain name that resolves to this address. Create an `A` record for your domain that points to it. If you do not have a domain, Cloud Endpoints can give the address a name under `cloud.goog`. Save this as `endpoints.yaml`, with your names and the address filled in:
+
+```yaml title="endpoints.yaml"
+swagger: "2.0"
+info:
+  title: <service-name>
+  version: "1.0.0"
+host: "<service-name>.endpoints.<project-id>.cloud.goog"
+x-google-endpoints:
+- name: "<service-name>.endpoints.<project-id>.cloud.goog"
+  target: "<ip-address>"
+paths: {}
+```
+
+```bash
+gcloud endpoints services deploy endpoints.yaml
+```
+
+The command can keep waiting for a rollout for several minutes. The name resolves before it finishes. Use `<service-name>.endpoints.<project-id>.cloud.goog` as `<domain>` in the next commands. See [Cloud Endpoints DNS](https://docs.cloud.google.com/endpoints/docs/openapi/cloud-goog-dns-configure).
+
+Create the backend bucket and the URL map, and request a Google-managed certificate for the domain:
+
+```bash
 gcloud compute backend-buckets create <backend-name> --gcs-bucket-name=<bucket>
 gcloud compute url-maps create <map-name> --default-backend-bucket=<backend-name>
 gcloud compute ssl-certificates create <cert-name> --domains=<domain> --global
 ```
 
-Create an `A` record for `<domain>` that points to the reserved address, then attach the certificate and open port 443:
+Attach the certificate and open port 443:
 
 ```bash
 gcloud compute target-https-proxies create <proxy-name> --url-map=<map-name> --ssl-certificates=<cert-name>
