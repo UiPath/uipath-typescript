@@ -104,6 +104,8 @@ export interface IntegrationConfig {
   tracesTestTraceId?: string;
   functionsTestFolderId?: string;
   functionsTestFunctionName?: string;
+  /** Name of a business rule deployed to the Business Rules service in `folderKey`. */
+  businessRulesTestRuleName?: string;
   /**
    * GUID of the user whose platform settings the Platform suite reads and round-trips.
    * Required: settings are scoped to (organization, user), the user must belong to the
@@ -205,6 +207,7 @@ function validateConfig(rawConfig: Record<string, unknown>): IntegrationConfig {
     tracesTestTraceId: typeof rawConfig.tracesTestTraceId === 'string' ? rawConfig.tracesTestTraceId : undefined,
     functionsTestFolderId: typeof rawConfig.functionsTestFolderId === 'string' ? rawConfig.functionsTestFolderId : undefined,
     functionsTestFunctionName: typeof rawConfig.functionsTestFunctionName === 'string' ? rawConfig.functionsTestFunctionName : undefined,
+    businessRulesTestRuleName: typeof rawConfig.businessRulesTestRuleName === 'string' ? rawConfig.businessRulesTestRuleName : undefined,
     identityTestUserId: typeof rawConfig.identityTestUserId === 'string' ? rawConfig.identityTestUserId : undefined,
     identityMutableTestUserId: typeof rawConfig.identityMutableTestUserId === 'string' ? rawConfig.identityMutableTestUserId : undefined,
   };
@@ -270,6 +273,7 @@ export function loadIntegrationConfig(): IntegrationConfig {
     tracesTestTraceId: process.env.TRACES_TEST_TRACE_ID || undefined,
     functionsTestFolderId: process.env.FUNCTIONS_TEST_FOLDER_ID || undefined,
     functionsTestFunctionName: process.env.FUNCTIONS_TEST_FUNCTION_NAME || undefined,
+    businessRulesTestRuleName: process.env.BUSINESS_RULES_TEST_RULE_NAME || undefined,
     identityTestUserId: process.env.IDENTITY_TEST_USER_ID || undefined,
     identityMutableTestUserId: process.env.IDENTITY_MUTABLE_TEST_USER_ID || undefined,
   };

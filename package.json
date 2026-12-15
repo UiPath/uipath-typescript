@@ -355,6 +355,16 @@
                 "types": "./dist/ontologies/index.d.ts",
                 "default": "./dist/ontologies/index.cjs"
             }
+        },
+        "./business-rules": {
+            "import": {
+                "types": "./dist/business-rules/index.d.ts",
+                "default": "./dist/business-rules/index.mjs"
+            },
+            "require": {
+                "types": "./dist/business-rules/index.d.ts",
+                "default": "./dist/business-rules/index.cjs"
+            }
         }
     },
     "files": [
