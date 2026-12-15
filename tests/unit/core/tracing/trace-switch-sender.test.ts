@@ -235,6 +235,28 @@ describe('TraceSender at a trace switch', () => {
       expect(last[1].records[0].traceId).toBe(C.FIRST_TRACE_ID);
     });
 
+    it('gets its end, with what waits, when the page closes before the next trace exists', async () => {
+      const sender = createSender();
+      sender.enqueue([record('a')]);
+      await settle();
+      // The next trace session is refused with a status that can be retried, so none exists yet.
+      fetchMock.mockImplementationOnce(() => Promise.resolve(refused(503)));
+      sender.enqueue([record('b')]);
+      await settle();
+      fetchMock.mockClear();
+
+      sender.close([record('closing')]);
+
+      const last = spanRequests();
+      expect(last).toHaveLength(1);
+      expect(last[0].keepalive).toBe(true);
+      expect(last[0].sessionToken).toBe(C.FIRST_SESSION_TOKEN);
+      expect(last[0].records.map((span) => span.id)).toEqual(['closing', 'b', C.ROOT_SPAN_ID]);
+      expect(last[0].records.at(-1)!.name).toBe(C.CLOSED_ROOT_NAME);
+      expect(last[0].records.every((span) => span.traceId === C.FIRST_TRACE_ID)).toBe(true);
+      expect(sessionStarts()).toBe(0);
+    });
+
     it('closes the older trace first when a second trace fills up within the drain time', async () => {
       open[C.FIRST_TRACE_ID] = 1;
       const sender = createSender();

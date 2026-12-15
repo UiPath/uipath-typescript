@@ -204,17 +204,23 @@ export class TraceSender {
    */
   close(finalRecords: PendingRecord[]): void {
     if (this.isStopped) return;
-    if (!this.session || !this.bearer) {
+    const draining = this.draining;
+    // A full trace stays the current trace until the next one exists.
+    const session = this.session ?? draining?.session;
+    if (!session || !this.bearer) {
       this.stop();
       return;
     }
     const records: Sized[] = finalRecords.map(sized);
     // The trace the session left gets its end too. Records still waiting for it go to the current trace.
-    const leftover = this.draining && this.options.closedRootRecord ? sized(this.options.closedRootRecord(this.draining.link)) : undefined;
+    const leftover = draining && this.options.closedRootRecord ? sized(this.options.closedRootRecord(draining.link)) : undefined;
+    // With no next trace yet, the end goes in the same send as the rest.
+    const endInSameSend = leftover !== undefined && session === draining?.session;
+    const maxRecords = TRACE_LIMITS.MAX_RECORDS_PER_BATCH - (endInSameSend ? 1 : 0);
     let bytes = records.reduce((total, item) => total + item.bytes, leftover?.bytes ?? 0);
     while (
       this.pending.length > 0 &&
-      records.length < TRACE_LIMITS.MAX_RECORDS_PER_BATCH &&
+      records.length < maxRecords &&
       bytes + this.pending[0].bytes <= TRACE_LIMITS.KEEPALIVE_MAX_BYTES
     ) {
       const next = this.pending.shift()!;
@@ -222,25 +228,23 @@ export class TraceSender {
       bytes += next.bytes;
       records.push(next);
     }
+    if (endInSameSend) records.push(leftover);
     try {
-      void fetch(this.url(TRACE_ENDPOINTS.SPANS), {
-        method: 'POST',
-        keepalive: true,
-        headers: this.headers(this.bearer, this.session),
-        body: this.body(records, this.session),
-      }).catch((error: unknown) => warnTracing('the last send as the page closed failed', error));
-      if (this.draining && leftover) {
-        void fetch(this.url(TRACE_ENDPOINTS.SPANS), {
-          method: 'POST',
-          keepalive: true,
-          headers: this.headers(this.bearer, this.draining.session),
-          body: this.body([leftover], this.draining.session),
-        }).catch((error: unknown) => warnTracing('the last send as the page closed failed', error));
-      }
+      this.sendOnClose(this.bearer, session, records);
+      if (draining && leftover && !endInSameSend) this.sendOnClose(this.bearer, draining.session, [leftover]);
     } catch (error) {
       warnTracing('the last send as the page closed failed', error);
     }
     this.stop();
+  }
+
+  private sendOnClose(token: string, session: TraceSession, records: Sized[]): void {
+    void fetch(this.url(TRACE_ENDPOINTS.SPANS), {
+      method: 'POST',
+      keepalive: true,
+      headers: this.headers(token, session),
+      body: this.body(records, session),
+    }).catch((error: unknown) => warnTracing('the last send as the page closed failed', error));
   }
 
   /** Stops timers and forgets what waits. */
