@@ -346,10 +346,9 @@ describe('JobService Unit Tests', () => {
           RequiresAuth: false,
         },
       });
-      vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
-        ok: true,
-        text: () => Promise.resolve(JOB_TEST_CONSTANTS.INVALID_JSON_CONTENT),
-      }));
+      vi.stubGlobal('fetch', vi.fn().mockResolvedValue(
+        new Response(JOB_TEST_CONSTANTS.INVALID_JSON_CONTENT, { status: 200 })
+      ));
 
       await expect(jobService.getOutput(JOB_TEST_CONSTANTS.JOB_KEY, TEST_CONSTANTS.FOLDER_ID)).rejects.toBeInstanceOf(ServerError);
     });
