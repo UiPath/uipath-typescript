@@ -308,3 +308,172 @@ describe('AuthService reload with an expired stored token (browser)', () => {
     expect(windowStub.location.href).toContain(TEST_CONSTANTS.CLIENT_ID);
   });
 });
+
+describe('AuthService authenticate branches (browser)', () => {
+  const AUTH_CODE = 'auth-code';
+  const CODE_VERIFIER = 'code-verifier';
+  const oauthConfig = {
+    baseUrl: TEST_CONSTANTS.BASE_URL,
+    orgName: TEST_CONSTANTS.ORGANIZATION_ID,
+    tenantName: TEST_CONSTANTS.TENANT_ID,
+    clientId: TEST_CONSTANTS.CLIENT_ID,
+    redirectUri: TEST_CONSTANTS.REDIRECT_URI,
+    scope: TEST_CONSTANTS.OAUTH_SCOPE,
+  };
+  const nonOAuthConfig = {
+    baseUrl: TEST_CONSTANTS.BASE_URL,
+    orgName: TEST_CONSTANTS.ORGANIZATION_ID,
+    tenantName: TEST_CONSTANTS.TENANT_ID,
+  };
+  const tokenKey = `${AUTH_STORAGE_KEYS.TOKEN_PREFIX}${TEST_CONSTANTS.CLIENT_ID}`;
+
+  let windowStub: { location: { href: string; search: string }; history: { replaceState: ReturnType<typeof vi.fn> }; document: object };
+
+  function storeSignInState(overrides: Record<string, unknown> = {}): void {
+    memorySessionStorage.entries.set(
+      AUTH_STORAGE_KEYS.OAUTH_CONTEXT,
+      JSON.stringify({ ...oauthConfig, codeVerifier: CODE_VERIFIER, ...overrides })
+    );
+  }
+
+  function storeValidToken(): void {
+    memorySessionStorage.entries.set(tokenKey, JSON.stringify({
+      token: TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN,
+      type: TEST_CONSTANTS.OAUTH_TOKEN_TYPE,
+      expiresAt: new Date(Date.now() + 60 * 60 * 1000),
+    }));
+  }
+
+  function returnFromIdentity(code: string): void {
+    windowStub.location.search = `?code=${code}`;
+    windowStub.location.href = `${TEST_CONSTANTS.REDIRECT_URI}?code=${code}`;
+  }
+
+  beforeEach(() => {
+    memorySessionStorage.reset();
+    windowStub = { location: { href: '', search: '' }, history: { replaceState: vi.fn() }, document: {} };
+    vi.stubGlobal('window', windowStub);
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  describe('getStoredOAuthContext', () => {
+    it('should return the stored sign-in state when it is complete', () => {
+      storeSignInState();
+
+      expect(AuthService.getStoredOAuthContext()).toMatchObject({ codeVerifier: CODE_VERIFIER, clientId: TEST_CONSTANTS.CLIENT_ID });
+    });
+
+    it('should discard and clear sign-in state that is missing a required field', () => {
+      storeSignInState({ clientId: undefined });
+
+      expect(AuthService.getStoredOAuthContext()).toBeNull();
+      expect(memorySessionStorage.entries.has(AUTH_STORAGE_KEYS.OAUTH_CONTEXT)).toBe(false);
+    });
+  });
+
+  describe('without a callback', () => {
+    it('should return true when a valid token is already stored', async () => {
+      storeValidToken();
+      const service = new AuthService(oauthConfig, new ExecutionContext());
+
+      await expect(service.authenticate(oauthConfig)).resolves.toBe(true);
+
+      expect(windowStub.location.href).toBe('');
+    });
+
+    it('should return false when there is no token and the config has no OAuth fields', async () => {
+      const service = new AuthService(nonOAuthConfig, new ExecutionContext());
+
+      await expect(service.authenticate(nonOAuthConfig)).resolves.toBe(false);
+
+      expect(windowStub.location.href).toBe('');
+    });
+
+    it('should reject and clear the sign-in state when a sign-in is under way but the URL has no code', async () => {
+      const service = new AuthService(oauthConfig, new ExecutionContext());
+      storeSignInState();
+
+      await expect(service.authenticate(oauthConfig)).rejects.toThrow('Authorization code missing in OAuth callback');
+
+      expect(memorySessionStorage.entries.has(AUTH_STORAGE_KEYS.OAUTH_CONTEXT)).toBe(false);
+    });
+  });
+
+  describe('callback', () => {
+    it('should return true without a second token exchange when a valid token is already stored', async () => {
+      storeSignInState();
+      storeValidToken();
+      returnFromIdentity(AUTH_CODE);
+      const fetchSpy = vi.spyOn(globalThis, 'fetch');
+      const service = new AuthService(oauthConfig, new ExecutionContext());
+
+      await expect(service.authenticate(oauthConfig)).resolves.toBe(true);
+
+      expect(fetchSpy).not.toHaveBeenCalled();
+    });
+
+    it('should reject a callback when the config has no OAuth fields', async () => {
+      storeSignInState();
+      returnFromIdentity(AUTH_CODE);
+      const fetchSpy = vi.spyOn(globalThis, 'fetch');
+      const service = new AuthService(oauthConfig, new ExecutionContext());
+
+      await expect(service.authenticate(nonOAuthConfig)).rejects.toThrow('OAuth configuration incomplete');
+
+      expect(fetchSpy).not.toHaveBeenCalled();
+    });
+
+    it('should reject an authorization code with an invalid format and clear the sign-in state', async () => {
+      storeSignInState();
+      returnFromIdentity(TEST_CONSTANTS.INVALID_AUTH_CODE);
+      const fetchSpy = vi.spyOn(globalThis, 'fetch');
+      const service = new AuthService(oauthConfig, new ExecutionContext());
+
+      await expect(service.authenticate(oauthConfig)).rejects.toThrow('Invalid authorization code format');
+
+      expect(fetchSpy).not.toHaveBeenCalled();
+      expect(memorySessionStorage.entries.has(AUTH_STORAGE_KEYS.OAUTH_CONTEXT)).toBe(false);
+    });
+
+    it('should reject when the sign-in state was lost before the code could be exchanged', async () => {
+      const service = new AuthService(oauthConfig, new ExecutionContext());
+      // A verifier alone is enough to detect the callback, but not to complete it.
+      memorySessionStorage.entries.set(AUTH_STORAGE_KEYS.OAUTH_CONTEXT, JSON.stringify({ codeVerifier: CODE_VERIFIER }));
+      returnFromIdentity(AUTH_CODE);
+      const fetchSpy = vi.spyOn(globalThis, 'fetch');
+
+      await expect(service.authenticate(oauthConfig)).rejects.toThrow('Code verifier not found in session storage');
+
+      expect(fetchSpy).not.toHaveBeenCalled();
+    });
+
+    it('should reject with the identity error body when the token exchange is refused', async () => {
+      storeSignInState();
+      returnFromIdentity(AUTH_CODE);
+      vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+        new Response(JSON.stringify({ error: 'invalid_grant' }), { status: 400, headers: { 'content-type': 'application/json' } })
+      );
+      const service = new AuthService(oauthConfig, new ExecutionContext());
+
+      await expect(service.authenticate(oauthConfig)).rejects.toThrow('Failed to get access token: {"error":"invalid_grant"}');
+
+      expect(service.hasValidToken()).toBe(false);
+    });
+
+    it('should fall back to the status text when the refused token exchange has a non-JSON body', async () => {
+      storeSignInState();
+      returnFromIdentity(AUTH_CODE);
+      vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+        new Response('<html></html>', { status: 502, statusText: TEST_CONSTANTS.ERROR_MESSAGE })
+      );
+      const service = new AuthService(oauthConfig, new ExecutionContext());
+
+      await expect(service.authenticate(oauthConfig)).rejects.toThrow(`{"message":"${TEST_CONSTANTS.ERROR_MESSAGE}"}`);
+    });
+  });
+});

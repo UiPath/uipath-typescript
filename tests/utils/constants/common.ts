@@ -34,6 +34,13 @@ export const TEST_CONSTANTS = {
   DEFAULT_ACCESS_TOKEN: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkpvaG4gRG9lIiwiaWF0IjoxNTE2MjM5MDIyfQ.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c',
   EXPIRED_ACCESS_TOKEN: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkV4cGlyZWQgVG9rZW4iLCJpYXQiOjE1MTYyMzkwMjJ9.expired_token_signature',
   REFRESHED_ACCESS_TOKEN: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IlJlZnJlc2hlZCBUb2tlbiIsImlhdCI6MTUxNjIzOTAyMn0.refreshed_token_signature',
+  // RFC 7636 appendix B PKCE pair
+  PKCE_CODE_VERIFIER: 'dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk',
+  PKCE_CODE_CHALLENGE: 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM',
+  INVALID_AUTH_CODE: 'bad code!',
+  REFRESH_TOKEN: 'refresh-token-1',
+  INVALID_DATE_STRING: 'not-a-date',
+  UNKNOWN_TOKEN_TYPE: 'bearer',
   ID_TOKEN: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwiYXVkIjoidGVzdC1jbGllbnQtaWQiLCJpYXQiOjE1MTYyMzkwMjJ9.id_token_signature',
   ID_TOKEN_REFRESHED: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwiYXVkIjoidGVzdC1jbGllbnQtaWQiLCJpYXQiOjE1MTYyMzkwOTl9.id_token_refreshed_signature',
   AUTHORIZATION_HEADER: 'Authorization',

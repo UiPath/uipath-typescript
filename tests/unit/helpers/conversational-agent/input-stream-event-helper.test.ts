@@ -564,4 +564,31 @@ describe('AsyncInputStreamEventHelper', () => {
       }).not.toThrow();
     });
   });
+
+  describe('deprecated end alias', () => {
+    it('should emit endAsyncInputStream when sendEndAsyncInputStream is called', () => {
+      const { emitSpy, stream } = createInputStream();
+
+      stream.sendEndAsyncInputStream();
+
+      expect(stream.ended).toBe(true);
+      expect(stream.deleted).toBe(true);
+      expect(emitSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          asyncInputStream: expect.objectContaining({ streamId: STREAM_ID, endAsyncInputStream: {} }),
+        })
+      );
+    });
+  });
+
+  describe('error scope', () => {
+    it('should report inErrorScope from the parent session', () => {
+      const { session, stream } = createInputStream();
+      expect(stream.inErrorScope).toBe(false);
+
+      session.sendErrorStart({ errorId: 'session-err-1', message: 'session error' });
+
+      expect(stream.inErrorScope).toBe(true);
+    });
+  });
 });

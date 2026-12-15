@@ -341,6 +341,21 @@ describe('BucketService Unit Tests', () => {
   });
 
   describe('getAll', () => {
+    it('should transform each raw bucket to camelCase SDK field names', async () => {
+      vi.mocked(PaginationHelpers.getAll).mockResolvedValue({ items: [], totalCount: 0 });
+
+      await bucketService.getAll();
+
+      const { transformFn } = vi.mocked(PaginationHelpers.getAll).mock.calls[0][0];
+      const transformed = transformFn!(createMockBucketApiResponse()) as BucketGetResponse;
+
+      expect(transformed.id).toBe(BUCKET_TEST_CONSTANTS.BUCKET_ID);
+      expect(transformed.name).toBe(BUCKET_TEST_CONSTANTS.BUCKET_NAME);
+      expect(transformed.identifier).toBe(BUCKET_TEST_CONSTANTS.BUCKET_IDENTIFIER);
+      expect(transformed).not.toHaveProperty('Name');
+      expect(transformed).not.toHaveProperty('Identifier');
+    });
+
 
     it('should return all buckets without pagination', async () => {
       const mockBuckets = createMockBuckets(3);
@@ -448,6 +463,24 @@ describe('BucketService Unit Tests', () => {
   });
 
   describe('getFileMetaData', () => {
+    it('should rename fullPath to path on each blob item', async () => {
+      vi.mocked(PaginationHelpers.getAll).mockResolvedValue({ items: [], totalCount: 0 });
+
+      await bucketService.getFileMetaData(BUCKET_TEST_CONSTANTS.BUCKET_ID, { folderId: TEST_CONSTANTS.FOLDER_ID });
+
+      const { transformFn } = vi.mocked(PaginationHelpers.getAll).mock.calls[0][0];
+      const transformed = transformFn!({
+        fullPath: BUCKET_TEST_CONSTANTS.FILE_PATH,
+        contentType: BUCKET_TEST_CONSTANTS.CONTENT_TYPE,
+        size: BUCKET_TEST_CONSTANTS.FILE_SIZE,
+      }) as BlobItem;
+
+      expect(transformed.path).toBe(BUCKET_TEST_CONSTANTS.FILE_PATH);
+      expect(transformed.contentType).toBe(BUCKET_TEST_CONSTANTS.CONTENT_TYPE);
+      expect(transformed.size).toBe(BUCKET_TEST_CONSTANTS.FILE_SIZE);
+      expect(transformed).not.toHaveProperty('fullPath');
+    });
+
 
     it('should return file metadata without pagination (deprecated positional form)', async () => {
       const mockBlobItems = createMockFileMetadata(3);
@@ -1011,6 +1044,19 @@ describe('BucketService Unit Tests', () => {
       } finally {
         globalThis.fetch = originalFetch;
       }
+    });
+
+    it('should throw ValidationError when the write URI response carries no URI', async () => {
+      mockApiClient.get.mockResolvedValueOnce(createMockWriteUriApiResponse({ Uri: null }));
+      const fetchMock = vi.spyOn(globalThis, 'fetch');
+
+      await expect(bucketService.uploadFile({
+        bucketId: BUCKET_TEST_CONSTANTS.BUCKET_ID,
+        folderId: TEST_CONSTANTS.FOLDER_ID,
+        path: BUCKET_TEST_CONSTANTS.FILE_PATH,
+        content: new Blob([BUCKET_TEST_CONSTANTS.FILE_CONTENT])
+      })).rejects.toThrow('Upload URI not available');
+      expect(fetchMock).not.toHaveBeenCalled();
     });
 
     it('should throw ValidationError when path is missing', async () => {

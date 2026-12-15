@@ -1021,4 +1021,64 @@ describe('ContentPartEventHelper', () => {
       }).not.toThrow();
     });
   });
+
+  describe('transcript flag', () => {
+    it('should report isTranscript true when the start event metadata marks a transcript', () => {
+      const { message } = createContentPart();
+      const transcript = message.startContentPart({
+        contentPartId: 'cp-transcript',
+        mimeType: 'text/plain',
+        metaData: { isTranscript: true },
+      });
+
+      expect(transcript.isTranscript).toBe(true);
+    });
+
+    it('should report isTranscript false when the start event has no transcript metadata', () => {
+      const { contentPart } = createContentPart();
+
+      expect(contentPart.isTranscript).toBe(false);
+    });
+  });
+
+  describe('deprecated end aliases', () => {
+    it('should emit endContentPart and delete when sendEndContentPart is called', () => {
+      const { emitSpy, contentPart } = createContentPart();
+
+      contentPart.sendEndContentPart();
+
+      expect(contentPart.ended).toBe(true);
+      expect(contentPart.deleted).toBe(true);
+      expect(emitSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          exchange: expect.objectContaining({
+            message: expect.objectContaining({
+              contentPart: expect.objectContaining({ contentPartId: CONTENT_PART_ID, endContentPart: {} }),
+            }),
+          }),
+        })
+      );
+    });
+
+    it('should register an end handler through onEndContentPart and invoke it on dispatch', () => {
+      const { contentPart } = createContentPart();
+      const endSpy = vi.fn();
+      contentPart.onEndContentPart(endSpy);
+
+      contentPart.dispatch({ contentPartId: CONTENT_PART_ID, endContentPart: {} });
+
+      expect(endSpy).toHaveBeenCalledWith({});
+    });
+  });
+
+  describe('error scope', () => {
+    it('should report inErrorScope from the parent message', () => {
+      const { message, contentPart } = createContentPart();
+      expect(contentPart.inErrorScope).toBe(false);
+
+      message.sendErrorStart({ errorId: 'msg-err-1', message: 'message error' });
+
+      expect(contentPart.inErrorScope).toBe(true);
+    });
+  });
 });

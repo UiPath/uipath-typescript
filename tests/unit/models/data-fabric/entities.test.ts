@@ -998,5 +998,102 @@ describe("Entity Models", () => {
       );
     });
   });
-});
 
+  describe("entity id guards and deprecated aliases", () => {
+    it("should throw if entity id is undefined when calling entity.updateRecord()", async () => {
+      // @ts-expect-error -- deliberately malformed: entity without an id
+      const entity = createEntityWithMethods(createBasicEntity({ id: undefined }), mockService);
+
+      await expect(
+        entity.updateRecord(ENTITY_TEST_CONSTANTS.RECORD_ID, ENTITY_TEST_CONSTANTS.TEST_RECORD_DATA),
+      ).rejects.toThrow(ENTITY_TEST_CONSTANTS.ERROR_MESSAGE_ENTITY_ID_UNDEFINED);
+      expect(mockService.updateRecord).not.toHaveBeenCalled();
+    });
+
+    it("should throw if entity id is undefined when calling entity.getRecord()", async () => {
+      // @ts-expect-error -- deliberately malformed: entity without an id
+      const entity = createEntityWithMethods(createBasicEntity({ id: undefined }), mockService);
+
+      await expect(entity.getRecord(ENTITY_TEST_CONSTANTS.RECORD_ID)).rejects.toThrow(
+        ENTITY_TEST_CONSTANTS.ERROR_MESSAGE_ENTITY_ID_UNDEFINED,
+      );
+      expect(mockService.getRecordById).not.toHaveBeenCalled();
+    });
+
+    describe("entity.importRecords()", () => {
+      it("should call service.importRecords with the entity id ref, file and options", async () => {
+        const entity = createEntityWithMethods(createBasicEntity(), mockService);
+        const file = createMockBlob();
+        const mockResponse = { totalRecords: 2, insertedRecords: 2 };
+        mockService.importRecords = vi.fn().mockResolvedValue(mockResponse);
+
+        const result = await entity.importRecords(file);
+
+        expect(mockService.importRecords).toHaveBeenCalledWith(
+          { id: ENTITY_TEST_CONSTANTS.ENTITY_ID },
+          file,
+          undefined,
+        );
+        expect(result).toEqual(mockResponse);
+      });
+
+      it("should throw error if entity id is undefined", async () => {
+        // @ts-expect-error -- deliberately malformed: entity without an id
+        const entity = createEntityWithMethods(createBasicEntity({ id: undefined }), mockService);
+
+        await expect(entity.importRecords(createMockBlob())).rejects.toThrow(
+          ENTITY_TEST_CONSTANTS.ERROR_MESSAGE_ENTITY_ID_UNDEFINED,
+        );
+        expect(mockService.importRecords).not.toHaveBeenCalled();
+      });
+    });
+
+    describe("entity.insert()", () => {
+      it("should delegate to service.insertRecord with the entity id ref", async () => {
+        const entity = createEntityWithMethods(createBasicEntity(), mockService);
+        const mockResponse = createMockSingleInsertResponse(ENTITY_TEST_CONSTANTS.TEST_RECORD_DATA);
+        mockService.insertRecord = vi.fn().mockResolvedValue(mockResponse);
+
+        const result = await entity.insert(ENTITY_TEST_CONSTANTS.TEST_RECORD_DATA);
+
+        expect(mockService.insertRecord).toHaveBeenCalledWith(
+          { id: ENTITY_TEST_CONSTANTS.ENTITY_ID },
+          ENTITY_TEST_CONSTANTS.TEST_RECORD_DATA,
+          undefined,
+        );
+        expect(result).toEqual(mockResponse);
+      });
+    });
+
+    describe("entity.batchInsert()", () => {
+      it("should delegate to service.insertRecords with the entity id ref", async () => {
+        const entity = createEntityWithMethods(createBasicEntity(), mockService);
+        const data = [ENTITY_TEST_CONSTANTS.TEST_RECORD_DATA, ENTITY_TEST_CONSTANTS.TEST_RECORD_DATA_2];
+        const mockResponse = createMockInsertResponse(data);
+        mockService.insertRecords = vi.fn().mockResolvedValue(mockResponse);
+
+        const result = await entity.batchInsert(data);
+
+        expect(mockService.insertRecords).toHaveBeenCalledWith(
+          { id: ENTITY_TEST_CONSTANTS.ENTITY_ID },
+          data,
+          undefined,
+        );
+        expect(result).toEqual(mockResponse);
+      });
+    });
+
+    describe("entity.getRecords()", () => {
+      it("should delegate to service.getAllRecords with the entity id", async () => {
+        const entity = createEntityWithMethods(createBasicEntity(), mockService);
+        const mockResponse = { items: createMockEntityRecords(3), totalCount: 3 };
+        mockService.getAllRecords = vi.fn().mockResolvedValue(mockResponse);
+
+        const result = await entity.getRecords();
+
+        expect(mockService.getAllRecords).toHaveBeenCalledWith(ENTITY_TEST_CONSTANTS.ENTITY_ID, undefined);
+        expect(result).toEqual(mockResponse);
+      });
+    });
+  });
+});

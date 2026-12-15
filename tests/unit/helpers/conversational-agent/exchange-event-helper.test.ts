@@ -1021,4 +1021,66 @@ describe('ExchangeEventHelper', () => {
       }).not.toThrow();
     });
   });
+
+  describe('deprecated end alias', () => {
+    it('should emit endExchange when sendEndExchange is called', () => {
+      const { emitSpy, exchange } = createExchange();
+
+      exchange.sendEndExchange();
+
+      expect(exchange.ended).toBe(true);
+      expect(emitSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          exchange: expect.objectContaining({ exchangeId: EXCHANGE_ID, endExchange: {} }),
+        })
+      );
+    });
+  });
+
+  describe('echoed message start', () => {
+    it('should notify message start handlers with the existing helper when a startMessage is dispatched for a known message', () => {
+      const { exchange } = createExchange();
+      const message = exchange.startMessage({ messageId: 'echo-msg', role: MessageRole.User });
+      const startSpy = vi.fn();
+      exchange.onMessageStart(startSpy);
+
+      exchange.dispatch({
+        exchangeId: EXCHANGE_ID,
+        message: { messageId: 'echo-msg', startMessage: { role: MessageRole.User } },
+      });
+
+      expect(startSpy).toHaveBeenCalledTimes(1);
+      expect(startSpy).toHaveBeenCalledWith(message);
+    });
+  });
+
+  describe('handler cleanup functions', () => {
+    it('should stop invoking an error end handler after its cleanup function is called', () => {
+      const { exchange } = createExchange();
+      const kept = vi.fn();
+      const removed = vi.fn();
+      exchange.onErrorEnd(kept);
+      const cleanup = exchange.onErrorEnd(removed);
+
+      cleanup();
+      exchange.dispatch({ exchangeId: EXCHANGE_ID, exchangeError: { errorId: 'e-1', endError: {} } });
+
+      expect(removed).not.toHaveBeenCalled();
+      expect(kept).toHaveBeenCalledTimes(1);
+    });
+
+    it('should stop invoking a meta event handler after its cleanup function is called', () => {
+      const { exchange } = createExchange();
+      const kept = vi.fn();
+      const removed = vi.fn();
+      exchange.onMetaEvent(kept);
+      const cleanup = exchange.onMetaEvent(removed);
+
+      cleanup();
+      exchange.dispatch({ exchangeId: EXCHANGE_ID, metaEvent: { info: 'meta' } });
+
+      expect(removed).not.toHaveBeenCalled();
+      expect(kept).toHaveBeenCalledWith({ info: 'meta' });
+    });
+  });
 });

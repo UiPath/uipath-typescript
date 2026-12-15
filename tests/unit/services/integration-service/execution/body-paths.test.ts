@@ -46,6 +46,10 @@ describe('expandBodyPaths', () => {
     });
   });
 
+  it('replaces an array item that is not an object when a path goes through it', () => {
+    expect(expandBodyPaths({ items: [1, 2], 'items[0].name': 'x' })).toEqual({ items: [{ name: 'x' }, 2] });
+  });
+
   it.each(['__proto__.polluted', 'a.constructor.b', 'prototype.x'])('rejects the reserved path %s', (key) => {
     expect(() => expandBodyPaths({ [key]: true })).toThrow(ValidationError);
     expect(({} as Record<string, unknown>).polluted).toBeUndefined();

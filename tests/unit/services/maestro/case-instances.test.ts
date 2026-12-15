@@ -7,6 +7,7 @@ import { FOLDER_KEY, CONTENT_TYPES } from '../../../../src/utils/constants/heade
 import { PaginationHelpers } from '../../../../src/utils/pagination/helpers';
 import {
   MAESTRO_TEST_CONSTANTS,
+  CASE_COVERAGE_TEST_CONSTANTS,
   TEST_CONSTANTS,
   createMockCaseInstance,
   createMockRawCaseInstance,
@@ -40,6 +41,7 @@ import type {
 import { CaseInstanceMessageName } from '../../../../src/models/maestro';
 import type { PaginatedResponse } from '../../../../src/utils/pagination/types';
 import { ProcessType } from '../../../../src/models/maestro/cases.internal-types';
+import type { SlaSummaryResponse } from '@/models/maestro/case-instances.types';
 import { SlaSummaryStatus } from '../../../../src/models/maestro/case-instances.types';
 import { PaginationType } from '../../../../src/utils/pagination/internal-types';
 
@@ -74,7 +76,7 @@ describe('CaseInstancesService', () => {
   });
 
   afterEach(() => {
-    vi.clearAllMocks();
+    vi.restoreAllMocks();
   });
 
   describe('getAll', () => {
@@ -394,6 +396,23 @@ describe('CaseInstancesService', () => {
       expect(result).not.toHaveProperty('caseAppConfig');
       // folderKey is undefined, which triggers the early return
       expect(result.folderKey).toBeUndefined();
+    });
+  });
+
+  describe('getById case JSON enrichment', () => {
+    it('should return the instance without case JSON details when the case JSON cannot be applied', async () => {
+      const debug = vi.spyOn(console, 'debug').mockImplementation(() => {});
+      mockApiClient.get
+        .mockResolvedValueOnce(createMockRawCaseInstance())
+        .mockResolvedValueOnce(createMockCaseJsonResponse({
+          root: { name: MAESTRO_TEST_CONSTANTS.CASE_NAME, caseAppConfig: { overview: CASE_COVERAGE_TEST_CONSTANTS.MALFORMED_OVERVIEW } }
+        }));
+
+      const result = await service.getById(MAESTRO_TEST_CONSTANTS.CASE_INSTANCE_ID, MAESTRO_TEST_CONSTANTS.FOLDER_KEY);
+
+      expect(result.instanceId).toBe(MAESTRO_TEST_CONSTANTS.CASE_INSTANCE_ID);
+      expect(result).not.toHaveProperty('caseType');
+      expect(debug).toHaveBeenCalledWith(expect.stringContaining(MAESTRO_TEST_CONSTANTS.CASE_INSTANCE_ID), expect.any(TypeError));
     });
   });
 
@@ -1006,6 +1025,45 @@ describe('CaseInstancesService', () => {
       expect(result[0].tasks[0][0].name).toBe(MAESTRO_TEST_CONSTANTS.BINDING_DEFAULT_RESOLVED);
     });
 
+    it('should keep a task name that is not a binding expression as written', async () => {
+      const caseJson = createMockCaseJsonWithStages(undefined, {
+        nodes: [createMockCaseStageNode({
+          data: {
+            label: MAESTRO_TEST_CONSTANTS.CASE_STAGE_NAME,
+            tasks: [[createMockCaseTask({
+              displayName: undefined,
+              data: { name: CASE_COVERAGE_TEST_CONSTANTS.PLAIN_TASK_NAME }
+            })]]
+          }
+        })]
+      });
+      mockApiClient.get
+        .mockResolvedValueOnce(createMockCaseInstanceExecutionHistory())
+        .mockResolvedValueOnce(caseJson);
+
+      const result = await service.getStages(instanceId, folderKey);
+
+      expect(result[0].tasks[0][0].name).toBe(CASE_COVERAGE_TEST_CONSTANTS.PLAIN_TASK_NAME);
+    });
+
+    it('should return an empty task list for a task group that is not a list', async () => {
+      const caseJson = createMockCaseJsonWithStages(undefined, {
+        nodes: [createMockCaseStageNode({
+          data: {
+            label: MAESTRO_TEST_CONSTANTS.CASE_STAGE_NAME,
+            tasks: [CASE_COVERAGE_TEST_CONSTANTS.MALFORMED_TASK_GROUP]
+          }
+        })]
+      });
+      mockApiClient.get
+        .mockResolvedValueOnce(createMockCaseInstanceExecutionHistory())
+        .mockResolvedValueOnce(caseJson);
+
+      const result = await service.getStages(instanceId, folderKey);
+
+      expect(result[0].tasks).toEqual([[]]);
+    });
+
     it('should handle API errors gracefully', async () => {
       mockApiClient.get
         .mockRejectedValueOnce(new Error(TEST_CONSTANTS.ERROR_MESSAGE))
@@ -1141,6 +1199,45 @@ describe('CaseInstancesService', () => {
 
       await expect(service.getSlaSummary()).rejects.toThrow(
         MAESTRO_TEST_CONSTANTS.ERROR_SLA_SUMMARY_FAILED
+      );
+    });
+
+    it('should convert the SLA times of each item to ISO UTC through the transform', async () => {
+      vi.mocked(PaginationHelpers.getAll).mockResolvedValue({ items: [], totalCount: 0 });
+
+      await service.getSlaSummary();
+
+      const { transformFn } = vi.mocked(PaginationHelpers.getAll).mock.calls[0][0];
+      const transformed = transformFn!(createMockSlaSummaryResponse()) as SlaSummaryResponse;
+
+      expect(transformed.slaDueTime).toBe(CASE_COVERAGE_TEST_CONSTANTS.SLA_DUE_TIME_ISO);
+      expect(transformed.lastModifiedTime).toBe(CASE_COVERAGE_TEST_CONSTANTS.SLA_LAST_MODIFIED_TIME_ISO);
+      expect(transformed.caseInstanceId).toBe(MAESTRO_TEST_CONSTANTS.SLA_CASE_INSTANCE_ID);
+    });
+
+    it('should query the SLA summary endpoint', async () => {
+      vi.mocked(PaginationHelpers.getAll).mockResolvedValue({ items: [], totalCount: 0 });
+
+      await service.getSlaSummary();
+
+      const { getEndpoint } = vi.mocked(PaginationHelpers.getAll).mock.calls[0][0];
+      expect(getEndpoint(undefined)).toBe(MAESTRO_ENDPOINTS.INSIGHTS.SLA_SUMMARY);
+    });
+
+    it('should send the time window as ISO strings', async () => {
+      vi.mocked(PaginationHelpers.getAll).mockResolvedValue({ items: [], totalCount: 0 });
+
+      await service.getSlaSummary({
+        startTimeUtc: CASE_COVERAGE_TEST_CONSTANTS.SLA_WINDOW_START,
+        endTimeUtc: CASE_COVERAGE_TEST_CONSTANTS.SLA_WINDOW_END,
+      });
+
+      expect(PaginationHelpers.getAll).toHaveBeenCalledWith(
+        expect.objectContaining({ method: HTTP_METHODS.POST }),
+        expect.objectContaining({
+          startTimeUtc: CASE_COVERAGE_TEST_CONSTANTS.SLA_WINDOW_START.toISOString(),
+          endTimeUtc: CASE_COVERAGE_TEST_CONSTANTS.SLA_WINDOW_END.toISOString(),
+        })
       );
     });
 

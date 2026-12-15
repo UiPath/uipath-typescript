@@ -269,4 +269,71 @@ describe('TokenManager — expiry buffer', () => {
       expect(manager.hasValidToken()).toBe(true);
     });
   });
+  describe('loadFromStorage — invalid stored tokens', () => {
+    const storageKey = `${AUTH_STORAGE_KEYS.TOKEN_PREFIX}${TEST_CONSTANTS.CLIENT_ID}`;
+
+    it.each([
+      ['a non-object value', JSON.stringify(TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN)],
+      ['a null value', 'null'],
+      ['a missing token', JSON.stringify({ type: TEST_CONSTANTS.OAUTH_TOKEN_TYPE })],
+      ['an empty token', JSON.stringify({ token: '', type: TEST_CONSTANTS.OAUTH_TOKEN_TYPE })],
+      ['an unknown token type', JSON.stringify({ token: TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN, type: TEST_CONSTANTS.UNKNOWN_TOKEN_TYPE })],
+      [
+        'an unparseable expiry',
+        JSON.stringify({ token: TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN, type: TEST_CONSTANTS.OAUTH_TOKEN_TYPE, expiresAt: TEST_CONSTANTS.INVALID_DATE_STRING }),
+      ],
+    ])('discards and removes a stored token with %s', (_case, stored) => {
+      memorySessionStorage.setItem(storageKey, stored);
+      const manager = makeOAuthManager();
+
+      expect(manager.loadFromStorage()).toBe(false);
+
+      expect(manager.getTokenInfo()).toBeUndefined();
+      expect(memorySessionStorage.removeItem).toHaveBeenCalledWith(storageKey);
+    });
+  });
+
+  describe('refreshAccessToken — failures', () => {
+    const storageKey = `${AUTH_STORAGE_KEYS.TOKEN_PREFIX}${TEST_CONSTANTS.CLIENT_ID}`;
+
+    beforeEach(() => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+    });
+
+    it('rejects when the SDK has no OAuth config', async () => {
+      const manager = makeSecretManager();
+
+      await expect(manager.refreshAccessToken()).rejects.toThrow('only available in OAuth flow');
+    });
+
+    it('rejects when the current token has no refresh token', async () => {
+      const manager = makeOAuthManager();
+      manager.setToken({ token: TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN, type: 'oauth' });
+
+      await expect(manager.refreshAccessToken()).rejects.toThrow('No refresh token available');
+    });
+
+    it('clears the token and rejects with the error body when the identity server refuses the refresh', async () => {
+      const manager = makeOAuthManager();
+      manager.setToken({ token: TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN, type: 'oauth', refreshToken: TEST_CONSTANTS.REFRESH_TOKEN });
+      vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+        new Response(JSON.stringify({ error: TEST_CONSTANTS.ERROR_MESSAGE }), { status: 400, headers: { 'content-type': 'application/json' } })
+      );
+
+      await expect(manager.refreshAccessToken()).rejects.toThrow(`Failed to refresh access token: {"error":"${TEST_CONSTANTS.ERROR_MESSAGE}"}`);
+
+      expect(manager.getTokenInfo()).toBeUndefined();
+      expect(memorySessionStorage.entries.has(storageKey)).toBe(false);
+    });
+
+    it('falls back to the status text when the refused refresh has a non-JSON body', async () => {
+      const manager = makeOAuthManager();
+      manager.setToken({ token: TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN, type: 'oauth', refreshToken: TEST_CONSTANTS.REFRESH_TOKEN });
+      vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+        new Response('<html></html>', { status: 502, statusText: TEST_CONSTANTS.ERROR_MESSAGE })
+      );
+
+      await expect(manager.refreshAccessToken()).rejects.toThrow(`{"message":"${TEST_CONSTANTS.ERROR_MESSAGE}"}`);
+    });
+  });
 });

@@ -1,5 +1,6 @@
 // ===== IMPORTS =====
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { FolderScopedService } from '@/services/folder-scoped';
 import { AssetService } from '../../../src/services/orchestrator/assets';
 import { ApiClient } from '../../../src/core/http/api-client';
 import { createMockRawAsset } from '../../utils/mocks/assets';
@@ -228,5 +229,67 @@ describe('FolderScopedService getByName not-found folder hint', () => {
     await expect(lookup).rejects.toBeInstanceOf(NotFoundError);
     await expect(lookup).rejects.toThrow(hint);
     await expect(lookup).rejects.not.toThrow(TEST_CONSTANTS.FOLDER_KEY);
+  });
+});
+
+
+/** Exposes the protected folder-scoped helper so it can be exercised directly. */
+class FolderScopedProbe extends FolderScopedService {
+  listByFolder<T, R = T>(
+    endpoint: string,
+    folderId: number,
+    options?: Record<string, unknown>,
+    transformFn?: (item: T) => R
+  ): Promise<R[]> {
+    return this._getByFolder(endpoint, folderId, options, transformFn);
+  }
+}
+
+describe('FolderScopedService _getByFolder', () => {
+  const ENDPOINT = '/odata/Assets';
+  let probe: FolderScopedProbe;
+  let mockApiClient: ReturnType<typeof createMockApiClient>;
+
+  beforeEach(() => {
+    const { instance } = createServiceTestDependencies();
+    mockApiClient = createMockApiClient();
+    vi.mocked(ApiClient).mockImplementation(function () { return mockApiClient; });
+    probe = new FolderScopedProbe(instance);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('sends the folder id header and $-prefixed options, returning the raw items', async () => {
+    const raw = createMockRawAsset();
+    mockApiClient.get.mockResolvedValue({ value: [raw] });
+
+    const result = await probe.listByFolder(ENDPOINT, TEST_CONSTANTS.FOLDER_ID, { top: TEST_CONSTANTS.PAGE_SIZE });
+
+    expect(result).toEqual([raw]);
+    expect(mockApiClient.get).toHaveBeenCalledWith(ENDPOINT, expect.objectContaining({
+      headers: expect.objectContaining({ [FOLDER_ID]: String(TEST_CONSTANTS.FOLDER_ID) }),
+      params: { $top: TEST_CONSTANTS.PAGE_SIZE },
+    }));
+  });
+
+  it('maps each item through the transform function when one is given', async () => {
+    mockApiClient.get.mockResolvedValue({ value: [createMockRawAsset()] });
+
+    const result = await probe.listByFolder(
+      ENDPOINT,
+      TEST_CONSTANTS.FOLDER_ID,
+      undefined,
+      (item: { Name: string }) => item.Name
+    );
+
+    expect(result).toEqual([ASSET_TEST_CONSTANTS.ASSET_NAME]);
+  });
+
+  it('propagates a failed request', async () => {
+    mockApiClient.get.mockRejectedValue(new Error(TEST_CONSTANTS.ERROR_MESSAGE));
+
+    await expect(probe.listByFolder(ENDPOINT, TEST_CONSTANTS.FOLDER_ID)).rejects.toThrow(TEST_CONSTANTS.ERROR_MESSAGE);
   });
 });

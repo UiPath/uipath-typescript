@@ -31,6 +31,35 @@ describe('Process Models', () => {
   });
 
   describe('bound methods on process', () => {
+    describe('process.getIncidents()', () => {
+      it('should call service.getIncidents with bound processKey and folderKey', async () => {
+        const process = createProcessWithMethods(createMockProcess(), mockService);
+        mockService.getIncidents = vi.fn().mockResolvedValue([]);
+
+        const result = await process.getIncidents();
+
+        expect(mockService.getIncidents).toHaveBeenCalledWith(
+          MAESTRO_TEST_CONSTANTS.PROCESS_KEY,
+          MAESTRO_TEST_CONSTANTS.FOLDER_KEY
+        );
+        expect(result).toEqual([]);
+      });
+
+      it('should throw when processKey is undefined', async () => {
+        const process = createProcessWithMethods(createMockProcess({ processKey: undefined }), mockService);
+
+        await expect(process.getIncidents()).rejects.toThrow('Process key is undefined');
+        expect(mockService.getIncidents).not.toHaveBeenCalled();
+      });
+
+      it('should throw when folderKey is undefined', async () => {
+        const process = createProcessWithMethods(createMockProcess({ folderKey: undefined }), mockService);
+
+        await expect(process.getIncidents()).rejects.toThrow('Folder key is undefined');
+        expect(mockService.getIncidents).not.toHaveBeenCalled();
+      });
+    });
+
     describe('process.getElementStats()', () => {
       it('should call service.getElementStats with bound processKey and packageId', async () => {
         const mockProcessData = createMockProcess();

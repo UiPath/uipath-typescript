@@ -129,6 +129,79 @@ describe('DataFabricDirectoryService Unit Tests', () => {
       );
     });
 
+    it.each([
+      ['null', null],
+      ['an array', []],
+      ['a string', 'not-an-object'],
+    ])('should reject a directory response that is %s', async (_label, payload) => {
+      mockApiClient.get.mockResolvedValue(payload);
+
+      const result = directoryService.list();
+
+      await expect(result).rejects.toBeInstanceOf(ServerError);
+      await expect(result).rejects.toThrow(
+        'Invalid Data Fabric directory response format.'
+      );
+    });
+
+    it('should reject directory entries whose roles are not role objects', async () => {
+      mockApiClient.get.mockResolvedValue({
+        totalCount: 1,
+        results: [{
+          externalId: 'user-id',
+          name: 'User Name',
+          type: 'User',
+          roles: ['Data Reader'],
+        }],
+      });
+
+      const result = directoryService.list();
+
+      await expect(result).rejects.toBeInstanceOf(ServerError);
+      await expect(result).rejects.toThrow(
+        'Invalid Data Fabric directory entry response format.'
+      );
+    });
+
+    it('should preserve email and objectType when present, including explicit nulls', async () => {
+      mockApiClient.get.mockResolvedValue({
+        totalCount: 2,
+        results: [
+          {
+            externalId: 'user-id',
+            name: 'User Name',
+            type: 'User',
+            email: 'user@example.com',
+            objectType: 'AzureAD',
+          },
+          {
+            externalId: 'group-id',
+            name: 'Group Name',
+            type: 'Group',
+            email: null,
+            objectType: null,
+          },
+        ],
+      });
+
+      const result = await directoryService.list();
+
+      expect(result.results[0]).toMatchObject({ email: 'user@example.com', objectType: 'AzureAD' });
+      expect(result.results[1]).toMatchObject({ email: null, objectType: null });
+    });
+
+    it('should omit email and objectType when the API does not return them', async () => {
+      mockApiClient.get.mockResolvedValue({
+        totalCount: 1,
+        results: [{ externalId: 'user-id', name: 'User Name', type: 'User' }],
+      });
+
+      const result = await directoryService.list();
+
+      expect(result.results[0]).not.toHaveProperty('email');
+      expect(result.results[0]).not.toHaveProperty('objectType');
+    });
+
     it('should propagate API errors', async () => {
       mockApiClient.get.mockRejectedValue(new Error(TEST_CONSTANTS.ERROR_MESSAGE));
 
