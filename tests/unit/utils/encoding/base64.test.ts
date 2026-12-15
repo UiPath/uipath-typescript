@@ -6,12 +6,12 @@ const ASCII_BASE64 = 'U2hhcmVkL0ZpbmFuY2U=';
 const UNICODE_TEXT = 'héllo wörld ✓';
 const UNICODE_BASE64 = Buffer.from(UNICODE_TEXT, 'utf8').toString('base64');
 
-type Base64Module = typeof import('../../../../src/utils/encoding/base64');
+type Base64Module = typeof import('@/utils/encoding/base64');
 
 /** Loads a fresh copy of the module so `isBrowser` is re-evaluated against the current globals. */
 async function loadBase64(): Promise<Base64Module> {
   vi.resetModules();
-  return import('../../../../src/utils/encoding/base64');
+  return import('@/utils/encoding/base64');
 }
 
 describe.each([
