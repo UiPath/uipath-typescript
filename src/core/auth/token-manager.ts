@@ -96,6 +96,11 @@ export class TokenManager {
       return await this.embeddedTokenManager.refreshAccessToken(tokenInfo);
     }
 
+    // The app supplies the token itself: ask it each time, never answer from memory.
+    if (this.config.getToken) {
+      return await this.getTokenFromProvider(this.config.getToken);
+    }
+
     // For secret-based tokens, they never expire
     if (tokenInfo.type === 'secret') {
       return tokenInfo.token;
@@ -120,6 +125,32 @@ export class TokenManager {
         statusCode: HttpStatus.UNAUTHORIZED
       });
     }
+  }
+
+  /**
+   * Resolves the token from the app's `getToken` function. The result is also kept as the current
+   * token, so `getToken()` reports the token of the last request.
+   * @throws AuthenticationError if the function fails or returns no token
+   */
+  private async getTokenFromProvider(getToken: () => Promise<string>): Promise<string> {
+    let token: string;
+    try {
+      token = await getToken();
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : 'Unknown error';
+      throw new AuthenticationError({
+        message: `getToken failed: ${message}`,
+        statusCode: HttpStatus.UNAUTHORIZED
+      });
+    }
+    if (!token) {
+      throw new AuthenticationError({
+        message: 'getToken returned no token.',
+        statusCode: HttpStatus.UNAUTHORIZED
+      });
+    }
+    this.setToken({ token, type: 'secret' });
+    return token;
   }
 
   /**

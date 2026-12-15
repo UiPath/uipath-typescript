@@ -57,15 +57,30 @@ export interface TracingFields {
   sessionTracingQueryParams?: string[];
 }
 
-// Configuration type that enforces either secret or complete OAuth fields
+/** Resolves the access token the SDK sends with a request. */
+export type TokenProvider = () => Promise<string>;
+
+// Configuration type that enforces exactly one of: secret, getToken or complete OAuth fields
 export type UiPathSDKConfig = BaseConfig & LoginFields & TracingFields & (
-  | { secret: string; clientId?: never; redirectUri?: never; scope?: never }
-  | ({ secret?: never } & OAuthFields)
+  | { secret: string; getToken?: never; clientId?: never; redirectUri?: never; scope?: never }
+  | {
+      /**
+       * Resolves the access token for each request, for an app whose own code signs the user in and
+       * renews the token. The SDK calls it before every request and never renews or expires the
+       * result itself, so answer from a cache and refresh only when the token is near expiry.
+       */
+      getToken: TokenProvider;
+      secret?: never;
+      clientId?: never;
+      redirectUri?: never;
+      scope?: never;
+    }
+  | ({ secret?: never; getToken?: never } & OAuthFields)
 );
 
 // Flexible partial type for constructor input (allows any combination of fields)
 // The isCompleteConfig function validates the final merged config
-export type PartialUiPathConfig = Partial<BaseConfig & OAuthFields & { secret: string } & LoginFields & PublicModeFields & TracingFields>;
+export type PartialUiPathConfig = Partial<BaseConfig & OAuthFields & { secret: string; getToken: TokenProvider } & LoginFields & PublicModeFields & TracingFields>;
 
 export function isPublicMode(config: { appKey?: string }): config is { appKey: string } {
   return Boolean(config.appKey);
@@ -76,7 +91,8 @@ export function hasOAuthConfig(config: { clientId?: string; redirectUri?: string
   return Boolean(config.clientId && config.redirectUri && config.scope);
 }
 
-// Type guard to check if config has secret
-export function hasSecretConfig(config: { secret?: string }): config is { secret: string } {
-  return Boolean(config.secret);
+// True when the caller supplies the token itself, as a `secret` string or a `getToken` function,
+// so the SDK has no sign-in to run.
+export function hasSecretConfig(config: { secret?: string; getToken?: TokenProvider }): boolean {
+  return Boolean(config.secret) || typeof config.getToken === 'function';
 }

@@ -11,7 +11,7 @@ const BASE_FIELDS = ['baseUrl', 'orgName'] as const;
 const OAUTH_FIELDS = ['clientId', 'redirectUri', 'scope'] as const;
 
 /** The fields that decide the authentication method. */
-const AUTH_FIELDS = ['secret', ...OAUTH_FIELDS] as const;
+const AUTH_FIELDS = ['secret', 'getToken', ...OAUTH_FIELDS] as const;
 
 type AuthField = typeof AUTH_FIELDS[number];
 
@@ -113,7 +113,7 @@ function describeGaps(found: PartialUiPathConfig): string {
     gaps.push(named.length > 0
       ? `the OAuth configuration is incomplete — ${named.join(', ')} set, ` +
         `${OAUTH_FIELDS.filter((field) => !found[field]).join(', ')} missing`
-      : 'no authentication method set (needs `secret`, or clientId, redirectUri and scope)');
+      : 'no authentication method set (needs `secret`, `getToken`, or clientId, redirectUri and scope)');
   }
 
   return gaps.join('; ');
@@ -207,11 +207,12 @@ function missingContextMessage(config: PartialUiPathConfig, context: CodedFuncti
 }
 
 /**
- * Non-constructor source per auth field. `secret` has no meta tag and no OAuth field
- * has an env var, so a both-methods merge always has a constructor argument on one side.
+ * Non-constructor source per auth field. `getToken` is constructor-only, `secret` has no meta tag
+ * and no OAuth field has an env var, so a both-methods merge always has a constructor argument on one side.
  */
 const AUTH_FIELD_SOURCES: Record<AuthField, { metaTag?: UiPathMetaTags; envVar?: string }> = {
   secret: { envVar: UiPathEnvVars.ACCESS_TOKEN },
+  getToken: {},
   clientId: { metaTag: UiPathMetaTags.CLIENT_ID },
   redirectUri: { metaTag: UiPathMetaTags.REDIRECT_URI },
   scope: { metaTag: UiPathMetaTags.SCOPE },
@@ -242,7 +243,7 @@ export function conflictingAuthMessage(sources: ConfigSources): string {
     .join('\n');
 
   const namedOAuth = AUTH_FIELDS.filter(
-    (field) => field !== 'secret' && Boolean(sources.config?.[field]),
+    (field) => field !== 'secret' && field !== 'getToken' && Boolean(sources.config?.[field]),
   );
 
   // Dropping the caller's OAuth fields is what makes the merge discard the injected ones.

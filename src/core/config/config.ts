@@ -1,9 +1,12 @@
+import type { TokenProvider } from './sdk-config';
+
 interface ConfigOptions {
   baseUrl: string;
   orgName: string;
   tenantName?: string;
   organizationId?: string;
   secret?: string;
+  getToken?: TokenProvider;
   clientId?: string;
   redirectUri?: string;
   scope?: string;
@@ -18,6 +21,7 @@ export class UiPathConfig {
   /** Organization (partition) GUID when supplied explicitly; otherwise resolved lazily by the SDK. */
   public readonly organizationId?: string;
   public readonly secret?: string;
+  public readonly getToken?: TokenProvider;
   public readonly clientId?: string;
   public readonly redirectUri?: string;
   public readonly scope?: string;
@@ -30,6 +34,7 @@ export class UiPathConfig {
     this.tenantName = options.tenantName;
     this.organizationId = options.organizationId;
     this.secret = options.secret;
+    this.getToken = options.getToken;
     this.clientId = options.clientId;
     this.redirectUri = options.redirectUri;
     this.scope = options.scope;

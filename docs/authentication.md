@@ -84,6 +84,24 @@ To Generate a PAT Token:
 4. Give it a name and expiration date
 5. Provide relevant scopes
 
+### Token from your own function
+
+If your app already signs the user in and renews the token, pass a `getToken` function instead of a `secret`. The SDK calls it before every request and sends the token it returns, so the SDK never holds a token that can expire. Do not pass `secret` or OAuth fields with it.
+
+```typescript
+import { UiPath } from '@uipath/uipath-typescript/core';
+
+const sdk = new UiPath({
+  baseUrl: 'https://api.uipath.com',
+  orgName: 'your-organization',
+  tenantName: 'your-tenant',
+  getToken: async () => myAuth.getFreshToken()
+});
+```
+
+!!! info "What to return"
+    Answer from a cache and renew only when the token is near expiry, because the SDK calls the function for every request. The SDK does not renew or expire the result. When the function throws or returns no token, the request fails with an `AuthenticationError`. `sdk.getToken()` returns the token of the last request.
+
 ### Confidential App-scoped External App (client-credentials)
 
 You can also authenticate the SDK with a token issued to a confidential, app-scoped [External App](https://docs.uipath.com/automation-cloud/automation-cloud/latest/admin-guide/managing-external-applications) via the client-credentials grant. Your backend requests the token using the app's Client ID and Client Secret, then passes it to the SDK through the `secret` parameter — like any other bearer token above.

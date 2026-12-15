@@ -192,6 +192,7 @@ export class UiPath implements IUiPath {
       tenantName: config.tenantName,
       organizationId: config.organizationId,
       secret: hasSecretAuth ? config.secret : undefined,
+      getToken: config.getToken,
       clientId: hasOAuthAuth ? config.clientId : undefined,
       redirectUri: hasOAuthAuth ? config.redirectUri : undefined,
       scope: hasOAuthAuth ? config.scope : undefined,
@@ -292,7 +293,12 @@ export class UiPath implements IUiPath {
 
     const merged = layers.reduce<PartialUiPathConfig>((acc, layer) => ({ ...acc, ...layer }), {});
 
-    // Auth is `secret` or OAuth, never both, and merging can end up with both.
+    // `secret` and `getToken` are two ways to supply the token; naming both contradicts itself.
+    if (config?.secret && config.getToken) {
+      throw new Error('Invalid UiPath SDK configuration: pass either secret or getToken, not both.');
+    }
+
+    // Auth is `secret`, `getToken` or OAuth, never two, and merging can end up with both.
     // Whichever the caller named here wins; the other's fields are dropped.
     // A caller naming both contradicts themselves: nothing is dropped; the guard below rejects it.
     const namesSecret = config ? hasSecretConfig(config) : false;
@@ -305,6 +311,8 @@ export class UiPath implements IUiPath {
         delete merged.clientId;
         delete merged.redirectUri;
         delete merged.scope;
+        // A getToken the caller names beats a secret the environment supplies.
+        if (config?.getToken) delete merged.secret;
       } else {
         delete merged.secret;
       }
