@@ -495,6 +495,10 @@ describe('UiPath Core', () => {
   });
 
   describe('completeOAuth()', () => {
+    beforeEach(() => {
+      mockAuthenticate.mockClear();
+    });
+
     afterEach(() => {
       mockHasValidToken.mockReset();
       mockHasValidToken.mockReturnValue(true);
