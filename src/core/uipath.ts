@@ -113,7 +113,7 @@ export class UiPath implements IUiPath {
   // Set before initialize() configured the instance; applied once the execution context exists.
   #pendingDebugContext?: DebugContext | null;
   #debugContextSetByApp = false;
-  /** Records the session; resolves once the span SDK has loaded and is shared by every initialize() of this instance. */
+  /** Records the session; resolves once the span SDK has loaded. */
   #sessionTracer?: Promise<BrowserSessionTracer>;
   // Folder key off a coded function's `ctx.platform`; its own field because
   // #loadConfig rewrites the meta one from a re-read. Beats the meta tag, as
@@ -539,13 +539,13 @@ export class UiPath implements IUiPath {
     if (!session || !config.clientId) return;
     // The span SDK is loaded here, on demand: the CLI and coded functions never load tracing code,
     // and an app that does not record its session does not download it.
-    this.#sessionTracer ??= import('@opentelemetry/sdk-trace').then(
+    this.#sessionTracer = import('@opentelemetry/sdk-trace').then(
       (sdk) =>
         new BrowserSessionTracer({
           sdk,
           session,
           appsBaseUrl: `${config.baseUrl.replace(/\/$/, '')}/${config.orgName}/${APPS_API_BASE}`,
-          // Read on every send, so a later initialize() is followed to its new token manager.
+          // Read on every send: the token can be refreshed, or arrive after sign-in, while the session runs.
           getToken: () => this.#authService!.getTokenManager().getValidToken(),
           folderKey: this.#metaFolderKey,
           appSystemName: this.#metaAppSystemName,
