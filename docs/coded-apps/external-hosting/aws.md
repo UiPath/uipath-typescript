@@ -48,13 +48,15 @@ Add an `amplify.jsonc` file at the root of the app, with the build settings and 
 
 === "AWS CLI"
 
-    Amplify is driven from the AWS CLI v2, through the `aws amplifygen3` commands. From the app folder:
+    Amplify is driven from the AWS CLI v2, through the `aws amplifygen3` commands. Sign in with `aws login` or any other method the AWS CLI supports, and configure a region. From the app folder:
 
     ```bash
     aws amplifygen3 deploy --env production
     ```
 
-    `deploy` targets the `preview` environment unless you pass `--env production`. To build in your own pipeline and upload the result, run `aws amplifygen3 deploy --prebuilt --env production`. See [Getting started](https://docs.aws.amazon.com/amplify/latest/userguide/getting-started.html) in the AWS Amplify User Guide for the first-time setup.
+    `deploy` targets the `preview` environment unless you pass `--env production`. The first deploy creates the app and its IAM roles, builds the source in Amplify, and prints the app's URL, `https://<app-name>.amplify.app`. Without a configured region the command stops with `No AWS region is configured`. Pass `--region` or set `AWS_REGION`.
+
+    To build in your own pipeline and upload the result, run `aws amplifygen3 deploy --prebuilt --env production`. It uploads the folder named by `deploy.output_directory`. See [Getting started](https://docs.aws.amazon.com/amplify/latest/userguide/getting-started.html) in the AWS Amplify User Guide for the first-time setup.
 
 You can also connect a GitHub or GitLab repository, in which case the production branch deploys to `production` and every other branch to `preview`.
 
