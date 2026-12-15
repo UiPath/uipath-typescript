@@ -130,19 +130,19 @@ ______________________________________________________________________
 
 ### init()
 
-> **init**(`options?`: [`InitOptions`](../InitOptions/)): `void`
+> **init**(`options?`: [`ActionCenterOptions`](../ActionCenterOptions/)): `void`
 
 Configures how Action Center behaves around your app for the current task.
 
-`hideHeaderActions` lists the task actions (Save, Forward, Reassign, Unassign) your app has its own buttons for. Action Center hides its own header buttons for those actions, so the user isn't offered the same action twice. The app can call `saveTask`, `forwardTask`, `reassignTask` and `unassignTask` only for the actions listed here.
+`hideActions` lists the task actions (Save, Forward, Reassign, Unassign) your app has its own buttons for. Action Center hides its own header buttons for those actions, so the user isn't offered the same action twice. The app can call `saveTask`, `forwardTask`, `reassignTask` and `unassignTask` only for the actions listed here.
 
 Call it once when the app loads, before or after `getTask`. Calling it again replaces the earlier configuration. Until it is called, Action Center shows all its buttons and refuses these calls from the app.
 
 #### Parameters
 
-| Parameter  | Type                             | Description                                    |
-| ---------- | -------------------------------- | ---------------------------------------------- |
-| `options?` | [`InitOptions`](../InitOptions/) | What to change in Action Center for this task. |
+| Parameter  | Type                                             | Description                                    |
+| ---------- | ------------------------------------------------ | ---------------------------------------------- |
+| `options?` | [`ActionCenterOptions`](../ActionCenterOptions/) | What to change in Action Center for this task. |
 
 #### Returns
 
@@ -154,7 +154,7 @@ Call it once when the app loads, before or after `getTask`. Calling it again rep
 import { TaskAction } from '@uipath/coded-action-app';
 
 // The app has its own Save and Forward buttons: hide Action Center's for this task
-service.init({ hideHeaderActions: [TaskAction.Save, TaskAction.Forward] });
+service.init({ hideActions: [TaskAction.Save, TaskAction.Forward] });
 ```
 
 ______________________________________________________________________
