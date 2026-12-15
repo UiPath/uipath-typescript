@@ -2,7 +2,13 @@ import { readFileSync } from 'node:fs';
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { getServices, getTestConfig, describeIntegration, InitMode } from '@tests/integration/config/unified-setup';
 import type { BusinessRuleService } from '@/services/business-rules/business-rules';
-import { BusinessRuleUploadChange, BusinessRuleValidationIssueCode } from '@/models/business-rules/business-rules.types';
+import {
+  BusinessRuleOrderBy,
+  BusinessRuleSortOrder,
+  BusinessRuleUploadChange,
+  BusinessRuleValidationIssueCode,
+  BusinessRuleVersionOrderBy,
+} from '@/models/business-rules/business-rules.types';
 import { NotFoundError, ValidationError } from '@/core/errors';
 import { generateRandomString } from '@tests/integration/utils/helpers';
 
@@ -130,6 +136,115 @@ describeIntegration('BusinessRules - Integration Tests', 'both', modes, () => {
 
       expect(rule.change).toBe(BusinessRuleUploadChange.NewVersion);
       expect(rule.defaultVersion.version).not.toBe('1.0.0');
+    });
+
+    it('should find the rule by search with SDK field names and methods', async () => {
+      const { items, totalCount } = await businessRules.getAll({ folderKey, search: ruleName });
+
+      expect(totalCount).toBeGreaterThanOrEqual(1);
+      const rule = items.find(r => r.name === ruleName);
+      if (!rule) {
+        throw new Error(`getAll did not return the rule ${ruleName}`);
+      }
+      expect(rule.createdTime).toBeTruthy();
+      expect(rule).not.toHaveProperty('creationTime');
+      expect(typeof rule.delete).toBe('function');
+    });
+
+    it('should page the folder\'s rules', async () => {
+      const page = await businessRules.getAll({ folderKey, pageSize: 1 });
+
+      expect(page.items).toHaveLength(1);
+      expect(page.totalCount).toBeGreaterThanOrEqual(1);
+    });
+
+    it('should get the rule by key with SDK field names', async () => {
+      const [ruleKey] = createdRuleKeys;
+      if (!ruleKey) {
+        throw new Error('No rule was created by the uploadFromDmn test');
+      }
+
+      const rule = await businessRules.getById(ruleKey, { folderKey });
+
+      expect(rule.key).toBe(ruleKey);
+      expect(rule.name).toBe(ruleName);
+      expect(rule.defaultVersion.createdTime).toBeTruthy();
+      expect(rule).not.toHaveProperty('creationTime');
+      expect(rule.defaultVersion).not.toHaveProperty('creationTime');
+    });
+
+    it('should list both versions newest first, through the rule\'s own method', async () => {
+      const [ruleKey] = createdRuleKeys;
+      if (!ruleKey) {
+        throw new Error('No rule was created by the uploadFromDmn test');
+      }
+      const rule = await businessRules.getById(ruleKey, { folderKey });
+
+      const { items, totalCount } = await rule.getVersions();
+      const older = await businessRules.getVersions(ruleKey, { folderKey, isDefault: false });
+
+      expect(totalCount).toBe(2);
+      expect(items[0].isDefault).toBe(true);
+      expect(items[0].version).toBe(rule.defaultVersion.version);
+      expect(items[0]).not.toHaveProperty('creationTime');
+      expect(older.items.map(v => v.version)).toEqual(['1.0.0']);
+    });
+
+    it('should sort versions oldest first when asked', async () => {
+      const [ruleKey] = createdRuleKeys;
+      if (!ruleKey) {
+        throw new Error('No rule was created by the uploadFromDmn test');
+      }
+
+      const { items } = await businessRules.getVersions(ruleKey, {
+        folderKey,
+        orderBy: BusinessRuleVersionOrderBy.Version,
+        order: BusinessRuleSortOrder.Ascending,
+      });
+
+      expect(items.map(v => v.version)).toEqual(['1.0.0', '1.0.1']);
+    });
+
+    it('should sort the folder\'s rules newest first when asked', async () => {
+      const { items } = await businessRules.getAll({
+        folderKey,
+        orderBy: BusinessRuleOrderBy.CreatedTime,
+        order: BusinessRuleSortOrder.Descending,
+      });
+      const createdTimes = items.map(r => Date.parse(r.createdTime));
+
+      expect(createdTimes).toEqual([...createdTimes].sort((a, b) => b - a));
+    });
+
+    it('should return a download link for a version that fetches the archive', async () => {
+      const [ruleKey] = createdRuleKeys;
+      if (!ruleKey) {
+        throw new Error('No rule was created by the uploadFromDmn test');
+      }
+
+      const link = await businessRules.getDownloadUrl(ruleKey, { folderKey, version: '1.0.0' });
+      const archive = await fetch(link.downloadUri, link.requiresAuth ? { headers: { Authorization: `Bearer ${getTestConfig().secret}` } } : undefined);
+
+      expect(link.version).toBe('1.0.0');
+      expect(link.ruleKey).toBe(ruleKey);
+      expect(typeof link.requiresAuth).toBe('boolean');
+      expect(link).not.toHaveProperty('expiresAt');
+      expect(archive.ok).toBe(true);
+      expect((await archive.arrayBuffer()).byteLength).toBeGreaterThan(0);
+    });
+
+    it('should return a download link by name for the default version', async () => {
+      const link = await businessRules.getDownloadUrlByName(ruleName, { folderKey });
+
+      expect(link.name).toBe(ruleName);
+      expect(link.downloadUri).toBeTruthy();
+      expect(link).not.toHaveProperty('expiresAt');
+    });
+
+    it('should reject with NotFoundError for a name no rule has', async () => {
+      await expect(
+        businessRules.getDownloadUrlByName(`sdk-missing-${generateRandomString(8)}`, { folderKey })
+      ).rejects.toBeInstanceOf(NotFoundError);
     });
 
     it('should reject with ValidationError when failIfExists is set and the name is taken', async () => {

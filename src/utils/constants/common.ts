@@ -426,3 +426,28 @@ export const DECISIONS_OFFSET_PARAMS = {
   OFFSET_PARAM: 'skip',
   COUNT_PARAM: undefined
 };
+
+/**
+ * Business Rules pagination response shape constants
+ */
+export const BUSINESS_RULES_PAGINATION = {
+  /** Field name for items in a Business Rules list response */
+  ITEMS_FIELD: 'items',
+
+  /** Field name for total count in a Business Rules list response */
+  TOTAL_COUNT_FIELD: 'totalCount'
+};
+
+/**
+ * Business Rules OFFSET pagination parameter names (top/skip style)
+ */
+export const BUSINESS_RULES_OFFSET_PARAMS = {
+  /** Business Rules page size parameter name */
+  PAGE_SIZE_PARAM: 'top',
+
+  /** Business Rules offset parameter name */
+  OFFSET_PARAM: 'skip',
+
+  /** Business Rules count parameter (not used) */
+  COUNT_PARAM: undefined
+};

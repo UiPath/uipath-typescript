@@ -1,15 +1,17 @@
 import {
   BusinessRuleResultErrorCode,
+  type RawBusinessRuleGetResponse,
   BusinessRuleUploadChange,
   BusinessRuleValidationIssueCode,
   type BusinessRuleEvaluationResult,
   type BusinessRuleValidateResponse,
 } from '@/models/business-rules/business-rules.types';
 import type {
-  RawBusinessRuleEvaluateResponse,
-  RawBusinessRuleGetResponse,
-  RawBusinessRuleUploadResponse,
-  RawBusinessRuleVersion,
+  BusinessRuleEvaluateApiResponse,
+  BusinessRuleApiResponse,
+  BusinessRuleDownloadApiResponse,
+  BusinessRuleUploadApiResponse,
+  BusinessRuleVersionApiResponse,
 } from '@/models/business-rules/business-rules.internal-types';
 import { BUSINESS_RULES_TEST_CONSTANTS } from '@tests/utils/constants/business-rules';
 
@@ -32,8 +34,8 @@ export const createMockPartialEvaluationResult = (): BusinessRuleEvaluationResul
 });
 
 export const createMockRawEvaluateResponse = (
-  overrides: Partial<RawBusinessRuleEvaluateResponse> = {}
-): RawBusinessRuleEvaluateResponse => ({
+  overrides: Partial<BusinessRuleEvaluateApiResponse> = {}
+): BusinessRuleEvaluateApiResponse => ({
   businessRuleName: C.RULE_NAME,
   version: C.RULE_VERSION,
   executionId: C.EXECUTION_ID,
@@ -58,7 +60,7 @@ export const createMockValidateResponse = (
 });
 
 /** A rule version as the API sends it, with the wire field `creationTime`. */
-export const createMockRawRuleVersion = (overrides: Partial<RawBusinessRuleVersion> = {}): RawBusinessRuleVersion => ({
+export const createMockRawRuleVersion = (overrides: Partial<BusinessRuleVersionApiResponse> = {}): BusinessRuleVersionApiResponse => ({
   key: C.VERSION_KEY,
   ruleKey: C.RULE_KEY,
   version: C.RULE_VERSION,
@@ -66,18 +68,18 @@ export const createMockRawRuleVersion = (overrides: Partial<RawBusinessRuleVersi
   isActive: true,
   isProductionPatch: false,
   fileName: C.UIRULE_FILE_NAME,
-  sizeBytes: 855,
+  sizeBytes: C.ARCHIVE_SIZE_BYTES,
   creationTime: C.CREATED_TIME,
   creatorUserKey: C.USER_KEY,
   ...overrides,
 });
 
 /** A rule as the API sends it, with the wire fields `creationTime` and `lastModificationTime`. */
-export const createMockRawRule = (overrides: Partial<RawBusinessRuleGetResponse> = {}): RawBusinessRuleGetResponse => ({
+export const createMockRawRule = (overrides: Partial<BusinessRuleApiResponse> = {}): BusinessRuleApiResponse => ({
   key: C.RULE_KEY,
   name: C.RULE_NAME,
   description: C.RULE_DESCRIPTION,
-  type: 'uirule',
+  type: C.RULE_TYPE,
   folderKey: C.FOLDER_KEY,
   solutionContext: null,
   defaultVersion: createMockRawRuleVersion(),
@@ -91,9 +93,51 @@ export const createMockRawRule = (overrides: Partial<RawBusinessRuleGetResponse>
 });
 
 export const createMockRawUploadResponse = (
-  overrides: Partial<RawBusinessRuleUploadResponse> = {}
-): RawBusinessRuleUploadResponse => ({
+  overrides: Partial<BusinessRuleUploadApiResponse> = {}
+): BusinessRuleUploadApiResponse => ({
   ...createMockRawRule(),
   change: BusinessRuleUploadChange.Created,
+  ...overrides,
+});
+
+/** A download link as the API sends it, with the wire field `expiresAt`. */
+export const createMockDownloadApiResponse = (
+  overrides: Partial<BusinessRuleDownloadApiResponse> = {}
+): BusinessRuleDownloadApiResponse => ({
+  ruleKey: C.RULE_KEY,
+  name: C.RULE_NAME,
+  version: C.RULE_VERSION,
+  downloadUri: C.DOWNLOAD_URI,
+  expiresAt: C.DOWNLOAD_EXPIRES_TIME,
+  requiresAuth: false,
+  ...overrides,
+});
+
+/** A rule as the SDK returns it before methods are attached, with SDK field names. */
+export const createMockRule = (overrides: Partial<RawBusinessRuleGetResponse> = {}): RawBusinessRuleGetResponse => ({
+  key: C.RULE_KEY,
+  name: C.RULE_NAME,
+  description: C.RULE_DESCRIPTION,
+  type: C.RULE_TYPE,
+  folderKey: C.FOLDER_KEY,
+  solutionContext: null,
+  defaultVersion: {
+    key: C.VERSION_KEY,
+    ruleKey: C.RULE_KEY,
+    version: C.RULE_VERSION,
+    isDefault: true,
+    isActive: true,
+    isProductionPatch: false,
+    fileName: C.UIRULE_FILE_NAME,
+    sizeBytes: C.ARCHIVE_SIZE_BYTES,
+    createdTime: C.CREATED_TIME,
+    creatorUserKey: C.USER_KEY,
+  },
+  changedInProduction: false,
+  tags: [],
+  createdTime: C.CREATED_TIME,
+  creatorUserKey: C.USER_KEY,
+  lastModifiedTime: C.MODIFIED_TIME,
+  lastModifierUserKey: C.USER_KEY,
   ...overrides,
 });
