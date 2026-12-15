@@ -165,10 +165,10 @@ The invalidation makes CloudFront fetch the new `index.html` instead of serving 
 ### Step 4: Register the redirect URL
 
 ```text
-https://<distribution-id>.cloudfront.net
+https://<distribution-domain-name>
 ```
 
-Register the distribution's domain name on the non-confidential external application, with and without a trailing slash, and use it as the app's `redirectUri`. If you attach your own domain to the distribution, register that URL as well.
+The distribution domain name is on the distribution's **General** tab and looks like `d1234567890abc.cloudfront.net`. It is not the distribution ID that you pass to `create-invalidation`. Register the URL on the non-confidential external application, with and without a trailing slash, and use it as the app's `redirectUri`. If you attach your own domain to the distribution, register that URL as well.
 
 ---
 
