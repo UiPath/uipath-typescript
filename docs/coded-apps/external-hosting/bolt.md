@@ -11,7 +11,7 @@ To build the app in Bolt and deploy it to UiPath instead, see [App Builder Integ
 
 ## Step 1: Serve `index.html` for every route
 
-Add a `_redirects` file to the `public` folder, so that the build copies it to the root of `dist`:
+Vite copies the `public` folder to the root of `dist` as is. Add a `_redirects` file to it:
 
 ```text title="public/_redirects"
 /* /index.html 200

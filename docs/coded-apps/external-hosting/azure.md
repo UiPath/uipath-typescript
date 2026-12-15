@@ -17,7 +17,7 @@ Host a coded app on Microsoft Azure. Azure Static Web Apps is the service built 
 
 ### Step 1: Serve `index.html` for every route
 
-Add `staticwebapp.config.json` to the `public` folder, so that the build copies it to the root of `dist`:
+Vite copies the `public` folder to the root of `dist` as is. Add `staticwebapp.config.json` to it:
 
 ```json title="public/staticwebapp.config.json"
 {

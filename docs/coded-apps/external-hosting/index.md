@@ -37,7 +37,7 @@ Some features depend on UiPath hosting. See [Not available outside UiPath hostin
 | Lovable | Lovable publishing | `*.lovable.app` | [Lovable](lovable.md) |
 | Microsoft Azure | Static Web Apps, or a Storage static website | `*.azurestaticapps.net` | [Azure](azure.md) |
 | AWS | Amplify, or S3 with CloudFront | `*.amplify.app`, `*.cloudfront.net` | [AWS](aws.md) |
-| Google Cloud | Firebase Hosting, Cloud Run, or Cloud Storage with a load balancer | `*.web.app` | [Google Cloud](gcp.md) |
+| Google Cloud | Firebase Hosting, Cloud Run, or Cloud Storage with a load balancer | `*.web.app`, `*.run.app` | [Google Cloud](gcp.md) |
 
 Any other static host works the same way. Follow [What every host needs](#what-every-host-needs).
 
@@ -211,7 +211,7 @@ One project can be deployed to both:
 
 On UiPath hosting the platform tells the SDK which Orchestrator folder the app is deployed in, and a call that needs a folder and names none uses that folder. An externally hosted app is not deployed in a folder, so such a call fails with an error that asks for a folder context.
 
-Pass `folderId`, `folderKey` or `folderPath` on those calls. To set a default for the whole app instead, add `folderKey` to `uipath.json`:
+Pass `folderId`, `folderKey` or `folderPath` on those calls. To set a default for the whole app instead, add `folderKey` to `uipath.json`. The build writes it into the page as the `uipath:folder-key` meta tag, and the SDK uses that as the default folder:
 
 ```json title="uipath.json"
 {

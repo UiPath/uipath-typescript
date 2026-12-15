@@ -177,7 +177,7 @@ The distribution domain name is on the distribution's **General** tab and looks 
 - **The deploy succeeded but the live site did not change (AWS Amplify).** The deploy went to `preview`. Pass `--env production`.
 - **404 or "Access Denied" when refreshing a route.** The single-page fallback is missing: `spa_fallback` on AWS Amplify, the rewrite rule on Amplify Hosting, or the two custom error responses on CloudFront.
 - **The old version is still served after a deploy (CloudFront).** `index.html` is cached. Create an invalidation.
-- **`Your account must be verified before you can add new CloudFront resources`.** AWS has not finished verifying a new account. Contact AWS Support, as the message says, or use Amplify in the meantime.
+- **`Your account must be verified before you can add new CloudFront resources`.** AWS has not yet cleared the account for CloudFront. Open an AWS Support case and include the message, as it asks, or use Amplify in the meantime.
 - **Blank page on a nested route.** The build uses relative asset paths. Build with `--base=/`.
 - **Sign-in fails on a branch or preview URL.** That URL is not registered as a redirect URL.
 
