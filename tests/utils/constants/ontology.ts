@@ -43,4 +43,6 @@ export const ONTOLOGY_TEST_CONSTANTS = {
   ROW_ID: 'INV-1001',
   TRACE_ID: 'ed4ad94d-0000-0000-0000-000000000001',
   ERROR_OPERATION_NOT_FOUND: 'Operation not found',
+  ERROR_PARAMS_REFUSED: 'supplierId is required',
+  ERROR_FORBIDDEN: 'Ontology.Data.Write is required to run a write operation',
 };

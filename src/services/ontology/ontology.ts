@@ -231,11 +231,22 @@ export class OntologyService extends BaseService implements OntologyServiceModel
 
 /**
  * An operation with SDK field names. Only the two schema keys are renamed: their contents name the
- * operation's own parameters and columns, so they are passed through untouched.
+ * operation's own parameters and columns, so they are passed through untouched. A field the service
+ * leaves out is set to its empty value, so it matches the type.
  */
 function toOperation(raw: RawOntologyOperationGetResponse): OntologyOperationGetResponse {
   const { input_schema: inputSchema, output_schema: outputSchema, ...rest } = raw;
-  return { ...rest, inputSchema, outputSchema };
+  return {
+    ...rest,
+    label: rest.label ?? null,
+    description: rest.description ?? null,
+    statement: rest.statement ?? null,
+    targets: rest.targets ?? [],
+    objects: rest.objects ?? [],
+    relationships: rest.relationships ?? [],
+    inputSchema: inputSchema ?? null,
+    outputSchema: outputSchema ?? null,
+  };
 }
 
 /** Whether `path` names a folder: `'.'` (the current folder) reads as no path, as in `resolveFolderHeaders`. */

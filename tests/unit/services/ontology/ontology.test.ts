@@ -14,7 +14,7 @@ import {
   createMockWriteAnswer,
 } from '@tests/utils/mocks/ontology';
 import { createMockError } from '@tests/utils/mocks/core';
-import { NotFoundError } from '@/core/errors';
+import { AuthorizationError, NotFoundError, ValidationError } from '@/core/errors';
 import { ONTOLOGY_TEST_CONSTANTS } from '@tests/utils/constants/ontology';
 import { TEST_CONSTANTS } from '@tests/utils/constants/common';
 import { ONTOLOGY_ENDPOINTS } from '@/utils/constants/endpoints';
@@ -25,6 +25,23 @@ vi.mock('@/core/http/api-client');
 
 const mocks = vi.hoisted(() => import('@tests/utils/mocks/core'));
 vi.mock('@/utils/pagination/helpers', async () => (await mocks).mockPaginationHelpers);
+
+
+/** Installs a runtime override that redirects the test ontology, runs `work`, then removes it. */
+async function withOntologyOverride(work: () => Promise<void>): Promise<void> {
+  const key = Symbol.for(OVERRIDE_TEST_CONSTANTS.CHANNEL_KEY);
+  (globalThis as Record<symbol, unknown>)[key] = () => ({
+    [`ontology.${ONTOLOGY_TEST_CONSTANTS.ONTOLOGY_NAME}`]: {
+      name: OVERRIDE_TEST_CONSTANTS.TARGET_NAME,
+      folderPath: OVERRIDE_TEST_CONSTANTS.TARGET_FOLDER_PATH,
+    },
+  });
+  try {
+    await work();
+  } finally {
+    delete (globalThis as Record<symbol, unknown>)[key];
+  }
+}
 
 describe('OntologyService Unit Tests', () => {
   let service: OntologyService;
@@ -714,6 +731,47 @@ describe('OntologyService Unit Tests', () => {
       });
     });
 
+    it('should set the fields the service leaves out to their empty values', async () => {
+      const {
+        input_schema: _input,
+        output_schema: _output,
+        statement: _statement,
+        targets: _targets,
+        objects: _objects,
+        relationships: _relationships,
+        label: _label,
+        description: _description,
+        ...bare
+      } = createMockRawOperation();
+      mockApiClient.get.mockResolvedValue([bare]);
+
+      const [operation] = await service.getOperations(ONTOLOGY_TEST_CONSTANTS.ONTOLOGY_NAME);
+
+      expect(operation).toMatchObject({
+        label: null,
+        description: null,
+        statement: null,
+        inputSchema: null,
+        outputSchema: null,
+        targets: [],
+        objects: [],
+        relationships: [],
+      });
+    });
+
+    it('should redirect the ontology name and folder when a runtime override matches', async () => {
+      await withOntologyOverride(async () => {
+        mockApiClient.get.mockResolvedValue([]);
+
+        await service.getOperations(ONTOLOGY_TEST_CONSTANTS.ONTOLOGY_NAME, { folderKey: ONTOLOGY_TEST_CONSTANTS.FOLDER_KEY });
+
+        expect(mockApiClient.get).toHaveBeenCalledWith(
+          ONTOLOGY_ENDPOINTS.OPERATION.COLLECTION(OVERRIDE_TEST_CONSTANTS.TARGET_NAME),
+          expect.objectContaining({ headers: { [FOLDER_PATH_ENCODED]: OVERRIDE_TEST_CONSTANTS.TARGET_FOLDER_PATH_ENCODED } })
+        );
+      });
+    });
+
     it('should return an empty list for an ontology without operations', async () => {
       mockApiClient.get.mockResolvedValue([]);
 
@@ -751,6 +809,32 @@ describe('OntologyService Unit Tests', () => {
       expect(mockApiClient.get.mock.calls[0][0]).toBe(
         `ontology_/api/v1/ontology/${ONTOLOGY_TEST_CONSTANTS.ONTOLOGY_NAME}/graph/operations/unpaid%20invoices`
       );
+    });
+
+    it('should send only the folder key when both folderKey and folderPath are given', async () => {
+      mockApiClient.get.mockResolvedValue(createMockRawOperation());
+
+      await service.getOperation(ONTOLOGY_TEST_CONSTANTS.ONTOLOGY_NAME, ONTOLOGY_TEST_CONSTANTS.OPERATION_NAME, {
+        folderKey: ONTOLOGY_TEST_CONSTANTS.FOLDER_KEY,
+        folderPath: ONTOLOGY_TEST_CONSTANTS.FOLDER_PATH,
+      });
+
+      const headers = mockApiClient.get.mock.calls[0][1]?.headers;
+      expect(headers?.[FOLDER_KEY]).toBe(ONTOLOGY_TEST_CONSTANTS.FOLDER_KEY);
+      expect(headers).not.toHaveProperty(FOLDER_PATH_ENCODED);
+    });
+
+    it('should redirect the ontology name and folder when a runtime override matches', async () => {
+      await withOntologyOverride(async () => {
+        mockApiClient.get.mockResolvedValue(createMockRawOperation());
+
+        await service.getOperation(ONTOLOGY_TEST_CONSTANTS.ONTOLOGY_NAME, ONTOLOGY_TEST_CONSTANTS.OPERATION_NAME);
+
+        expect(mockApiClient.get).toHaveBeenCalledWith(
+          ONTOLOGY_ENDPOINTS.OPERATION.BY_NAME(OVERRIDE_TEST_CONSTANTS.TARGET_NAME, ONTOLOGY_TEST_CONSTANTS.OPERATION_NAME),
+          expect.objectContaining({ headers: { [FOLDER_PATH_ENCODED]: OVERRIDE_TEST_CONSTANTS.TARGET_FOLDER_PATH_ENCODED } })
+        );
+      });
     });
 
     it('should fall back to the configured folder key for the header', async () => {
@@ -799,6 +883,15 @@ describe('OntologyService Unit Tests', () => {
       const result = await service.invokeOperation(ONTOLOGY_TEST_CONSTANTS.ONTOLOGY_NAME, ONTOLOGY_TEST_CONSTANTS.WRITE_OPERATION_NAME);
 
       expect(result).toEqual({ rowsAffected: 1, traceId: ONTOLOGY_TEST_CONSTANTS.TRACE_ID });
+    });
+
+    it('should post the parameter names exactly as given', async () => {
+      mockApiClient.post.mockResolvedValue(createMockWriteAnswer());
+      const params = { Supplier_Id: ONTOLOGY_TEST_CONSTANTS.PARAM_VALUE, SupplierID: ONTOLOGY_TEST_CONSTANTS.PARAM_VALUE };
+
+      await service.invokeOperation(ONTOLOGY_TEST_CONSTANTS.ONTOLOGY_NAME, ONTOLOGY_TEST_CONSTANTS.OPERATION_NAME, params);
+
+      expect(mockApiClient.post.mock.calls[0][1]).toEqual({ params });
     });
 
     it('should send empty parameters when none are given', async () => {
@@ -857,6 +950,22 @@ describe('OntologyService Unit Tests', () => {
       } finally {
         delete (globalThis as Record<symbol, unknown>)[OVERRIDE_KEY];
       }
+    });
+
+    it('should reject with ValidationError when the service refuses the parameters', async () => {
+      mockApiClient.post.mockRejectedValue(new ValidationError({ message: ONTOLOGY_TEST_CONSTANTS.ERROR_PARAMS_REFUSED }));
+
+      await expect(
+        service.invokeOperation(ONTOLOGY_TEST_CONSTANTS.ONTOLOGY_NAME, ONTOLOGY_TEST_CONSTANTS.OPERATION_NAME, {})
+      ).rejects.toBeInstanceOf(ValidationError);
+    });
+
+    it('should reject with AuthorizationError when the caller may not run the operation', async () => {
+      mockApiClient.post.mockRejectedValue(new AuthorizationError({ message: ONTOLOGY_TEST_CONSTANTS.ERROR_FORBIDDEN }));
+
+      await expect(
+        service.invokeOperation(ONTOLOGY_TEST_CONSTANTS.ONTOLOGY_NAME, ONTOLOGY_TEST_CONSTANTS.WRITE_OPERATION_NAME)
+      ).rejects.toBeInstanceOf(AuthorizationError);
     });
 
     it('should reject with NotFoundError on 404', async () => {

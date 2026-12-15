@@ -205,6 +205,10 @@ export interface OntologyServiceModel {
    * Each operation includes its name, label, description, kind (read or write), language, and the
    * JSON Schema of its parameters and of the rows a read answers.
    *
+   * In an app deployed with a solution, the ontology name is redirected to the ontology the
+   * solution's resource overrides point to, and an override that names a folder path reads from
+   * that folder instead of the one given.
+   *
    * First, get ontology names with `ontologies.getAll()`.
    *
    * @param ontologyName - Name of the ontology
@@ -241,6 +245,10 @@ export interface OntologyServiceModel {
    * Returns its name, label, description, kind, language, and the JSON Schema of its parameters
    * and of the rows a read answers. First, get operation names with `ontologies.getOperations()`.
    *
+   * In an app deployed with a solution, the ontology name is redirected to the ontology the
+   * solution's resource overrides point to, and an override that names a folder path reads from
+   * that folder instead of the one given.
+   *
    * @param ontologyName - Name of the ontology
    * @param operationName - Name of the operation
    * @param options - Optional folder to read from (`folderKey` or `folderPath`; a key wins); defaults to the configured folder
@@ -274,7 +282,12 @@ export interface OntologyServiceModel {
    * A read answers `columns`, `rows` (each row keyed by column name) and `rowCount`; a write answers
    * `rowsAffected`, the number of records it inserted, updated or deleted. Both include a `traceId`.
    * A write changes the folder's real records. The parameters an operation takes are in the
-   * `inputSchema` of `ontologies.getOperation()`.
+   * `inputSchema` of `ontologies.getOperation()`. Tell the two answers apart by their fields, as
+   * the examples show.
+   *
+   * In an app deployed with a solution, the ontology name is redirected to the ontology the
+   * solution's resource overrides point to, and an override that names a folder path runs the
+   * operation in that folder instead of the one given; a write then changes that folder's records.
    *
    * @param ontologyName - Name of the ontology
    * @param operationName - Name of the operation
@@ -290,32 +303,32 @@ export interface OntologyServiceModel {
    *
    * @example
    * ```typescript
-   * import { Ontologies, OntologyInvokeReadOperationResponse } from '@uipath/uipath-typescript/ontologies';
-   *
    * const ontologies = new Ontologies(sdk);
-   * const answer = (await ontologies.invokeOperation(
+   * const answer = await ontologies.invokeOperation(
    *   'SourceToPay',
    *   'unpaidInvoices',
    *   { supplierId: 'SUP-014' },
    *   { folderPath: 'Shared/Finance' }
-   * )) as OntologyInvokeReadOperationResponse;
-   * for (const row of answer.rows) {
-   *   console.log(row.invoiceId, row.amount);
+   * );
+   * if ('rows' in answer) {
+   *   for (const row of answer.rows) {
+   *     console.log(row.invoiceId, row.amount);
+   *   }
    * }
    * ```
    *
    * @example
    * ```typescript
-   * import { Ontologies, OntologyInvokeWriteOperationResponse } from '@uipath/uipath-typescript/ontologies';
-   *
    * const ontologies = new Ontologies(sdk);
-   * const answer = (await ontologies.invokeOperation(
+   * const answer = await ontologies.invokeOperation(
    *   'SourceToPay',
    *   'escalateStaleExceptions',
    *   { exceptionId: 'TEX-0011', asOf: '2026-12-01' },
    *   { folderKey: '<folderKey>' }
-   * )) as OntologyInvokeWriteOperationResponse;
-   * console.log(answer.rowsAffected);
+   * );
+   * if ('rowsAffected' in answer) {
+   *   console.log(answer.rowsAffected);
+   * }
    * ```
    */
   invokeOperation<TParams extends object = Record<string, unknown>>(

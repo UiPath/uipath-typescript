@@ -46,14 +46,14 @@ export interface RawOntologyListResponse {
  */
 export interface RawOntologyOperationGetResponse {
   name: string;
-  label: string | null;
-  description: string | null;
+  label?: string | null;
+  description?: string | null;
   kind: OntologyOperationKind;
   language: OntologyOperationLanguage;
-  input_schema: OntologyOperationSchema | null;
-  output_schema: OntologyOperationSchema | null;
-  statement: string | null;
-  targets: unknown[];
-  objects: unknown[];
-  relationships: unknown[];
+  input_schema?: OntologyOperationSchema | null;
+  output_schema?: OntologyOperationSchema | null;
+  statement?: string | null;
+  targets?: unknown[] | null;
+  objects?: unknown[] | null;
+  relationships?: unknown[] | null;
 }
