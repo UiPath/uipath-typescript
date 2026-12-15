@@ -235,7 +235,7 @@ describe('TraceSender at a trace switch', () => {
       expect(last[1].records[0].traceId).toBe(C.FIRST_TRACE_ID);
     });
 
-    it('gets its end, with what waits, when the page closes before the next trace exists', async () => {
+    it('stays the current trace, with its own link, until the next trace exists and names it', async () => {
       const sender = createSender();
       sender.enqueue([record('a')]);
       await settle();
@@ -243,18 +243,66 @@ describe('TraceSender at a trace switch', () => {
       fetchMock.mockImplementationOnce(() => Promise.resolve(refused(503)));
       sender.enqueue([record('b')]);
       await settle();
+
+      expect(sender.link).toEqual({ sequence: 1 });
+
+      await vi.advanceTimersByTimeAsync(TRACE_RETRY.MIN_DELAY_MS);
+
+      expect(sender.link).toEqual({ sequence: 2, previousTraceId: C.FIRST_TRACE_ID });
+      expect(closedLinks).toEqual([{ sequence: 1 }]);
+      expect(sentIn(C.SECOND_TRACE_ID).map((span) => span.id)).toEqual([C.ROOT_SPAN_ID, 'b']);
+    });
+
+    it('takes the final records, which end it, when the page closes before the next trace exists', async () => {
+      const sender = createSender();
+      sender.enqueue([record('a')]);
+      await settle();
+      fetchMock.mockImplementationOnce(() => Promise.resolve(refused(503)));
+      sender.enqueue([record('b')]);
+      await settle();
+      fetchMock.mockClear();
+
+      // The tracer ends the root itself in the final records, with the link the sender gives.
+      const endedRoot = { ...record(C.ROOT_SPAN_ID), parentId: undefined, name: C.CLOSED_ROOT_NAME, spanType: SpanType.APP_SESSION };
+      sender.close([endedRoot, record('closing')]);
+
+      const last = spanRequests();
+      expect(last).toHaveLength(1);
+      expect(last[0].keepalive).toBe(true);
+      expect(last[0].sessionToken).toBe(C.FIRST_SESSION_TOKEN);
+      expect(last[0].records.map((span) => span.id)).toEqual([C.ROOT_SPAN_ID, 'closing', 'b']);
+      expect(last[0].records.every((span) => span.traceId === C.FIRST_TRACE_ID)).toBe(true);
+      // One end only: the sender adds none of its own.
+      expect(closedLinks).toEqual([]);
+      expect(sessionStarts()).toBe(0);
+    });
+
+    it('gets its end alone when the page closes after the trace session that followed it was refused', async () => {
+      open[C.FIRST_TRACE_ID] = 1;
+      const sender = createSender({ maxRecordsPerTrace: 3 });
+      sender.enqueue([record('a')]);
+      await settle();
+      sender.enqueue([record('b')]);
+      await settle();
+      // `c` fills the first trace and starts the second; the first stays open for its late records.
+      sender.enqueue([record('c')]);
+      await settle();
+      expect(sentIn(C.SECOND_TRACE_ID).map((span) => span.id)).toEqual([C.ROOT_SPAN_ID, 'c']);
+      // The second trace's session ends early.
+      fetchMock.mockImplementationOnce(() => Promise.resolve(refused(401)));
+      sender.enqueue([record('d')]);
+      await settle();
+      expect(onTraceRefused).toHaveBeenCalledWith(C.SECOND_TRACE_ID);
       fetchMock.mockClear();
 
       sender.close([record('closing')]);
 
       const last = spanRequests();
       expect(last).toHaveLength(1);
-      expect(last[0].keepalive).toBe(true);
       expect(last[0].sessionToken).toBe(C.FIRST_SESSION_TOKEN);
-      expect(last[0].records.map((span) => span.id)).toEqual(['closing', 'b', C.ROOT_SPAN_ID]);
-      expect(last[0].records.at(-1)!.name).toBe(C.CLOSED_ROOT_NAME);
-      expect(last[0].records.every((span) => span.traceId === C.FIRST_TRACE_ID)).toBe(true);
-      expect(sessionStarts()).toBe(0);
+      expect(last[0].records.map((span) => span.name)).toEqual([C.CLOSED_ROOT_NAME]);
+      expect(closedLinks).toEqual([{ sequence: 1 }]);
+      expect(sent().map((span) => span.id)).not.toContain('closing');
     });
 
     it('closes the older trace first when a second trace fills up within the drain time', async () => {

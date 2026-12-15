@@ -115,6 +115,8 @@ export class TraceSender {
   private sentInTrace = 0;
   private traceSequence = 0;
   private previousTraceId?: string;
+  /** The trace the session left; the next trace's root names it as the previous one. */
+  private leftTraceId?: string;
   private bearer?: string;
   private sending = false;
   private isStopped = false;
@@ -200,27 +202,37 @@ export class TraceSender {
   /**
    * Last send as the page goes away: the given records first, then as many waiting ones as fit.
    * Uses keepalive so the browser finishes the request after the page is gone. Synchronous, and
-   * skipped when no trace session exists yet. Nothing is sent after it.
+   * skipped when no trace session exists yet. The trace the session left gets its end. Nothing is
+   * sent after it.
    */
   close(finalRecords: PendingRecord[]): void {
     if (this.isStopped) return;
     const draining = this.draining;
-    // A full trace stays the current trace until the next one exists.
-    const session = this.session ?? draining?.session;
-    if (!session || !this.bearer) {
+    // A full trace stays the current trace until the next one exists. A refused one does not.
+    const current = this.session ?? (draining && draining.session.traceId === this.leftTraceId ? draining.session : undefined);
+    if (!this.bearer || (!current && !draining)) {
       this.stop();
       return;
     }
+    try {
+      if (current) this.sendOnClose(this.bearer, current, this.closingBatch(finalRecords));
+      // The trace the session left gets its end in a send of its own, unless the final records went to it and end it themselves.
+      if (draining && current !== draining.session && this.options.closedRootRecord) {
+        this.sendOnClose(this.bearer, draining.session, [sized(this.options.closedRootRecord(draining.link))]);
+      }
+    } catch (error) {
+      warnTracing('the last send as the page closed failed', error);
+    }
+    this.stop();
+  }
+
+  /** The final records, then as many waiting ones as fit in one keepalive request. */
+  private closingBatch(finalRecords: PendingRecord[]): Sized[] {
     const records: Sized[] = finalRecords.map(sized);
-    // The trace the session left gets its end too. Records still waiting for it go to the current trace.
-    const leftover = draining && this.options.closedRootRecord ? sized(this.options.closedRootRecord(draining.link)) : undefined;
-    // With no next trace yet, the end goes in the same send as the rest.
-    const endInSameSend = leftover !== undefined && session === draining?.session;
-    const maxRecords = TRACE_LIMITS.MAX_RECORDS_PER_BATCH - (endInSameSend ? 1 : 0);
-    let bytes = records.reduce((total, item) => total + item.bytes, leftover?.bytes ?? 0);
+    let bytes = records.reduce((total, item) => total + item.bytes, 0);
     while (
       this.pending.length > 0 &&
-      records.length < maxRecords &&
+      records.length < TRACE_LIMITS.MAX_RECORDS_PER_BATCH &&
       bytes + this.pending[0].bytes <= TRACE_LIMITS.KEEPALIVE_MAX_BYTES
     ) {
       const next = this.pending.shift()!;
@@ -228,14 +240,7 @@ export class TraceSender {
       bytes += next.bytes;
       records.push(next);
     }
-    if (endInSameSend) records.push(leftover);
-    try {
-      this.sendOnClose(this.bearer, session, records);
-      if (draining && leftover && !endInSameSend) this.sendOnClose(this.bearer, draining.session, [leftover]);
-    } catch (error) {
-      warnTracing('the last send as the page closed failed', error);
-    }
-    this.stop();
+    return records;
   }
 
   private sendOnClose(token: string, session: TraceSession, records: Sized[]): void {
@@ -317,7 +322,7 @@ export class TraceSender {
     // Two traces filled within one drain time: the older one is closed now.
     if (this.draining && !(await this.closeDraining(this.draining))) return false;
     this.draining = { session, link: this.link, deadline: Date.now() + TRACE_LIMITS.TRACE_DRAIN_MAX_MS };
-    this.previousTraceId = session.traceId;
+    this.leftTraceId = session.traceId;
     this.session = undefined;
     this.rootWritten = false;
     this.drainTimer = setTimeout(() => {
@@ -407,7 +412,7 @@ export class TraceSender {
   /** The server no longer takes the current trace session: calls go unlinked until a new trace exists. */
   private forgetRefusedSession(): void {
     const refused = this.session?.traceId;
-    if (refused) this.previousTraceId = refused;
+    if (refused) this.leftTraceId = refused;
     this.session = undefined;
     this.rootWritten = false;
     this.options.onTraceId(undefined);
@@ -436,8 +441,8 @@ export class TraceSender {
     // One slot and one record's room are kept for the root record. A batch never takes the trace past its limit.
     const roomInTrace = this.maxRecordsPerTrace - this.sentInTrace - (this.rootWritten ? 0 : 1);
     const maxRecords = Math.max(1, Math.min(TRACE_LIMITS.MAX_RECORDS_PER_BATCH - 1, roomInTrace));
-    const leftTraceId = this.draining?.session.traceId;
-    return this.take((item) => leftTraceId === undefined || item.record.traceId !== leftTraceId, maxRecords, this.rootWritten ? 0 : this.sizedRoot().bytes);
+    const drainingTraceId = this.draining?.session.traceId;
+    return this.take((item) => drainingTraceId === undefined || item.record.traceId !== drainingTraceId, maxRecords, this.rootWritten ? 0 : this.sizedRoot().bytes);
   }
 
   /** Takes the first waiting records that match, oldest first, under the given count and the size limit. */
@@ -487,7 +492,10 @@ export class TraceSender {
         this.session = session;
         this.rootWritten = false;
         this.sentInTrace = 0;
+        // The link moves with the session: until now the trace that was left was still the current one.
         this.traceSequence++;
+        this.previousTraceId = this.leftTraceId;
+        this.leftTraceId = undefined;
         if (session.app) this.options.onTraceId(session.traceId, session.app);
         else this.options.onTraceId(session.traceId);
         return session;
