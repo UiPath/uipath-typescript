@@ -123,6 +123,8 @@ console.log(`Total count: ${allAssets.totalCount}`);
 | Buckets | `getAll()` | ✅ Yes |
 | Buckets | `getFiles()` | ✅ Yes |
 | Buckets | `getFileMetaData()` | ❌ No |
+| Business Rules | `getAll()` | ✅ Yes |
+| Business Rules | `getVersions()` | ✅ Yes |
 | Folders | `getAll()` | ✅ Yes |
 | Jobs | `getAll()` | ✅ Yes |
 | Ontologies | `getAll()` | ✅ Yes |

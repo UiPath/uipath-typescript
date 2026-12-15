@@ -1,3 +1,5 @@
+import type { PaginationOptions } from '@/utils/pagination/types';
+
 /**
  * Codes on the `error` of an evaluation, a decision, or an input. A non-2xx response throws instead.
  */
@@ -197,7 +199,7 @@ export interface BusinessRuleSolutionContext {
 /**
  * A deployed business rule.
  */
-export interface BusinessRuleGetResponse {
+export interface RawBusinessRuleGetResponse {
   /** Key of the rule */
   key: string;
   /** Name of the rule, unique in its folder */
@@ -229,7 +231,7 @@ export interface BusinessRuleGetResponse {
 /**
  * Response from uploading a business rule.
  */
-export interface BusinessRuleUploadResponse extends BusinessRuleGetResponse {
+export interface RawBusinessRuleUploadResponse extends RawBusinessRuleGetResponse {
   /** What the upload did */
   change: BusinessRuleUploadChange;
   /** The version that already holds the uploaded content. Present only when `change` is `EXISTING_VERSION`. */
@@ -256,4 +258,92 @@ export interface BusinessRuleUpdateOptions extends BusinessRuleFolderOptions {
   description?: string;
   /** Labels and properties replacing all the rule has (up to 100). An empty array clears them. */
   tags?: BusinessRuleTagInput[];
+}
+
+/**
+ * Field to sort business rules by.
+ */
+export enum BusinessRuleOrderBy {
+  Name = 'NAME',
+  CreatedTime = 'CREATION_TIME',
+}
+
+/**
+ * Field to sort a business rule's versions by.
+ */
+export enum BusinessRuleVersionOrderBy {
+  Version = 'VERSION',
+  CreatedTime = 'CREATION_TIME',
+}
+
+/**
+ * Sort direction for business rule lists.
+ */
+export enum BusinessRuleSortOrder {
+  Ascending = 'ASC',
+  Descending = 'DESC',
+}
+
+/**
+ * Options for listing business rules.
+ */
+export type BusinessRuleGetAllOptions = PaginationOptions & BusinessRuleFolderOptions & {
+  /** Text matched case-insensitively against the rule's name or description */
+  search?: string;
+  /** Field to sort by. Defaults to the name. */
+  orderBy?: BusinessRuleOrderBy;
+  /** Sort direction. Defaults to ascending. */
+  order?: BusinessRuleSortOrder;
+  /** Only rules carrying this label */
+  label?: string;
+  /** Only rules carrying this property, as `name:value` */
+  property?: string;
+};
+
+/**
+ * Filtering, sorting and pagination for a business rule's versions.
+ */
+export type BusinessRuleVersionListOptions = PaginationOptions & {
+  /** `true` lists only the default version; `false` lists every other version. Omit for all. */
+  isDefault?: boolean;
+  /** Field to sort by. Defaults to the version number. */
+  orderBy?: BusinessRuleVersionOrderBy;
+  /** Sort direction. Defaults to descending, the newest version first. */
+  order?: BusinessRuleSortOrder;
+};
+
+/**
+ * Options for listing a business rule's versions.
+ */
+export type BusinessRuleGetVersionsOptions = BusinessRuleVersionListOptions & BusinessRuleFolderOptions;
+
+/**
+ * Options for getting a link to download a business rule.
+ */
+export interface BusinessRuleGetDownloadUrlOptions extends BusinessRuleFolderOptions {
+  /** Version to download, e.g. `1.0.1`. Defaults to the default version. */
+  version?: string;
+}
+
+/**
+ * A time-limited link to download one version of a business rule as a `.uirule` archive.
+ */
+export interface BusinessRuleGetDownloadUrlResponse {
+  /** Key of the rule; null when the source that holds the rule does not name one */
+  ruleKey: string | null;
+  /** Name of the rule as stored */
+  name: string;
+  /** Version the link downloads */
+  version: string;
+  /**
+   * The download link. Treat it as a secret: its query string grants access, so do not log or forward it.
+   */
+  downloadUri: string;
+  /** When the link stops working; null when the source states no lifetime, so fetch it right away */
+  expiresTime: string | null;
+  /**
+   * Whether fetching the link needs the caller's token. When false, fetch it without an
+   * `Authorization` header: the link is already signed.
+   */
+  requiresAuth: boolean;
 }

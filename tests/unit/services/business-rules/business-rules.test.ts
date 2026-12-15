@@ -1,13 +1,16 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { BusinessRuleService } from '@/services/business-rules/business-rules';
 import {
+  BusinessRuleOrderBy,
   BusinessRuleResultErrorCode,
+  BusinessRuleSortOrder,
   BusinessRuleUploadChange,
   BusinessRuleValidationIssueCode,
 } from '@/models/business-rules/business-rules.types';
-import type { BusinessRuleTagInput } from '@/models/business-rules/business-rules.types';
+import type { BusinessRuleTagInput, BusinessRuleVersion } from '@/models/business-rules/business-rules.types';
+import type { BusinessRuleGetResponse } from '@/models/business-rules/business-rules.models';
 import { ApiClient } from '@/core/http/api-client';
-import { NotFoundError, ValidationError } from '@/core/errors';
+import { NotFoundError, ServerError, ValidationError } from '@/core/errors';
 import { createServiceTestDependencies, createMockApiClient } from '@tests/utils/setup';
 import {
   createMockRawEvaluateResponse,
@@ -16,13 +19,19 @@ import {
   createMockRawRule,
   createMockRawRuleVersion,
   createMockRawUploadResponse,
+  createMockDownloadApiResponse,
 } from '@tests/utils/mocks/business-rules';
+import { PaginationHelpers } from '@/utils/pagination/helpers';
+import type { BusinessRuleVersionApiResponse } from '@/models/business-rules/business-rules.internal-types';
 import { BUSINESS_RULES_TEST_CONSTANTS as C } from '@tests/utils/constants/business-rules';
 import { TEST_CONSTANTS } from '@tests/utils/constants/common';
 import { BUSINESS_RULES_ENDPOINTS } from '@/utils/constants/endpoints';
 import { FOLDER_KEY } from '@/utils/constants/headers';
 
 vi.mock('@/core/http/api-client');
+
+const mocks = vi.hoisted(() => import('@tests/utils/mocks/core'));
+vi.mock('@/utils/pagination/helpers', async () => (await mocks).mockPaginationHelpers);
 
 const INPUT = { creditScore: 720, annualIncome: 60000 };
 const TAGS: BusinessRuleTagInput[] = [{ name: C.TAG_NAME, value: C.TAG_VALUE }];
@@ -42,6 +51,7 @@ describe('BusinessRuleService Unit Tests', () => {
   };
 
   beforeEach(() => {
+    vi.mocked(PaginationHelpers.getAll).mockReset();
     createService();
   });
 
@@ -170,7 +180,7 @@ describe('BusinessRuleService Unit Tests', () => {
       await service.upload(C.RULE_NAME, file, { folderKey: C.FOLDER_KEY, description: C.RULE_DESCRIPTION, failIfExists: true });
 
       const [path, , spec] = mockApiClient.post.mock.calls[0];
-      expect(path).toBe(BUSINESS_RULES_ENDPOINTS.RULE.UPLOAD);
+      expect(path).toBe(BUSINESS_RULES_ENDPOINTS.RULE.COLLECTION);
       expect(spec).toEqual(expect.objectContaining({
         params: { name: C.RULE_NAME, description: C.RULE_DESCRIPTION, failIfExists: true },
         headers: { [FOLDER_KEY]: C.FOLDER_KEY },
@@ -402,6 +412,218 @@ describe('BusinessRuleService Unit Tests', () => {
     it('should reject with ValidationError on a blank folder key', async () => {
       await expect(service.deleteById(C.RULE_KEY, { folderKey: ' ' })).rejects.toBeInstanceOf(ValidationError);
       expect(mockApiClient.delete).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('getAll', () => {
+    it('should page the folder\'s rules with top/skip and the folder key header', async () => {
+      vi.mocked(PaginationHelpers.getAll).mockResolvedValue({ items: [], totalCount: 0 });
+      const options = {
+        folderKey: C.FOLDER_KEY,
+        search: C.SEARCH,
+        orderBy: BusinessRuleOrderBy.CreatedTime,
+        order: BusinessRuleSortOrder.Descending,
+        label: C.LABEL,
+        property: C.PROPERTY,
+        pageSize: C.PAGE_SIZE,
+      };
+
+      await service.getAll(options);
+
+      const [config, passedOptions] = vi.mocked(PaginationHelpers.getAll).mock.calls[0];
+      expect(config.getEndpoint()).toBe(BUSINESS_RULES_ENDPOINTS.RULE.COLLECTION);
+      expect(config.headers).toEqual({ [FOLDER_KEY]: C.FOLDER_KEY });
+      expect(config.excludeFromPrefix).toEqual(['search', 'orderBy', 'order', 'label', 'property']);
+      expect(config.pagination).toEqual(expect.objectContaining({
+        itemsField: 'items',
+        totalCountField: 'totalCount',
+        paginationParams: expect.objectContaining({ pageSizeParam: 'top', offsetParam: 'skip', countParam: undefined }),
+      }));
+      expect(passedOptions).toEqual({
+        search: C.SEARCH, orderBy: options.orderBy, order: options.order, label: C.LABEL, property: C.PROPERTY, pageSize: C.PAGE_SIZE,
+      });
+    });
+
+    it('should rename the time fields and attach rule methods in its transform', async () => {
+      vi.mocked(PaginationHelpers.getAll).mockResolvedValue({ items: [], totalCount: 0 });
+
+      await service.getAll({ folderKey: C.FOLDER_KEY });
+
+      const config = vi.mocked(PaginationHelpers.getAll).mock.calls[0][0];
+      const rule = config.transformFn!(createMockRawRule()) as BusinessRuleGetResponse;
+      expect(rule.createdTime).toBe(C.CREATED_TIME);
+      expect(rule.lastModifiedTime).toBe(C.MODIFIED_TIME);
+      expect(rule.defaultVersion.createdTime).toBe(C.CREATED_TIME);
+      expect(rule).not.toHaveProperty('creationTime');
+      expect(rule).not.toHaveProperty('lastModificationTime');
+      expect(typeof rule.update).toBe('function');
+      expect(typeof rule.delete).toBe('function');
+    });
+
+    it('should reject with ValidationError when no folder key is given or configured', async () => {
+      await expect(service.getAll()).rejects.toBeInstanceOf(ValidationError);
+      expect(PaginationHelpers.getAll).not.toHaveBeenCalled();
+    });
+
+    it('should reject when the request fails', async () => {
+      vi.mocked(PaginationHelpers.getAll).mockRejectedValue(new ServerError({ message: TEST_CONSTANTS.ERROR_MESSAGE }));
+
+      await expect(service.getAll({ folderKey: C.FOLDER_KEY })).rejects.toBeInstanceOf(ServerError);
+    });
+  });
+
+  describe('getById', () => {
+    it('should GET the rule with the folder key header and return it with methods', async () => {
+      mockApiClient.get.mockResolvedValue(createMockRawRule());
+
+      const rule = await service.getById(C.RULE_KEY, { folderKey: C.FOLDER_KEY });
+
+      expect(mockApiClient.get).toHaveBeenCalledWith(
+        BUSINESS_RULES_ENDPOINTS.RULE.BY_KEY(C.RULE_KEY),
+        expect.objectContaining({ headers: { [FOLDER_KEY]: C.FOLDER_KEY } })
+      );
+      expect(rule.key).toBe(C.RULE_KEY);
+      expect(typeof rule.getVersions).toBe('function');
+      expect(typeof rule.getDownloadUrl).toBe('function');
+    });
+
+    it('should rename the time fields on the rule and its default version', async () => {
+      mockApiClient.get.mockResolvedValue(createMockRawRule());
+
+      const rule = await service.getById(C.RULE_KEY, { folderKey: C.FOLDER_KEY });
+
+      expect(rule.createdTime).toBe(C.CREATED_TIME);
+      expect(rule.lastModifiedTime).toBe(C.MODIFIED_TIME);
+      expect(rule.defaultVersion.createdTime).toBe(C.CREATED_TIME);
+      expect(rule).not.toHaveProperty('creationTime');
+      expect(rule).not.toHaveProperty('lastModificationTime');
+      expect(rule.defaultVersion).not.toHaveProperty('creationTime');
+    });
+
+    it('should reject with ValidationError on a blank rule key without calling the API', async () => {
+      await expect(service.getById(' ', { folderKey: C.FOLDER_KEY })).rejects.toBeInstanceOf(ValidationError);
+      expect(mockApiClient.get).not.toHaveBeenCalled();
+    });
+
+    it('should reject with NotFoundError when the rule does not exist', async () => {
+      mockApiClient.get.mockRejectedValue(new NotFoundError({ message: C.ERROR_RULE_NOT_FOUND }));
+
+      await expect(service.getById(C.RULE_KEY, { folderKey: C.FOLDER_KEY })).rejects.toBeInstanceOf(NotFoundError);
+    });
+  });
+
+  describe('getVersions', () => {
+    it('should page the rule\'s versions with the folder key header', async () => {
+      vi.mocked(PaginationHelpers.getAll).mockResolvedValue({ items: [], totalCount: 0 });
+
+      await service.getVersions(C.RULE_KEY, { folderKey: C.FOLDER_KEY, isDefault: false, pageSize: C.PAGE_SIZE });
+
+      const [config, passedOptions] = vi.mocked(PaginationHelpers.getAll).mock.calls[0];
+      expect(config.getEndpoint()).toBe(BUSINESS_RULES_ENDPOINTS.RULE.VERSIONS(C.RULE_KEY));
+      expect(config.headers).toEqual({ [FOLDER_KEY]: C.FOLDER_KEY });
+      expect(config.excludeFromPrefix).toEqual(['isDefault', 'orderBy', 'order']);
+      expect(config.pagination).toEqual(expect.objectContaining({
+        paginationParams: expect.objectContaining({ pageSizeParam: 'top', offsetParam: 'skip' }),
+      }));
+      expect(passedOptions).toEqual({ isDefault: false, pageSize: C.PAGE_SIZE });
+    });
+
+    it('should rename creationTime on each version in its transform', async () => {
+      vi.mocked(PaginationHelpers.getAll).mockResolvedValue({ items: [], totalCount: 0 });
+
+      await service.getVersions(C.RULE_KEY, { folderKey: C.FOLDER_KEY });
+
+      const config = vi.mocked(PaginationHelpers.getAll).mock.calls[0][0];
+      const version = config.transformFn!(createMockRawRuleVersion() satisfies BusinessRuleVersionApiResponse) as BusinessRuleVersion;
+      expect(version.createdTime).toBe(C.CREATED_TIME);
+      expect(version).not.toHaveProperty('creationTime');
+    });
+
+    it('should reject with ValidationError on a blank rule key without calling the API', async () => {
+      await expect(service.getVersions('', { folderKey: C.FOLDER_KEY })).rejects.toBeInstanceOf(ValidationError);
+      expect(PaginationHelpers.getAll).not.toHaveBeenCalled();
+    });
+
+    it('should reject with NotFoundError when the rule does not exist', async () => {
+      vi.mocked(PaginationHelpers.getAll).mockRejectedValue(new NotFoundError({ message: C.ERROR_RULE_NOT_FOUND }));
+
+      await expect(service.getVersions(C.RULE_KEY, { folderKey: C.FOLDER_KEY })).rejects.toBeInstanceOf(NotFoundError);
+    });
+  });
+
+  describe('getDownloadUrl', () => {
+    it('should GET the download link for a version and rename expiresAt', async () => {
+      mockApiClient.get.mockResolvedValue(createMockDownloadApiResponse());
+
+      const link = await service.getDownloadUrl(C.RULE_KEY, { folderKey: C.FOLDER_KEY, version: C.RULE_VERSION });
+
+      expect(mockApiClient.get).toHaveBeenCalledWith(
+        BUSINESS_RULES_ENDPOINTS.RULE.DOWNLOAD(C.RULE_KEY),
+        expect.objectContaining({ params: { version: C.RULE_VERSION }, headers: { [FOLDER_KEY]: C.FOLDER_KEY } })
+      );
+      expect(link.downloadUri).toBe(C.DOWNLOAD_URI);
+      expect(link.expiresTime).toBe(C.DOWNLOAD_EXPIRES_TIME);
+      expect(link.requiresAuth).toBe(false);
+      expect(link).not.toHaveProperty('expiresAt');
+    });
+
+    it('should keep a null expiry as null', async () => {
+      mockApiClient.get.mockResolvedValue(createMockDownloadApiResponse({ expiresAt: null }));
+
+      const link = await service.getDownloadUrl(C.RULE_KEY, { folderKey: C.FOLDER_KEY });
+
+      expect(link.expiresTime).toBeNull();
+    });
+
+    it('should reject with ValidationError on a blank rule key without calling the API', async () => {
+      await expect(service.getDownloadUrl(' ', { folderKey: C.FOLDER_KEY })).rejects.toBeInstanceOf(ValidationError);
+      expect(mockApiClient.get).not.toHaveBeenCalled();
+    });
+
+    it('should reject with NotFoundError when the version does not exist', async () => {
+      mockApiClient.get.mockRejectedValue(new NotFoundError({ message: C.ERROR_VERSION_NOT_FOUND }));
+
+      await expect(service.getDownloadUrl(C.RULE_KEY, { folderKey: C.FOLDER_KEY, version: C.RULE_VERSION }))
+        .rejects.toBeInstanceOf(NotFoundError);
+    });
+  });
+
+  describe('getDownloadUrlByName', () => {
+    it('should GET the download link with the trimmed name and version as query params', async () => {
+      mockApiClient.get.mockResolvedValue(createMockDownloadApiResponse());
+
+      const link = await service.getDownloadUrlByName(` ${C.RULE_NAME} `, { folderKey: C.FOLDER_KEY, version: C.RULE_VERSION });
+
+      expect(mockApiClient.get).toHaveBeenCalledWith(
+        BUSINESS_RULES_ENDPOINTS.RULE.DOWNLOAD_BY_NAME,
+        expect.objectContaining({ params: { name: C.RULE_NAME, version: C.RULE_VERSION }, headers: { [FOLDER_KEY]: C.FOLDER_KEY } })
+      );
+      expect(link.expiresTime).toBe(C.DOWNLOAD_EXPIRES_TIME);
+      expect(link).not.toHaveProperty('expiresAt');
+    });
+
+    it('should reject with ValidationError on a blank name without calling the API', async () => {
+      await expect(service.getDownloadUrlByName('', { folderKey: C.FOLDER_KEY })).rejects.toBeInstanceOf(ValidationError);
+      expect(mockApiClient.get).not.toHaveBeenCalled();
+    });
+
+    it('should reject with NotFoundError when no rule has the name', async () => {
+      mockApiClient.get.mockRejectedValue(new NotFoundError({ message: C.ERROR_RULE_NOT_FOUND }));
+
+      await expect(service.getDownloadUrlByName(C.RULE_NAME, { folderKey: C.FOLDER_KEY })).rejects.toBeInstanceOf(NotFoundError);
+    });
+  });
+
+  describe('methods on returned rules', () => {
+    it('should attach rule methods to upload and update responses', async () => {
+      mockApiClient.post.mockResolvedValue(createMockRawUploadResponse());
+      mockApiClient.put.mockResolvedValue(createMockRawRule());
+
+      const uploaded = await service.uploadFromDmn(C.RULE_NAME, C.DMN_XML, { folderKey: C.FOLDER_KEY });
+      const updated = await service.updateById(C.RULE_KEY, { folderKey: C.FOLDER_KEY, name: C.RULE_NAME, description: C.RULE_DESCRIPTION });
+
+      expect(typeof uploaded.delete).toBe('function');
+      expect(typeof updated.getVersions).toBe('function');
     });
   });
 });

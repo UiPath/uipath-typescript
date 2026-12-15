@@ -6,7 +6,7 @@ import type {
 } from './business-rules.types';
 
 /** Wire shape of `POST /v1/business-rules/evaluate` for a request that sent `input`. */
-export interface RawBusinessRuleEvaluateResponse {
+export interface BusinessRuleEvaluateApiResponse {
   businessRuleName: string;
   version: string;
   executionId: string;
@@ -18,7 +18,7 @@ export interface RawBusinessRuleEvaluateResponse {
 }
 
 /** Wire shape of a rule's tag. */
-interface RawBusinessRuleTag {
+interface BusinessRuleTagApiResponse {
   name: string;
   displayName: string;
   value: string;
@@ -26,13 +26,13 @@ interface RawBusinessRuleTag {
 }
 
 /** Wire shape of the Solutions deployment that installed a rule. */
-interface RawBusinessRuleSolutionContext {
+interface BusinessRuleSolutionContextApiResponse {
   deploymentKey: string;
   resourceKey: string;
 }
 
 /** Wire shape of one rule version. */
-export interface RawBusinessRuleVersion {
+export interface BusinessRuleVersionApiResponse {
   key: string;
   ruleKey: string;
   version: string;
@@ -46,16 +46,16 @@ export interface RawBusinessRuleVersion {
 }
 
 /** Wire shape of `GET /api/v1/rules/{ruleKey}` and the rule the write routes return. */
-export interface RawBusinessRuleGetResponse {
+export interface BusinessRuleApiResponse {
   key: string;
   name: string;
   description: string | null;
   type: string;
   folderKey: string;
-  solutionContext: RawBusinessRuleSolutionContext | null;
-  defaultVersion: RawBusinessRuleVersion;
+  solutionContext: BusinessRuleSolutionContextApiResponse | null;
+  defaultVersion: BusinessRuleVersionApiResponse;
   changedInProduction: boolean;
-  tags: RawBusinessRuleTag[];
+  tags: BusinessRuleTagApiResponse[];
   creationTime: string;
   creatorUserKey: string;
   lastModificationTime: string | null;
@@ -63,9 +63,9 @@ export interface RawBusinessRuleGetResponse {
 }
 
 /** Wire shape of the upload routes' response. */
-export interface RawBusinessRuleUploadResponse extends RawBusinessRuleGetResponse {
+export interface BusinessRuleUploadApiResponse extends BusinessRuleApiResponse {
   change: BusinessRuleUploadChange;
-  existingVersion?: RawBusinessRuleVersion;
+  existingVersion?: BusinessRuleVersionApiResponse;
 }
 
 /** Body of `PUT /api/v1/rules/{ruleKey}`: a full replace of name and description. */
@@ -73,4 +73,14 @@ export interface BusinessRuleUpdateRequestBody {
   name: string;
   description: string | null;
   tags?: BusinessRuleTagInput[];
+}
+
+/** Wire shape of both download routes. */
+export interface BusinessRuleDownloadApiResponse {
+  ruleKey: string | null;
+  name: string;
+  version: string;
+  downloadUri: string;
+  expiresAt: string | null;
+  requiresAuth: boolean;
 }

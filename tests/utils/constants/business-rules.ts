@@ -39,4 +39,13 @@ export const BUSINESS_RULES_TEST_CONSTANTS = {
   RULE_KEY_WITH_SLASH: '../other',
   RULE_KEY_WITH_SLASH_PATH: 'businessrules_/api/v1/rules/..%2Fother',
   ERROR_INVALID_DMN: 'the decision model is not well-formed XML',
+  ERROR_VERSION_NOT_FOUND: 'business rule has no version 9.9.9',
+  DOWNLOAD_URI: 'https://storage.example.test/rules/LoanApproval-1.0.0.uirule?sig=test',
+  DOWNLOAD_EXPIRES_TIME: '2026-12-15T06:53:07.300Z',
+  SEARCH: 'loan',
+  LABEL: 'reviewed',
+  PROPERTY: 'team:Lending',
+  RULE_TYPE: 'uirule',
+  ARCHIVE_SIZE_BYTES: 855,
+  PAGE_SIZE: 10,
 } as const;
