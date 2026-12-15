@@ -4682,7 +4682,7 @@
 <p>To build the app in Bolt and deploy it to UiPath instead, see <a href="../../../ai-app-builders/bolt/">App Builder Integrations → Bolt</a>.</p>
 <hr />
 <h2 id="step-1-serve-indexhtml-for-every-route">Step 1: Serve <code>index.html</code> for every route<a class="headerlink" href="#step-1-serve-indexhtml-for-every-route" title="Permanent link">&para;</a></h2>
-<p>Add a <code>_redirects</code> file to the <code>public</code> folder, so that the build copies it to the root of <code>dist</code>:</p>
+<p>Vite copies the <code>public</code> folder to the root of <code>dist</code> as is. Add a <code>_redirects</code> file to it:</p>
 <div class="highlight"><span class="filename">public/_redirects</span><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>/* /index.html 200
 </code></pre></div>
 <p>If the project has a <code>netlify.toml</code>, add the same rule there as a redirect instead.</p>

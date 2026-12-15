@@ -4764,7 +4764,7 @@
 <hr />
 <h2 id="static-web-apps">Static Web Apps<a class="headerlink" href="#static-web-apps" title="Permanent link">&para;</a></h2>
 <h3 id="step-1-serve-indexhtml-for-every-route">Step 1: Serve <code>index.html</code> for every route<a class="headerlink" href="#step-1-serve-indexhtml-for-every-route" title="Permanent link">&para;</a></h3>
-<p>Add <code>staticwebapp.config.json</code> to the <code>public</code> folder, so that the build copies it to the root of <code>dist</code>:</p>
+<p>Vite copies the <code>public</code> folder to the root of <code>dist</code> as is. Add <code>staticwebapp.config.json</code> to it:</p>
 <div class="highlight"><span class="filename">public/staticwebapp.config.json</span><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="p">{</span>
 <a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">  </span><span class="nt">&quot;navigationFallback&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
 <a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">    </span><span class="nt">&quot;rewrite&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;/index.html&quot;</span><span class="p">,</span>

@@ -5076,7 +5076,7 @@
 <li><strong>The deploy succeeded but the live site did not change (AWS Amplify).</strong> The deploy went to <code>preview</code>. Pass <code>--env production</code>.</li>
 <li><strong>404 or "Access Denied" when refreshing a route.</strong> The single-page fallback is missing: <code>spa_fallback</code> on AWS Amplify, the rewrite rule on Amplify Hosting, or the two custom error responses on CloudFront.</li>
 <li><strong>The old version is still served after a deploy (CloudFront).</strong> <code>index.html</code> is cached. Create an invalidation.</li>
-<li><strong><code>Your account must be verified before you can add new CloudFront resources</code>.</strong> AWS has not finished verifying a new account. Contact AWS Support, as the message says, or use Amplify in the meantime.</li>
+<li><strong><code>Your account must be verified before you can add new CloudFront resources</code>.</strong> AWS has not yet cleared the account for CloudFront. Open an AWS Support case and include the message, as it asks, or use Amplify in the meantime.</li>
 <li><strong>Blank page on a nested route.</strong> The build uses relative asset paths. Build with <code>--base=/</code>.</li>
 <li><strong>Sign-in fails on a branch or preview URL.</strong> That URL is not registered as a redirect URL.</li>
 </ul>
