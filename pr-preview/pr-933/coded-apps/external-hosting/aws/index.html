@@ -4968,10 +4968,11 @@
 <p>Amplify deploys to the <code>production</code> environment and shows the app's domain.</p>
 </div>
 <div class="tabbed-block">
-<p>Amplify is driven from the AWS CLI v2, through the <code>aws amplifygen3</code> commands. From the app folder:</p>
+<p>Amplify is driven from the AWS CLI v2, through the <code>aws amplifygen3</code> commands. Sign in with <code>aws login</code> or any other method the AWS CLI supports, and configure a region. From the app folder:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>aws<span class="w"> </span>amplifygen3<span class="w"> </span>deploy<span class="w"> </span>--env<span class="w"> </span>production
 </code></pre></div>
-<p><code>deploy</code> targets the <code>preview</code> environment unless you pass <code>--env production</code>. To build in your own pipeline and upload the result, run <code>aws amplifygen3 deploy --prebuilt --env production</code>. See <a href="https://docs.aws.amazon.com/amplify/latest/userguide/getting-started.html">Getting started</a> in the AWS Amplify User Guide for the first-time setup.</p>
+<p><code>deploy</code> targets the <code>preview</code> environment unless you pass <code>--env production</code>. The first deploy creates the app and its IAM roles, builds the source in Amplify, and prints the app's URL, <code>https://&lt;app-name&gt;.amplify.app</code>. Without a configured region the command stops with <code>No AWS region is configured</code>. Pass <code>--region</code> or set <code>AWS_REGION</code>.</p>
+<p>To build in your own pipeline and upload the result, run <code>aws amplifygen3 deploy --prebuilt --env production</code>. It uploads the folder named by <code>deploy.output_directory</code>. See <a href="https://docs.aws.amazon.com/amplify/latest/userguide/getting-started.html">Getting started</a> in the AWS Amplify User Guide for the first-time setup.</p>
 </div>
 </div>
 </div>
