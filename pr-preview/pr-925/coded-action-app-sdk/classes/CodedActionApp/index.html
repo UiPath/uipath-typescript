@@ -4263,6 +4263,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#init" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        init()
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#reassigntask" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -4278,17 +4289,6 @@
     <span class="md-ellipsis">
       
         saveTask()
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#sethandledactions" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        setHandledActions()
       
     </span>
   </a>
@@ -4427,6 +4427,11 @@ signalling that the user has finished interacting with the task.</p>
 <p>Opens Action Center's Forward dialog for the current task, like its Forward button. If Forward isn't
 allowed for this task, the call resolves with status <code>failed</code>. After a successful forward, Action Center
 moves on to the next task, which unloads the app.</p>
+<p>Forward is a save and a reassign in a single operation: the task's data and its new assignee are sent to
+Action Center in one request, so the task is never left saved but not reassigned, or the other way round.
+If the app has sent changes with <code>setTaskData</code> that are not saved yet, the dialog warns the user and offers
+"Save and Forward", which saves the latest data and forwards, or "Forward", which forwards without them.
+You don't need to call <code>saveTask</code> first.</p>
 <p>Pass a <code>recipient</code> (a username or email address) to start the dialog's assignee search with it. If exactly
 one user or group in the task's folder matches, it is selected; otherwise the matches are listed for the
 user to pick from. The user still confirms.</p>
@@ -4499,6 +4504,45 @@ user to pick from. The user still confirms.</p>
 <h4 id="implementation-of_2">Implementation of<a class="headerlink" href="#implementation-of_2" title="Permanent link">&para;</a></h4>
 <p><a href="../../interfaces/CodedActionAppServiceModel/"><code>CodedActionAppServiceModel</code></a>.<a href="../../interfaces/CodedActionAppServiceModel/#gettask"><code>getTask</code></a></p>
 <hr />
+<h3 id="init">init()<a class="headerlink" href="#init" title="Permanent link">&para;</a></h3>
+<blockquote>
+<p><strong>init</strong>(<code>options?</code>: <a href="../../interfaces/InitOptions/"><code>InitOptions</code></a>): <code>void</code></p>
+</blockquote>
+<p>Configures how Action Center behaves around your app for the current task.</p>
+<p><code>hideHeaderActions</code> lists the task actions (Save, Forward, Reassign, Unassign) your app has its own buttons
+for. Action Center hides its own header buttons for those actions, so the user isn't offered the same action
+twice. The app can call <code>saveTask</code>, <code>forwardTask</code>, <code>reassignTask</code> and <code>unassignTask</code> only for the actions
+listed here.</p>
+<p>Call it once when the app loads, before or after <code>getTask</code>. Calling it again replaces the earlier
+configuration. Until it is called, Action Center shows all its buttons and refuses these calls from the app.</p>
+<h4 id="parameters_2">Parameters<a class="headerlink" href="#parameters_2" title="Permanent link">&para;</a></h4>
+<table>
+<thead>
+<tr>
+<th>Parameter</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>options</code></td>
+<td><a href="../../interfaces/InitOptions/"><code>InitOptions</code></a></td>
+<td>What to change in Action Center for this task.</td>
+</tr>
+</tbody>
+</table>
+<h4 id="returns_4">Returns<a class="headerlink" href="#returns_4" title="Permanent link">&para;</a></h4>
+<p><code>void</code></p>
+<h4 id="example_1">Example<a class="headerlink" href="#example_1" title="Permanent link">&para;</a></h4>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">TaskAction</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s1">&#39;@uipath/coded-action-app&#39;</span><span class="p">;</span>
+<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>
+<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="c1">// The app has its own Save and Forward buttons: hide Action Center&#39;s for this task</span>
+<a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="nx">service</span><span class="p">.</span><span class="nx">init</span><span class="p">({</span><span class="w"> </span><span class="nx">hideHeaderActions</span><span class="o">:</span><span class="w"> </span><span class="p">[</span><span class="nx">TaskAction</span><span class="p">.</span><span class="nx">Save</span><span class="p">,</span><span class="w"> </span><span class="nx">TaskAction</span><span class="p">.</span><span class="nx">Forward</span><span class="p">]</span><span class="w"> </span><span class="p">});</span>
+</code></pre></div>
+<h4 id="implementation-of_3">Implementation of<a class="headerlink" href="#implementation-of_3" title="Permanent link">&para;</a></h4>
+<p><a href="../../interfaces/CodedActionAppServiceModel/"><code>CodedActionAppServiceModel</code></a>.<a href="../../interfaces/CodedActionAppServiceModel/#init"><code>init</code></a></p>
+<hr />
 <h3 id="reassigntask">reassignTask()<a class="headerlink" href="#reassigntask" title="Permanent link">&para;</a></h3>
 <blockquote>
 <p><strong>reassignTask</strong>(<code>options?</code>: <a href="../../interfaces/ReassignTaskOptions/"><code>ReassignTaskOptions</code></a>): <code>Promise</code>&lt;<a href="../../type-aliases/TaskActionResponse/"><code>TaskActionResponse</code></a>&gt;</p>
@@ -4508,7 +4552,7 @@ for anyone else the call resolves with status <code>failed</code>.</p>
 <p>Pass a <code>recipient</code> (a username or email address) to start the dialog's assignee search with it. If exactly
 one user or group in the task's folder matches, it is selected; otherwise the matches are listed for the
 admin to pick from. The admin still confirms.</p>
-<h4 id="parameters_2">Parameters<a class="headerlink" href="#parameters_2" title="Permanent link">&para;</a></h4>
+<h4 id="parameters_3">Parameters<a class="headerlink" href="#parameters_3" title="Permanent link">&para;</a></h4>
 <table>
 <thead>
 <tr>
@@ -4525,24 +4569,24 @@ admin to pick from. The admin still confirms.</p>
 </tr>
 </tbody>
 </table>
-<h4 id="returns_4">Returns<a class="headerlink" href="#returns_4" title="Permanent link">&para;</a></h4>
+<h4 id="returns_5">Returns<a class="headerlink" href="#returns_5" title="Permanent link">&para;</a></h4>
 <p><code>Promise</code>&lt;<a href="../../type-aliases/TaskActionResponse/"><code>TaskActionResponse</code></a>&gt;</p>
 <p>A promise that resolves with a <a href="../../type-aliases/TaskActionResponse/">TaskActionResponse</a> after the user confirms or cancels the dialog.
   Rejects if the page has no <code>basedomain</code> query parameter, <code>getTask()</code> has not resolved yet, or another
   save, forward, reassign or unassign call is still running.</p>
 <h4 id="examples_2">Examples<a class="headerlink" href="#examples_2" title="Permanent link">&para;</a></h4>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="c1">// Let the admin pick the assignee</span>
-<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="k">await</span><span class="w"> </span><span class="nx">service</span><span class="p">.</span><span class="nx">reassignTask</span><span class="p">();</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="c1">// Let the admin pick the assignee</span>
+<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="k">await</span><span class="w"> </span><span class="nx">service</span><span class="p">.</span><span class="nx">reassignTask</span><span class="p">();</span>
 </code></pre></div>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">TaskActionStatus</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s1">&#39;@uipath/coded-action-app&#39;</span><span class="p">;</span>
-<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>
-<a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="c1">// Start the search with the assignee the app suggests</span>
-<a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a><span class="kd">const</span><span class="w"> </span><span class="nx">result</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">await</span><span class="w"> </span><span class="nx">service</span><span class="p">.</span><span class="nx">reassignTask</span><span class="p">({</span><span class="w"> </span><span class="nx">recipient</span><span class="o">:</span><span class="w"> </span><span class="s1">&#39;jane.doe@example.com&#39;</span><span class="w"> </span><span class="p">});</span>
-<a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">result</span><span class="p">.</span><span class="nx">status</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="nx">TaskActionStatus</span><span class="p">.</span><span class="nx">Success</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
-<a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a><span class="w">  </span><span class="nx">console</span><span class="p">.</span><span class="nx">log</span><span class="p">(</span><span class="sb">`Reassigned to </span><span class="si">${</span><span class="nx">result</span><span class="p">.</span><span class="nx">assignee</span><span class="o">?</span><span class="p">.</span><span class="nx">displayName</span><span class="si">}</span><span class="sb">`</span><span class="p">);</span>
-<a id="__codelineno-6-7" name="__codelineno-6-7" href="#__codelineno-6-7"></a><span class="p">}</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">TaskActionStatus</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s1">&#39;@uipath/coded-action-app&#39;</span><span class="p">;</span>
+<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a>
+<a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a><span class="c1">// Start the search with the assignee the app suggests</span>
+<a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a><span class="kd">const</span><span class="w"> </span><span class="nx">result</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">await</span><span class="w"> </span><span class="nx">service</span><span class="p">.</span><span class="nx">reassignTask</span><span class="p">({</span><span class="w"> </span><span class="nx">recipient</span><span class="o">:</span><span class="w"> </span><span class="s1">&#39;jane.doe@example.com&#39;</span><span class="w"> </span><span class="p">});</span>
+<a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">result</span><span class="p">.</span><span class="nx">status</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="nx">TaskActionStatus</span><span class="p">.</span><span class="nx">Success</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-7-6" name="__codelineno-7-6" href="#__codelineno-7-6"></a><span class="w">  </span><span class="nx">console</span><span class="p">.</span><span class="nx">log</span><span class="p">(</span><span class="sb">`Reassigned to </span><span class="si">${</span><span class="nx">result</span><span class="p">.</span><span class="nx">assignee</span><span class="o">?</span><span class="p">.</span><span class="nx">displayName</span><span class="si">}</span><span class="sb">`</span><span class="p">);</span>
+<a id="__codelineno-7-7" name="__codelineno-7-7" href="#__codelineno-7-7"></a><span class="p">}</span>
 </code></pre></div>
-<h4 id="implementation-of_3">Implementation of<a class="headerlink" href="#implementation-of_3" title="Permanent link">&para;</a></h4>
+<h4 id="implementation-of_4">Implementation of<a class="headerlink" href="#implementation-of_4" title="Permanent link">&para;</a></h4>
 <p><a href="../../interfaces/CodedActionAppServiceModel/"><code>CodedActionAppServiceModel</code></a>.<a href="../../interfaces/CodedActionAppServiceModel/#reassigntask"><code>reassignTask</code></a></p>
 <hr />
 <h3 id="savetask">saveTask()<a class="headerlink" href="#savetask" title="Permanent link">&para;</a></h3>
@@ -4551,7 +4595,7 @@ admin to pick from. The admin still confirms.</p>
 </blockquote>
 <p>Directly saves the task's data without completing it, like Action Center's Save button. If Save isn't allowed
 for this task, the call resolves with status <code>failed</code>.</p>
-<h4 id="parameters_3">Parameters<a class="headerlink" href="#parameters_3" title="Permanent link">&para;</a></h4>
+<h4 id="parameters_4">Parameters<a class="headerlink" href="#parameters_4" title="Permanent link">&para;</a></h4>
 <table>
 <thead>
 <tr>
@@ -4568,60 +4612,22 @@ for this task, the call resolves with status <code>failed</code>.</p>
 </tr>
 </tbody>
 </table>
-<h4 id="returns_5">Returns<a class="headerlink" href="#returns_5" title="Permanent link">&para;</a></h4>
+<h4 id="returns_6">Returns<a class="headerlink" href="#returns_6" title="Permanent link">&para;</a></h4>
 <p><code>Promise</code>&lt;<a href="../../type-aliases/TaskActionResponse/"><code>TaskActionResponse</code></a>&gt;</p>
 <p>A promise that resolves with a <a href="../../type-aliases/TaskActionResponse/">TaskActionResponse</a> once Action Center has saved (or failed to).
   Rejects if the page has no <code>basedomain</code> query parameter, <code>getTask()</code> has not resolved yet, or another
   save, forward, reassign or unassign call is still running.</p>
-<h4 id="example_1">Example<a class="headerlink" href="#example_1" title="Permanent link">&para;</a></h4>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">TaskActionStatus</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s1">&#39;@uipath/coded-action-app&#39;</span><span class="p">;</span>
-<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a>
-<a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a><span class="kd">const</span><span class="w"> </span><span class="nx">result</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">await</span><span class="w"> </span><span class="nx">service</span><span class="p">.</span><span class="nx">saveTask</span><span class="p">(</span><span class="nx">formData</span><span class="p">);</span>
-<a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a>
-<a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">result</span><span class="p">.</span><span class="nx">status</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="nx">TaskActionStatus</span><span class="p">.</span><span class="nx">Failed</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
-<a id="__codelineno-7-6" name="__codelineno-7-6" href="#__codelineno-7-6"></a><span class="w">  </span><span class="nx">console</span><span class="p">.</span><span class="nx">error</span><span class="p">(</span><span class="sb">`Save failed (code </span><span class="si">${</span><span class="nx">result</span><span class="p">.</span><span class="nx">errorCode</span><span class="si">}</span><span class="sb">): </span><span class="si">${</span><span class="nx">result</span><span class="p">.</span><span class="nx">errorMessage</span><span class="si">}</span><span class="sb">`</span><span class="p">);</span>
-<a id="__codelineno-7-7" name="__codelineno-7-7" href="#__codelineno-7-7"></a><span class="p">}</span>
-</code></pre></div>
-<h4 id="implementation-of_4">Implementation of<a class="headerlink" href="#implementation-of_4" title="Permanent link">&para;</a></h4>
-<p><a href="../../interfaces/CodedActionAppServiceModel/"><code>CodedActionAppServiceModel</code></a>.<a href="../../interfaces/CodedActionAppServiceModel/#savetask"><code>saveTask</code></a></p>
-<hr />
-<h3 id="sethandledactions">setHandledActions()<a class="headerlink" href="#sethandledactions" title="Permanent link">&para;</a></h3>
-<blockquote>
-<p><strong>setHandledActions</strong>(<code>actions</code>: <a href="../../enumerations/TaskAction/"><code>TaskAction</code></a>[]): <code>void</code></p>
-</blockquote>
-<p>Tells Action Center which task actions (Save, Forward, Reassign, Unassign) your app has its own buttons for.
-For the current task, Action Center then hides its own header buttons for those actions, so the user isn't
-offered the same action twice. The app can call <code>saveTask</code>, <code>forwardTask</code>, <code>reassignTask</code> and <code>unassignTask</code>
-only for the actions listed here.</p>
-<p>Call it once when the app loads, before or after <code>getTask</code>. Calling it again replaces the earlier list. Until
-it is called, Action Center shows all its buttons and refuses these calls from the app.</p>
-<h4 id="parameters_4">Parameters<a class="headerlink" href="#parameters_4" title="Permanent link">&para;</a></h4>
-<table>
-<thead>
-<tr>
-<th>Parameter</th>
-<th>Type</th>
-<th>Description</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>actions</code></td>
-<td><a href="../../enumerations/TaskAction/"><code>TaskAction</code></a>[]</td>
-<td>The actions your app has its own buttons for.</td>
-</tr>
-</tbody>
-</table>
-<h4 id="returns_6">Returns<a class="headerlink" href="#returns_6" title="Permanent link">&para;</a></h4>
-<p><code>void</code></p>
 <h4 id="example_2">Example<a class="headerlink" href="#example_2" title="Permanent link">&para;</a></h4>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">TaskAction</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s1">&#39;@uipath/coded-action-app&#39;</span><span class="p">;</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">TaskActionStatus</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s1">&#39;@uipath/coded-action-app&#39;</span><span class="p">;</span>
 <a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a>
-<a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a><span class="c1">// The app has its own Save and Forward buttons: hide Action Center&#39;s for this task</span>
-<a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a><span class="nx">service</span><span class="p">.</span><span class="nx">setHandledActions</span><span class="p">([</span><span class="nx">TaskAction</span><span class="p">.</span><span class="nx">Save</span><span class="p">,</span><span class="w"> </span><span class="nx">TaskAction</span><span class="p">.</span><span class="nx">Forward</span><span class="p">]);</span>
+<a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a><span class="kd">const</span><span class="w"> </span><span class="nx">result</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">await</span><span class="w"> </span><span class="nx">service</span><span class="p">.</span><span class="nx">saveTask</span><span class="p">(</span><span class="nx">formData</span><span class="p">);</span>
+<a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a>
+<a id="__codelineno-8-5" name="__codelineno-8-5" href="#__codelineno-8-5"></a><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">result</span><span class="p">.</span><span class="nx">status</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="nx">TaskActionStatus</span><span class="p">.</span><span class="nx">Failed</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-8-6" name="__codelineno-8-6" href="#__codelineno-8-6"></a><span class="w">  </span><span class="nx">console</span><span class="p">.</span><span class="nx">error</span><span class="p">(</span><span class="sb">`Save failed (code </span><span class="si">${</span><span class="nx">result</span><span class="p">.</span><span class="nx">errorCode</span><span class="si">}</span><span class="sb">): </span><span class="si">${</span><span class="nx">result</span><span class="p">.</span><span class="nx">errorMessage</span><span class="si">}</span><span class="sb">`</span><span class="p">);</span>
+<a id="__codelineno-8-7" name="__codelineno-8-7" href="#__codelineno-8-7"></a><span class="p">}</span>
 </code></pre></div>
 <h4 id="implementation-of_5">Implementation of<a class="headerlink" href="#implementation-of_5" title="Permanent link">&para;</a></h4>
-<p><a href="../../interfaces/CodedActionAppServiceModel/"><code>CodedActionAppServiceModel</code></a>.<a href="../../interfaces/CodedActionAppServiceModel/#sethandledactions"><code>setHandledActions</code></a></p>
+<p><a href="../../interfaces/CodedActionAppServiceModel/"><code>CodedActionAppServiceModel</code></a>.<a href="../../interfaces/CodedActionAppServiceModel/#savetask"><code>saveTask</code></a></p>
 <hr />
 <h3 id="settaskdata">setTaskData()<a class="headerlink" href="#settaskdata" title="Permanent link">&para;</a></h3>
 <blockquote>
