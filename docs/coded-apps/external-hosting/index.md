@@ -37,7 +37,7 @@ Some features depend on UiPath hosting. See [Not available outside UiPath hostin
 | Lovable | Lovable publishing | `*.lovable.app` | [Lovable](lovable.md) |
 | Microsoft Azure | Static Web Apps, or a Storage static website | `*.azurestaticapps.net` | [Azure](azure.md) |
 | AWS | Amplify, or S3 with CloudFront | `*.amplify.app`, `*.cloudfront.net` | [AWS](aws.md) |
-| Google Cloud | Firebase Hosting, or Cloud Storage with a load balancer | `*.web.app` | [Google Cloud](gcp.md) |
+| Google Cloud | Firebase Hosting, Cloud Run, or Cloud Storage with a load balancer | `*.web.app` | [Google Cloud](gcp.md) |
 
 Any other static host works the same way. Follow [What every host needs](#what-every-host-needs).
 
