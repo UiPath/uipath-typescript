@@ -34,7 +34,7 @@ describe('public coded app mode', () => {
 
     expect(started[0]).toMatchObject({ key: 'J-1', state: 'Pending' });
     const [url, init] = fetchMock.mock.calls[0];
-    expect(url).toBe(`${routes}/orchestrator/processes/Invoices.Shared/jobs`);
+    expect(url).toBe(`${routes}/orchestrator/processes/Invoices.Shared/jobs?appUniqueToken=uapp_key`);
     expect(JSON.parse(init.body)).toEqual({ inputArguments: '{"a":1}' });
   });
 
@@ -49,7 +49,7 @@ describe('public coded app mode', () => {
       Reflect.deleteProperty(globalThis, slot);
     }
 
-    expect(fetchMock.mock.calls[0][0]).toBe(`${routes}/orchestrator/processes/Invoices.Shared/jobs`);
+    expect(fetchMock.mock.calls[0][0]).toBe(`${routes}/orchestrator/processes/Invoices.Shared/jobs?appUniqueToken=uapp_key`);
   });
 
   it('starts a process from the legacy processName form too', async () => {
@@ -57,7 +57,7 @@ describe('public coded app mode', () => {
 
     await new ProcessService(sdk).start({ processName: 'Invoices' });
 
-    expect(fetchMock.mock.calls[0][0]).toBe(`${routes}/orchestrator/processes/Invoices/jobs`);
+    expect(fetchMock.mock.calls[0][0]).toBe(`${routes}/orchestrator/processes/Invoices/jobs?appUniqueToken=uapp_key`);
   });
 
   it('rejects starting a process by key, which names a release the app can not reach', async () => {
@@ -85,9 +85,9 @@ describe('public coded app mode', () => {
     expect(await entities.getRecordByName('Orders', 'R-1')).toEqual({ Id: 'R-1', Title: 'x' });
     expect(await entities.getRecordsByName('Orders')).toEqual({ items: [{ Id: 'R-1' }], totalCount: 1 });
     expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
-      `${routes}/datafabric/entities/Orders/records`,
-      `${routes}/datafabric/entities/Orders/records/R-1`,
-      `${routes}/datafabric/entities/Orders/records`,
+      `${routes}/datafabric/entities/Orders/records?appUniqueToken=uapp_key`,
+      `${routes}/datafabric/entities/Orders/records/R-1?appUniqueToken=uapp_key`,
+      `${routes}/datafabric/entities/Orders/records?appUniqueToken=uapp_key`,
     ]);
   });
 
@@ -103,9 +103,9 @@ describe('public coded app mode', () => {
     await entities.getRecordsByName('Orders');
 
     expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
-      `${routes}/datafabric/entities/Orders/records`,
-      `${routes}/datafabric/entities/Orders/records/R-1`,
-      `${routes}/datafabric/entities/Orders/records`,
+      `${routes}/datafabric/entities/Orders/records?appUniqueToken=uapp_key`,
+      `${routes}/datafabric/entities/Orders/records/R-1?appUniqueToken=uapp_key`,
+      `${routes}/datafabric/entities/Orders/records?appUniqueToken=uapp_key`,
     ]);
   });
 
@@ -114,7 +114,7 @@ describe('public coded app mode', () => {
 
     const page = await new EntityService(sdk).getRecordsByName('Orders', { pageSize: 2, jumpToPage: 2 });
 
-    expect(fetchMock.mock.calls[0][0]).toBe(`${routes}/datafabric/entities/Orders/records?limit=2&start=2`);
+    expect(fetchMock.mock.calls[0][0]).toBe(`${routes}/datafabric/entities/Orders/records?limit=2&start=2&appUniqueToken=uapp_key`);
     expect(page).toMatchObject({ totalCount: 5, hasNextPage: true, currentPage: 2, totalPages: 3 });
   });
 
@@ -129,7 +129,7 @@ describe('public coded app mode', () => {
     const result = await new BucketService(sdk).uploadFile({ name: 'Uploads' }, 'report.pdf', new Blob(['x']), { folderPath: 'Shared' });
 
     expect(result).toEqual({ success: true, statusCode: 200, path: 'report_abc.pdf' });
-    expect(fetchMock.mock.calls[0][0]).toBe(`${routes}/orchestrator/buckets/Uploads.Shared/files?fileName=report.pdf`);
+    expect(fetchMock.mock.calls[0][0]).toBe(`${routes}/orchestrator/buckets/Uploads.Shared/files?fileName=report.pdf&appUniqueToken=uapp_key`);
   });
 
   it('takes the folder from a declared resource handle for processes and buckets', async () => {
@@ -141,8 +141,8 @@ describe('public coded app mode', () => {
     await new BucketService(sdk).uploadFile(resource.bucket({ name: 'Uploads', folderPath: 'Shared' }), 'report.pdf', new Blob(['x']));
 
     expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
-      `${routes}/orchestrator/processes/Invoices.Shared/jobs`,
-      `${routes}/orchestrator/buckets/Uploads.Shared/files?fileName=report.pdf`,
+      `${routes}/orchestrator/processes/Invoices.Shared/jobs?appUniqueToken=uapp_key`,
+      `${routes}/orchestrator/buckets/Uploads.Shared/files?fileName=report.pdf&appUniqueToken=uapp_key`,
     ]);
   });
 
