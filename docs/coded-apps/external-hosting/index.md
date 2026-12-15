@@ -226,6 +226,7 @@ Pass `folderId`, `folderKey` or `folderPath` on those calls. To set a default fo
 - **[Public coded apps](../getting-started.md#public-coded-apps-preview).** The platform holds the confidential application's secret and makes the calls for the visitor. An external host has no equivalent, so users always sign in.
 - **[Coded action apps](../../coded-action-apps/getting-started.md).** Action Center loads the app from UiPath.
 - **[Deploying with Solutions](../getting-started.md#deploy-with-solutions)** and the deploy-time settings that come with it.
+- **Deployment environment variables.** The SDK's `env` reads the `UIPATH_APPS_*` values from an `env.js` file that UiPath writes next to `index.html` when it deploys the app, and the platform adds the `<script>` tag that loads it. An external host has neither, so `env` is empty and every read returns `undefined`. Give each read a fallback in code, or supply the value at build time in a `VITE_` variable. See [Keep secrets out of the build](#8-keep-secrets-out-of-the-build).
 - **Managing the deployed app in UiPath.** The app does not appear in Orchestrator, and `uip codedapp` commands such as `deploy` and `delete` do not apply to it. Versions, rollback and access to the site are managed on the host.
 
 Signing in still requires a UiPath account in your organization, and every SDK call runs with that user's permissions. The static files themselves are served to anyone who can reach the URL, so use the host's access controls if the app's code should not be public.
