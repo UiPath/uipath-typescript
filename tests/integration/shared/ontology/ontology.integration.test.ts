@@ -1,7 +1,14 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import { getServices, getTestConfig, describeIntegration, InitMode } from '@tests/integration/config/unified-setup';
 import { Ontologies } from '@/services/ontology';
-import { OntologyArtifactType, OntologyState, OntologyValidationSeverity } from '@/models/ontology/ontology.types';
+import {
+  OntologyArtifactType,
+  OntologyInvokeReadOperationResponse,
+  OntologyOperationGetResponse,
+  OntologyOperationKind,
+  OntologyState,
+  OntologyValidationSeverity,
+} from '@/models/ontology/ontology.types';
 
 const modes: InitMode[] = ['v1'];
 
@@ -104,6 +111,51 @@ describeIntegration('Ontologies - Integration Tests', 'user', modes, () => {
 
       expect(result.valid).toBe(false);
       expect(result.violations.some((v) => v.severity === OntologyValidationSeverity.Error)).toBe(true);
+    });
+  });
+
+  describe('getOperations + getOperation + invokeOperation', () => {
+    let ontologyName!: string;
+    let operations!: OntologyOperationGetResponse[];
+
+    beforeAll(async () => {
+      const { items } = await ontologies.getAll({ folderKey, state: OntologyState.Deployed });
+      for (const ontology of items) {
+        const found = await ontologies.getOperations(ontology.name, { folderKey });
+        if (found.length > 0) {
+          ontologyName = ontology.name;
+          operations = found;
+          return;
+        }
+      }
+      throw new Error('No deployed ontology with operations in INTEGRATION_TEST_FOLDER_KEY; deploy one to run these tests');
+    });
+
+    it('should list the operations with SDK field names and read one back by name', async () => {
+      const [first] = operations;
+
+      expect(first).not.toHaveProperty('input_schema');
+      expect(first).not.toHaveProperty('output_schema');
+      expect(Object.values(OntologyOperationKind)).toContain(first.kind);
+      const fetched = await ontologies.getOperation(ontologyName, first.name, { folderKey });
+      expect(fetched.name).toBe(first.name);
+      expect(fetched.kind).toBe(first.kind);
+    });
+
+    it('should run a read operation that takes no required parameters', async () => {
+      const read = operations.find(
+        (operation) => operation.kind === OntologyOperationKind.Read && (operation.inputSchema?.required ?? []).length === 0
+      );
+      if (!read) {
+        throw new Error(`Ontology '${ontologyName}' has no read operation without required parameters; deploy one to run this test`);
+      }
+
+      const answer = (await ontologies.invokeOperation(ontologyName, read.name, {}, { folderKey })) as OntologyInvokeReadOperationResponse;
+
+      expect(Array.isArray(answer.columns)).toBe(true);
+      expect(Array.isArray(answer.rows)).toBe(true);
+      expect(typeof answer.rowCount).toBe('number');
+      expect(typeof answer.traceId).toBe('string');
     });
   });
 });

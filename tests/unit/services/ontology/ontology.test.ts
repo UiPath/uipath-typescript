@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { OntologyService } from '@/services/ontology/ontology';
-import { OntologyArtifactType, OntologyState } from '@/models/ontology/ontology.types';
+import { OntologyArtifactType, OntologyOperationKind, OntologyState } from '@/models/ontology/ontology.types';
 import type { OntologyGetResponse } from '@/models/ontology/ontology.types';
 import { PaginationHelpers } from '@/utils/pagination/helpers';
 import { ApiClient } from '@/core/http/api-client';
@@ -9,6 +9,9 @@ import {
   createMockRawOntology,
   createMockValidationResult,
   createMockValidationFailure,
+  createMockRawOperation,
+  createMockReadAnswer,
+  createMockWriteAnswer,
 } from '@tests/utils/mocks/ontology';
 import { createMockError } from '@tests/utils/mocks/core';
 import { NotFoundError } from '@/core/errors';
@@ -661,6 +664,207 @@ describe('OntologyService Unit Tests', () => {
           ONTOLOGY_TEST_CONSTANTS.ARTIFACT_MEDIA_TYPE_TURTLE
         )
       ).rejects.toThrow(TEST_CONSTANTS.ERROR_MESSAGE);
+    });
+  });
+
+  describe('getOperations', () => {
+    it('should list the operations with SDK field names and pass the schemas through untouched', async () => {
+      const raw = createMockRawOperation();
+      mockApiClient.get.mockResolvedValue([raw]);
+
+      const result = await service.getOperations(ONTOLOGY_TEST_CONSTANTS.ONTOLOGY_NAME);
+
+      expect(mockApiClient.get).toHaveBeenCalledWith(
+        ONTOLOGY_ENDPOINTS.OPERATION.COLLECTION(ONTOLOGY_TEST_CONSTANTS.ONTOLOGY_NAME),
+        expect.any(Object)
+      );
+      expect(result).toHaveLength(1);
+      expect(result[0].name).toBe(ONTOLOGY_TEST_CONSTANTS.OPERATION_NAME);
+      expect(result[0].kind).toBe(OntologyOperationKind.Read);
+      expect(result[0].inputSchema).toEqual(raw.input_schema);
+      expect(result[0].outputSchema?.properties).toHaveProperty('invoice_id');
+      expect(result[0].outputSchema?.properties).toHaveProperty('due_date');
+      expect(result[0]).not.toHaveProperty('input_schema');
+      expect(result[0]).not.toHaveProperty('output_schema');
+    });
+
+    it('should target the ontology_ operations route with the name URL-encoded', async () => {
+      mockApiClient.get.mockResolvedValue([]);
+
+      await service.getOperations(ONTOLOGY_TEST_CONSTANTS.ONTOLOGY_NAME_WITH_SPACE);
+
+      expect(mockApiClient.get.mock.calls[0][0]).toBe(`${ONTOLOGY_TEST_CONSTANTS.ONTOLOGY_NAME_WITH_SPACE_PATH}/graph/operations`);
+    });
+
+    it('should send the folder key header when given', async () => {
+      mockApiClient.get.mockResolvedValue([]);
+
+      await service.getOperations(ONTOLOGY_TEST_CONSTANTS.ONTOLOGY_NAME, { folderKey: ONTOLOGY_TEST_CONSTANTS.FOLDER_KEY });
+
+      expect(mockApiClient.get.mock.calls[0][1]?.headers?.[FOLDER_KEY]).toBe(ONTOLOGY_TEST_CONSTANTS.FOLDER_KEY);
+    });
+
+    it('should send the encoded folder path header for folderPath', async () => {
+      mockApiClient.get.mockResolvedValue([]);
+
+      await service.getOperations(ONTOLOGY_TEST_CONSTANTS.ONTOLOGY_NAME, { folderPath: ONTOLOGY_TEST_CONSTANTS.FOLDER_PATH });
+
+      expect(mockApiClient.get.mock.calls[0][1]?.headers).toEqual({
+        [FOLDER_PATH_ENCODED]: ONTOLOGY_TEST_CONSTANTS.FOLDER_PATH_ENCODED,
+      });
+    });
+
+    it('should return an empty list for an ontology without operations', async () => {
+      mockApiClient.get.mockResolvedValue([]);
+
+      expect(await service.getOperations(ONTOLOGY_TEST_CONSTANTS.ONTOLOGY_NAME)).toEqual([]);
+    });
+
+    it('should reject with NotFoundError on 404', async () => {
+      mockApiClient.get.mockRejectedValue(new NotFoundError({ message: ONTOLOGY_TEST_CONSTANTS.ERROR_NOT_FOUND }));
+
+      await expect(service.getOperations(ONTOLOGY_TEST_CONSTANTS.ONTOLOGY_NAME)).rejects.toBeInstanceOf(NotFoundError);
+    });
+  });
+
+  describe('getOperation', () => {
+    it('should return the operation with SDK field names', async () => {
+      const raw = createMockRawOperation({ output_schema: null, kind: OntologyOperationKind.Write });
+      mockApiClient.get.mockResolvedValue(raw);
+
+      const result = await service.getOperation(ONTOLOGY_TEST_CONSTANTS.ONTOLOGY_NAME, ONTOLOGY_TEST_CONSTANTS.OPERATION_NAME);
+
+      expect(mockApiClient.get).toHaveBeenCalledWith(
+        ONTOLOGY_ENDPOINTS.OPERATION.BY_NAME(ONTOLOGY_TEST_CONSTANTS.ONTOLOGY_NAME, ONTOLOGY_TEST_CONSTANTS.OPERATION_NAME),
+        expect.any(Object)
+      );
+      const { input_schema, output_schema, ...rest } = raw;
+      expect(result).toEqual({ ...rest, inputSchema: input_schema, outputSchema: output_schema });
+      expect(result.outputSchema).toBeNull();
+    });
+
+    it('should URL-encode the operation name', async () => {
+      mockApiClient.get.mockResolvedValue(createMockRawOperation());
+
+      await service.getOperation(ONTOLOGY_TEST_CONSTANTS.ONTOLOGY_NAME, ONTOLOGY_TEST_CONSTANTS.OPERATION_NAME_WITH_SPACE);
+
+      expect(mockApiClient.get.mock.calls[0][0]).toBe(
+        `ontology_/api/v1/ontology/${ONTOLOGY_TEST_CONSTANTS.ONTOLOGY_NAME}/graph/operations/unpaid%20invoices`
+      );
+    });
+
+    it('should fall back to the configured folder key for the header', async () => {
+      const { instance } = createServiceTestDependencies({ folderKey: ONTOLOGY_TEST_CONSTANTS.OTHER_FOLDER_KEY });
+      const configured = new OntologyService(instance);
+      mockApiClient.get.mockResolvedValue(createMockRawOperation());
+
+      await configured.getOperation(ONTOLOGY_TEST_CONSTANTS.ONTOLOGY_NAME, ONTOLOGY_TEST_CONSTANTS.OPERATION_NAME);
+
+      expect(mockApiClient.get.mock.calls[0][1]?.headers?.[FOLDER_KEY]).toBe(ONTOLOGY_TEST_CONSTANTS.OTHER_FOLDER_KEY);
+    });
+
+    it('should reject with NotFoundError on 404', async () => {
+      mockApiClient.get.mockRejectedValue(new NotFoundError({ message: ONTOLOGY_TEST_CONSTANTS.ERROR_OPERATION_NOT_FOUND }));
+
+      await expect(
+        service.getOperation(ONTOLOGY_TEST_CONSTANTS.ONTOLOGY_NAME, ONTOLOGY_TEST_CONSTANTS.OPERATION_NAME)
+      ).rejects.toBeInstanceOf(NotFoundError);
+    });
+  });
+
+  describe('invokeOperation', () => {
+    it('should POST the parameters to the invoke route and return a read answer with its rows untouched', async () => {
+      const answer = createMockReadAnswer();
+      mockApiClient.post.mockResolvedValue(answer);
+
+      const result = await service.invokeOperation(
+        ONTOLOGY_TEST_CONSTANTS.ONTOLOGY_NAME,
+        ONTOLOGY_TEST_CONSTANTS.OPERATION_NAME,
+        { [ONTOLOGY_TEST_CONSTANTS.PARAM_NAME]: ONTOLOGY_TEST_CONSTANTS.PARAM_VALUE }
+      );
+
+      expect(mockApiClient.post).toHaveBeenCalledWith(
+        ONTOLOGY_ENDPOINTS.OPERATION.INVOKE(ONTOLOGY_TEST_CONSTANTS.ONTOLOGY_NAME, ONTOLOGY_TEST_CONSTANTS.OPERATION_NAME),
+        { params: { [ONTOLOGY_TEST_CONSTANTS.PARAM_NAME]: ONTOLOGY_TEST_CONSTANTS.PARAM_VALUE } },
+        expect.any(Object)
+      );
+      expect(result).toEqual(answer);
+      expect(result).toHaveProperty(['rows', 0, 'invoice_id'], ONTOLOGY_TEST_CONSTANTS.ROW_ID);
+      expect(result).toHaveProperty(['rows', 0, 'Amount'], 1250.5);
+    });
+
+    it('should return a write answer', async () => {
+      mockApiClient.post.mockResolvedValue(createMockWriteAnswer());
+
+      const result = await service.invokeOperation(ONTOLOGY_TEST_CONSTANTS.ONTOLOGY_NAME, ONTOLOGY_TEST_CONSTANTS.WRITE_OPERATION_NAME);
+
+      expect(result).toEqual({ rowsAffected: 1, traceId: ONTOLOGY_TEST_CONSTANTS.TRACE_ID });
+    });
+
+    it('should send empty parameters when none are given', async () => {
+      mockApiClient.post.mockResolvedValue(createMockWriteAnswer());
+
+      await service.invokeOperation(ONTOLOGY_TEST_CONSTANTS.ONTOLOGY_NAME, ONTOLOGY_TEST_CONSTANTS.WRITE_OPERATION_NAME);
+
+      expect(mockApiClient.post.mock.calls[0][1]).toEqual({ params: {} });
+    });
+
+    it('should send the folder key header when given', async () => {
+      mockApiClient.post.mockResolvedValue(createMockWriteAnswer());
+
+      await service.invokeOperation(ONTOLOGY_TEST_CONSTANTS.ONTOLOGY_NAME, ONTOLOGY_TEST_CONSTANTS.OPERATION_NAME, undefined, {
+        folderKey: ONTOLOGY_TEST_CONSTANTS.FOLDER_KEY,
+      });
+
+      expect(mockApiClient.post.mock.calls[0][2]?.headers?.[FOLDER_KEY]).toBe(ONTOLOGY_TEST_CONSTANTS.FOLDER_KEY);
+    });
+
+    it('should send the encoded folder path header for folderPath', async () => {
+      mockApiClient.post.mockResolvedValue(createMockWriteAnswer());
+
+      await service.invokeOperation(ONTOLOGY_TEST_CONSTANTS.ONTOLOGY_NAME, ONTOLOGY_TEST_CONSTANTS.OPERATION_NAME, {}, {
+        folderPath: ONTOLOGY_TEST_CONSTANTS.FOLDER_PATH,
+      });
+
+      expect(mockApiClient.post.mock.calls[0][2]?.headers).toEqual({
+        [FOLDER_PATH_ENCODED]: ONTOLOGY_TEST_CONSTANTS.FOLDER_PATH_ENCODED,
+      });
+    });
+
+    it('should redirect the ontology name and folder when a runtime override matches', async () => {
+      const OVERRIDE_KEY = Symbol.for(OVERRIDE_TEST_CONSTANTS.CHANNEL_KEY);
+      (globalThis as Record<symbol, unknown>)[OVERRIDE_KEY] = () => ({
+        [`ontology.${ONTOLOGY_TEST_CONSTANTS.ONTOLOGY_NAME}`]: {
+          name: OVERRIDE_TEST_CONSTANTS.TARGET_NAME,
+          folderPath: OVERRIDE_TEST_CONSTANTS.TARGET_FOLDER_PATH,
+        },
+      });
+
+      try {
+        mockApiClient.post.mockResolvedValue(createMockWriteAnswer());
+
+        await service.invokeOperation(ONTOLOGY_TEST_CONSTANTS.ONTOLOGY_NAME, ONTOLOGY_TEST_CONSTANTS.OPERATION_NAME, {}, {
+          folderKey: ONTOLOGY_TEST_CONSTANTS.FOLDER_KEY,
+        });
+
+        expect(mockApiClient.post).toHaveBeenCalledWith(
+          ONTOLOGY_ENDPOINTS.OPERATION.INVOKE(OVERRIDE_TEST_CONSTANTS.TARGET_NAME, ONTOLOGY_TEST_CONSTANTS.OPERATION_NAME),
+          { params: {} },
+          expect.objectContaining({
+            headers: { [FOLDER_PATH_ENCODED]: OVERRIDE_TEST_CONSTANTS.TARGET_FOLDER_PATH_ENCODED },
+          })
+        );
+      } finally {
+        delete (globalThis as Record<symbol, unknown>)[OVERRIDE_KEY];
+      }
+    });
+
+    it('should reject with NotFoundError on 404', async () => {
+      mockApiClient.post.mockRejectedValue(new NotFoundError({ message: ONTOLOGY_TEST_CONSTANTS.ERROR_OPERATION_NOT_FOUND }));
+
+      await expect(
+        service.invokeOperation(ONTOLOGY_TEST_CONSTANTS.ONTOLOGY_NAME, ONTOLOGY_TEST_CONSTANTS.OPERATION_NAME)
+      ).rejects.toBeInstanceOf(NotFoundError);
     });
   });
 });

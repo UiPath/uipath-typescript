@@ -341,6 +341,9 @@ Creating a validation action and polling its result both go through the [Documen
 | `getById()` | `Ontology.Definition.Read OR.Folders.Read` |
 | `getByName()` | `Ontology.Definition.Read OR.Folders.Read` |
 | `validateArtifactContent()` | `Ontology.Definition.Read` |
+| `getOperations()` | `Ontology.Definition.Read OR.Folders.Read` |
+| `getOperation()` | `Ontology.Definition.Read OR.Folders.Read` |
+| `invokeOperation()` | `Ontology.Data.Read OR.Folders.Read` to run a read operation, `Ontology.Data.Write OR.Folders.Read` to run a write operation |
 
 ## Orchestrator Users
 

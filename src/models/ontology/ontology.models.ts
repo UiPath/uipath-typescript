@@ -5,6 +5,11 @@ import type {
   OntologyGetAllOptions,
   OntologyGetByIdOptions,
   OntologyGetByNameOptions,
+  OntologyGetOperationsOptions,
+  OntologyGetOperationOptions,
+  OntologyInvokeOperationOptions,
+  OntologyInvokeOperationResponse,
+  OntologyOperationGetResponse,
 } from './ontology.types';
 import type { PaginatedResponse, NonPaginatedResponse, HasPaginationOptions } from '@/utils/pagination/types';
 
@@ -186,4 +191,137 @@ export interface OntologyServiceModel {
    * ```
    */
   validateArtifactContent(fileName: string, content: string, mediaType: string, options?: OntologyValidateArtifactContentOptions): Promise<OntologyValidateArtifactContentResponse>;
+
+  /**
+   *
+   * @experimental
+   *
+   * /// warning
+   * Preview: This method is experimental and may change or be removed in future releases.
+   * ///
+   *
+   * Lists the operations deployed with an ontology.
+   *
+   * Each operation includes its name, label, description, kind (read or write), language, and the
+   * JSON Schema of its parameters and of the rows a read answers.
+   *
+   * First, get ontology names with `ontologies.getAll()`.
+   *
+   * @param ontologyName - Name of the ontology
+   * @param options - Optional folder to read from (`folderKey` or `folderPath`; a key wins); defaults to the configured folder
+   * @returns Promise resolving to the {@link OntologyOperationGetResponse} list
+   *
+   * @example
+   * ```typescript
+   * const ontologies = new Ontologies(sdk);
+   * const operations = await ontologies.getOperations('<ontologyName>');
+   * ```
+   *
+   * @example
+   * ```typescript
+   * import { Ontologies, OntologyOperationKind } from '@uipath/uipath-typescript/ontologies';
+   *
+   * const ontologies = new Ontologies(sdk);
+   * const operations = await ontologies.getOperations('<ontologyName>', { folderPath: 'Shared/Finance' });
+   * const reads = operations.filter((operation) => operation.kind === OntologyOperationKind.Read);
+   * ```
+   */
+  getOperations(ontologyName: string, options?: OntologyGetOperationsOptions): Promise<OntologyOperationGetResponse[]>;
+
+  /**
+   *
+   * @experimental
+   *
+   * /// warning
+   * Preview: This method is experimental and may change or be removed in future releases.
+   * ///
+   *
+   * Gets one operation deployed with an ontology.
+   *
+   * Returns its name, label, description, kind, language, and the JSON Schema of its parameters
+   * and of the rows a read answers. First, get operation names with `ontologies.getOperations()`.
+   *
+   * @param ontologyName - Name of the ontology
+   * @param operationName - Name of the operation
+   * @param options - Optional folder to read from (`folderKey` or `folderPath`; a key wins); defaults to the configured folder
+   * @returns Promise resolving to the {@link OntologyOperationGetResponse}
+   *
+   * @example
+   * ```typescript
+   * const ontologies = new Ontologies(sdk);
+   * const operation = await ontologies.getOperation('<ontologyName>', '<operationName>');
+   * console.log(operation.kind, operation.inputSchema);
+   * ```
+   *
+   * @example
+   * ```typescript
+   * const ontologies = new Ontologies(sdk);
+   * const operation = await ontologies.getOperation('<ontologyName>', '<operationName>', { folderKey: '<folderKey>' });
+   * ```
+   */
+  getOperation(ontologyName: string, operationName: string, options?: OntologyGetOperationOptions): Promise<OntologyOperationGetResponse>;
+
+  /**
+   *
+   * @experimental
+   *
+   * /// warning
+   * Preview: This method is experimental and may change or be removed in future releases.
+   * ///
+   *
+   * Runs an operation deployed with an ontology, as the signed-in caller, and returns its answer.
+   *
+   * A read answers `columns`, `rows` (each row keyed by column name) and `rowCount`; a write answers
+   * `rowsAffected`, the number of records it inserted, updated or deleted. Both include a `traceId`.
+   * A write changes the folder's real records. The parameters an operation takes are in the
+   * `inputSchema` of `ontologies.getOperation()`.
+   *
+   * @param ontologyName - Name of the ontology
+   * @param operationName - Name of the operation
+   * @param params - The operation's parameters, by name; omit for an operation that takes none
+   * @param options - Optional folder to run in (`folderKey` or `folderPath`; a key wins); defaults to the configured folder
+   * @returns Promise resolving to the {@link OntologyInvokeOperationResponse}: an {@link OntologyInvokeReadOperationResponse} for a read, an {@link OntologyInvokeWriteOperationResponse} for a write
+   *
+   * @example
+   * ```typescript
+   * const ontologies = new Ontologies(sdk);
+   * const answer = await ontologies.invokeOperation('<ontologyName>', '<operationName>');
+   * ```
+   *
+   * @example
+   * ```typescript
+   * import { Ontologies, OntologyInvokeReadOperationResponse } from '@uipath/uipath-typescript/ontologies';
+   *
+   * const ontologies = new Ontologies(sdk);
+   * const answer = (await ontologies.invokeOperation(
+   *   'SourceToPay',
+   *   'unpaidInvoices',
+   *   { supplierId: 'SUP-014' },
+   *   { folderPath: 'Shared/Finance' }
+   * )) as OntologyInvokeReadOperationResponse;
+   * for (const row of answer.rows) {
+   *   console.log(row.invoiceId, row.amount);
+   * }
+   * ```
+   *
+   * @example
+   * ```typescript
+   * import { Ontologies, OntologyInvokeWriteOperationResponse } from '@uipath/uipath-typescript/ontologies';
+   *
+   * const ontologies = new Ontologies(sdk);
+   * const answer = (await ontologies.invokeOperation(
+   *   'SourceToPay',
+   *   'escalateStaleExceptions',
+   *   { exceptionId: 'TEX-0011', asOf: '2026-12-01' },
+   *   { folderKey: '<folderKey>' }
+   * )) as OntologyInvokeWriteOperationResponse;
+   * console.log(answer.rowsAffected);
+   * ```
+   */
+  invokeOperation<TParams extends object = Record<string, unknown>>(
+    ontologyName: string,
+    operationName: string,
+    params?: TParams,
+    options?: OntologyInvokeOperationOptions
+  ): Promise<OntologyInvokeOperationResponse>;
 }
