@@ -150,7 +150,7 @@ export abstract class BaseWebSocket {
    * This is called on every connection/reconnection attempt to ensure fresh tokens.
    *
    * @returns The valid token
-   * @throws AuthenticationError if no token available or refresh fails
+   * @throws AuthenticationError if there is no session; NetworkError, RateLimitError or ServerError if a refresh fails temporarily
    */
   public async getValidToken(): Promise<string> {
     return this._tokenManager.getValidToken();

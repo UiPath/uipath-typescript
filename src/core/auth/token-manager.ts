@@ -9,12 +9,30 @@ import { AUTH_STORAGE_KEYS, NO_TOKEN_MESSAGE, OAUTH_REFRESH_TOKEN, TOKEN_EXPIRY_
 import { getExpiryMs } from './token-expiry';
 import { hasOAuthConfig } from '../config/sdk-config';
 import { Config } from '../config/config';
-import { AuthenticationError, HttpStatus } from '../errors';
+import { AuthenticationError, HttpStatus, NetworkError, RateLimitError, ServerError, UiPathError } from '@/core/errors';
+import { ErrorFactory } from '@/core/errors/error-factory';
+import { parseRetryAfter } from '@/utils/http/retry-policy';
 import { ActionCenterTokenManager } from './action-center-token-manager';
 import { EmbeddedTokenManager } from './embedded-token-manager';
 import { hostEmbeddingOrigin } from './host-token-request';
 import { telemetryClient } from '../telemetry';
 import { extractUserIdFromToken } from '../../utils/encoding';
+
+/** OAuth error Identity returns for a refresh token that can no longer be used. */
+const INVALID_GRANT = 'invalid_grant';
+const SESSION_KEPT_NOTE = 'The session is still active, so the request can be retried.';
+/** Shortest wait before retrying a failed renewal; a longer `Retry-After` is followed. */
+const REFRESH_RETRY_PAUSE_MS = 5_000;
+/** Cap on a `Retry-After` wait. */
+const REFRESH_RETRY_MAX_PAUSE_MS = 60_000;
+
+/** Whether Identity rejected the refresh token itself, which ends the session. */
+function isRefreshTokenRejected(status: number, errorData: unknown): boolean {
+  return status === HttpStatus.BAD_REQUEST
+    && typeof errorData === 'object'
+    && errorData !== null
+    && (errorData as { error?: unknown }).error === INVALID_GRANT;
+}
 
 /**
  * TokenManager is responsible for managing authentication tokens.
@@ -25,6 +43,8 @@ import { extractUserIdFromToken } from '../../utils/encoding';
 export class TokenManager {
   private currentToken?: TokenInfo;
   private refreshPromise: Promise<AuthToken> | null = null;
+  // Last renewal failure that kept the session, and when to retry. Lapses when the refresh token changes.
+  private refreshPause?: { error: UiPathError; until: number; refreshToken: string };
   private readonly actionCenterTokenManager: ActionCenterTokenManager | null = null;
   private readonly embeddedTokenManager: EmbeddedTokenManager | null = null;
   private readonly tokenChangeListeners: Array<(tokenInfo: TokenInfo | undefined) => void> = [];
@@ -76,7 +96,7 @@ export class TokenManager {
    * This is the single source of truth for token validation and refresh logic.
    *
    * @returns The valid token string
-   * @throws AuthenticationError if no token available or refresh fails
+   * @throws AuthenticationError if there is no session; NetworkError, RateLimitError or ServerError if a refresh fails temporarily
    */
   public async getValidToken(): Promise<string> {
     const tokenInfo = this.executionContext.get('tokenInfo') as TokenInfo | undefined;
@@ -109,17 +129,37 @@ export class TokenManager {
       return tokenInfo.token;
     }
 
-    // Token is expired, refresh it
-    try {
-      const newToken = await this.refreshAccessToken();
-      return newToken.access_token;
-    } catch (error: unknown) {
-      const message = error instanceof Error ? error.message : 'Unknown error';
-      throw new AuthenticationError({
-        message: `Token refresh failed: ${message}. Please re-authenticate.`,
-        statusCode: HttpStatus.UNAUTHORIZED
-      });
+    // Refresh the expired token, unless a failed renewal is still paused
+    let failure: unknown = this.pausedRefreshFailure();
+    if (!failure) {
+      // Callers that join a renewal already under way share its result without warning again.
+      const startsRenewal = !this.refreshPromise;
+      try {
+        const newToken = await this.refreshAccessToken();
+        return newToken.access_token;
+      } catch (error: unknown) {
+        failure = error;
+        if (startsRenewal && this.hasValidToken()) {
+          console.warn('[UiPath SDK] Token refresh failed; using the current token until it expires', error);
+        }
+      }
     }
+
+    // A failed early renewal must not fail a request the current token can still serve, unless the session changed meanwhile.
+    const current = this.getTokenInfo();
+    if (current && current.refreshToken === tokenInfo.refreshToken && !this.isTokenExpired(current)) {
+      return current.token;
+    }
+
+    if (failure instanceof UiPathError) {
+      throw failure;
+    }
+
+    const message = failure instanceof Error ? failure.message : 'Unknown error';
+    throw new AuthenticationError({
+      message: `Token refresh failed: ${message}. Please re-authenticate.`,
+      statusCode: HttpStatus.UNAUTHORIZED
+    });
   }
 
   /**
@@ -366,20 +406,28 @@ export class TokenManager {
       refresh_token: tokenInfo.refreshToken
     });
 
-    const response = await fetch(`${baseUrl}/${orgName}/identity_/connect/token`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/x-www-form-urlencoded'
-      },
-      body: body.toString()
-    });
+    let response: Response;
+    try {
+      response = await fetch(`${baseUrl}/${orgName}/identity_/connect/token`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded'
+        },
+        body: body.toString()
+      });
+    } catch (error: unknown) {
+      // No answer from Identity, so nothing says the session is over.
+      const reason = ErrorFactory.createNetworkError(error).message;
+      throw this.pauseRefresh(
+        new NetworkError({ message: `Token refresh failed: ${reason}. ${SESSION_KEPT_NOTE}` }),
+        tokenInfo.refreshToken
+      );
+    }
 
     if (!response.ok) {
       const errorData = await response.json().catch(() => ({ message: response.statusText }));
       console.error("Token refresh error:", errorData);
-      // Clear the invalid token to prevent further failed requests
-      this.clearToken();
-      throw new Error(`Failed to refresh access token: ${JSON.stringify(errorData)}`);
+      throw this.toRefreshError(response, errorData, tokenInfo.refreshToken);
     }
 
     const token = await response.json() as AuthToken;
@@ -403,5 +451,50 @@ export class TokenManager {
       idToken: token.id_token ?? tokenInfo.idToken
     });
     return token;
+  }
+
+  /** The error for a failed refresh answer. Only `invalid_grant` ends the session; anything else keeps it and pauses renewals. */
+  private toRefreshError(response: Response, errorData: unknown, refreshToken: string): UiPathError {
+    const { status } = response;
+    const detail = `Failed to refresh access token: ${JSON.stringify(errorData)}`;
+
+    if (isRefreshTokenRejected(status, errorData)) {
+      // Clear the invalid token to prevent further failed requests, unless a new session replaced it
+      if (this.currentToken?.refreshToken === refreshToken) {
+        this.clearToken();
+      }
+      return new AuthenticationError({ message: `Token refresh failed: ${detail}. Please re-authenticate.` });
+    }
+
+    const pauseMs = parseRetryAfter(response.headers.get('retry-after'));
+    if (status === HttpStatus.TOO_MANY_REQUESTS) {
+      const message = `Token refresh failed: ${detail} (HTTP ${status}). ${SESSION_KEPT_NOTE}`;
+      return this.pauseRefresh(new RateLimitError({ message }), refreshToken, pauseMs);
+    }
+    if (status >= HttpStatus.INTERNAL_SERVER_ERROR) {
+      const message = `Token refresh failed: ${detail} (HTTP ${status}). ${SESSION_KEPT_NOTE}`;
+      return this.pauseRefresh(new ServerError({ message, statusCode: status }), refreshToken, pauseMs);
+    }
+
+    // Always a 401: the session license takes a 400 or 403 to mean no license is available.
+    const message = `Token refresh failed: ${detail} (HTTP ${status}). The session was not ended.`;
+    return this.pauseRefresh(new AuthenticationError({ message }), refreshToken, pauseMs);
+  }
+
+  /** Records a failure that kept the session, so the next renewal waits. Returns the error. */
+  private pauseRefresh(error: UiPathError, refreshToken: string, pauseMs: number = REFRESH_RETRY_PAUSE_MS): UiPathError {
+    // A `Retry-After` of zero or in the past must not remove the pause.
+    const wait = Math.min(Math.max(pauseMs, REFRESH_RETRY_PAUSE_MS), REFRESH_RETRY_MAX_PAUSE_MS);
+    this.refreshPause = { error, refreshToken, until: Date.now() + wait };
+    return error;
+  }
+
+  /** The last renewal failure, while its pause lasts and the session is unchanged. */
+  private pausedRefreshFailure(): UiPathError | undefined {
+    const pause = this.refreshPause;
+    if (!pause || Date.now() >= pause.until || pause.refreshToken !== this.currentToken?.refreshToken) {
+      return undefined;
+    }
+    return pause.error;
   }
 }
