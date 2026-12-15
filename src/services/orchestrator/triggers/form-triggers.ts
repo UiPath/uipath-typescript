@@ -13,6 +13,8 @@ import { BaseService } from '@/services/base';
  * Service for reading published UiPath Form Triggers.
  *
  * This service is not folder-scoped — no folder headers are sent on requests.
+ *
+ * @internal
  */
 export class FormTriggerService extends BaseService implements FormTriggerServiceModel {
   /** @internal */
