@@ -16,17 +16,17 @@ import { BaseService } from '@/services/base';
  */
 export class FormTriggerService extends BaseService implements FormTriggerServiceModel {
   /** @internal */
-  @track('FormTriggers.GetSchema')
-  async getSchema(formTriggerKey: string): Promise<FormTriggerGetSchemaResponse> {
-    const trimmedKey = formTriggerKey?.trim();
+  @track('FormTriggers.GetSchemaByKey')
+  async getSchemaByKey(key: string): Promise<FormTriggerGetSchemaResponse> {
+    const trimmedKey = key?.trim();
     if (!trimmedKey || !GUID_REGEX.test(trimmedKey)) {
-      throw new ValidationError({ message: 'FormTriggers.getSchema: formTriggerKey must be a GUID.' });
+      throw new ValidationError({ message: 'FormTriggers.getSchemaByKey: key must be a GUID.' });
     }
 
     const response = await this.get<Record<string, unknown>>(FORM_TRIGGER_ENDPOINTS.GET_SCHEMA(trimmedKey));
 
     const { '@odata.context': _odataContext, formDefinition, ...schema } =
-      pascalToCamelCaseKeys(response.data) as RawFormTriggerSchema;
+      pascalToCamelCaseKeys(response.data) as RawFormTriggerSchema & { '@odata.context'?: string };
 
     return {
       ...(transformData(schema, FormTriggerMap) as unknown as Omit<FormTriggerGetSchemaResponse, 'formDefinition'>),
@@ -39,15 +39,16 @@ export class FormTriggerService extends BaseService implements FormTriggerServic
 }
 
 function parseFormDefinition(formDefinition: string): Record<string, unknown> {
+  let parsed: unknown;
   try {
-    const parsed: unknown = JSON.parse(formDefinition);
-    if (parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed)) {
-      return parsed as Record<string, unknown>;
-    }
-  } catch (error) {
-    console.warn(error);
+    parsed = JSON.parse(formDefinition);
+  } catch {
+    parsed = undefined;
   }
-  throw new ServerError({
-    message: 'Failed to parse the Form Trigger form definition as a JSON object', statusCode: 200,
-  });
+  if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new ServerError({
+      message: 'Failed to parse the Form Trigger form definition as a JSON object', statusCode: 200,
+    });
+  }
+  return parsed as Record<string, unknown>;
 }

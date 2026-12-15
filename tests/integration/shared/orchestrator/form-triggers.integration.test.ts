@@ -16,14 +16,14 @@ describeIntegration('Orchestrator Form Triggers - Integration Tests', 'both', mo
     formTriggers = service;
   });
 
-  describe('getSchema', () => {
+  describe('getSchemaByKey', () => {
     it('should retrieve the form and the process it starts, with fields mapped to SDK names', async () => {
-      const formTriggerKey = getTestConfig().formTriggerId;
+      const formTriggerKey = getTestConfig().formTriggerKey;
       if (!formTriggerKey) {
-        throw new Error('INTEGRATION_TEST_FORM_TRIGGER_ID must be configured for getSchema');
+        throw new Error('INTEGRATION_TEST_FORM_TRIGGER_KEY must be configured for getSchemaByKey');
       }
 
-      const result = await formTriggers.getSchema(formTriggerKey);
+      const result = await formTriggers.getSchemaByKey(formTriggerKey);
 
       expect(result.triggerKey.toLowerCase()).toBe(formTriggerKey.toLowerCase());
       expect(typeof result.name).toBe('string');
@@ -42,7 +42,7 @@ describeIntegration('Orchestrator Form Triggers - Integration Tests', 'both', mo
     });
 
     it('should fail with a not found error for an unknown form trigger', async () => {
-      await expect(formTriggers.getSchema(crypto.randomUUID())).rejects.toSatisfy(isNotFoundError);
+      await expect(formTriggers.getSchemaByKey(crypto.randomUUID())).rejects.toSatisfy(isNotFoundError);
     });
   });
 });

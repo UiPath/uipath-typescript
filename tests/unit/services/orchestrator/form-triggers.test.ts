@@ -20,7 +20,6 @@ describe('FormTriggerService Unit Tests', () => {
     mockApiClient = createMockApiClient();
 
     vi.mocked(ApiClient).mockImplementation(function () { return mockApiClient as ApiClient; });
-    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
 
     formTriggerService = new FormTriggerService(instance);
   });
@@ -29,13 +28,13 @@ describe('FormTriggerService Unit Tests', () => {
     vi.restoreAllMocks();
   });
 
-  describe('getSchema', () => {
+  describe('getSchemaByKey', () => {
     it('should get the schema with fields mapped to SDK names', async () => {
       mockApiClient.get.mockResolvedValue(FORM_TRIGGER_TEST_CONSTANTS.RAW_SCHEMA);
 
-      const result = await formTriggerService.getSchema(FORM_TRIGGER_TEST_CONSTANTS.FORM_TRIGGER_ID);
+      const result = await formTriggerService.getSchemaByKey(FORM_TRIGGER_TEST_CONSTANTS.FORM_TRIGGER_KEY);
 
-      expect(result.triggerKey).toBe(FORM_TRIGGER_TEST_CONSTANTS.FORM_TRIGGER_ID);
+      expect(result.triggerKey).toBe(FORM_TRIGGER_TEST_CONSTANTS.FORM_TRIGGER_KEY);
       expect(result.name).toBe('Expense request');
       expect(result.processKey).toBe(FORM_TRIGGER_TEST_CONSTANTS.PROCESS_KEY);
       expect(result.folderId).toBe(456);
@@ -56,7 +55,7 @@ describe('FormTriggerService Unit Tests', () => {
         FormDefinition: JSON.stringify({ Fields: [{ Id: 'Amount' }] }),
       });
 
-      const result = await formTriggerService.getSchema(FORM_TRIGGER_TEST_CONSTANTS.FORM_TRIGGER_ID);
+      const result = await formTriggerService.getSchemaByKey(FORM_TRIGGER_TEST_CONSTANTS.FORM_TRIGGER_KEY);
 
       expect(result.formDefinition).toEqual({ Fields: [{ Id: 'Amount' }] });
     });
@@ -66,7 +65,7 @@ describe('FormTriggerService Unit Tests', () => {
         FORM_TRIGGER_TEST_CONSTANTS.RAW_SCHEMA;
       mockApiClient.get.mockResolvedValue(rawSchema);
 
-      const result = await formTriggerService.getSchema(FORM_TRIGGER_TEST_CONSTANTS.FORM_TRIGGER_ID);
+      const result = await formTriggerService.getSchemaByKey(FORM_TRIGGER_TEST_CONSTANTS.FORM_TRIGGER_KEY);
 
       expect(result.entryPointPath).toBeNull();
       expect(result.inputArguments).toBeNull();
@@ -75,33 +74,33 @@ describe('FormTriggerService Unit Tests', () => {
     it('should call the schema endpoint with the trimmed id and no folder headers', async () => {
       mockApiClient.get.mockResolvedValue(FORM_TRIGGER_TEST_CONSTANTS.RAW_SCHEMA);
 
-      await formTriggerService.getSchema(`  ${FORM_TRIGGER_TEST_CONSTANTS.FORM_TRIGGER_ID} `);
+      await formTriggerService.getSchemaByKey(`  ${FORM_TRIGGER_TEST_CONSTANTS.FORM_TRIGGER_KEY} `);
 
       expect(mockApiClient.get).toHaveBeenCalledWith(
-        FORM_TRIGGER_ENDPOINTS.GET_SCHEMA(FORM_TRIGGER_TEST_CONSTANTS.FORM_TRIGGER_ID),
+        FORM_TRIGGER_ENDPOINTS.GET_SCHEMA(FORM_TRIGGER_TEST_CONSTANTS.FORM_TRIGGER_KEY),
         {},
       );
     });
 
     it('should reject a non-GUID id', async () => {
-      await expect(formTriggerService.getSchema('not-a-guid')).rejects.toBeInstanceOf(ValidationError);
+      await expect(formTriggerService.getSchemaByKey('not-a-guid')).rejects.toBeInstanceOf(ValidationError);
       expect(mockApiClient.get).not.toHaveBeenCalled();
     });
 
     it('should reject an empty id', async () => {
-      await expect(formTriggerService.getSchema('')).rejects.toBeInstanceOf(ValidationError);
+      await expect(formTriggerService.getSchemaByKey('')).rejects.toBeInstanceOf(ValidationError);
       expect(mockApiClient.get).not.toHaveBeenCalled();
     });
 
     it('should reject a whitespace-only id', async () => {
-      await expect(formTriggerService.getSchema('   ')).rejects.toBeInstanceOf(ValidationError);
+      await expect(formTriggerService.getSchemaByKey('   ')).rejects.toBeInstanceOf(ValidationError);
       expect(mockApiClient.get).not.toHaveBeenCalled();
     });
 
     it('should throw ServerError when the form definition is not valid JSON', async () => {
       mockApiClient.get.mockResolvedValue({ ...FORM_TRIGGER_TEST_CONSTANTS.RAW_SCHEMA, FormDefinition: '{not json' });
 
-      await expect(formTriggerService.getSchema(FORM_TRIGGER_TEST_CONSTANTS.FORM_TRIGGER_ID)).rejects.toBeInstanceOf(
+      await expect(formTriggerService.getSchemaByKey(FORM_TRIGGER_TEST_CONSTANTS.FORM_TRIGGER_KEY)).rejects.toBeInstanceOf(
         ServerError,
       );
     });
@@ -109,7 +108,7 @@ describe('FormTriggerService Unit Tests', () => {
     it('should throw ServerError when the form definition is not a JSON object', async () => {
       mockApiClient.get.mockResolvedValue({ ...FORM_TRIGGER_TEST_CONSTANTS.RAW_SCHEMA, FormDefinition: '[]' });
 
-      await expect(formTriggerService.getSchema(FORM_TRIGGER_TEST_CONSTANTS.FORM_TRIGGER_ID)).rejects.toBeInstanceOf(
+      await expect(formTriggerService.getSchemaByKey(FORM_TRIGGER_TEST_CONSTANTS.FORM_TRIGGER_KEY)).rejects.toBeInstanceOf(
         ServerError,
       );
     });
@@ -119,7 +118,7 @@ describe('FormTriggerService Unit Tests', () => {
         new NotFoundError({ message: FORM_TRIGGER_TEST_CONSTANTS.ERROR_FORM_TRIGGER_NOT_FOUND }),
       );
 
-      await expect(formTriggerService.getSchema(FORM_TRIGGER_TEST_CONSTANTS.FORM_TRIGGER_ID)).rejects.toBeInstanceOf(
+      await expect(formTriggerService.getSchemaByKey(FORM_TRIGGER_TEST_CONSTANTS.FORM_TRIGGER_KEY)).rejects.toBeInstanceOf(
         NotFoundError,
       );
     });

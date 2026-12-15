@@ -1,4 +1,8 @@
-/** Wire shape of a Form Trigger schema after case conversion. */
+/**
+ * Wire shape of a Form Trigger schema after case conversion.
+ *
+ * @internal
+ */
 export interface RawFormTriggerSchema {
   triggerId: string;
   name: string;
@@ -8,5 +12,4 @@ export interface RawFormTriggerSchema {
   folderId: number;
   entryPointPath?: string | null;
   inputArguments?: string | null;
-  '@odata.context'?: string;
 }

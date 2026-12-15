@@ -1,6 +1,8 @@
 /**
  * A published Form Trigger: the form its author designed, and what is needed
  * to start the process the form belongs to.
+ *
+ * @internal
  */
 export interface FormTriggerGetSchemaResponse {
   /** Key of the Form Trigger. */
