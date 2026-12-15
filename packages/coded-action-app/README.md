@@ -143,6 +143,8 @@ Action Center applies its usual rules and resolves with status `failed` when the
 To suggest who to forward or reassign to, pass a `recipient`: a username or email address. Action Center's dialog opens with its assignee search already run for it. If exactly one user or group in the task's folder matches, it is selected; otherwise the matches are listed and the user picks one. Either way the user confirms, and can choose someone else. A `recipient` longer than 64 characters (after trimming) is ignored, and the dialog opens with an empty search:
 
 ```ts
+import { TaskActionStatus } from '@uipath/coded-action-app';
+
 const result = await service.reassignTask({ recipient: 'jane.doe@example.com' });   // or forwardTask({ recipient })
 
 if (result.status === TaskActionStatus.Success) {
