@@ -843,7 +843,7 @@ describe('ConversationalAgent.conversations Unit Tests', () => {
       const session = conversationalAgent.conversations.startSession(CONVERSATIONAL_AGENT_TEST_CONSTANTS.CONVERSATION_ID);
 
       expect(conversationalAgent.conversations.getSession(CONVERSATIONAL_AGENT_TEST_CONSTANTS.CONVERSATION_ID)).toBe(session);
-      expect(conversationalAgent.conversations.getSession(TEST_CONSTANTS.NON_EXISTENT_ID)).toBeUndefined();
+      expect(conversationalAgent.conversations.getSession(CONVERSATIONAL_AGENT_TEST_CONSTANTS.UNKNOWN_CONVERSATION_ID)).toBeUndefined();
     });
 
     it('should iterate active sessions through the sessions getter', () => {
@@ -870,7 +870,7 @@ describe('ConversationalAgent.conversations Unit Tests', () => {
     it('should do nothing when endSession is called for an unknown conversation', () => {
       const sessionManager = getSessionManagerMock();
 
-      conversationalAgent.conversations.endSession(TEST_CONSTANTS.NON_EXISTENT_ID);
+      conversationalAgent.conversations.endSession(CONVERSATIONAL_AGENT_TEST_CONSTANTS.UNKNOWN_CONVERSATION_ID);
 
       expect(sessionManager.emitEvent).not.toHaveBeenCalled();
     });
