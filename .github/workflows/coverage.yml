@@ -326,20 +326,27 @@ jobs:
         if: always()
         run: rm -f tests/.env.integration
 
+      # Upload even when a test failed, so one flaky live-API test does not
+      # leave Sonar without this leg's coverage.
       - name: Upload integration test coverage
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
         with:
+          if-no-files-found: warn
           name: integration-coverage-${{ matrix.auth }}
           path: coverage-integration/lcov.info
 
   sonar:
     needs: [integration-scope, unit, integration]
-    # Runs on skipped integration too (unit coverage only); any failure still blocks it.
+    # Runs on skipped integration too (unit coverage only). Outside pull requests
+    # it also runs when an integration test failed, so main keeps being analysed
+    # while a flaky live-API test is red; the integration job still reports the failure.
     if: >-
       always()
       && needs.integration-scope.result == 'success'
       && needs.unit.result == 'success'
-      && (needs.integration.result == 'success' || needs.integration.result == 'skipped')
+      && (needs.integration.result == 'success' || needs.integration.result == 'skipped'
+          || (needs.integration.result == 'failure' && github.event_name != 'pull_request'))
       && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork == false)
     runs-on: uipath-ubuntu-latest
     steps:
