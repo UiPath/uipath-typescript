@@ -1,0 +1,16 @@
+# Data Fabric areas, from the DF Component Ownership sheet:
+# https://uipath.atlassian.net/wiki/spaces/CC/pages/91339063560/DF+Component+Ownership
+
+# Coded apps: Data Fabric and ontology services
+/src/services/data-fabric/ @niket0503 @AditiGoyalUipath
+/src/models/data-fabric/ @niket0503 @AditiGoyalUipath
+/src/utils/constants/endpoints/data-fabric/ @niket0503 @AditiGoyalUipath
+/tests/**/data-fabric/ @niket0503 @AditiGoyalUipath
+/samples/data-fabric-app/ @niket0503 @AditiGoyalUipath
+/samples/data-fabric-app-angular/ @niket0503 @AditiGoyalUipath
+/samples/coded-action-apps/action-app-with-data-fabric-entity/ @niket0503 @AditiGoyalUipath
+/src/services/ontology/ @niket0503 @AditiGoyalUipath
+/src/models/ontology/ @niket0503 @AditiGoyalUipath
+/src/utils/constants/endpoints/ontology/ @niket0503 @AditiGoyalUipath
+/tests/**/ontology/ @niket0503 @AditiGoyalUipath
+/tests/utils/**/ontology.ts @niket0503 @AditiGoyalUipath
