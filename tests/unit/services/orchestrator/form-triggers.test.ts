@@ -45,7 +45,10 @@ describe('FormTriggerService Unit Tests', () => {
       expect(result).not.toHaveProperty('ReleaseKey');
       expect(result).not.toHaveProperty('releaseKey');
       expect(result).not.toHaveProperty('FormDefinition');
+      expect(result).not.toHaveProperty('Name');
+      expect(result).not.toHaveProperty('FolderId');
       expect(result).not.toHaveProperty('EntryPointPath');
+      expect(result).not.toHaveProperty('InputArguments');
       expect(result).not.toHaveProperty('@odata.context');
     });
 
