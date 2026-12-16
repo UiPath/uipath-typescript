@@ -1,20 +1,29 @@
-import { it, expect } from 'vitest';
-import { describeIntegration, getServices } from '@tests/integration/config/unified-setup';
+import { beforeAll, it, expect } from 'vitest';
+import { describeIntegration, getServices, getTestConfig } from '@tests/integration/config/unified-setup';
 import { Resolve } from '@/services/resolve';
+import { GUID_REGEX } from '@/utils/validation/guid';
 
-const agentId = process.env.INTEGRATION_TEST_RESOLVE_AGENT_ID;
+const hasResolveFixture = !!process.env.INTEGRATION_TEST_RESOLVE_AGENT_ID;
 
 describeIntegration('Resolve published test agent', 'user', ['v1'], () => {
+  let agentId!: string;
+  beforeAll(() => {
+    const { resolveTestAgentId } = getTestConfig();
+    if (!resolveTestAgentId || !GUID_REGEX.test(resolveTestAgentId)) {
+      throw new Error('INTEGRATION_TEST_RESOLVE_AGENT_ID must be a published test agent GUID');
+    }
+    agentId = resolveTestAgentId;
+  });
+
   it('accepts one question, resumes in a new service and erases the conversation', async () => {
-    if (!agentId) throw new Error('Provide a synthetic published agent');
     const { sdk } = getServices();
     const chat = await new Resolve(sdk).create({ agentId });
     try {
-      const input = { text: '再起動前に A017 が発生しました。', idempotencyKey: crypto.randomUUID() };
+      const input = { text: 'What is the next step for this test case?', idempotencyKey: crypto.randomUUID() };
       const receipt = await chat.send(input);
       const reopened = new Resolve(sdk).open(chat.id);
       const replies = await reopened.resume();
-      expect(replies.length).toBeGreaterThan(0);
+      expect(await reopened.turn(receipt.seq)).toMatchObject({ state: 'settled', since: receipt.seq });
       expect(await reopened.send(input)).toMatchObject({
         messageId: receipt.messageId, seq: receipt.seq, deduplicated: true,
       });
@@ -26,4 +35,4 @@ describeIntegration('Resolve published test agent', 'user', ['v1'], () => {
     }
     await expect(chat.history()).rejects.toMatchObject({ statusCode: 404 });
   });
-}, { skip: !agentId, timeout: 90000 });
+}, { skip: !hasResolveFixture, timeout: 90000 });

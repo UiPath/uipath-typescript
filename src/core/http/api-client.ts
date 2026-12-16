@@ -2,7 +2,7 @@ import { Config } from '../config/config';
 import { ExecutionContext } from '../context/execution';
 import { currentTraceContext, traceHeaders } from '@/core/context/trace';
 import { sessionTracerOf } from '@/core/tracing/types';
-import { RequestSpec } from '../../models/common/request-spec';
+import type { ApiRequestSpec } from '@/models/common/http.internal-types';
 import { TokenManager } from '../auth/token-manager';
 import { errorResponseParser } from '../errors/parser';
 import { ErrorFactory } from '../errors/error-factory';
@@ -66,7 +66,7 @@ export class ApiClient {
   }
 
 
-  private async request<T>(method: string, path: string, options: RequestSpec = {}): Promise<T> {
+  private async request<T>(method: string, path: string, options: ApiRequestSpec = {}): Promise<T> {
     // Ensure path starts with a forward slash
     const normalizedPath = path.startsWith('/') ? path.substring(1) : path;
     
@@ -122,7 +122,7 @@ export class ApiClient {
       const response = await fetchWithRetry(
         fullUrl,
         { method, headers, body },
-        { retry: retrySettings, timeoutMs, signal: options.signal, ...(options.bufferReceipt && { bufferReceipt: true }) }
+        { retry: retrySettings, timeoutMs, signal: options.signal, ...(options.bufferResponseBody && { bufferResponseBody: true }) }
       );
 
       if (!response.ok) {
@@ -154,28 +154,28 @@ export class ApiClient {
 
   }
 
-  async get<T>(path: string, options: RequestSpec = {}): Promise<T> {
+  async get<T>(path: string, options: ApiRequestSpec = {}): Promise<T> {
     return this.request<T>('GET', path, options);
   }
 
-  async post<T>(path: string, data?: unknown, options: RequestSpec = {}): Promise<T> {
+  async post<T>(path: string, data?: unknown, options: ApiRequestSpec = {}): Promise<T> {
     return this.request<T>('POST', path, { ...options, body: data });
   }
 
-  async put<T>(path: string, data?: unknown, options: RequestSpec = {}): Promise<T> {
+  async put<T>(path: string, data?: unknown, options: ApiRequestSpec = {}): Promise<T> {
     return this.request<T>('PUT', path, { ...options, body: data });
   }
 
-  async patch<T>(path: string, data?: unknown, options: RequestSpec = {}): Promise<T> {
+  async patch<T>(path: string, data?: unknown, options: ApiRequestSpec = {}): Promise<T> {
     return this.request<T>('PATCH', path, { ...options, body: data });
   }
 
-  async delete<T>(path: string, options: RequestSpec = {}): Promise<T> {
+  async delete<T>(path: string, options: ApiRequestSpec = {}): Promise<T> {
     return this.request<T>('DELETE', path, options);
   }
 
   /** Turns the response body into the result the caller asked for: nothing, a blob, XML text or parsed JSON. */
-  private async readBody<T>(response: Response, headers: Record<string, string>, options: RequestSpec): Promise<T> {
+  private async readBody<T>(response: Response, headers: Record<string, string>, options: ApiRequestSpec): Promise<T> {
     if (response.status === 204) {
       return undefined as T;
     }

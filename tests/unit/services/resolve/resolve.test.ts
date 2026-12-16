@@ -1,4 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { getOrCreateClient } from '@uipath/core-telemetry';
+import { CLOUD_ROLE_NAME } from '@/core/telemetry/constants';
 import { Resolve, ResolveRecoveryError } from '@/services/resolve';
 import { createServiceTestDependencies } from '@tests/utils/setup';
 
@@ -6,7 +8,12 @@ const id = '11111111-2222-4333-8444-555555555555';
 const input = { text: 'synthetic', idempotencyKey: id };
 const receipt = { seq: 42, messageId: id, deduplicated: true };
 const row = { seq: 42, content: 'synthetic', id, role: 'user', citations: [], createdAt: new Date().toISOString() };
+const page = (messages: typeof row[] = []) => Response.json({ messages, nextCursor: null });
 const turn = (state: string) => Response.json({ since: 42, state });
+const stalledFetch = (_: unknown, init?: RequestInit): Promise<Response> => new Promise((_, reject) => {
+  init?.signal?.addEventListener('abort', () => reject(init.signal?.reason), { once: true });
+});
+
 const setup = () => {
   const tokens = vi.fn(async () => 'synthetic');
   const { instance } = createServiceTestDependencies({}, { getValidToken: tokens });
@@ -35,6 +42,74 @@ describe('Resolve over the authenticated client', () => {
     expect(fetch.mock.calls.map(([url]) => new URL(String(url)).pathname.split('/').pop()))
       .toEqual(['conversations', 'turn', 'turn', 'turn', 'replies', id]);
     expect(new Headers(fetch.mock.calls[2][1]?.headers).get('authorization')).toBe('Bearer renewed');
+  });
+
+  it('retries a stalled keyed send within its deadline and preserves the exact input', async () => {
+    vi.useFakeTimers();
+    const { chat, fetch } = setup();
+    fetch.mockImplementationOnce(stalledFetch).mockResolvedValueOnce(Response.json(receipt, { status: 202 }));
+    const result = expect(chat.send(input)).resolves.toEqual(receipt);
+    await Promise.all([result, vi.advanceTimersByTimeAsync(15000)]);
+    expect(fetch.mock.calls.map(([, options]) => options?.body)).toEqual([JSON.stringify(input), JSON.stringify(input)]);
+  });
+
+  it('reports a local deadline without inventing a server status or retrying creation', async () => {
+    vi.useFakeTimers();
+    const { api, fetch } = setup();
+    fetch.mockImplementationOnce(stalledFetch);
+    const result = expect(api.create({ agentId: id })).rejects.toMatchObject({ type: 'NetworkError', statusCode: undefined });
+    await Promise.all([result, vi.advanceTimersByTimeAsync(15000)]);
+    expect(fetch).toHaveBeenCalledOnce();
+  });
+
+  it('keeps waiting after a missed poll and tracks each public operation once', async () => {
+    vi.useFakeTimers();
+    const { chat, fetch } = setup();
+    const track = vi.spyOn(getOrCreateClient(CLOUD_ROLE_NAME), 'track');
+    fetch.mockImplementationOnce(stalledFetch).mockImplementationOnce(stalledFetch).mockImplementationOnce(stalledFetch)
+      .mockResolvedValueOnce(turn('running')).mockResolvedValueOnce(turn('settled')).mockResolvedValueOnce(page())
+      .mockResolvedValueOnce(page([row])).mockResolvedValueOnce(turn('settled')).mockResolvedValueOnce(page())
+      .mockResolvedValueOnce(turn('settled')).mockResolvedValueOnce(page([row]));
+    const result = expect(chat.waitForReplies(42)).resolves.toEqual([]);
+    await Promise.all([result, vi.advanceTimersByTimeAsync(20000)]);
+    expect(await chat.resume()).toEqual([]);
+    await chat.turn(42);
+    await chat.history();
+    expect(track.mock.calls.map(([name]) => name)).toEqual([
+      'Resolve.WaitForReplies', 'Resolve.Resume', 'Resolve.Turn', 'Resolve.History',
+    ]);
+  });
+
+  it('reports the original turn when the final status check times out', async () => {
+    vi.useFakeTimers();
+    const { chat, fetch } = setup();
+    fetch.mockImplementation(stalledFetch);
+    const result = expect(chat.waitForReplies(42, { timeoutMs: 0 })).rejects.toMatchObject({ reason: 'timeout', seq: 42 });
+    await Promise.all([result, vi.advanceTimersByTimeAsync(15000)]);
+    expect(fetch).toHaveBeenCalledTimes(3);
+  });
+
+  it('retries a lost history body without duplicating rows', async () => {
+    const { chat, fetch } = setup();
+    fetch.mockResolvedValueOnce(new Response(new ReadableStream({ start(c) { c.error(new Error('lost')); } })))
+      .mockResolvedValueOnce(page([row]));
+    expect((await chat.history()).map(message => message.seq)).toEqual([row.seq]);
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it('preserves public citations and exposes only the mapped timestamp', async () => {
+    const { chat, fetch } = setup();
+    const source = { marker: '1', title: 'Guide', url: 'https://example.com/guide', pageNumber: null, excerpt: null };
+    const citation = { citationId: id, offset: 2, sources: [source] };
+    const reply = { ...row, role: 'assistant', citations: [citation] };
+    fetch.mockResolvedValueOnce(Response.json({ messages: [reply], nextCursor: null }));
+    const [message] = await chat.history();
+    expect(message).toMatchObject({ createdTime: row.createdAt, citations: [citation] });
+    expect(message).not.toHaveProperty('createdAt');
+    for (const invalid of [{ ...citation, offset: -1 }, { ...citation, sources: [{ ...source, url: 'file:///test' }] }]) {
+      fetch.mockResolvedValueOnce(Response.json({ messages: [{ ...reply, citations: [invalid] }], nextCursor: null }));
+      await expect(chat.history()).rejects.toMatchObject({ type: 'ResolveResponseError' });
+    }
   });
 
   it('replays identical bytes after a lost ack and a 503', async () => {

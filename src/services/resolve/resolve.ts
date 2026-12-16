@@ -1,4 +1,4 @@
-import { UiPathError, ServerError, ValidationError } from '@/core/errors';
+import { NetworkError, UiPathError, ServerError, ValidationError } from '@/core/errors';
 import { track } from '@/core/telemetry';
 import { ResolveRecoveryError } from '@/models/resolve/resolve.types';
 import type {
@@ -14,6 +14,7 @@ import { delayBeforeRetry } from '@/utils/http/fetch-with-retry';
 const RETRY = { maxRetries: 2, maxRetryAfterMs: 5000 };
 const POLL_INTERVAL = 750;
 const REQUEST_TIMEOUT = 15000;
+const RETRYABLE_REQUEST = { timeoutMs: 5000, bufferResponseBody: true, retry: RETRY };
 
 class InvalidResponse extends UiPathError {
   constructor() {
@@ -66,7 +67,7 @@ function message(raw: unknown): ResolveMessage {
   return { id, seq, role, content, createdTime: createdAt, citations: citations.map(citation) };
 }
 
-class RequestDeadline extends ServerError {}
+class RequestDeadline extends NetworkError {}
 
 async function bounded<T>(signal: AbortSignal | undefined, work: (signal: AbortSignal) => Promise<T>, ms = REQUEST_TIMEOUT): Promise<T> {
   if (signal?.aborted) throw signal.reason;
@@ -101,8 +102,8 @@ export class ResolveService extends BaseService implements ResolveServiceModel {
     return {
       id,
       send: (request, options) => this.sendMessage(id, request, options),
-      history: options => this.readMessages(id, options),
-      turn: (seq, options) => this.readTurn(id, seq, options),
+      history: options => this.history(id, options),
+      turn: (seq, options) => this.turn(id, seq, options),
       waitForReplies: (seq, options) => this.waitForReplies(id, seq, options),
       resume: options => this.resume(id, options),
       delete: options => this.erase(id, options),
@@ -117,7 +118,7 @@ export class ResolveService extends BaseService implements ResolveServiceModel {
       throw new ValidationError({ message: 'Use nonblank text up to 32000 characters and a UUID v4 retry key' });
     }
     const { data } = await bounded(options.signal, signal => this.post<unknown>(routes.MESSAGES(id),
-      { text, idempotencyKey }, { signal, expectedStatus: 202, bufferReceipt: true, retry: { ...RETRY, retryMethods: ['POST'] } }));
+      { text, idempotencyKey }, { ...RETRYABLE_REQUEST, signal, expectedStatus: 202, retry: { ...RETRY, retryMethods: ['POST'] } }));
     record(data);
     const { messageId, seq, deduplicated } = data;
     valid(guid(messageId) && sequence(seq) && typeof deduplicated === 'boolean');
@@ -125,10 +126,14 @@ export class ResolveService extends BaseService implements ResolveServiceModel {
   }
 
   @track('Resolve.Turn')
+  private turn(id: string, seq: number, options?: ResolveOptions): Promise<ResolveTurn> {
+    return this.readTurn(id, seq, options);
+  }
+
   private async readTurn(id: string, seq: number, options: ResolveOptions = {}, ms = REQUEST_TIMEOUT): Promise<ResolveTurn> {
     if (!sequence(seq)) throw new ValidationError({ message: 'Invalid input sequence' });
     const { data } = await bounded(options.signal, signal => this.get<unknown>(routes.TURN(id),
-      { params: { since: seq }, signal, retry: RETRY }), ms);
+      { ...RETRYABLE_REQUEST, params: { since: seq }, signal }), ms);
     record(data);
     const { state, since } = data;
     valid(since === seq && (state === 'pending' || state === 'running' || state === 'settled' || state === 'stalled'));
@@ -136,13 +141,17 @@ export class ResolveService extends BaseService implements ResolveServiceModel {
   }
 
   @track('Resolve.History')
+  private history(id: string, options?: ResolveOptions): Promise<ResolveMessage[]> {
+    return this.readMessages(id, options);
+  }
+
   private async readMessages(id: string, options: ResolveOptions = {}, after?: number): Promise<ResolveMessage[]> {
     const path = after === undefined ? routes.MESSAGES(id) : routes.REPLIES(id);
     const rows: ResolveMessage[] = [];
     let cursor: number | undefined;
     let previous = after ?? 0;
     for (let page = 0; page < 200; page++) {
-      const response = await bounded(options.signal, signal => this.get<unknown>(path, { signal, retry: RETRY, params: { cursor, after } }));
+      const response = await bounded(options.signal, signal => this.get<unknown>(path, { ...RETRYABLE_REQUEST, signal, params: { cursor, after } }));
       const data = response.data;
       record(data);
       valid(Array.isArray(data.messages) && data.messages.length <= 50);
@@ -159,7 +168,12 @@ export class ResolveService extends BaseService implements ResolveServiceModel {
     throw new ServerError({ message: 'Resolve history exceeded the page limit' });
   }
 
-  private async waitForReplies(id: string, seq: number, options: ResolveWaitOptions = {}): Promise<ResolveMessage[]> {
+  @track('Resolve.WaitForReplies')
+  private waitForReplies(id: string, seq: number, options?: ResolveWaitOptions): Promise<ResolveMessage[]> {
+    return this.pollForReplies(id, seq, options);
+  }
+
+  private async pollForReplies(id: string, seq: number, options: ResolveWaitOptions = {}): Promise<ResolveMessage[]> {
     const { timeoutMs = 60000, signal } = options;
     if (!Number.isFinite(timeoutMs) || timeoutMs < 0 || timeoutMs > 600000) {
       throw new ValidationError({ message: 'Use a wait budget between 0 and 600000 ms' });
@@ -170,8 +184,9 @@ export class ResolveService extends BaseService implements ResolveServiceModel {
       const finalCheck = remaining <= 0;
       const turn = await this.readTurn(id, seq, options, finalCheck ? REQUEST_TIMEOUT : Math.min(remaining, REQUEST_TIMEOUT))
         .catch((error: unknown) => {
-          if (!finalCheck && !signal?.aborted && Date.now() >= deadline && error instanceof RequestDeadline) return null;
-          throw error;
+          if (signal?.aborted || !(error instanceof RequestDeadline)) throw error;
+          if (finalCheck) throw new ResolveRecoveryError(seq, 'timeout');
+          return null;
         });
       if (!turn) continue;
       if (turn.state === 'settled') return this.readMessages(id, options, seq);
@@ -181,10 +196,11 @@ export class ResolveService extends BaseService implements ResolveServiceModel {
     }
   }
 
+  @track('Resolve.Resume')
   private async resume(id: string, options: ResolveWaitOptions = {}): Promise<ResolveMessage[]> {
     const rows = await this.readMessages(id, options);
     for (let index = rows.length - 1; index >= 0; index--) {
-      if (rows[index].role === 'user') return this.waitForReplies(id, rows[index].seq, options);
+      if (rows[index].role === 'user') return this.pollForReplies(id, rows[index].seq, options);
     }
     return [];
   }

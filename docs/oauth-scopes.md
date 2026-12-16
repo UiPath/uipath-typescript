@@ -478,4 +478,4 @@ Caller's platform roles govern access
 |---|---|
 | `create`, `send`, `history`, `turn`, `waitForReplies`, `resume`, `delete` | `CX.Conversations` |
 
-`open` is local. Every server call also requires the tenant action and an agent grant for the signed-in app.
+`open` is local and requires no scope.

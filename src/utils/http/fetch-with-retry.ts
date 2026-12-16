@@ -78,8 +78,8 @@ export function delayBeforeRetry(durationMs: number, signal?: AbortSignal): Prom
 
 /** What the loop needs besides the request itself. */
 export interface FetchWithRetryOptions {
-  /** Buffer a successful acknowledgement before considering the attempt complete. */
-  bufferReceipt?: boolean;
+  /** Read a successful response body before considering the attempt complete. */
+  bufferResponseBody?: boolean;
   /**
    * Retry options with defaults already applied. Each caller applies its own, so the loop does not
    * need to know who is calling. Required, so nobody picks up another caller's defaults by mistake.
@@ -116,7 +116,7 @@ export async function fetchWithRetry(
     let failure: unknown;
     try {
       const result = await fetch(url, { ...init, signal });
-      response = options.bufferReceipt && result.ok && result.body
+      response = options.bufferResponseBody && result.ok && result.body
         ? new Response(await result.arrayBuffer(), { headers: result.headers, status: result.status })
         : result;
     } catch (error) {

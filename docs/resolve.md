@@ -13,7 +13,7 @@ const { seq } = await chat.send(input);
 const replies = await chat.waitForReplies(seq, { signal, timeoutMs: 60000 });
 ```
 
-A send accepts 1 to 32,000 characters and returns a durable receipt. Retain the exact input and UUID until acknowledged. Only a keyed send and reads retry transient failures, at most twice. If a send fails after committing, retry the same input. A changed input under the same key returns HTTP 409. Never automatically repeat a create or a delete.
+A send accepts 1 to 32,000 characters and returns a durable receipt. Retain the exact input and UUID until acknowledged. Only keyed sends and reads retry transient failures, at most twice. Each attempt on those requests has a five-second timeout. The entire request, including retries and backoff, is capped at 15 seconds. If a send fails after committing, retry the same input. A changed input under the same key returns HTTP 409. Never automatically repeat a create or a delete.
 
 `resolve.open(id)` binds an ID without making a request. Call `history()` for visible, ordered messages with public citations. `turn(seq)` checks progress. `resume({ signal })` finds the last input and waits for just its replies. A settled turn can have no replies. A `ResolveRecoveryError` exposes the original sequence and a reason of `stalled` or `timeout`. The latter follows a final status check. Recheck that turn before deciding whether to submit new input.
 
