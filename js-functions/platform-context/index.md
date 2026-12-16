@@ -19,12 +19,16 @@ handler: async (input, ctx) => {
   ctx.job?.key                  // Orchestrator job key
   ctx.trace?.traceId            // platform trace id of the job
   ctx.trace?.parentSpanId       // span id the platform sent, if any
+  ctx.release?.key              // Orchestrator release key (a release is what the Orchestrator UI calls a process)
+  ctx.package?.id               // package id
+  ctx.package?.version          // package version the job was started with
+  ctx.function.name             // name of the function definition that runs, if it has one
   ctx.params                    // URL path params: { id: "INV-001" } for /invoices/:id
   ctx.headers                   // request headers, lowercase keys
 }
 ```
 
-`ctx.user` is `null` if the platform cannot identify the caller (e.g. unauthenticated local call). `ctx.robot`, `ctx.job` and `ctx.trace` are `null` on local runs. On serverless and on a Robot `ctx.trace` is always set, since both fall back to the job key when Orchestrator sends no trace id.
+`ctx.user` is `null` if the platform cannot identify the caller (e.g. unauthenticated local call). `ctx.robot`, `ctx.job`, `ctx.trace`, `ctx.release` and `ctx.package` are `null` on local runs. `ctx.release` and `ctx.package` are also `null` on a job without a release, such as a Studio Web debug run, and on a handler version that predates these fields. An offline Robot gets `ctx.package` without `ctx.release`. A served function whose package id or version is not ASCII gets a `null` `ctx.package`, because the handler cannot send it as a header. On serverless and on a Robot `ctx.trace` is always set, since both fall back to the job key when Orchestrator sends no trace id.
 
 A job has no caller, so there is no caller identity to read: on a job invocation `ctx.user?.sub` and `ctx.user?.accessToken` are both `undefined`. Guard on `ctx.user?.accessToken` rather than on `ctx.user` itself, and use `ctx.robot.accessToken` for a job's outbound calls.
 
