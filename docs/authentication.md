@@ -100,7 +100,7 @@ const sdk = new UiPath({
 ```
 
 !!! info "What to return"
-    Answer from a cache and renew only when the token is near expiry, because the SDK calls the function for every request. The SDK does not renew or expire the result. When the function throws or returns no token, the request fails with an `AuthenticationError`. `sdk.getToken()` returns the token of the last request.
+    Answer from a cache and renew only when the token is near expiry, because the SDK calls the function for every request. The SDK does not renew or expire the result. When the function throws or returns no token, the request fails with an `AuthenticationError`. The SDK keeps none of the results, so `sdk.getToken()` has no token to return in this mode.
 
 ### Confidential App-scoped External App (client-credentials)
 

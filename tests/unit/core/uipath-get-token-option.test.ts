@@ -77,12 +77,12 @@ describe('UiPath with a getToken function', () => {
     await expect(sdk.getValidToken()).resolves.toBe('second');
   });
 
-  it('should report the token of the last request from getToken()', async () => {
+  it('should not keep a token it received from getToken', async () => {
     const sdk = new UiPath({ ...baseConfig, getToken: async () => 'latest' });
 
     await sdk.getValidToken();
 
-    expect(sdk.getToken()).toBe('latest');
+    expect(sdk.getToken()).toBeFalsy();
   });
 
   it('should not need initialize() or sign-in', async () => {
@@ -92,6 +92,7 @@ describe('UiPath with a getToken function', () => {
     await sdk.initialize();
 
     expect(sdk.isInitialized()).toBe(true);
+    expect(sdk.isAuthenticated()).toBe(true);
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
@@ -113,7 +114,7 @@ describe('UiPath with a getToken function', () => {
     await expect(result).rejects.toThrow('getToken returned no token');
   });
 
-  it('should keep the last token when getToken then returns none', async () => {
+  it('should reject a request when getToken returns none after it returned a token', async () => {
     const getToken = vi.fn<() => Promise<string>>()
       .mockResolvedValueOnce('first')
       .mockResolvedValue('');
@@ -121,8 +122,6 @@ describe('UiPath with a getToken function', () => {
     await sdk.getValidToken();
 
     await expect(sdk.getValidToken()).rejects.toBeInstanceOf(AuthenticationError);
-
-    expect(sdk.getToken()).toBe('first');
   });
 
   it('should prefer getToken over a secret from the environment', async () => {

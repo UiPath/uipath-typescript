@@ -128,8 +128,7 @@ export class TokenManager {
   }
 
   /**
-   * Resolves the token from the app's `getToken` function. The result is also kept as the current
-   * token, so `getToken()` reports the token of the last request.
+   * Resolves the token from the app's `getToken` function. The result is returned and not kept.
    * @throws AuthenticationError if the function fails or returns no token
    */
   private async getTokenFromProvider(getToken: () => Promise<string>): Promise<string> {
@@ -149,7 +148,6 @@ export class TokenManager {
         statusCode: HttpStatus.UNAUTHORIZED
       });
     }
-    this.setToken({ token, type: 'secret' });
     return token;
   }
 
