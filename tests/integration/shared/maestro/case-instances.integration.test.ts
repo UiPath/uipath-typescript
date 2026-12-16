@@ -630,10 +630,30 @@ describeIntegration('Maestro Case Instances - Integration Tests', 'both', modes,
       expect(result).toBeDefined();
       expect(result.success).toBe(true);
 
-      // Cleanup: close the reopened instance — reopened instances do NOT re-complete on
-      // their own, and letting them accumulate saturates the tenant's execution queue.
-      await caseInstances.close(instanceId, folderKey);
-    }, 240_000);
+      // Cleanup: close the reopened instance so none is left running. It restarts
+      // asynchronously (Running about a second later) and a close sent before that has
+      // returned 500, so wait until it reads Running, for 60 s at most. One that ran to
+      // its end again in the meantime needs no close.
+      const restartDeadline = Date.now() + 60_000;
+      let reopenedStatus: string | null = null;
+      while (
+        reopenedStatus !== InstanceStatus.RUNNING &&
+        !ENDED_STATUSES.has(reopenedStatus) &&
+        Date.now() < restartDeadline
+      ) {
+        await new Promise((resolve) => setTimeout(resolve, 1000));
+        try {
+          reopenedStatus = (await caseInstances.getById(instanceId, folderKey)).latestRunStatus;
+        } catch (error) {
+          // PIMS answering 5xx; keep polling
+          console.warn(`reopened instance ${instanceId} not readable yet:`, error);
+        }
+      }
+      if (!ENDED_STATUSES.has(reopenedStatus)) {
+        await caseInstances.close(instanceId, folderKey);
+      }
+      // up to 180 s for the completion, 60 s for the restart, plus the calls themselves
+    }, 300_000);
   });
 
   describe('Case instance structure validation', () => {
