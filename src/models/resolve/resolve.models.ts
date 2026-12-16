@@ -48,7 +48,7 @@ export interface ResolveServiceModel {
    * Start a published conversation and obtain its handle.
    * @param request - Agent to start.
    * @param options - Local cancellation.
-   * @returns A handle whose ID can be saved before first use.
+   * @returns A {@link ResolveConversation} whose ID can be saved before first use.
    * @example
    * ```typescript
    * const chat = await resolve.create({ agentId });
@@ -60,7 +60,7 @@ export interface ResolveServiceModel {
   /**
    * Bind an existing ID locally. Resolve authorizes each operation at the server.
    * @param id - Previously saved conversation ID.
-   * @returns A conversation handle.
+   * @returns A {@link ResolveConversation} for the saved ID.
    * @example
    * ```typescript
    * const chat = resolve.open(id);

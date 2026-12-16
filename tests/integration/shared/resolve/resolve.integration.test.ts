@@ -1,6 +1,6 @@
 import { it, expect } from 'vitest';
-import { describeIntegration, getServices } from '../../config/unified-setup';
-import { Resolve } from '../../../../src/services/resolve';
+import { describeIntegration, getServices } from '@tests/integration/config/unified-setup';
+import { Resolve } from '@/services/resolve';
 
 const agentId = process.env.INTEGRATION_TEST_RESOLVE_AGENT_ID;
 
