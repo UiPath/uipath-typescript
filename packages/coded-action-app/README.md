@@ -16,6 +16,7 @@ Action Center renders a coded action app within an iframe. `@uipath/coded-action
 - **Notify** - `setTaskData()` - Notify Action Center when task data changes (e.g. to enable the Save button).
 - **Complete** - `completeTask()` - Completes the task when user clicks on submit buttons (e.g. 'Approve' or 'Reject' buttons)
 - **Display** - `showMessage()` - Displays toast messages inside Action Center.
+- **Task actions** - `saveTask()`, `forwardTask()`, `reassignTask()`, `unassignTask()` - Run Action Center's own Save, Forward, Reassign or Unassign from a button in your app.
 
 ## Usage
 
@@ -59,6 +60,20 @@ console.log(taskData.theme);      // Theme enum — the UI theme Action Center i
 
 ---
 
+### Hide the header buttons your app replaces
+
+If your app has its own buttons for saving, forwarding, reassigning or unassigning, call `init` with `hideActions` when the app loads, so Action Center hides its matching header buttons for this task and the user is not offered the same action twice:
+
+```ts
+import { TaskAction } from '@uipath/coded-action-app';
+
+service.init({ hideActions: [TaskAction.Save, TaskAction.Forward] });
+```
+
+You can call it before or after `getTask`; each call replaces the previous one. Until it is called, Action Center shows all its header buttons. Only the actions you list may be called from the app: calling `saveTask`, `forwardTask`, `reassignTask` or `unassignTask` for any other action resolves with status `failed`, and the user uses Action Center's header button for it instead.
+
+---
+
 ### Notify Action Center of data changes
 
 Call this whenever the user modifies the task form data. Action Center uses this signal to enable its Save button. Make sure to pass the full current task data.
@@ -81,7 +96,7 @@ if (!result.success) {
 }
 ```
 
-> **Note:** Only one `completeTask` call may be in flight at a time. Calling it again before the previous call resolves will throw an error: `"A completeTask call is already in progress"`.
+> **Note:** Only one `completeTask` call may be in flight at a time. Calling it again before the previous call resolves rejects with `"A completeTask call is already in progress"`.
 
 ---
 
@@ -100,6 +115,49 @@ service.showMessage('User information', MessageSeverity.Info);
 
 ---
 
+### Save, forward, reassign or unassign a task
+
+These do what Action Center's header toolbar does, for the actions your app listed in `init`'s `hideActions`; any other action is refused. `saveTask(data)` saves the data you pass, without completing the task. The other three open the same dialog as the toolbar: Forward and Reassign let the user pick the assignee (Forward also asks for a comment), and Unassign asks the user to confirm.
+
+Forward is a save and a reassign in a single operation: the task's data and its new assignee go to Action Center in one request, so the task is never left saved but not reassigned, or the other way round. If the app has sent changes with `setTaskData` that are not saved yet, the Forward dialog warns the user and offers **Save and Forward**, which saves the latest data and forwards, or **Forward**, which forwards without them. You don't need to call `saveTask` before `forwardTask`. Reassign only changes the assignee and never saves. Each call resolves with a `TaskActionResponse` once Action Center has saved, or once the user confirms or cancels. Call `getTask()` first.
+
+```ts
+import { TaskActionStatus } from '@uipath/coded-action-app';
+
+const result = await service.forwardTask();   // or reassignTask() / unassignTask() / saveTask(data)
+
+if (result.status === TaskActionStatus.Failed) {
+  console.error(result.errorMessage);
+}
+```
+
+Action Center applies its usual rules and resolves with status `failed` when the action isn't allowed:
+
+| Method | Allowed when the task is pending and… |
+|---|---|
+| `saveTask(data)` | it is assigned to the current user, is not read-only, and saving is enabled |
+| `forwardTask(options?)` | it is assigned to the current user, is not read-only, and forwarding is enabled |
+| `reassignTask(options?)` | the current user is a task admin |
+| `unassignTask()` | it is assigned to the current user, or the current user is in the admin view |
+
+To suggest who to forward or reassign to, pass a `recipient`: a username or email address. Action Center's dialog opens with its assignee search already run for it. If exactly one user or group in the task's folder matches, it is selected; otherwise the matches are listed and the user picks one. Either way the user confirms, and can choose someone else. A `recipient` longer than 64 characters (after trimming) is ignored, and the dialog opens with an empty search:
+
+```ts
+import { TaskActionStatus } from '@uipath/coded-action-app';
+
+const result = await service.reassignTask({ recipient: 'jane.doe@example.com' });   // or forwardTask({ recipient })
+
+if (result.status === TaskActionStatus.Success) {
+  console.log(`Reassigned to ${result.assignee?.displayName}`);
+}
+```
+
+After a successful forward, reassign or unassign, Action Center moves on to the next task, which unloads your app. After a save, the task stays open.
+
+> **Note:** Only one task-action call may be in flight at a time. Calling another before the previous one resolves rejects with `"A save, forward, reassign or unassign call is already in progress"`. On the coded-app debug page these calls are simulated: Action Center opens its dialogs but calls no API, and you can choose to send an error back instead of success.
+
+---
+
 ## API Reference
 
 ### `CodedActionAppService`
@@ -107,9 +165,14 @@ service.showMessage('User information', MessageSeverity.Info);
 | Method | Description |
 |---|---|
 | `getTask()` | Returns a `Promise<Task>` with the current task's metadata and form data. |
+| `init(options)` | Configures Action Center for the current task. `hideActions` lists the actions the app has its own buttons for: Action Center hides its header buttons for them, and only those may be called from the app. |
 | `setTaskData(data)` | Sends updated data to Action Center to signal that the form has changed. |
-| `completeTask(actionTaken, data)` | Marks the task as complete with the given action label and final data. Returns `Promise<TaskCompleteResponse>`. Throws if a call is already in progress. |
+| `completeTask(actionTaken, data)` | Marks the task as complete with the given action label and final data. Returns `Promise<TaskCompleteResponse>`. Rejects if a call is already in progress. |
 | `showMessage(msg, type)` | Displays a toast message in Action Center with the given severity. |
+| `saveTask(data)` | Saves the task's data, as the header Save button does. Returns `Promise<TaskActionResponse>`. |
+| `forwardTask(options?)` | Opens Action Center's Forward dialog, which saves the task's data and reassigns it in one operation; `options.recipient` (username or email) starts its assignee search. Returns `Promise<TaskActionResponse>`. |
+| `reassignTask(options?)` | Opens Action Center's Reassign dialog; `options.recipient` (username or email) starts its assignee search. Returns `Promise<TaskActionResponse>`. |
+| `unassignTask()` | Unassigns the task after Action Center's confirmation. Returns `Promise<TaskActionResponse>`. |
 
 ---
 
@@ -167,8 +230,43 @@ Returned by `completeTask` when Action Center responds.
 ```ts
 type TaskCompleteResponse = {
   success: boolean;
+  errorCode: number | null;        // 0 when the user dismissed the confirmation
+  errorMessage: string | null;
+};
+```
+
+---
+
+### `TaskActionResponse`
+
+Returned by `saveTask`, `forwardTask`, `reassignTask` and `unassignTask`.
+
+```ts
+type TaskActionResponse = {
+  action: TaskAction;              // 'save' | 'forward' | 'reassign' | 'unassign'
+  status: TaskActionStatus;        // 'success' | 'failed' (a dismissed dialog is 'failed'; errorMessage says so)
   errorCode: number | null;
   errorMessage: string | null;
+  assignee?: UserLoginInfo;        // set only on a successful forward or reassign
+};
+
+// Same as UserLoginInfo in @uipath/uipath-typescript
+interface UserLoginInfo {
+  name: string;
+  surname: string;
+  userName: string;
+  emailAddress: string;
+  displayName: string;
+  id: number;
+  type: TaskUserType;              // 'User' | 'Robot' | 'DirectoryUser' | 'DirectoryGroup' | 'DirectoryRobot' | 'DirectoryExternalApplication'
+}
+
+type ForwardTaskOptions = {
+  recipient?: string;              // username or email address to search for in the Forward dialog (max 64 characters)
+};
+
+type ReassignTaskOptions = {
+  recipient?: string;              // username or email address to search for in the Reassign dialog (max 64 characters)
 };
 ```
 
