@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { UiPath } from '@/core/uipath';
+import { Connections } from '@/services/integration-service';
 import { AuthenticationError } from '@/core/errors';
 import { TOKEN_EXPIRY_BUFFER_MS } from '@/core/auth/constants';
 import { IDENTITY_ENDPOINTS } from '@/utils/constants/endpoints';
@@ -74,6 +75,24 @@ describe('UiPath.getValidToken()', () => {
     await expect(sdk.getValidToken()).resolves.toBe(TEST_CONSTANTS.REFRESHED_ACCESS_TOKEN);
     expect(sdk.getToken()).toBe(TEST_CONSTANTS.REFRESHED_ACCESS_TOKEN);
     expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it.each(['accessToken', 'getAccessToken'])('sends the renewed %s on the next service request', async (source) => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => Response.json([]));
+    const robot: CodedFunctionRobot = { accessToken: TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN };
+    if (source === 'getAccessToken') {
+      robot.getAccessToken = vi.fn<() => Promise<string>>()
+        .mockResolvedValueOnce(TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN)
+        .mockResolvedValueOnce(TEST_CONSTANTS.REFRESHED_ACCESS_TOKEN);
+    }
+    const connections = new Connections(new UiPath(functionContext({ robot })));
+
+    await connections.getAll();
+    if (source === 'accessToken') robot.accessToken = TEST_CONSTANTS.REFRESHED_ACCESS_TOKEN;
+    await connections.getAll();
+
+    expect(fetchSpy.mock.calls.map(([, init]) => new Headers(init?.headers).get(TEST_CONSTANTS.AUTHORIZATION_HEADER)))
+      .toEqual([`Bearer ${TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN}`, `Bearer ${TEST_CONSTANTS.REFRESHED_ACCESS_TOKEN}`]);
   });
 
   it('should honor an explicit token update on a client created from context', async () => {
