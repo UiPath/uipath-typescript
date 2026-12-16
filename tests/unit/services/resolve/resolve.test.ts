@@ -44,6 +44,14 @@ describe('Resolve over the authenticated client', () => {
     expect(new Headers(fetch.mock.calls[2][1]?.headers).get('authorization')).toBe('Bearer renewed');
   });
 
+  it.each([1, 32000])('accepts a send with %i characters and an uppercase UUID v4 variant', async length => {
+    const { chat, fetch } = setup();
+    fetch.mockResolvedValueOnce(Response.json(receipt, { status: 202 }));
+    const request = { text: 'x'.repeat(length), idempotencyKey: '11111111-2222-4333-B444-555555555555' };
+    await expect(chat.send(request)).resolves.toEqual(receipt);
+    expect(fetch.mock.calls[0][1]?.body).toBe(JSON.stringify(request));
+  });
+
   it('retries a stalled keyed send within its deadline and preserves the exact input', async () => {
     vi.useFakeTimers();
     const { chat, fetch } = setup();

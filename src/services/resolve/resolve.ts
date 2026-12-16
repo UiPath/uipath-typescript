@@ -1,5 +1,6 @@
 import { NetworkError, UiPathError, ServerError, ValidationError } from '@/core/errors';
 import { track } from '@/core/telemetry';
+import type { RetryOptions } from '@/models/common/http.types';
 import { ResolveRecoveryError } from '@/models/resolve/resolve.types';
 import type {
   ResolveCreateRequest, ResolveMessage, ResolveSource, ResolveCitation, ResolveOptions,
@@ -12,6 +13,9 @@ import { GUID_REGEX } from '@/utils/validation/guid';
 import { delayBeforeRetry } from '@/utils/http/fetch-with-retry';
 
 const RETRY = { maxRetries: 2, maxRetryAfterMs: 5000 };
+const SEND_RETRY: RetryOptions = { ...RETRY, retryMethods: ['POST'] };
+const UUID_V4_VARIANT_REGEX = /[89ab]/i;
+const SOURCE_PROTOCOLS = ['http:', 'https:'];
 const POLL_INTERVAL = 750;
 const REQUEST_TIMEOUT = 15000;
 const RETRYABLE_REQUEST = { timeoutMs: 5000, bufferResponseBody: true, retry: RETRY };
@@ -40,7 +44,7 @@ function source(raw: unknown): ResolveSource {
   if (url !== undefined) {
     valid(typeof url === 'string');
     try {
-      valid(['http:', 'https:'].includes(new URL(url).protocol));
+      valid(SOURCE_PROTOCOLS.includes(new URL(url).protocol));
     } catch {
       throw new InvalidResponse();
     }
@@ -114,11 +118,11 @@ export class ResolveService extends BaseService implements ResolveServiceModel {
   private async sendMessage(id: string, request: ResolveSendRequest, options: ResolveOptions = {}): Promise<ResolveReceipt> {
     const { text, idempotencyKey } = request;
     if (typeof text !== 'string' || !text.trim() || text.length > 32000 || !guid(idempotencyKey)
-      || idempotencyKey[14] !== '4' || !/[89ab]/i.test(idempotencyKey[19])) {
+      || idempotencyKey[14] !== '4' || !UUID_V4_VARIANT_REGEX.test(idempotencyKey[19])) {
       throw new ValidationError({ message: 'Use nonblank text up to 32000 characters and a UUID v4 retry key' });
     }
     const { data } = await bounded(options.signal, signal => this.post<unknown>(routes.MESSAGES(id),
-      { text, idempotencyKey }, { ...RETRYABLE_REQUEST, signal, expectedStatus: 202, retry: { ...RETRY, retryMethods: ['POST'] } }));
+      { text, idempotencyKey }, { ...RETRYABLE_REQUEST, signal, expectedStatus: 202, retry: SEND_RETRY }));
     record(data);
     const { messageId, seq, deduplicated } = data;
     valid(guid(messageId) && sequence(seq) && typeof deduplicated === 'boolean');
