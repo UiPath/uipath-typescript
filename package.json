@@ -36,6 +36,16 @@
                 "default": "./dist/core/index.cjs"
             }
         },
+        "./services": {
+            "import": {
+                "types": "./dist/services/index.d.ts",
+                "default": "./dist/services/index.mjs"
+            },
+            "require": {
+                "types": "./dist/services/index.d.ts",
+                "default": "./dist/services/index.cjs"
+            }
+        },
         "./entities": {
             "import": {
                 "types": "./dist/entities/index.d.ts",
