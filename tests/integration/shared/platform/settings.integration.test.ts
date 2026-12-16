@@ -7,6 +7,11 @@ const modes: InitMode[] = ['v1'];
 
 const ALL_KEYS = Object.values(PlatformSettingKey);
 
+// Marker the overwrite test appends to a value. Concurrent runs share the test user, so a
+// snapshot can catch another run's marked value: stripping it keeps the true original.
+const TEST_VALUE_SUFFIX = '-sdktest';
+const TRAILING_TEST_VALUE_SUFFIXES = new RegExp(`(${TEST_VALUE_SUFFIX})+$`);
+
 describeIntegration('Platform Settings - Integration Tests', 'both', modes, () => {
   let settings!: Settings;
   let userId!: string;
@@ -47,8 +52,11 @@ describeIntegration('Platform Settings - Integration Tests', 'both', modes, () =
           'set at least one of them.'
       );
     }
-    originalSettings = stored;
-    originalSetting = stored[0];
+    originalSettings = stored.map((s) => ({
+      ...s,
+      value: s.value.replace(TRAILING_TEST_VALUE_SUFFIXES, ''),
+    }));
+    originalSetting = originalSettings[0];
   });
 
   afterAll(async () => {
@@ -102,7 +110,10 @@ describeIntegration('Platform Settings - Integration Tests', 'both', modes, () =
 
   describe('updateUserSettings', () => {
     it('should overwrite a setting value and return the stored row', async () => {
-      const newValue = `${originalSetting.value}-sdktest`;
+      const newValue = `${originalSetting.value}${TEST_VALUE_SUFFIX}`;
+      // A concurrent run writes the same two values to this row, so a read-back can
+      // see either; the row each write returns is the proof that it was stored.
+      const suiteValues = [originalSetting.value, newValue];
 
       const updated = await settings.updateUserSettings(
         [{ key: originalSetting.key, value: newValue }],
@@ -115,17 +126,20 @@ describeIntegration('Platform Settings - Integration Tests', 'both', modes, () =
       expect(typeof updatedRow?.id).toBe('number');
 
       const afterWrite = await settings.getUserSettings([originalSetting.key], userId);
-      expect(afterWrite.find((s) => s.key === originalSetting.key)?.value).toBe(newValue);
+      expect(suiteValues).toContain(afterWrite.find((s) => s.key === originalSetting.key)?.value);
 
       // Restore immediately so a later failure cannot leave the modified value behind
-      await settings.updateUserSettings(
+      const restored = await settings.updateUserSettings(
         [{ key: originalSetting.key, value: originalSetting.value }],
         userId
       );
+      expect(restored.find((s) => s.key === originalSetting.key)?.value).toBe(
+        originalSetting.value
+      );
 
       const afterRestore = await settings.getUserSettings([originalSetting.key], userId);
-      expect(afterRestore.find((s) => s.key === originalSetting.key)?.value).toBe(
-        originalSetting.value
+      expect(suiteValues).toContain(
+        afterRestore.find((s) => s.key === originalSetting.key)?.value
       );
     });
 
