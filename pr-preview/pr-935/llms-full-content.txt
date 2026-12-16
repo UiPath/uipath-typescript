@@ -1137,7 +1137,7 @@ A Flow IDP node emits a `ProcessedDocument` rather than a `ContentValidationData
 - **Record format.** A review is stored as the `ProcessedDocument` the widget was given, with its `result` replaced by the validated one and `metadata.hitl.draft` set — `true` for a draft, `false` for a submit. This is the shape the Angular Validation Station uses, so either reopens a review the other saved. A record in any other shape — including the `{ draft, extraction }` envelope both used before — is ignored on load, and the document opens on the payload's `result`.
 - **Completing the task is yours.** The downstream Flow node reads the validated document from the task completion. A submit's `result.processedDocument` is that document — the same one the record holds, a `ValidatedProcessedDocument` — so complete the task with it, verbatim, whatever `result.success` says: a failed record write must not block the review. `toValidatedProcessedDocument(processedDocument, validatedData, draft)` builds it when you persist yourself.
 - **Subcomponents.** `FieldsForm`, `TableEditor` and `DocumentViewer` take `processedDocument` or `IxpDocumentArtifacts` too, and `FieldsForm` saves a Flow document as `ValidationStation` does. `BusinessRulesPanel` and `DocumentTypeField` are Document Understanding-only. See the [subcomponents guide](https://github.com/UiPath/uipath-ui-widgets/blob/develop/packages/validation-station/docs/validation-station-subcomponents.md#ixp-documents).
-- **OAuth scopes.** The `sdk`'s token needs `Traces.Api` (the run's spans, and the review record) and `OR.Buckets.Read` (the document, DOM and OCR text, via ECS). A coded action app completing the task also needs `OR.Tasks`. A missing scope surfaces as a 401/403 in the load or save error.
+- **OAuth scopes.** The `sdk`'s token needs `Traces.Api` (the run's spans, and the review record), `OR.Buckets.Read` (the document, DOM and OCR text, via ECS) and `OR.Users.Read` (ECS checks the reviewer's folder permissions with it). A coded action app completing the task also needs `OR.Tasks`. A missing scope surfaces as a 401/403 in the load or save error.
 - **Hosting.** The artifacts are downloaded in the browser from pre-signed ECS storage URLs, so the host's origin must be in the ECS storage account's CORS rules. Coded apps (`https://{org}.{env}.uipath.host`) are.
 
 The widget does this through exported functions, so a host that fetches up front runs exactly the same code:
@@ -1577,14 +1577,13 @@ package.json
     "stage-du-wc": "node scripts/stage-du-wc.mjs",
     "predev": "npm run stage-du-wc",
     "prebuild": "npm run stage-du-wc"
-  },
-  "devDependencies": {
-    "@uipath/du-validation-station-wc": "1.0.0"
   }
 }
 ```
 
 The script copies `node_modules/@uipath/du-validation-station-wc` to `public/du-vs-wc` — which is exactly where the `deploymentUrl` default looks — skipping the npm metadata, verifying that `main.js`, `polyfills.js`, `styles.css`, `fonts.css` and `du-assets/` all landed, and stamping the staged version so a repeat run is a no-op. Take it as-is: `scripts/stage-du-wc.mjs`.
+
+The web component needs no entry in your `package.json`: this package pins it exactly, so npm installs it at the top level of `node_modules`, where the script finds it. Don't declare it yourself — a second pin falls behind on the next widget upgrade, npm then nests this package's copy, and the script keeps staging the old one.
 
 Keep `public/du-vs-wc` out of git
 
