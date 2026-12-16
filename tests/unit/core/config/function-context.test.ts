@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
+  accessTokenFromFunctionContext,
   configFromFunctionContext,
   folderKeyFromFunctionContext,
   isFunctionContext,
@@ -163,5 +164,25 @@ describe('robotKeyFromFunctionContext', () => {
 
   it('returns undefined when the robot is null', () => {
     expect(robotKeyFromFunctionContext(functionContext({ robot: null }))).toBeUndefined();
+  });
+});
+
+describe('accessTokenFromFunctionContext', () => {
+  it('returns the access token, trimmed', () => {
+    const context = functionContext({ robot: { accessToken: ` ${TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN} ` } });
+
+    expect(accessTokenFromFunctionContext(context)).toBe(TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN);
+  });
+
+  it.each([
+    ['null', null],
+    ['empty', ''],
+    ['whitespace-only', '   '],
+  ])('treats a %s access token as absent', (_label, accessToken) => {
+    expect(accessTokenFromFunctionContext(functionContext({ robot: { accessToken } }))).toBeUndefined();
+  });
+
+  it('returns undefined when the robot is null', () => {
+    expect(accessTokenFromFunctionContext(functionContext({ robot: null }))).toBeUndefined();
   });
 });

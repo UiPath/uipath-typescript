@@ -4,11 +4,12 @@ import { TRACE_CONTEXT_KEY } from './context/trace';
 import { createSessionTrace, type SessionTrace } from './context/session-trace';
 import { AuthService } from './auth/service';
 import { TokenInfo, LogoutOptions } from './auth/types';
+import type { SecretSource } from './auth/token-manager';
 import { NO_TOKEN_MESSAGE } from './auth/constants';
 import { AuthenticationError } from './errors';
 import type { DebugContext } from '../models/common/types';
 import { PartialUiPathConfig, BaseConfig, TracingFields, hasOAuthConfig, hasSecretConfig, isPublicMode } from './config/sdk-config';
-import { normalizeBaseUrl, isCompleteConfig, compactConfig, missingConfigMessage, conflictingAuthMessage, hasRequiredBaseFields, type ResolvedConfig } from './config/config-utils';
+import { nonBlank, normalizeBaseUrl, isCompleteConfig, compactConfig, contextTokenGap, missingConfigMessage, conflictingAuthMessage, hasRequiredBaseFields, type ResolvedConfig } from './config/config-utils';
 import { APPS_API_BASE, PublicAppClient } from './http/public-app-client';
 import { BrowserSessionTracer, SESSION_TRACER_KEY } from './tracing';
 import { SDK_VERSION } from './telemetry/constants';
@@ -17,7 +18,9 @@ import { SDKInternalsRegistry } from './internals';
 import { loadFromMetaTags } from './config/runtime';
 import { loadFromEnvironment } from './config/environment';
 import {
+  accessTokenFromFunctionContext,
   configFromFunctionContext,
+  environmentTokenServesContext,
   folderKeyFromFunctionContext,
   isFunctionContext,
   robotKeyFromFunctionContext,
@@ -123,6 +126,8 @@ export class UiPath implements IUiPath {
   // The context the instance was built from, so a configuration that comes up
   // incomplete can be reported by the coordinate the context lacks.
   #functionContext?: CodedFunctionContext;
+  #environmentToken?: string;
+  #missingTokenMessage?: string;
   // Org/tenant ids captured from the meta tags before the constructor config
   // is merged in. Deployments inject the organization GUID as `uipath:org-id`
   // (`uipath:org-name` is the logical name) and the tenant GUID as
@@ -166,7 +171,7 @@ export class UiPath implements IUiPath {
 
     // Merge configuration: constructor config overrides meta tags, which
     // override the ambient execution-context environment contract.
-    const mergedConfig = UiPath.#mergeConfigSources(configFromMetaTags, resolved);
+    const mergedConfig = this.#mergeConfigSources(configFromMetaTags, resolved);
 
     if (mergedConfig && (isCompleteConfig(mergedConfig) || (isPublicMode(mergedConfig) && hasRequiredBaseFields(mergedConfig)))) {
       this.#initializeWithConfig(mergedConfig);
@@ -178,6 +183,34 @@ export class UiPath implements IUiPath {
       // what is missing; recording it here gives that path the same message initialize() throws.
       SDKInternalsRegistry.setUnconfigured(this, missingConfigMessage(mergedConfig, this.#functionContext));
     }
+  }
+
+  #functionTokenSource(): SecretSource | undefined {
+    const context = this.#functionContext;
+    if (!context) return undefined;
+
+    const fallbackSecret = this.#environmentToken;
+    let answered: string | undefined;
+    return {
+      current: () => {
+        const own = accessTokenFromFunctionContext(context);
+        if (own === undefined) return fallbackSecret;
+        return typeof context.robot?.getAccessToken === 'function' ? answered ?? own : own;
+      },
+      next: async () => {
+        const own = accessTokenFromFunctionContext(context);
+        if (own === undefined) return fallbackSecret;
+        const robot = context.robot;
+        if (typeof robot?.getAccessToken !== 'function') return own;
+        const answer: unknown = await robot.getAccessToken();
+        const token = typeof answer === 'string' ? nonBlank(answer) : undefined;
+        if (token === undefined) {
+          throw new Error('ctx.robot.getAccessToken() answered with no token.');
+        }
+        answered = token;
+        return token;
+      },
+    };
   }
 
   #initializeWithConfig(config: ResolvedConfig): void {
@@ -267,7 +300,7 @@ export class UiPath implements IUiPath {
      * When an sdk call is made, the host passes the token to the sdk.
      */
     if (hasSecretAuth || isInActionCenter || hostEmbeddingOrigin) {
-      this.#authService.authenticateWithSecret(config.secret ?? '');
+      this.#authService.authenticateWithSecret(config.secret ?? '', this.#functionTokenSource(), this.#missingTokenMessage);
       this.#markInitialized();
     }
   }
@@ -279,11 +312,18 @@ export class UiPath implements IUiPath {
    * Each layer is compacted before merging so a sparse layer never blanks out
    * values from the layer beneath it.
    */
-  static #mergeConfigSources(
+  #mergeConfigSources(
     metaConfig?: PartialUiPathConfig | null,
     config?: PartialUiPathConfig | null,
   ): PartialUiPathConfig | undefined {
-    const environment = loadFromEnvironment();
+    const loaded = loadFromEnvironment();
+    let environment = loaded;
+    if (this.#functionContext !== undefined) {
+      const tokenServesContext = environmentTokenServesContext(config, loaded);
+      this.#environmentToken = tokenServesContext ? nonBlank(loaded?.secret) : undefined;
+      this.#missingTokenMessage = `UiPath SDK has no access token for this call: ${contextTokenGap(loaded, config?.baseUrl)}.`;
+      if (loaded && !tokenServesContext) environment = { ...loaded, secret: undefined };
+    }
     const layers = [environment, metaConfig, config]
       .filter((layer): layer is PartialUiPathConfig => Boolean(layer))
       .map((layer) => compactConfig(layer));
@@ -336,7 +376,7 @@ export class UiPath implements IUiPath {
     this.#metaTenantId = metaConfig?.tenantName;
 
     // Constructor config overrides meta tags, which override the environment.
-    const merged = UiPath.#mergeConfigSources(metaConfig, this.#partialConfig);
+    const merged = this.#mergeConfigSources(metaConfig, this.#partialConfig);
 
     if (!merged || !isCompleteConfig(merged)) {
       throw new Error(missingConfigMessage(merged, this.#functionContext));

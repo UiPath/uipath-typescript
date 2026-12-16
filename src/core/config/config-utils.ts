@@ -2,7 +2,7 @@ import { PartialUiPathConfig, BaseConfig, hasOAuthConfig, hasSecretConfig } from
 import type { CodedFunctionContext } from './function-context';
 import { isBrowser } from '../../utils/platform';
 import { UiPathMetaTags } from '../../utils/runtime/constants';
-import { UiPathEnvVars } from './environment';
+import { UiPathEnvVars, loadFromEnvironment } from './environment';
 
 /** Base fields every configuration needs. Without a tenant, only organization-level calls work. */
 const BASE_FIELDS = ['baseUrl', 'orgName'] as const;
@@ -174,6 +174,19 @@ export function missingConfigMessage(found?: PartialUiPathConfig, context?: Code
 }
 
 /**
+ * Why a function context leaves a call without a token. While the context names an http(s) base URL,
+ * the environment's token stands in only for that origin, so the advice names the origin rule.
+ */
+export function contextTokenGap(environment: PartialUiPathConfig | null, contextOrigin: string | null | undefined): string {
+  if (!contextOrigin) return `ctx.robot.accessToken is null (or set ${UiPathEnvVars.ACCESS_TOKEN})`;
+  return nonBlank(environment?.secret) === undefined
+    ? `ctx.robot.accessToken is null (or set ${UiPathEnvVars.ACCESS_TOKEN}, with ${UiPathEnvVars.BASE_URL} naming ` +
+      'the origin of ctx.platform.baseUrl)'
+    : `ctx.robot.accessToken is null, and ${UiPathEnvVars.ACCESS_TOKEN} is used only when ` +
+      `${UiPathEnvVars.BASE_URL} names the origin of ctx.platform.baseUrl`;
+}
+
+/**
  * The context was passed and the environment merged in, yet the configuration is still incomplete:
  * name each coordinate the merge lacks by its place on the context and the variable that could fill
  * it. Judged on the merged config, so a coordinate the environment did supply is never reported.
@@ -196,7 +209,8 @@ function missingContextMessage(config: PartialUiPathConfig, context: CodedFuncti
     }
   }
   if (!hasSecretConfig(config) && !hasOAuthConfig(config)) {
-    missing.push(`ctx.robot.accessToken is null (or set ${UiPathEnvVars.ACCESS_TOKEN})`);
+    const contextBaseUrl = nonBlank(context.platform?.baseUrl);
+    missing.push(contextTokenGap(loadFromEnvironment(), contextBaseUrl && toHttpOrigin(contextBaseUrl)));
   }
   if (missing.length === 0) {
     return 'UiPath SDK configuration is incomplete: ' +
