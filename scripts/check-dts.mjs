@@ -16,9 +16,14 @@ const imports = subpaths.map((k, i) => `import * as m${i} from '${pkg.name}${k.s
 // Catches core types that differ between declaration files.
 const wiring = [
   `import { UiPath } from '${pkg.name}/core';`,
+  `import { UiPath as ServiceClient } from '${pkg.name}/services';`,
   `import { Attachments } from '${pkg.name}/attachments';`,
   `declare const sdk: UiPath;`,
   `export const attachments = new Attachments(sdk);`,
+  `declare const client: ServiceClient;`,
+  `export const core: UiPath = client;`,
+  `export const cached: Attachments = client.attachments;`,
+  `export const separate = new Attachments(client);`,
 ];
 writeFileSync(join(dir, 'main.ts'), [...imports, ...wiring].join('\n'));
 

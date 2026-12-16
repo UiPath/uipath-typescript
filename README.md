@@ -257,6 +257,35 @@ useEffect(() => {
 
 ## Usage
 
+### Access services on one client
+
+Import `UiPath` from `/services` to pass one client to your helpers. In a coded
+function, create the client inside the handler for each invocation.
+
+```typescript
+import { defineFunction, defineSchema } from '@uipath/coded-functions-js-sdk';
+import { UiPath } from '@uipath/uipath-typescript/services';
+
+async function countConnections(sdk: UiPath) {
+  return (await sdk.connections.getAll()).length;
+}
+
+export default defineFunction({
+  name: 'connection-count',
+  output: defineSchema<{ count: number }>(),
+  handler: async (_input, ctx) => {
+    const sdk = new UiPath(ctx);
+    return { count: await countConnections(sdk) };
+  },
+});
+```
+
+Each client creates a service on first access and reuses it. You can still
+construct a separate service with the same client. The `/services` import loads
+all service modules. For smaller bundles, use `/core` with individual imports.
+
+### Modular imports
+
 The SDK provides access to the following services through modular imports:
 
 - `MaestroProcesses` from `@uipath/uipath-typescript/maestro-processes` - Manage agentic maestro processes

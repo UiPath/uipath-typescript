@@ -126,6 +126,11 @@ const serviceEntries = [
     output: 'core/index'
   },
   {
+    name: 'services',
+    input: 'src/services/client.ts',
+    output: 'services/index'
+  },
+  {
     name: 'entities',
     input: 'src/services/data-fabric/index.ts',
     output: 'entities/index'
@@ -292,13 +297,32 @@ const serviceEntries = [
   }
 ];
 
+// Keep the service client and modular imports on the same classes at runtime
+// and in declarations. A second copy would have incompatible private fields.
+const serviceImports = new Map(
+  serviceEntries.filter(({ input }) => input.endsWith('/index.ts')).map(({ input, name }) => [
+    input.replace(/^src\//, '@/').replace(/\/index\.ts$/, ''),
+    `${pkg.name}/${name}`
+  ])
+);
+
+const reuseServiceModules = {
+  name: 'reuse-service-modules',
+  resolveId(source) {
+    const id = serviceImports.get(source);
+    if (id) return { id, external: true };
+  }
+};
+
 // Generate ESM, CJS, and DTS builds for each service entry
-serviceEntries.forEach(({ input, output }) => {
+serviceEntries.forEach(({ name, input, output }) => {
+  const shared = name === 'services' ? [reuseServiceModules] : [];
+
   // ESM bundle
   configs.push({
     input,
     output: { file: `dist/${output}.mjs`, format: 'es', inlineDynamicImports: true },
-    plugins: createPlugins(false),
+    plugins: [...shared, ...createPlugins(false)],
     external: allDependencies
   });
 
@@ -306,15 +330,15 @@ serviceEntries.forEach(({ input, output }) => {
   configs.push({
     input,
     output: { file: `dist/${output}.cjs`, format: 'cjs', exports: 'named', inlineDynamicImports: true },
-    plugins: createPlugins(false),
+    plugins: [...shared, ...createPlugins(false)],
     external: allDependencies
   });
 
-  // Type definitions. Each file is self-contained, so it never points at a path outside the package
+  // Type definitions reference only modules shipped in this package.
   configs.push({
     input,
     output: { file: `dist/${output}.d.ts`, format: 'es' },
-    plugins: [alias(aliasConfig), dts()]
+    plugins: [...shared, alias(aliasConfig), dts()]
   });
 });
 
