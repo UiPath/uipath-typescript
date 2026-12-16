@@ -27,7 +27,7 @@ Before Step 1, add the steps below to your task list. They are the definition of
 - [ ] Step 4e: Integration tests written — live API calls, all passing
 - [ ] Step 4f: JSDoc complete on ServiceModel interface
 - [ ] Step 4g: Docs updated (oauth-scopes.md, pagination.md, mkdocs.yml if new service)
-- [ ] Step 5: npm run typecheck + lint + test:unit + build — ALL four pass
+- [ ] Step 5: npm run typecheck + lint + test:unit + build — all four pass
 - [ ] Step 6: E2E app scaffolded, tested in browser, cleaned up
 - [ ] Step 7: Convention review — sdk-review loop clean
 - [ ] Step 8: Cloudflare whitelist added (or explicitly noted as skipped)
@@ -38,31 +38,31 @@ Before Step 1, add the steps below to your task list. They are the definition of
 ```
 - [ ] Step 1: Input collected, ticket type detected (Composite), branch created
 - [ ] Step 2a: Reference method read OR Flow block parsed
-- [ ] Step 2b: ALL underlying endpoints identified and curled, raw responses logged
+- [ ] Step 2b: all underlying endpoints identified and curled, raw responses logged
 - [ ] Step 3a: Flow proposed to user and confirmed
 - [ ] Step 3b: Composition pattern chosen (Sequential/Conditional/Parallel/Fan-out)
 - [ ] Step 3c: Error handling strategy decided per call (propagate vs degrade)
 - [ ] Step 3d: Response composition designed (public type + intermediate types)
 - [ ] Step 4a: Types created (composed response in types.ts, intermediates in internal-types.ts)
-- [ ] Step 4b: Endpoint constants defined for ALL internal API calls
+- [ ] Step 4b: Endpoint constants defined for all internal API calls
 - [ ] Step 4c: Private helpers + public composite method implemented, @track on public only
 - [ ] Step 4d: Exports wired (area index.ts, src/index.ts, package.json, rollup.config.js)
 - [ ] Step 4e: Unit tests — happy path + degradation + propagation + branches, all passing
 - [ ] Step 4f: Integration tests written — live API calls, all passing
 - [ ] Step 4g: JSDoc complete on ServiceModel interface
 - [ ] Step 4h: Docs updated (oauth-scopes.md, pagination.md, mkdocs.yml if new service)
-- [ ] Step 5: npm run typecheck + lint + test:unit + build — ALL four pass
+- [ ] Step 5: npm run typecheck + lint + test:unit + build — all four pass
 - [ ] Step 6: E2E app scaffolded, tested in browser, cleaned up
 - [ ] Step 7: Convention review — sdk-review loop clean
-- [ ] Step 8: Cloudflare whitelist for ALL internal endpoints (or explicitly noted as skipped)
+- [ ] Step 8: Cloudflare whitelist for all internal endpoints (or explicitly noted as skipped)
 - [ ] Step 9: Committed & PR raised
 ```
 
 Use the appropriate checklist based on the ticket type detected in Step 1. You may detect the type first, then create the checklist.
 
-**If a step is skipped**, mark it with a note explaining why (e.g., "Step 8: skipped — Cloudflare Workers not accessible"). Do NOT leave items unmarked.
+**If a step is skipped**, mark it with a note explaining why (e.g., "Step 8: skipped — Cloudflare Workers not accessible"). Don't leave items unmarked.
 
-**If a step fails**, stop and resolve before proceeding. Do NOT mark as complete and move on.
+**If a step fails**, stop and resolve before proceeding. Don't mark as complete and move on.
 
 ---
 
@@ -84,8 +84,8 @@ Use the appropriate checklist based on the ticket type detected in Step 1. You m
 
 Log detected type in the summary.
 
-**Scope check — MANDATORY before proceeding:**
-1. **If Direct API:** Map the ticket's API name to the **exact Swagger operation ID(s)** it covers. For example, `Jobs_Get` = the list endpoint only, NOT `Jobs_GetById`. Do not infer additional endpoints.
+**Scope check, before proceeding:**
+1. **If Direct API:** Map the ticket's API name to the **exact Swagger operation ID(s)** it covers. For example, `Jobs_Get` = the list endpoint only, not `Jobs_GetById`. Do not infer additional endpoints.
 2. **If Composite:** Search for the composite method name in existing service files and branches. The scope is the single composite method, not its underlying API calls individually.
 3. Check if the requested work is **already implemented**. If the work is already done (even on a feature branch), **stop and tell the user** instead of adding unrequested work.
 4. If the work is already implemented and the ticket is effectively complete, ask the user what they'd like done instead of inventing new work.
@@ -98,9 +98,9 @@ Log detected type in the summary.
 
 ---
 
-## Step 2: Read PAT Token & Curl Live API (BLOCKING)
+## Step 2: Read PAT Token & Curl Live API
 
-**This step is mandatory. Do NOT proceed to implementation without a real API response.**
+Don't start implementing until you have a real API response, unless the user opts out (below).
 
 ### Token source
 
@@ -138,11 +138,11 @@ Without a real response, you cannot reliably decide: which fields are optional, 
 
 **Only after you have real API response(s)**, make design decisions.
 
-**If Direct API:** Make the four design decisions: response shape (DROP/RENAME/RESHAPE/ENRICH), service placement (Pattern A/B/C), method binding, and transform pipeline. **MANDATORY — Read** [`references/onboarding.md`](references/onboarding.md) before proceeding.
+**If Direct API:** Make the four design decisions: response shape (DROP/RENAME/RESHAPE/ENRICH), service placement (Pattern A/B/C), method binding, and transform pipeline. Read [`references/onboarding.md`](references/onboarding.md) before proceeding.
 
-**If Composite:** Make the five design decisions: flow decomposition, response composition, intermediate type design, error handling strategy, and implementation pattern. **MANDATORY — Read** [`references/composite-methods.md`](references/composite-methods.md) before proceeding. Also read [`references/onboarding.md`](references/onboarding.md) for any sub-endpoints within the composite flow that need standard transform pipelines.
+**If Composite:** Make the five design decisions: flow decomposition, response composition, intermediate type design, error handling strategy, and implementation pattern. Read [`references/composite-methods.md`](references/composite-methods.md) before proceeding. Also read [`references/onboarding.md`](references/onboarding.md) for any sub-endpoints within the composite flow that need standard transform pipelines.
 
-**Do NOT load** `e2e-testing.md` or `cloudflare-whitelist.md` yet — those are for Steps 6 and 8.
+Don't load `e2e-testing.md` or `cloudflare-whitelist.md` yet — those are for Steps 6 and 8.
 
 ---
 
@@ -207,13 +207,13 @@ Composite methods count as a single method for multi-endpoint purposes — they 
 
 ---
 
-## NEVER Do
+## Don't
 
-- **NEVER expand scope beyond what the ticket/user asked** — if the ticket says "onboard Jobs_Get", onboard `Jobs_Get` (the list endpoint) ONLY. Do not also onboard `Jobs_GetById`, lifecycle operations, or related endpoints. Match the **exact Swagger operation ID** — `Jobs_Get` ≠ `Jobs_GetById`. If the requested endpoint is already implemented, stop and report — do not invent additional work to fill the gap.
-- **NEVER assume the Jira description is complete** — Jira tickets may have outdated Swagger URLs or missing details. Always validate extracted info against the actual spec.
-- **NEVER skip fetching the Swagger spec when using Jira input** — the ticket is a shortcut to collect input; the spec is the source of truth.
-- **NEVER skip Step 2 (PAT + curl)** unless the user explicitly opts out — real API responses are required for design decisions.
-- **NEVER push to main/master directly** — always create a feature branch. All work goes through a PR.
-- **NEVER onboard batch endpoints before their single-record counterpart** — batch operations reuse single-record types.
-- **NEVER ask the user to confirm information the spec clearly provides** — OAuth scopes, parameter types, headers. Only ask when genuinely ambiguous.
-- **NEVER expose intermediate API responses from composite methods** — the SDK consumer sees one composed result. Internal call results, routing data, and intermediate state are implementation details. Intermediate response types go in `internal-types.ts`.
+- **Never expand scope beyond what the ticket/user asked** — if the ticket says "onboard Jobs_Get", onboard `Jobs_Get` (the list endpoint) only. Do not also onboard `Jobs_GetById`, lifecycle operations, or related endpoints. Match the **exact Swagger operation ID** — `Jobs_Get` ≠ `Jobs_GetById`. If the requested endpoint is already implemented, stop and report — do not invent additional work to fill the gap.
+- **Never assume the Jira description is complete** — Jira tickets may have outdated Swagger URLs or missing details. Always validate extracted info against the actual spec.
+- **Never skip fetching the Swagger spec when using Jira input** — the ticket is a shortcut to collect input; the spec is the source of truth.
+- **Never skip Step 2 (PAT + curl)** unless the user explicitly opts out — real API responses are required for design decisions.
+- **Never push to main/master directly** — always create a feature branch. All work goes through a PR.
+- **Never onboard batch endpoints before their single-record counterpart** — batch operations reuse single-record types.
+- **Never ask the user to confirm information the spec clearly provides** — OAuth scopes, parameter types, headers. Only ask when genuinely ambiguous.
+- **Never expose intermediate API responses from composite methods** — the SDK consumer sees one composed result. Internal call results, routing data, and intermediate state are implementation details. Intermediate response types go in `internal-types.ts`.

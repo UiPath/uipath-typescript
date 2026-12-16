@@ -301,6 +301,15 @@ describe("EntityService Unit Tests", () => {
       expect(decimalField?.fieldDataType.decimalPrecision).toBe(2);
     });
 
+    it("should return an entity with an empty field list when the API returns no fields", async () => {
+      mockApiClient.get.mockResolvedValue({ ...createMockEntityResponse(), fields: [] });
+
+      const result = await entityService.getById(ENTITY_TEST_CONSTANTS.ENTITY_ID);
+
+      expect(result.id).toBe(ENTITY_TEST_CONSTANTS.ENTITY_ID);
+      expect(result.fields).toEqual([]);
+    });
+
     it("should map display types (File, ChoiceSet, AutoNumber) over SQL type during read", async () => {
       const mockResponse = createMockEntityWithDisplayTypeFields();
       mockApiClient.get.mockResolvedValue(mockResponse);
@@ -779,6 +788,77 @@ describe("EntityService Unit Tests", () => {
           ENTITY_TEST_CONSTANTS.ENTITY_ID,
           ENTITY_TEST_CONSTANTS.TEST_RECORD_DATA,
         ),
+      ).rejects.toThrow(TEST_CONSTANTS.ERROR_MESSAGE);
+    });
+  });
+
+  describe("deprecated by-id aliases", () => {
+    beforeEach(() => {
+      vi.mocked(PaginationHelpers.getAll).mockReset();
+    });
+
+    it("should getRecordsById by delegating to getAllRecords with the entity id", async () => {
+      const mockResponse = { items: createMockEntityRecords(2), totalCount: 2 };
+      vi.mocked(PaginationHelpers.getAll).mockResolvedValue(mockResponse);
+
+      const result = await entityService.getRecordsById(ENTITY_TEST_CONSTANTS.ENTITY_ID);
+
+      expect(PaginationHelpers.getAll).toHaveBeenCalledWith(
+        expect.objectContaining({ excludeFromPrefix: ["expansionLevel"] }),
+        undefined,
+      );
+      expect(result).toEqual(mockResponse);
+    });
+
+    it("should propagate errors from getRecordsById", async () => {
+      vi.mocked(PaginationHelpers.getAll).mockRejectedValue(createMockError(TEST_CONSTANTS.ERROR_MESSAGE));
+
+      await expect(entityService.getRecordsById(ENTITY_TEST_CONSTANTS.ENTITY_ID)).rejects.toThrow(
+        TEST_CONSTANTS.ERROR_MESSAGE,
+      );
+    });
+
+    it("should insertById by posting a single record to the insert-by-id endpoint", async () => {
+      const testData = ENTITY_TEST_CONSTANTS.TEST_RECORD_DATA;
+      mockApiClient.post.mockResolvedValue(createMockSingleInsertResponse(testData));
+
+      const result = await entityService.insertById(ENTITY_TEST_CONSTANTS.ENTITY_ID, testData);
+
+      expect(result.name).toBe(testData.name);
+      expect(mockApiClient.post).toHaveBeenCalledWith(
+        DATA_FABRIC_ENDPOINTS.ENTITY.INSERT_BY_ID(ENTITY_TEST_CONSTANTS.ENTITY_ID),
+        testData,
+        expect.objectContaining({ params: expect.any(Object) }),
+      );
+    });
+
+    it("should propagate errors from insertById", async () => {
+      mockApiClient.post.mockRejectedValue(createMockError(TEST_CONSTANTS.ERROR_MESSAGE));
+
+      await expect(
+        entityService.insertById(ENTITY_TEST_CONSTANTS.ENTITY_ID, ENTITY_TEST_CONSTANTS.TEST_RECORD_DATA),
+      ).rejects.toThrow(TEST_CONSTANTS.ERROR_MESSAGE);
+    });
+
+    it("should batchInsertById by posting records to the batch-insert-by-id endpoint", async () => {
+      const testData = [ENTITY_TEST_CONSTANTS.TEST_RECORD_DATA, ENTITY_TEST_CONSTANTS.TEST_RECORD_DATA_2];
+      mockApiClient.post.mockResolvedValue(createMockInsertResponse(testData));
+
+      const result = await entityService.batchInsertById(ENTITY_TEST_CONSTANTS.ENTITY_ID, testData);
+
+      expect(result.successRecords).toHaveLength(2);
+      expect(mockApiClient.post).toHaveBeenCalledWith(
+        DATA_FABRIC_ENDPOINTS.ENTITY.BATCH_INSERT_BY_ID(ENTITY_TEST_CONSTANTS.ENTITY_ID),
+        testData,
+        expect.objectContaining({ params: expect.any(Object) }),
+      );
+    });
+
+    it("should propagate errors from batchInsertById", async () => {
+      mockApiClient.post.mockRejectedValue(createMockError(TEST_CONSTANTS.ERROR_MESSAGE));
+
+      await expect(
+        entityService.batchInsertById(ENTITY_TEST_CONSTANTS.ENTITY_ID, [ENTITY_TEST_CONSTANTS.TEST_RECORD_DATA]),
       ).rejects.toThrow(TEST_CONSTANTS.ERROR_MESSAGE);
     });
   });
@@ -4290,6 +4370,20 @@ describe("EntityService Unit Tests", () => {
         expect(f?.referenceEntity).toEqual({ id: ENTITY_TEST_CONSTANTS.REFERENCE_ENTITY_ID });
       });
 
+      it("should skip reference resolution when referenceFolderKey is set but no referenceEntityId or choiceSetId is given", async () => {
+        await entityService.create("my_entity", [{
+          name: "plain_field",
+          type: EntityFieldDataType.STRING,
+          referenceFolderKey: ENTITY_TEST_CONSTANTS.REFERENCE_TARGET_FOLDER_KEY,
+        }]);
+
+        expect(mockApiClient.get).not.toHaveBeenCalled();
+
+        const f = getCreatedFields().find((x) => x.name === "plain_field");
+        expect(f?.referenceEntity).toBeUndefined();
+        expect(f?.referenceChoiceSet).toBeUndefined();
+      });
+
       it("should emit only fieldDisplayType=File on FILE fields, omitting isForeignKey/referenceEntity/referenceField/referenceType (server auto-wires the attachment)", async () => {
         await entityService.create("my_entity", [{
           name: "file_field",
@@ -4780,6 +4874,52 @@ describe("EntityService Unit Tests", () => {
           }),
         ).rejects.toThrow(/no source 'Nonexistent' with connection 'conn-x'/);
         expect(mockApiClient.post).not.toHaveBeenCalled();
+      });
+
+      it("should update relatedSourceJoinField in place via updateSourceJoin", async () => {
+        await entityService.updateById(ENTITY_TEST_CONSTANTS.ENTITY_ID, {
+          updateSourceJoin: [{ sourceObjectName: "Account", sourceConnectionId: "conn-sf", relatedSourceObjectName: "Invoice", relatedSourceConnectionId: "conn-native", relatedSourceJoinField: "AltInvoiceKey" }],
+        });
+
+        const def = mockApiClient.post.mock.calls[0][1].entityDefinition;
+        expect(def.sourceJoinConditionDetails[0].relatedSourceJoinField).toBe("AltInvoiceKey");
+        // The other side of the join is left untouched.
+        expect(def.sourceJoinConditionDetails[0].sourceJoinField).toBe("Id");
+      });
+
+      it("should re-point the related side of joins when updateExternalConnection replaces that source's connection", async () => {
+        await entityService.updateById(ENTITY_TEST_CONSTANTS.ENTITY_ID, {
+          addExternalSources: [contactSource],
+          addSourceJoins: [accountToContact],
+          updateExternalConnection: [{ sourceObjectName: "Contact", sourceConnectionId: "conn-sf", newConnectionId: "conn-sf2" }],
+        });
+
+        const def = mockApiClient.post.mock.calls[0][1].entityDefinition;
+        const contactJoin = def.sourceJoinConditionDetails.find((j: { relatedSourceObjectName: string }) => j.relatedSourceObjectName === "Contact");
+        const invoiceJoin = def.sourceJoinConditionDetails.find((j: { relatedSourceObjectName: string }) => j.relatedSourceObjectName === "Invoice");
+        expect(contactJoin.relatedSourceObjectConnectionId).toBe("conn-sf2");
+        expect(contactJoin.sourceObjectConnectionId).toBe("conn-sf");
+        expect(invoiceJoin.relatedSourceObjectConnectionId).toBe("conn-native");
+      });
+
+      it("should keep translating joins when an existing source has no object id", async () => {
+        mockApiClient.get.mockResolvedValue({
+          ...federatedRaw,
+          externalFields: [
+            ...federatedRaw.externalFields,
+            { externalObjectDetail: { externalObjectName: "Orphan", isPrimarySource: false }, fields: [] },
+          ],
+        });
+
+        await entityService.updateById(ENTITY_TEST_CONSTANTS.ENTITY_ID, {
+          addFields: [{ name: "note", type: EntityFieldDataType.STRING }],
+        });
+
+        const def = mockApiClient.post.mock.calls[0][1].entityDefinition;
+        expect(def.externalFields.map(nameOf)).toEqual(["Account", "Invoice", "Orphan"]);
+        expect(def.sourceJoinConditionDetails).toEqual([
+          expect.objectContaining({ sourceObjectName: "Account", relatedSourceObjectName: "Invoice" }),
+        ]);
       });
 
       describe("duplicate object names (same name, different connections)", () => {
@@ -5473,6 +5613,48 @@ describe("EntityService Unit Tests", () => {
         const fields = mockApiClient.post.mock.calls[0][1].entityDefinition.fields;
         const f = fields.find((x: FieldSchemaPayload) => x.name === "title");
         expect(f.sqlType).toEqual({ name: "NVARCHAR", lengthLimit: 1000 });
+      });
+
+      it("should leave fields that are not targeted by updateFields unchanged", async () => {
+        const untouchedField = {
+          ...mockRawEntity.fields[0],
+          id: ENTITY_TEST_CONSTANTS.SECOND_FIELD_ID,
+          name: "notes",
+          displayName: "Notes",
+        };
+        mockApiClient.get.mockResolvedValue({
+          ...mockRawEntity,
+          fields: [mockRawEntity.fields[0], untouchedField],
+        });
+
+        await entityService.updateById(ENTITY_TEST_CONSTANTS.ENTITY_ID, {
+          updateFields: [{ id: ENTITY_TEST_CONSTANTS.FIELD_ID, displayName: "Renamed Title" }],
+        });
+
+        const fields = mockApiClient.post.mock.calls[0][1].entityDefinition.fields;
+        expect(fields.find((x: FieldSchemaPayload) => x.name === "title").displayName).toBe("Renamed Title");
+        expect(fields.find((x: FieldSchemaPayload) => x.name === "notes")).toEqual(
+          expect.objectContaining({ displayName: "Notes", sqlType: untouchedField.sqlType }),
+        );
+      });
+
+      it("should throw ValidationError when a constraint update targets a field whose type cannot be resolved", async () => {
+        mockApiClient.get.mockResolvedValue({
+          ...mockRawEntity,
+          fields: [{
+            ...mockRawEntity.fields[0],
+            fieldDisplayType: "UnknownDisplayType",
+            sqlType: { name: "UNKNOWN_SQL_TYPE" },
+          }],
+        });
+
+        const result = entityService.updateById(ENTITY_TEST_CONSTANTS.ENTITY_ID, {
+          updateFields: [{ id: ENTITY_TEST_CONSTANTS.FIELD_ID, lengthLimit: 500 }],
+        });
+
+        await expect(result).rejects.toBeInstanceOf(ValidationError);
+        await expect(result).rejects.toThrow(/Cannot determine field type for 'title'/);
+        expect(mockApiClient.post).not.toHaveBeenCalled();
       });
     });
 

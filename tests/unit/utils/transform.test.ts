@@ -1,6 +1,14 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  applyDataTransforms,
+  arrayDictionaryToRecord,
+  camelToPascalCase,
+  camelToSnakeCase,
   camelToSnakeCaseKeys,
+  pascalToCamelCase,
+  renameObjectFields,
+  snakeToCamelCase,
+  toISOUtc,
   rewriteODataIdentifiers,
   snakeToCamelCaseKeys,
   transformData,
@@ -261,5 +269,111 @@ describe('camelToSnakeCaseKeys', () => {
     const result = camelToSnakeCaseKeys({ maxTokens: 2048 });
     expect(result.max_tokens).toBe(2048);
     expect(result.maxTokens).toBeUndefined();
+  });
+});
+
+
+describe('toISOUtc', () => {
+  const UTC_TIMESTAMP = '5/8/2026 11:20:17 AM';
+  const UNPARSEABLE_TIMESTAMP = 'not-a-timestamp';
+
+  it('converts a UTC timestamp string to ISO 8601 UTC', () => {
+    expect(toISOUtc(UTC_TIMESTAMP)).toBe('2026-05-08T11:20:17.000Z');
+  });
+
+  it('returns the original value when the timestamp cannot be parsed', () => {
+    expect(toISOUtc(UNPARSEABLE_TIMESTAMP)).toBe(UNPARSEABLE_TIMESTAMP);
+  });
+});
+
+describe('case conversion of a single string', () => {
+  it.each([
+    ['pascalToCamelCase', pascalToCamelCase, 'TaskAssignmentCriteria', 'taskAssignmentCriteria'],
+    ['camelToPascalCase', camelToPascalCase, 'taskAssignmentCriteria', 'TaskAssignmentCriteria'],
+    ['snakeToCamelCase', snakeToCamelCase, 'finish_reason', 'finishReason'],
+    ['camelToSnakeCase', camelToSnakeCase, 'finishReason', 'finish_reason'],
+  ])('%s converts a non-empty string', (_name, convert, input, expected) => {
+    expect(convert(input)).toBe(expected);
+  });
+
+  it.each([
+    ['pascalToCamelCase', pascalToCamelCase],
+    ['camelToPascalCase', camelToPascalCase],
+    ['snakeToCamelCase', snakeToCamelCase],
+    ['camelToSnakeCase', camelToSnakeCase],
+  ])('%s returns an empty string unchanged', (_name, convert) => {
+    expect(convert('')).toBe('');
+  });
+});
+
+describe('applyDataTransforms', () => {
+  interface StatusRecord { status: string; label?: string }
+  const STATUS_MAP = { '1': 'Running' };
+
+  it('applies the custom transform after mapping the field value', () => {
+    const transform = vi.fn((record: StatusRecord): StatusRecord => ({ ...record, label: `status:${record.status}` }));
+
+    const result = applyDataTransforms<StatusRecord, 'status', typeof STATUS_MAP>(
+      { status: '1' },
+      { field: 'status', valueMap: STATUS_MAP, transform },
+    );
+
+    expect(transform).toHaveBeenCalledWith({ status: 'Running' });
+    expect(result).toEqual({ status: 'Running', label: 'status:Running' });
+  });
+
+  it('applies only the custom transform when no field mapping is given', () => {
+    const result = applyDataTransforms<StatusRecord, 'status', typeof STATUS_MAP>(
+      { status: '1' },
+      { transform: (record) => ({ ...record, label: 'custom' }) },
+    );
+
+    expect(result).toEqual({ status: '1', label: 'custom' });
+  });
+
+  it('returns the data untouched when no options are given', () => {
+    const data: StatusRecord = { status: '1' };
+    expect(applyDataTransforms(data)).toBe(data);
+  });
+});
+
+describe('renameObjectFields', () => {
+  it('renames present fields in place, drops the old key and keeps the others', () => {
+    const params: Record<string, unknown> = { limit: 10, offset: 0 };
+
+    const result = renameObjectFields(params, { limit: 'takeHint' });
+
+    expect(result).toBe(params);
+    expect(result).toEqual({ takeHint: 10, offset: 0 });
+    expect(result).not.toHaveProperty('limit');
+  });
+
+  it('ignores mappings whose source field is absent', () => {
+    expect(renameObjectFields({ offset: 0 }, { limit: 'takeHint' })).toEqual({ offset: 0 });
+  });
+});
+
+describe('arrayDictionaryToRecord', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('pairs keys with values by position', () => {
+    expect(arrayDictionaryToRecord({ keys: ['Content-Type', 'x-ms-blob-type'], values: ['application/json', 'BlockBlob'] }))
+      .toEqual({ 'Content-Type': 'application/json', 'x-ms-blob-type': 'BlockBlob' });
+  });
+
+  it('returns an empty record when the keys or values array is missing', () => {
+    // @ts-expect-error -- deliberately malformed: the API can omit the values array
+    expect(arrayDictionaryToRecord({ keys: ['a'] })).toEqual({});
+  });
+
+  it('warns and pairs only the shared length when the arrays differ in length', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    const result = arrayDictionaryToRecord({ keys: ['a', 'b'], values: ['1'] });
+
+    expect(warn).toHaveBeenCalledWith('Keys and values arrays have different lengths');
+    expect(result).toEqual({ a: '1' });
   });
 });

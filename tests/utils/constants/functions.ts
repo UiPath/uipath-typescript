@@ -40,5 +40,9 @@ export const FUNCTION_TEST_CONSTANTS = {
   FOLDER_KEY: '4dbf78cb-576c-4847-9959-788ab5e6dd9d',
   INVOKE_INPUT: { name: 'Alice' },
   INVOKE_OUTPUT: { message: 'Hello, Alice!' },
+  /** Input for a Get invocation: scalars, a nested value, and members that must not reach the query string. */
+  QUERY_INPUT_WITH_EMPTY_VALUES: { name: 'Alice', count: 3, active: true, tags: ['a', 'b'], skipped: undefined, cleared: null },
+  /** The query string params that input becomes: nested values are JSON, empty members are dropped. */
+  QUERY_PARAMS: { name: 'Alice', count: 3, active: true, tags: '["a","b"]' },
   JOB_KEY: '7f3f4bd6-6f2e-4c5a-9d38-6f3f0a1b2c3d',
 } as const;

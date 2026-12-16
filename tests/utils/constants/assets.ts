@@ -30,6 +30,7 @@ export const ASSET_TEST_CONSTANTS = {
   
   // Error Messages
   ERROR_ASSET_NOT_FOUND: 'Asset not found',
+  ERROR_ASSET_FORBIDDEN: 'You are not authorized',
 
   // OData Parameters
   ODATA_EXPAND_KEY_VALUE_LIST: 'keyValueList',

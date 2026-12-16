@@ -568,6 +568,58 @@ describe('FunctionService Unit Tests', () => {
       expect(result).toEqual(FUNCTION_TEST_CONSTANTS.INVOKE_OUTPUT);
     });
 
+    it('should send Get inputs as query params, JSON-encoding nested values and dropping empty members', async () => {
+      mockApiClient.get
+        .mockResolvedValueOnce({ value: [createMockRawFunctionTrigger({ Method: 'Get' })] })
+        .mockResolvedValueOnce(FUNCTION_TEST_CONSTANTS.INVOKE_OUTPUT);
+
+      await functionService.invoke(
+        { name: FUNCTION_TEST_CONSTANTS.NAME },
+        FUNCTION_TEST_CONSTANTS.QUERY_INPUT_WITH_EMPTY_VALUES,
+        { folderId: TEST_CONSTANTS.FOLDER_ID }
+      );
+
+      expect(mockApiClient.get).toHaveBeenNthCalledWith(
+        2,
+        FUNCTION_ENDPOINTS.INVOKE(FUNCTION_TEST_CONSTANTS.FOLDER_KEY, FUNCTION_TEST_CONSTANTS.ROUTE),
+        expect.objectContaining({ params: FUNCTION_TEST_CONSTANTS.QUERY_PARAMS })
+      );
+    });
+
+    it('should use the SDK folder key when the trigger has no ExternalReference and no folder options are given', async () => {
+      const { instance } = createServiceTestDependencies({ folderKey: FUNCTION_TEST_CONSTANTS.FOLDER_KEY });
+      const service = new FunctionService(instance);
+      mockApiClient.get.mockResolvedValueOnce({ value: [createMockRawFunctionTrigger({ ExternalReference: null })] });
+      mockApiClient.post.mockResolvedValueOnce(FUNCTION_TEST_CONSTANTS.INVOKE_OUTPUT);
+
+      await service.invoke({ name: FUNCTION_TEST_CONSTANTS.NAME }, FUNCTION_TEST_CONSTANTS.INVOKE_INPUT);
+
+      expect(mockApiClient.get).toHaveBeenCalledTimes(1);
+      expect(mockApiClient.post).toHaveBeenCalledWith(
+        FUNCTION_ENDPOINTS.INVOKE(FUNCTION_TEST_CONSTANTS.FOLDER_KEY, FUNCTION_TEST_CONSTANTS.ROUTE),
+        FUNCTION_TEST_CONSTANTS.INVOKE_INPUT,
+        expect.any(Object)
+      );
+    });
+
+    it('should look a folder key up once and reuse it for later invocations in the same folder', async () => {
+      mockApiClient.get
+        .mockResolvedValueOnce({ value: [createMockRawFunctionTrigger({ ExternalReference: null })] })
+        .mockResolvedValueOnce({ Key: FUNCTION_TEST_CONSTANTS.FOLDER_KEY })
+        .mockResolvedValueOnce({ value: [createMockRawFunctionTrigger({ ExternalReference: null })] });
+      mockApiClient.post.mockResolvedValue(FUNCTION_TEST_CONSTANTS.INVOKE_OUTPUT);
+      const folderOptions = { folderId: TEST_CONSTANTS.FOLDER_ID };
+
+      await functionService.invoke({ name: FUNCTION_TEST_CONSTANTS.NAME }, FUNCTION_TEST_CONSTANTS.INVOKE_INPUT, folderOptions);
+      await functionService.invoke({ name: FUNCTION_TEST_CONSTANTS.NAME }, FUNCTION_TEST_CONSTANTS.INVOKE_INPUT, folderOptions);
+
+      const folderLookups = mockApiClient.get.mock.calls.filter(
+        ([endpoint]) => endpoint === FOLDER_ENDPOINTS.GET_BY_ID(TEST_CONSTANTS.FOLDER_ID)
+      );
+      expect(folderLookups).toHaveLength(1);
+      expect(mockApiClient.post).toHaveBeenCalledTimes(2);
+    });
+
     describe('name resolution', () => {
       /** Serves the name lookup with `rows`, then answers the invocation. */
       const mockLookup = (...rows: Record<string, unknown>[]) => {

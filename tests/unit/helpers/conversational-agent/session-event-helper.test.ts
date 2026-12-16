@@ -2,11 +2,15 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { ConversationEventHelperManagerImpl } from '@/services/conversational-agent/helpers/conversation-event-helper-manager';
 import { SessionEventHelperImpl } from '@/services/conversational-agent/helpers/session-event-helper';
-import { ConversationEventInvalidOperationError } from '@/services/conversational-agent/helpers/conversation-event-helper-common';
+import {
+  ConversationEventInvalidOperationError,
+  ConversationEventValidationError,
+} from '@/services/conversational-agent/helpers/conversation-event-helper-common';
 import { ConversationEndReason, MessageRole } from '@/models/conversational-agent/conversations/types/common.types';
 
 // ===== TEST CONSTANTS =====
 const CONVERSATION_ID = 'test-conv-id';
+const CONVERSATION_ID_NO_START = 'conv-without-start';
 const STOPPED_EXCHANGE_ID = 'ex-stopped';
 
 // ===== HELPERS =====
@@ -1608,6 +1612,56 @@ describe('SessionEventHelper', () => {
       expect(endSpy).toHaveBeenCalledWith(
         expect.objectContaining({ errorId: 'lifecycle-err' })
       );
+    });
+  });
+
+  describe('startEvent validation', () => {
+    it('should throw ConversationEventValidationError when no start event is available', () => {
+      const { manager } = createManagerWithSession();
+      const startless = new SessionEventHelperImpl(manager, CONVERSATION_ID_NO_START);
+
+      expect(startless.startEventMaybe).toBeUndefined();
+      expect(() => startless.startEvent).toThrow(ConversationEventValidationError);
+    });
+  });
+
+  describe('resumeEmits without pause', () => {
+    it('should not replay or alter anything when emits were never paused', () => {
+      const { emitSpy, session } = createManagerWithSession();
+
+      session.resumeEmits();
+
+      expect(session.isEmitPaused).toBe(false);
+      expect(emitSpy).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('deprecated end alias', () => {
+    it('should emit endSession when sendEndSession is called', () => {
+      const { emitSpy, session } = createManagerWithSession();
+
+      session.sendEndSession();
+
+      expect(session.ended).toBe(true);
+      expect(emitSpy).toHaveBeenCalledWith(
+        expect.objectContaining({ conversationId: CONVERSATION_ID, endSession: {} })
+      );
+    });
+  });
+
+  describe('child stream and tool call iterators', () => {
+    it('should iterate active async input streams', () => {
+      const { session } = createManagerWithSession();
+      const stream = session.startAsyncInputStream({ streamId: 'stream-iter', mimeType: 'audio/wav' });
+
+      expect(Array.from(session.asyncInputStreams)).toEqual([stream]);
+    });
+
+    it('should iterate active async tool calls', () => {
+      const { session } = createManagerWithSession();
+      const toolCall = session.startAsyncToolCall({ toolCallId: 'tc-iter', toolName: 'search' });
+
+      expect(Array.from(session.asyncToolCalls)).toEqual([toolCall]);
     });
   });
 });

@@ -64,6 +64,8 @@ export const ASSET_ENDPOINTS = {
   GET_BY_FOLDER: `${ORCHESTRATOR_BASE}/odata/Assets/UiPath.Server.Configuration.OData.GetFiltered`,
   GET_ALL: `${ORCHESTRATOR_BASE}/odata/Assets/UiPath.Server.Configuration.OData.GetAssetsAcrossFolders`,
   GET_BY_ID: (id: number) => `${ORCHESTRATOR_BASE}/odata/Assets(${id})`,
+  /** Returns an asset with its value when the asset exposes its value to the API. Needs only a read scope. */
+  GET_VALUE_BY_NAME: (name: string) => `${ORCHESTRATOR_BASE}/api/Assets/name/${encodeURIComponent(name)}/value`,
   /** Returns an asset with its value to the robot whose key is in the request body. */
   GET_ROBOT_ASSET_BY_NAME: `${ORCHESTRATOR_BASE}/odata/Assets/UiPath.Server.Configuration.OData.GetRobotAssetByNameForRobotKey`,
 } as const;
@@ -94,6 +96,14 @@ export const FOLDER_ENDPOINTS = {
   GET_BY_KEY: (identifier: string) =>
     `${ORCHESTRATOR_BASE}/odata/Folders/UiPath.Server.Configuration.OData.GetByKey(identifier=${identifier})`,
   GET_BY_ID: (folderId: number) => `${ORCHESTRATOR_BASE}/odata/Folders(${folderId})`,
+} as const;
+
+/**
+ * Orchestrator Form Trigger Endpoints (not folder-scoped — the folder is read off the trigger)
+ */
+export const FORM_TRIGGER_ENDPOINTS = {
+  GET_SCHEMA: (formTriggerKey: string) =>
+    `${ORCHESTRATOR_BASE}/odata/FormTriggers(${formTriggerKey})/UiPath.Server.Configuration.OData.GetSchema`,
 } as const;
 
 /**

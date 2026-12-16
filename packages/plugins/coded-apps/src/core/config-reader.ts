@@ -52,6 +52,12 @@ export function validateConfig(config: Record<string, unknown>, isDev: boolean):
 
 // ===== PRIVATE HELPERS =====
 
+/**
+ * Warn when the app does not depend on the SDK. A warning, not an error: an app
+ * that calls no UiPath service (a static page) has no use for the SDK, and its
+ * dev server must still start. Only the SDK reads the meta tags this plugin
+ * writes, so the warning says what an app that does use UiPath is missing.
+ */
 function checkSdkInstalled(): void {
   const packageJsonPath = path.resolve(process.cwd(), PACKAGE_JSON_FILE_NAME)
 
@@ -59,19 +65,17 @@ function checkSdkInstalled(): void {
     throw createPluginError(MESSAGES.PACKAGE_JSON_NOT_FOUND)
   }
 
+  let packageJson: { dependencies?: Record<string, unknown>; devDependencies?: Record<string, unknown> }
   try {
-    const packageJson = JSON.parse(fs.readFileSync(packageJsonPath, 'utf-8'))
-    const deps = packageJson.dependencies || {}
-    const devDeps = packageJson.devDependencies || {}
-
-    if (!deps[SDK_PACKAGE_NAME] && !devDeps[SDK_PACKAGE_NAME]) {
-      throw createPluginError(MESSAGES.SDK_NOT_INSTALLED)
-    }
+    packageJson = JSON.parse(fs.readFileSync(packageJsonPath, 'utf-8'))
   } catch (err) {
-    if (err instanceof Error && err.message.includes(MESSAGES.SDK_NOT_INSTALLED)) {
-      throw err
-    }
     throw createPluginError(MESSAGES.PACKAGE_JSON_READ_ERROR(err))
+  }
+
+  const deps = packageJson.dependencies || {}
+  const devDeps = packageJson.devDependencies || {}
+  if (!deps[SDK_PACKAGE_NAME] && !devDeps[SDK_PACKAGE_NAME]) {
+    console.warn(`[${PLUGIN_NAME}] ${MESSAGES.SDK_NOT_INSTALLED}`)
   }
 }
 

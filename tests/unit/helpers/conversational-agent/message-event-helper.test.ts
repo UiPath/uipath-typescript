@@ -1182,4 +1182,74 @@ describe('MessageEventHelper', () => {
       }).not.toThrow();
     });
   });
+
+  describe('deprecated end aliases', () => {
+    it('should emit endMessage when sendEndMessage is called', () => {
+      const { emitSpy, message } = createMessage();
+
+      message.sendEndMessage();
+
+      expect(message.ended).toBe(true);
+      expect(emitSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          exchange: expect.objectContaining({
+            message: expect.objectContaining({ messageId: MESSAGE_ID, endMessage: {} }),
+          }),
+        })
+      );
+    });
+
+    it('should register an end handler through onEndMessage and invoke it on dispatch', () => {
+      const { message } = createMessage();
+      const endSpy = vi.fn();
+      message.onEndMessage(endSpy);
+
+      message.dispatch({ messageId: MESSAGE_ID, endMessage: {} });
+
+      expect(endSpy).toHaveBeenCalledWith({});
+    });
+  });
+
+  describe('echoed child start events', () => {
+    it('should notify content part start handlers with the existing helper when a startContentPart is dispatched for a known content part', () => {
+      const { message } = createMessage();
+      const contentPart = message.startContentPart({ contentPartId: 'echo-cp', mimeType: 'text/plain' });
+      const startSpy = vi.fn();
+      message.onContentPartStart(startSpy);
+
+      message.dispatch({
+        messageId: MESSAGE_ID,
+        contentPart: { contentPartId: 'echo-cp', startContentPart: { mimeType: 'text/plain' } },
+      });
+
+      expect(startSpy).toHaveBeenCalledTimes(1);
+      expect(startSpy).toHaveBeenCalledWith(contentPart);
+    });
+
+    it('should notify tool call start handlers with the existing helper when a startToolCall is dispatched for a known tool call', () => {
+      const { message } = createMessage();
+      const toolCall = message.startToolCall({ toolCallId: 'echo-tc', toolName: 'search' });
+      const startSpy = vi.fn();
+      message.onToolCallStart(startSpy);
+
+      message.dispatch({
+        messageId: MESSAGE_ID,
+        toolCall: { toolCallId: 'echo-tc', startToolCall: { toolName: 'search' } },
+      });
+
+      expect(startSpy).toHaveBeenCalledTimes(1);
+      expect(startSpy).toHaveBeenCalledWith(toolCall);
+    });
+  });
+
+  describe('error scope', () => {
+    it('should report inErrorScope from the parent exchange', () => {
+      const { exchange, message } = createMessage();
+      expect(message.inErrorScope).toBe(false);
+
+      exchange.sendErrorStart({ errorId: 'ex-err-1', message: 'exchange error' });
+
+      expect(message.inErrorScope).toBe(true);
+    });
+  });
 });
