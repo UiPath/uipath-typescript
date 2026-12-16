@@ -79,6 +79,7 @@ export interface IntegrationConfig {
   jobsTestFolderId?: string;
   tasksTestUserGroupId?: string;
   tasksTestUserId?: string;
+  resolveTestAgentId?: string;
   casTestAgentId?: string;
   casTestFolderId?: string;
   /**
@@ -202,6 +203,7 @@ function validateConfig(rawConfig: Record<string, unknown>): IntegrationConfig {
     jobsTestFolderId: typeof rawConfig.jobsTestFolderId === 'string' ? rawConfig.jobsTestFolderId : undefined,
     tasksTestUserGroupId: typeof rawConfig.tasksTestUserGroupId === 'string' ? rawConfig.tasksTestUserGroupId : undefined,
     tasksTestUserId: typeof rawConfig.tasksTestUserId === 'string' ? rawConfig.tasksTestUserId : undefined,
+    resolveTestAgentId: typeof rawConfig.resolveTestAgentId === 'string' ? rawConfig.resolveTestAgentId : undefined,
     casTestAgentId: typeof rawConfig.casTestAgentId === 'string' ? rawConfig.casTestAgentId : undefined,
     casTestFolderId: typeof rawConfig.casTestFolderId === 'string' ? rawConfig.casTestFolderId : undefined,
     integrationServiceTestConnectorKey: typeof rawConfig.integrationServiceTestConnectorKey === 'string' ? rawConfig.integrationServiceTestConnectorKey : undefined,
@@ -271,6 +273,7 @@ export function loadIntegrationConfig(): IntegrationConfig {
     jobsTestFolderId: process.env.JOBS_TEST_FOLDER_ID || undefined,
     tasksTestUserGroupId: process.env.TASKS_TEST_USER_GROUP_ID || undefined,
     tasksTestUserId: process.env.TASKS_TEST_USER_ID || undefined,
+    resolveTestAgentId: process.env.INTEGRATION_TEST_RESOLVE_AGENT_ID || undefined,
     casTestAgentId: process.env.CAS_TEST_AGENT_ID || undefined,
     casTestFolderId: process.env.CAS_TEST_FOLDER_ID || undefined,
     integrationServiceTestConnectorKey: process.env.INTEGRATION_SERVICE_TEST_CONNECTOR_KEY || undefined,

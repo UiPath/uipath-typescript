@@ -176,6 +176,16 @@
                 "default": "./dist/maestro-processes/index.cjs"
             }
         },
+        "./resolve": {
+            "import": {
+                "types": "./dist/resolve/index.d.ts",
+                "default": "./dist/resolve/index.mjs"
+            },
+            "require": {
+                "types": "./dist/resolve/index.d.ts",
+                "default": "./dist/resolve/index.cjs"
+            }
+        },
         "./conversational-agent": {
             "import": {
                 "types": "./dist/conversational-agent/index.d.ts",

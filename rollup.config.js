@@ -181,6 +181,11 @@ const serviceEntries = [
     output: 'maestro-processes/index'
   },
   {
+    name: 'resolve',
+    input: 'src/services/resolve/index.ts',
+    output: 'resolve/index'
+  },
+  {
     name: 'conversational-agent',
     input: 'src/services/conversational-agent/index.ts',
     output: 'conversational-agent/index'

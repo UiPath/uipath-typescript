@@ -18,6 +18,8 @@ export * from './models/maestro';
 export * from './models/orchestrator';
 export * from './models/action-center';
 export * from './models/conversational-agent';
+export type { ResolveOptions, ResolveCreateRequest, ResolveSendRequest, ResolveWaitOptions, ResolveReceipt, ResolveMessage, ResolveSource, ResolveCitation, ResolveTurn } from './models/resolve/resolve.types';
+export * from './models/resolve/resolve.models';
 export * from './models/agents';
 export * as DuFramework from './models/document-understanding/framework';
 export * from './models/document-understanding/validation.types';

@@ -471,3 +471,11 @@ Caller's platform roles govern access
 | `getById()` | `Traces.Api` |
 | `getAll()` | `Traces.Api` |
 | `query()` | `Traces.Api` |
+
+## Resolve
+
+| Method | Delegated user scope |
+|---|---|
+| `create`, `send`, `history`, `turn`, `waitForReplies`, `resume`, `delete` | `CX.Conversations` |
+
+`open` is local and requires no scope.

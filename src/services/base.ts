@@ -1,6 +1,6 @@
 import { ApiClient } from '../core/http/api-client';
 import type { PublicAppTransport } from '../core/http/public-app-client';
-import { RequestSpec } from '../models/common/request-spec';
+import type { ApiRequestSpec } from '@/models/common/http.internal-types';
 import { PaginatedResponse, PaginationOptions } from '../utils/pagination/types';
 import {
   InternalPaginationOptions,
@@ -103,14 +103,14 @@ export class BaseService {
    */
   protected createPaginationServiceAccess(): PaginationServiceAccess {
     return {
-      get: <T>(path: string, options?: RequestSpec) => this.get<T>(path, options || {}),
-      post: <T>(path: string, body?: unknown, options?: RequestSpec) => this.post<T>(path, body, options || {}),
+      get: <T>(path: string, options?: ApiRequestSpec) => this.get<T>(path, options || {}),
+      post: <T>(path: string, body?: unknown, options?: ApiRequestSpec) => this.post<T>(path, body, options || {}),
       requestWithPagination: <T>(method: string, path: string, paginationOptions: PaginationOptions, options: RequestWithPaginationOptions) =>
         this.requestWithPagination<T>(method, path, paginationOptions, options)
     };
   }
 
-  protected async request<T>(method: string, path: string, options: RequestSpec = {}): Promise<ApiResponse<T>> {
+  protected async request<T>(method: string, path: string, options: ApiRequestSpec = {}): Promise<ApiResponse<T>> {
     switch (method.toUpperCase()) {
       case 'GET':
         return this.get<T>(path, options);
@@ -127,14 +127,14 @@ export class BaseService {
     }
   }
 
-  protected async requestWithSpec<T>(spec: RequestSpec): Promise<ApiResponse<T>> {
+  protected async requestWithSpec<T>(spec: ApiRequestSpec): Promise<ApiResponse<T>> {
     if (!spec.method || !spec.url) {
       throw new Error('Request spec must include method and url');
     }
     return this.request<T>(spec.method, spec.url, spec);
   }
 
-  protected async get<T>(path: string, options: RequestSpec = {}): Promise<ApiResponse<T>> {
+  protected async get<T>(path: string, options: ApiRequestSpec = {}): Promise<ApiResponse<T>> {
     if (this.publicApp?.serves(path)) {
       return { data: (await this.publicApp.request('GET', path, { params: options.params })) as T };
     }
@@ -142,7 +142,7 @@ export class BaseService {
     return { data: response };
   }
 
-  protected async post<T>(path: string, data?: unknown, options: RequestSpec = {}): Promise<ApiResponse<T>> {
+  protected async post<T>(path: string, data?: unknown, options: ApiRequestSpec = {}): Promise<ApiResponse<T>> {
     if (this.publicApp?.serves(path)) {
       return { data: (await this.publicApp.request('POST', path, { body: data, params: options.params })) as T };
     }
@@ -150,17 +150,17 @@ export class BaseService {
     return { data: response };
   }
 
-  protected async put<T>(path: string, data?: unknown, options: RequestSpec = {}): Promise<ApiResponse<T>> {
+  protected async put<T>(path: string, data?: unknown, options: ApiRequestSpec = {}): Promise<ApiResponse<T>> {
     const response = await this.#apiClient.put<T>(path, data, options);
     return { data: response };
   }
 
-  protected async patch<T>(path: string, data?: unknown, options: RequestSpec = {}): Promise<ApiResponse<T>> {
+  protected async patch<T>(path: string, data?: unknown, options: ApiRequestSpec = {}): Promise<ApiResponse<T>> {
     const response = await this.#apiClient.patch<T>(path, data, options);
     return { data: response };
   }
 
-  protected async delete<T>(path: string, options: RequestSpec = {}): Promise<ApiResponse<T>> {
+  protected async delete<T>(path: string, options: ApiRequestSpec = {}): Promise<ApiResponse<T>> {
     const response = await this.#apiClient.delete<T>(path, options);
     return { data: response };
   }

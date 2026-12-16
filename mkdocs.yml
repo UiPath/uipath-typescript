@@ -216,6 +216,7 @@ nav:
               - Exchanges: api/interfaces/ExchangeServiceModel.md
               - Messages: api/interfaces/MessageServiceModel.md
               - User Settings: api/interfaces/UserSettingsServiceModel.md
+            - Resolve: resolve.md
             - Feedback: api/interfaces/FeedbackServiceModel.md
             - Memory Spaces: api/interfaces/AgentMemoryServiceModel.md
           - Attachments:
