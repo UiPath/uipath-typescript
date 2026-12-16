@@ -162,10 +162,17 @@ describe('Resolve over the authenticated client', () => {
     expect(fetch).toHaveBeenCalledOnce();
   });
 
-  it('checks status again after timeout and leaves the turn resumable', async () => {
+  it('rechecks once at the deadline even if the poll timer wakes a millisecond early', async () => {
+    vi.useFakeTimers();
     const { chat, fetch } = setup();
     fetch.mockResolvedValueOnce(turn('running')).mockResolvedValueOnce(turn('pending'));
-    await expect(chat.waitForReplies(42, { timeoutMs: 40 })).rejects.toMatchObject({ reason: 'timeout', seq: 42 });
+    const result = expect(chat.waitForReplies(42, { timeoutMs: 40 })).rejects.toMatchObject({ reason: 'timeout', seq: 42 });
+    await vi.advanceTimersByTimeAsync(0);
+    vi.setSystemTime(Date.now() - 1);
+    await vi.advanceTimersByTimeAsync(40);
+    expect(fetch).toHaveBeenCalledOnce();
+    await vi.advanceTimersByTimeAsync(1);
+    await result;
     expect(fetch).toHaveBeenCalledTimes(2);
   });
 

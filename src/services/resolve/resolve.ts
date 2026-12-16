@@ -178,9 +178,15 @@ export class ResolveService extends BaseService implements ResolveServiceModel {
     if (!Number.isFinite(timeoutMs) || timeoutMs < 0 || timeoutMs > 600000) {
       throw new ValidationError({ message: 'Use a wait budget between 0 and 600000 ms' });
     }
-    const deadline = Date.now() + timeoutMs;
+    let nextPoll = Date.now();
+    const deadline = nextPoll + timeoutMs;
     for (;;) {
-      const remaining = deadline - Date.now();
+      const now = Date.now();
+      if (now < nextPoll) {
+        await delayBeforeRetry(nextPoll - now, signal);
+        continue;
+      }
+      const remaining = deadline - now;
       const finalCheck = remaining <= 0;
       const turn = await this.readTurn(id, seq, options, finalCheck ? REQUEST_TIMEOUT : Math.min(remaining, REQUEST_TIMEOUT))
         .catch((error: unknown) => {
@@ -192,7 +198,7 @@ export class ResolveService extends BaseService implements ResolveServiceModel {
       if (turn.state === 'settled') return this.readMessages(id, options, seq);
       if (turn.state === 'stalled') throw new ResolveRecoveryError(seq, 'stalled');
       if (finalCheck) throw new ResolveRecoveryError(seq, 'timeout');
-      await delayBeforeRetry(Math.min(POLL_INTERVAL, deadline - Date.now()), signal);
+      nextPoll = Math.min(deadline, Date.now() + POLL_INTERVAL);
     }
   }
 
