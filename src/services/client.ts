@@ -53,7 +53,10 @@ type ServiceConstructor<T extends BaseService> = new (client: IUiPath) => T;
 export class UiPath extends CoreUiPath {
   readonly #services = new Map<ServiceConstructor<BaseService>, BaseService>();
 
-  /** AgentHub chat completions. */
+  /**
+   * AgentHub chat completions.
+   * @internal
+   */
   get agentHub(): AgentHub { return this.#service(AgentHub); }
 
   /**
@@ -152,7 +155,10 @@ export class UiPath extends CoreUiPath {
   /** Conversation messages. */
   get messages(): Messages { return this.#service(Messages); }
 
-  /** The current user’s notification inbox. */
+  /**
+   * The current user’s notification inbox.
+   * @internal
+   */
   get notifications(): Notifications { return this.#service(Notifications); }
 
   /**
@@ -161,7 +167,10 @@ export class UiPath extends CoreUiPath {
    */
   get ontologies(): Ontologies { return this.#service(Ontologies); }
 
-  /** Document Understanding operations in Orchestrator. */
+  /**
+   * Document Understanding operations in Orchestrator.
+   * @internal
+   */
   get orchestratorDuModule(): OrchestratorDuModule { return this.#service(OrchestratorDuModule); }
 
   /** Users in the Orchestrator tenant. */
@@ -185,7 +194,10 @@ export class UiPath extends CoreUiPath {
   /** Platform settings. */
   get settings(): Settings { return this.#service(Settings); }
 
-  /** Notification subscriptions. */
+  /**
+   * Notification subscriptions.
+   * @internal
+   */
   get subscriptions(): Subscriptions { return this.#service(Subscriptions); }
 
   /** Action Center task catalogs. */
