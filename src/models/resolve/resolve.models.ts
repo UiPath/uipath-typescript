@@ -11,28 +11,33 @@ export interface ResolveConversation {
    * Submit text and return its durable receipt.
    * @param request - Reviewed text and a stable UUID v4 retry key.
    * @param options - Cancellation and applicable wait settings.
+   * @returns A {@link ResolveReceipt} with the input sequence to poll.
    */
   send(request: ResolveSendRequest, options?: ResolveOptions): Promise<ResolveReceipt>;
   /**
    * Read every visible entry in order.
    * @param options - Cancellation and applicable wait settings.
+   * @returns An array of {@link ResolveMessage} entries in sequence order.
    */
   history(options?: ResolveOptions): Promise<ResolveMessage[]>;
   /**
    * Check the turn for this input sequence.
    * @param seq - Sequence returned by send.
    * @param options - Cancellation and applicable wait settings.
+   * @returns A {@link ResolveTurn} describing the current state of the input.
    */
   turn(seq: number, options?: ResolveOptions): Promise<ResolveTurn>;
   /**
    * Wait until settled and read this input's assistant messages.
    * @param seq - Sequence returned by send.
    * @param options - Cancellation and applicable wait settings.
+   * @returns An array of assistant {@link ResolveMessage} entries for this turn.
    */
   waitForReplies(seq: number, options?: ResolveWaitOptions): Promise<ResolveMessage[]>;
   /**
    * Resume the most recent user turn without submitting it again.
    * @param options - Cancellation and applicable wait settings.
+   * @returns An array of assistant {@link ResolveMessage} entries for the resumed turn.
    */
   resume(options?: ResolveWaitOptions): Promise<ResolveMessage[]>;
   /**
