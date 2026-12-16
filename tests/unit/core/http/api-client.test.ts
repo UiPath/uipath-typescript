@@ -10,7 +10,8 @@ import { JOB_KEY } from '../../../../src/utils/constants/headers';
 import { TRACE_CONTEXT_KEY } from '@/core/context/trace';
 import { SESSION_TRACER_KEY } from '@/core/tracing/constants';
 import type { SessionTracer } from '@/core/tracing/types';
-import { TRACE_CONTEXT_TEST_CONSTANTS, TRACEPARENT_REGEX } from '@tests/utils/constants/tracing';
+import { TRACE_CONTEXT_TEST_CONSTANTS, TRACE_TEST_CONSTANTS, TRACEPARENT_REGEX } from '@tests/utils/constants/tracing';
+import { LICENSING_CONTEXT_TEST_CONSTANTS } from '@tests/utils/constants/licensing';
 import { ValidationError } from '@/core/errors/validation';
 import { NotFoundError } from '@/core/errors/not-found';
 import { CONTENT_TYPES, RESPONSE_TYPES } from '@/utils/constants/headers';
@@ -57,6 +58,34 @@ function createClient(
     clientConfig,
   );
 }
+
+describe('ApiClient licensing context', () => {
+  const HOST_KEY = Symbol.for(TRACE_TEST_CONSTANTS.HOST_KEY);
+
+  afterEach(() => {
+    Reflect.deleteProperty(globalThis, HOST_KEY);
+  });
+
+  it('sends the licensing context the host reports, and a caller header overrides it', async () => {
+    Reflect.set(globalThis, HOST_KEY, {
+      capability: () => ({ current: () => LICENSING_CONTEXT_TEST_CONSTANTS.LICENSING_CONTEXT }),
+    });
+    const client = createClient();
+
+    await client.get('/test');
+    expect(capturedHeaders[LICENSING_CONTEXT_TEST_CONSTANTS.HEADER]).toBe(LICENSING_CONTEXT_TEST_CONSTANTS.LICENSING_CONTEXT);
+
+    await client.get('/test', { headers: { [LICENSING_CONTEXT_TEST_CONSTANTS.HEADER]: LICENSING_CONTEXT_TEST_CONSTANTS.OTHER_LICENSING_CONTEXT } });
+    expect(capturedHeaders[LICENSING_CONTEXT_TEST_CONSTANTS.HEADER]).toBe(LICENSING_CONTEXT_TEST_CONSTANTS.OTHER_LICENSING_CONTEXT);
+  });
+
+  it('sends no licensing context without a host', async () => {
+    const client = createClient();
+    await client.get('/test');
+
+    expect(capturedHeaders).not.toHaveProperty(LICENSING_CONTEXT_TEST_CONSTANTS.HEADER);
+  });
+});
 
 describe('ApiClient traceparent', () => {
   it('injects a traceparent header with correct W3C format', async () => {
