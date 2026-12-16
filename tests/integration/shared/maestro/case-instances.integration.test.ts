@@ -44,6 +44,8 @@ describeIntegration('Maestro Case Instances - Integration Tests', 'both', modes,
     if (!config.maestroCaseProcessKey || !config.folderId || !config.folderKey) {
       return null;
     }
+    // Taken before the orphan listing so the whole helper stays inside its callers' 240 s
+    const deadline = Date.now() + 180_000;
 
     // Reuse an existing Running instance of the fixture process before starting a new
     // one — interrupted runs leave them Running indefinitely (the human task never
@@ -73,7 +75,6 @@ describeIntegration('Maestro Case Instances - Integration Tests', 'both', modes,
     // The fixture's human task currently fails about 10 s after the start, which ends
     // the instance: poll every second, and start another when one ended before a poll
     // saw it Running.
-    const deadline = Date.now() + 180_000;
     let started = 0;
     let status: string | null = null;
     let lastError: unknown;
