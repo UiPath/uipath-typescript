@@ -29,6 +29,8 @@ export const CONVERSATIONAL_AGENT_TEST_CONSTANTS = {
 
   // Conversation identifiers
   CONVERSATION_ID: '4cc1935e-bb8a-40fd-b00c-63a4d85112b2',
+  /** A conversation with no active session, for lookups that must miss. */
+  UNKNOWN_CONVERSATION_ID: 'unknown-conversation-id',
   CONVERSATION_LABEL: 'Test Conversation',
   CONVERSATION_USER_ID: 'user-123',
   CONVERSATION_ORG_ID: 'org-456',

@@ -63,7 +63,7 @@ describeIntegration('Maestro Process Instances - Integration Tests', 'both', mod
       { folderId: Number(config.folderId) }
     );
     seededFaultedJobKey = job.key;
-  }, 60_000);
+  });
 
   describe('getAll', () => {
     it('should retrieve all process instances', async () => {
@@ -401,7 +401,7 @@ describeIntegration('Maestro Process Instances - Integration Tests', 'both', mod
         throw new Error(
           'No settled process instance with execution history found — cannot test getExecutionHistory'
         );
-      }, 60_000);
+      });
 
       it('should retrieve execution history', () => {
         expect(executionHistory).toBeDefined();

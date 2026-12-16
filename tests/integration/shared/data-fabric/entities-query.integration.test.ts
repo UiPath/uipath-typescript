@@ -132,7 +132,7 @@ describeIntegration('Data Fabric Entities Query - Integration Tests', 'both', mo
         expect((item as Record<string, unknown>).cnt).toBeGreaterThanOrEqual(1);
       });
       expect(none.items).toHaveLength(0);
-    }, 60_000);
+    });
 
     // Regression guard: DF reads `expansionLevel` only from the URL on POST record endpoints.
     // If the SDK sends it in the body, DF silently ignores it and every level collapses to L0.
@@ -313,7 +313,7 @@ describeIntegration('Data Fabric Entities Query - Integration Tests', 'both', mo
           expect(item[`${baseEntityName}.${joinFieldName}`]).toBe(baseOnlyValue);
           expect(item[`${relatedEntity}.${relatedFieldName}`]).toBeUndefined();
         });
-      }, 60_000);
+      });
 
       it('should return only matched rows for an INNER join', async () => {
         const [unmatched, matched] = await Promise.all([
@@ -331,7 +331,7 @@ describeIntegration('Data Fabric Entities Query - Integration Tests', 'both', mo
         matched.items.forEach((item) => {
           expect(item[`${relatedEntity}.${relatedFieldName}`]).toBe(matchedValue);
         });
-      }, 60_000);
+      });
     });
 
     it('should reject a join to a nonexistent entity', async () => {

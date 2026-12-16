@@ -28,6 +28,7 @@ export const JOB_TEST_CONSTANTS = {
   BLOB_URI: 'https://blob.storage.example.com/output/file.json',
   BLOB_CONTENT: '{"largeResult": "data from blob"}',
   PARSED_BLOB_OUTPUT: { largeResult: 'data from blob' },
+  INVALID_JSON_CONTENT: 'not valid json',
 
   // Resume
   INPUT_ARGUMENTS: { approved: true },

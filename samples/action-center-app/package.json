@@ -2,7 +2,7 @@
   "name": "action-center-app",
   "private": true,
   "version": "1.0.0",
-  "description": "Minimal React + TypeScript Coded App demonstrating the UiPath TypeScript SDK Tasks (Action Center) service \u2014 list, assign, reassign, unassign, complete, and create tasks.",
+  "description": "Minimal React + TypeScript Coded App demonstrating the UiPath TypeScript SDK Tasks (Action Center) service — list, assign, reassign, unassign, complete, and create tasks.",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -38,6 +38,6 @@
     "tailwindcss": "^4.1.17",
     "typescript": "~5.8.3",
     "typescript-eslint": "^8.44.0",
-    "vite": "^8.1.0"
+    "vite": "^8.1.7"
   }
 }

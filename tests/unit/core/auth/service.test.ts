@@ -139,6 +139,68 @@ describe('AuthService', () => {
     });
   });
 
+  describe('authenticate (non-browser)', () => {
+    it('should resolve to false without starting a sign-in outside the browser', async () => {
+      const service = createService(TEST_CONSTANTS.ORGANIZATION_ID);
+
+      await expect(service.authenticate({
+        baseUrl: TEST_CONSTANTS.BASE_URL,
+        orgName: TEST_CONSTANTS.ORGANIZATION_ID,
+        tenantName: TEST_CONSTANTS.TENANT_ID,
+        clientId,
+        redirectUri,
+        scope,
+      })).resolves.toBe(false);
+
+      expect(service.hasValidToken()).toBe(false);
+    });
+  });
+
+  describe('authenticateWithSecret', () => {
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    it('should store the secret as the current token', () => {
+      const service = createService(TEST_CONSTANTS.ORGANIZATION_ID);
+
+      expect(service.authenticateWithSecret(TEST_CONSTANTS.CLIENT_SECRET)).toBe(true);
+
+      expect(service.getToken()).toBe(TEST_CONSTANTS.CLIENT_SECRET);
+    });
+
+    it('should log the failure and return false when the token cannot be stored', () => {
+      const service = createService(TEST_CONSTANTS.ORGANIZATION_ID);
+      const error = new Error(TEST_CONSTANTS.ERROR_MESSAGE);
+      vi.spyOn(service.getTokenManager(), 'setToken').mockImplementation(() => {
+        throw error;
+      });
+      const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+      expect(service.authenticateWithSecret(TEST_CONSTANTS.CLIENT_SECRET)).toBe(false);
+
+      expect(consoleError).toHaveBeenCalledWith('Failed to authenticate with secret', error);
+    });
+  });
+
+  describe('PKCE', () => {
+    it('should derive the S256 code challenge of a code verifier', async () => {
+      const service = createService(TEST_CONSTANTS.ORGANIZATION_ID);
+
+      await expect(service.generateCodeChallenge(TEST_CONSTANTS.PKCE_CODE_VERIFIER)).resolves.toBe(TEST_CONSTANTS.PKCE_CODE_CHALLENGE);
+    });
+
+    it('should generate a URL-safe code verifier that differs on every call', () => {
+      const service = createService(TEST_CONSTANTS.ORGANIZATION_ID);
+
+      const first = service.generateCodeVerifier();
+      const second = service.generateCodeVerifier();
+
+      expect(first).toMatch(/^[A-Za-z0-9_-]{43}$/);
+      expect(second).not.toBe(first);
+    });
+  });
+
   describe('exchangeCode', () => {
     afterEach(() => {
       vi.restoreAllMocks();

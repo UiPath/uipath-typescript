@@ -238,11 +238,15 @@ describeIntegration('Orchestrator Buckets - Integration Tests', 'both', modes, (
       const { buckets } = getServices();
       const bucket = await getBucketForTest('read URI test');
 
-      const metadata = await buckets.getFileMetaData(bucket.bucketId, bucket.folderId);
-
-      expect(metadata.items.length, 'No files in bucket to get read URI for').toBeGreaterThan(0);
-
-      const fileName = metadata.items[0].path;
+      // Its own file: one listed from the bucket can be deleted by a concurrent run
+      const fileName = `/integration-readuri-${mode}-${Date.now()}.txt`;
+      await buckets.uploadFile(
+        bucket.bucketId,
+        fileName,
+        Buffer.from(createTestFileContent(fileName), 'utf-8'),
+        { folderId: bucket.folderId },
+      );
+      trackUploadedFile(bucket.bucketId, fileName, bucket.folderId);
 
       const result = await buckets.getReadUri(bucket.bucketId, fileName, { folderId: bucket.folderId });
 

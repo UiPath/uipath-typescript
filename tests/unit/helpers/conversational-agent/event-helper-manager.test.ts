@@ -2,6 +2,7 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { ConversationEventHelperManagerImpl } from '@/services/conversational-agent/helpers/conversation-event-helper-manager';
 import { SessionEventHelperImpl } from '@/services/conversational-agent/helpers/session-event-helper';
+import { ExchangeEventHelperImpl } from '@/services/conversational-agent/helpers/exchange-event-helper';
 
 // ===== TEST CONSTANTS =====
 const CONVERSATION_ID = 'test-conv-id';
@@ -387,6 +388,53 @@ describe('ConversationEventHelperManager', () => {
       const { manager } = createManager();
 
       expect(manager.toString()).toBe('ConversationEventHelperManager()');
+    });
+  });
+
+  describe('unhandled error dispatch', () => {
+    const createExchange = () => {
+      const { manager, session } = createManagerWithSession();
+      return { manager, exchange: session.startExchange({ exchangeId: 'ex-unhandled' }) as ExchangeEventHelperImpl };
+    };
+
+    it('should raise an asynchronous error describing the source when no unhandled error start handler exists', async () => {
+      const { exchange } = createExchange();
+      const vitestListeners = process.listeners('unhandledRejection');
+      const unhandledRejection = new Promise<unknown>((resolve) => {
+        process.removeAllListeners('unhandledRejection');
+        process.once('unhandledRejection', resolve);
+      });
+
+      let reason: unknown;
+      try {
+        exchange.dispatch({
+          exchangeId: 'ex-unhandled',
+          exchangeError: { errorId: 'err-unhandled', startError: { message: 'boom' } },
+        });
+        reason = await unhandledRejection;
+      } finally {
+        process.removeAllListeners('unhandledRejection');
+        vitestListeners.forEach(listener => process.on('unhandledRejection', listener));
+      }
+
+      expect(reason).toBeInstanceOf(Error);
+      expect((reason as Error).message).toContain('Unhandled Conversation Event Error err-unhandled');
+      expect((reason as Error).message).toContain('boom');
+    });
+
+    it('should dispatch to the unhandled error end handler when no other handler consumes the error end', () => {
+      const { manager, exchange } = createExchange();
+      const unhandledEndSpy = vi.fn();
+      manager.onUnhandledErrorEnd(unhandledEndSpy);
+
+      exchange.dispatch({
+        exchangeId: 'ex-unhandled',
+        exchangeError: { errorId: 'err-end', endError: {} },
+      });
+
+      expect(unhandledEndSpy).toHaveBeenCalledWith(
+        expect.objectContaining({ errorId: 'err-end', source: exchange })
+      );
     });
   });
 });

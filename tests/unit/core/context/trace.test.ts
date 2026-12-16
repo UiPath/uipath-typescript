@@ -152,6 +152,10 @@ describe('referenceBaggage', () => {
 });
 
 describe('traceHeaders', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it('sends a one-off id on both trace headers for an untraced call', () => {
     const headers = traceHeaders(undefined, C.API_URL, C.API_BASE_URL);
 
@@ -174,5 +178,18 @@ describe('traceHeaders', () => {
   it.each([C.OTHER_ORIGIN_URL, 'not a url'])('sends no trace header to %s', (url) => {
     expect(traceHeaders({ traceId: C.TRACE_ID, baggage: C.BAGGAGE }, url, C.API_BASE_URL)).toEqual({});
     expect(traceHeaders(undefined, url, C.API_BASE_URL)).toEqual({});
+  });
+
+  it('says once, by error class only, that a request address could not be read', async () => {
+    vi.resetModules();
+    const fresh = await import('@/core/context/trace');
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+    fresh.traceHeaders(undefined, 'not a url', C.API_BASE_URL);
+    fresh.traceHeaders(undefined, 'still not a url', C.API_BASE_URL);
+
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('could not read a request address'), 'TypeError');
+    expect(JSON.stringify(warn.mock.calls)).not.toContain('not a url');
   });
 });

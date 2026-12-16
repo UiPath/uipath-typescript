@@ -9,6 +9,36 @@ export const ERROR_PARSER_TEST_CONSTANTS = {
   ORCHESTRATOR_ERROR_CODE: 1101,
   ORCHESTRATOR_TRACE_ID: '00-d0c08db7f3eeac1477da0882ffc7-35f88125b7e01d82-01',
 
+  // Entity (Data Fabric) error shape: { error, traceId }.
+  ENTITY_ERROR_MESSAGE: 'Entity record could not be saved.',
+  ENTITY_TRACE_ID: 'entity-trace-0001',
+
+  // PIMS/Maestro error shape: { type, title, status, errors?, traceId? }.
+  PIMS_ERROR_TYPE: 'PIMS-150001',
+  PIMS_ERROR_TITLE: 'One or more validation errors occurred.',
+  PIMS_ERROR_STATUS: 400,
+  PIMS_TRACE_ID: 'pims-trace-0001',
+  PIMS_FIELD_ERRORS: { name: ['is required', 'is too short'], version: ['is invalid'] },
+  PIMS_FIELD_ERRORS_MESSAGE: 'name: is required, is too short; version: is invalid',
+
+  // Unrecognised JSON error body (no known format) and the generic fallback message.
+  GENERIC_FALLBACK_MESSAGE: 'An error occurred',
+  GENERIC_UNKNOWN_BODY: { unexpected: 'shape' },
+  BAD_GATEWAY_STATUS_TEXT: 'Bad Gateway',
+  INTERNAL_ERROR_STATUS_TEXT: 'Internal Server Error',
+
+  // Request id header value used when a non-JSON error carries X-Request-Id.
+  REQUEST_ID_HEADER: 'x-request-id',
+  REQUEST_ID: 'req-0001',
+
+  // Body stream that fails mid-read.
+  STREAM_FAILURE_MESSAGE: 'stream failed',
+
+  // Factory / server error fixtures.
+  FACTORY_MESSAGE: 'Something went wrong',
+  FACTORY_REQUEST_ID: 'factory-req-0001',
+  UNKNOWN_CLIENT_STATUS: 418,
+
   // A representative non-JSON error body — Azure Storage answers in XML, which
   // is what a failed attachment or bucket upload surfaces.
   XML_ERROR_BODY:

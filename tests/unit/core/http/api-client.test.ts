@@ -8,8 +8,12 @@ import { HTTP_TEST_CONSTANTS } from '../../../utils/constants/http';
 import { JOB_TEST_CONSTANTS } from '../../../utils/constants/jobs';
 import { JOB_KEY } from '../../../../src/utils/constants/headers';
 import { TRACE_CONTEXT_KEY } from '@/core/context/trace';
+import { SESSION_TRACER_KEY } from '@/core/tracing/constants';
+import type { SessionTracer } from '@/core/tracing/types';
 import { TRACE_CONTEXT_TEST_CONSTANTS, TRACEPARENT_REGEX } from '@tests/utils/constants/tracing';
 import { ValidationError } from '@/core/errors/validation';
+import { NotFoundError } from '@/core/errors/not-found';
+import { CONTENT_TYPES, RESPONSE_TYPES } from '@/utils/constants/headers';
 import { IDENTITY_API_BASE, IDENTITY_BASE, ORCHESTRATOR_BASE } from '@/utils/constants/endpoints';
 
 const mockTokenManager = {
@@ -41,9 +45,13 @@ beforeEach(() => {
   });
 });
 
-function createClient(clientConfig = {}, context: Pick<ExecutionContext, 'get'> = mockExecutionContext) {
+function createClient(
+  clientConfig = {},
+  context: Pick<ExecutionContext, 'get'> = mockExecutionContext,
+  configOverrides: Record<string, string> = {},
+) {
   return new ApiClient(
-    mockConfig as any,
+    { ...mockConfig, ...configOverrides } as any,
     context as any,
     mockTokenManager as any,
     clientConfig,
@@ -166,6 +174,113 @@ describe('ApiClient session trace context', () => {
     await createClient({}, context).get('/test');
 
     expect(capturedHeaders['x-uipath-traceparent-id']).toMatch(TRACEPARENT_REGEX);
+  });
+});
+
+describe('ApiClient session tracer', () => {
+  const callTrace = { traceId: TRACE_CONTEXT_TEST_CONSTANTS.TRACE_ID, spanId: TRACE_CONTEXT_TEST_CONSTANTS.OTHER_SPAN_ID };
+  let end: ReturnType<typeof vi.fn>;
+  let tracer: SessionTracer & { startHttpCall: ReturnType<typeof vi.fn> };
+
+  function recordedContext(): ExecutionContext {
+    const context = new ExecutionContext();
+    context.set(TRACE_CONTEXT_KEY, () => ({
+      traceId: TRACE_CONTEXT_TEST_CONSTANTS.TRACE_ID,
+      spanId: TRACE_CONTEXT_TEST_CONSTANTS.SPAN_ID,
+    }));
+    context.set(SESSION_TRACER_KEY, tracer);
+    return context;
+  }
+
+  beforeEach(() => {
+    end = vi.fn();
+    tracer = { startHttpCall: vi.fn().mockReturnValue({ trace: callTrace, end }), startJobStart: vi.fn() };
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it('records the request by its method and path', async () => {
+    await createClient({}, recordedContext()).get('/test');
+
+    expect(tracer.startHttpCall).toHaveBeenCalledWith('GET', 'test');
+  });
+
+  it('sends the trace context of the request record, so server records sit under it', async () => {
+    await createClient({}, recordedContext()).get('/test');
+
+    const expected = `00-${callTrace.traceId}-${callTrace.spanId}-01`;
+    expect(capturedHeaders['x-uipath-traceparent-id']).toBe(expected);
+    expect(capturedHeaders['traceparent']).toBeUndefined();
+  });
+
+  it('ends the record with the response status', async () => {
+    await createClient({}, recordedContext()).get('/test');
+
+    expect(end).toHaveBeenCalledWith({ statusCode: 200 });
+  });
+
+  it('ends the record only once the body is read, so the code awaiting the call runs inside its click', async () => {
+    let bodyReadBeforeEnd = false;
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      get bodyUsed() {
+        return bodyReadBeforeEnd;
+      },
+      text: () => {
+        bodyReadBeforeEnd = true;
+        return Promise.resolve(JSON.stringify({ result: 'ok' }));
+      },
+    }));
+    let endedAfterBody: boolean | undefined;
+    end.mockImplementation(() => {
+      endedAfterBody = bodyReadBeforeEnd;
+    });
+
+    await createClient({}, recordedContext()).get('/test');
+
+    expect(endedAfterBody).toBe(true);
+  });
+
+  it('ends the record with the status and the error of a refused request', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ message: 'nope' }), { status: 404, headers: { 'Content-Type': 'application/json' } })
+    ));
+
+    await expect(createClient({}, recordedContext()).get('/test')).rejects.toBeInstanceOf(NotFoundError);
+
+    expect(end).toHaveBeenCalledWith({ statusCode: 404, error: expect.objectContaining({ type: 'NotFoundError' }) });
+  });
+
+  it('ends the record with the error when the request never got an answer', async () => {
+    const failure = new TypeError('Failed to fetch');
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(failure));
+
+    await expect(createClient({}, recordedContext()).get('/test')).rejects.toBeInstanceOf(NetworkError);
+
+    expect(end).toHaveBeenCalledWith({ error: failure });
+  });
+
+  it('falls back to the session trace context when the request cannot be recorded', async () => {
+    tracer.startHttpCall.mockReturnValue(undefined);
+
+    await createClient({}, recordedContext()).get('/test');
+
+    expect(capturedHeaders['x-uipath-traceparent-id']).toBe(
+      `00-${TRACE_CONTEXT_TEST_CONSTANTS.TRACE_ID}-${TRACE_CONTEXT_TEST_CONSTANTS.SPAN_ID}-01`
+    );
+  });
+
+  it('ignores a stored value that is not a tracer', async () => {
+    const context = new ExecutionContext();
+    context.set(SESSION_TRACER_KEY, { startHttpCall: 'not a function' });
+
+    await createClient({}, context).get('/test');
+
+    expect(capturedHeaders['traceparent']).toMatch(TRACEPARENT_REGEX);
   });
 });
 
@@ -449,5 +564,108 @@ describe('ApiClient request path', () => {
     expect(capturedUrl).toBe(
       `${TEST_CONSTANTS.BASE_URL}/${TEST_CONSTANTS.ORGANIZATION_ID}/${TEST_CONSTANTS.TENANT_ID}/${ORCHESTRATOR_BASE}/odata/Jobs`,
     );
+  });
+});
+
+describe('ApiClient response body', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  function stubResponse(response: Response) {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response));
+  }
+
+  it('returns undefined for a 204 No Content response', async () => {
+    stubResponse(new Response(null, { status: HTTP_TEST_CONSTANTS.STATUS_NO_CONTENT }));
+
+    const result = await createClient().delete('/test');
+
+    expect(result).toBeUndefined();
+  });
+
+  it('returns the response body as a Blob when the blob response type is requested', async () => {
+    stubResponse(new Response(HTTP_TEST_CONSTANTS.BLOB_BODY, { status: HTTP_TEST_CONSTANTS.STATUS_OK }));
+
+    const result = await createClient().get<Blob>('/test', { responseType: RESPONSE_TYPES.BLOB });
+
+    expect(result).toBeInstanceOf(Blob);
+    expect(await result.text()).toBe(HTTP_TEST_CONSTANTS.BLOB_BODY);
+  });
+
+  it('returns the raw text when the request asks for XML', async () => {
+    stubResponse(new Response(HTTP_TEST_CONSTANTS.XML_BODY, { status: HTTP_TEST_CONSTANTS.STATUS_OK }));
+
+    const result = await createClient().get<string>('/test', { headers: { Accept: CONTENT_TYPES.XML } });
+
+    expect(result).toBe(HTTP_TEST_CONSTANTS.XML_BODY);
+  });
+
+  it('returns the raw text when the XML accept header is lower-case', async () => {
+    stubResponse(new Response(HTTP_TEST_CONSTANTS.XML_BODY, { status: HTTP_TEST_CONSTANTS.STATUS_OK }));
+
+    const result = await createClient().get<string>('/test', { headers: { accept: CONTENT_TYPES.XML } });
+
+    expect(result).toBe(HTTP_TEST_CONSTANTS.XML_BODY);
+  });
+
+  it('returns undefined for a successful response with an empty body', async () => {
+    stubResponse(new Response('', { status: HTTP_TEST_CONSTANTS.STATUS_OK }));
+
+    const result = await createClient().get('/test');
+
+    expect(result).toBeUndefined();
+  });
+
+  it('parses a JSON body', async () => {
+    stubResponse(new Response(JSON.stringify(HTTP_TEST_CONSTANTS.JSON_BODY), { status: HTTP_TEST_CONSTANTS.STATUS_OK }));
+
+    const result = await createClient().get('/test');
+
+    expect(result).toEqual(HTTP_TEST_CONSTANTS.JSON_BODY);
+  });
+
+  it('throws a ServerError carrying the status when a successful response is not valid JSON', async () => {
+    stubResponse(new Response(HTTP_TEST_CONSTANTS.MALFORMED_JSON_BODY, { status: HTTP_TEST_CONSTANTS.STATUS_OK }));
+
+    const result = createClient().get('/test');
+
+    await expect(result).rejects.toBeInstanceOf(ServerError);
+    await expect(result).rejects.toMatchObject({
+      statusCode: HTTP_TEST_CONSTANTS.STATUS_OK,
+      message: expect.stringContaining('Server returned non-JSON response'),
+    });
+  });
+});
+
+describe('ApiClient request methods', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it.each(['put', 'patch'] as const)('sends the %s method with the JSON body', async (method) => {
+    const fetchMock = vi.fn().mockImplementation(async () => new Response(JSON.stringify(HTTP_TEST_CONSTANTS.JSON_BODY), { status: HTTP_TEST_CONSTANTS.STATUS_OK }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const result = await createClient()[method]('/test', HTTP_TEST_CONSTANTS.JSON_BODY);
+
+    expect(result).toEqual(HTTP_TEST_CONSTANTS.JSON_BODY);
+    const init = fetchMock.mock.calls[0][1] as RequestInit;
+    expect(init.method).toBe(method.toUpperCase());
+    expect(JSON.parse(init.body as string)).toEqual(HTTP_TEST_CONSTANTS.JSON_BODY);
+  });
+});
+
+describe('ApiClient getValidToken', () => {
+  it('returns the token from the token manager', async () => {
+    await expect(createClient().getValidToken()).resolves.toBe(TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN);
+  });
+
+  it('rejects with a ValidationError for a public app, which has no user token', async () => {
+    const client = createClient({}, mockExecutionContext, { appKey: HTTP_TEST_CONSTANTS.PUBLIC_APP_KEY });
+
+    await expect(client.getValidToken()).rejects.toBeInstanceOf(ValidationError);
   });
 });

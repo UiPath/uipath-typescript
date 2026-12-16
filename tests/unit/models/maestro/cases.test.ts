@@ -10,6 +10,8 @@ import {
 
 // ===== TEST SUITE =====
 describe('Case Models', () => {
+  const START_TIME = new Date('2026-04-01T00:00:00Z');
+  const END_TIME = new Date('2026-05-01T00:00:00Z');
   let mockService: CasesServiceModel;
 
   beforeEach(() => {
@@ -48,6 +50,20 @@ describe('Case Models', () => {
           endTime,
         });
       });
+
+      it('should throw when processKey is undefined', () => {
+        const caseObj = createCaseWithMethods(createMockCase({ processKey: undefined }), mockService);
+
+        expect(() => caseObj.getElementStats(START_TIME, END_TIME, MAESTRO_TEST_CONSTANTS.PACKAGE_VERSION)).toThrow('Process key is undefined');
+        expect(mockService.getElementStats).not.toHaveBeenCalled();
+      });
+
+      it('should throw when packageId is undefined', () => {
+        const caseObj = createCaseWithMethods(createMockCase({ packageId: undefined }), mockService);
+
+        expect(() => caseObj.getElementStats(START_TIME, END_TIME, MAESTRO_TEST_CONSTANTS.PACKAGE_VERSION)).toThrow('Package ID is undefined');
+        expect(mockService.getElementStats).not.toHaveBeenCalled();
+      });
     });
 
     describe('case.getInstanceStats()', () => {
@@ -67,6 +83,20 @@ describe('Case Models', () => {
           startTime,
           endTime,
         });
+      });
+
+      it('should throw when processKey is undefined', () => {
+        const caseObj = createCaseWithMethods(createMockCase({ processKey: undefined }), mockService);
+
+        expect(() => caseObj.getInstanceStats(START_TIME, END_TIME, MAESTRO_TEST_CONSTANTS.PACKAGE_VERSION)).toThrow('Process key is undefined');
+        expect(mockService.getInstanceStats).not.toHaveBeenCalled();
+      });
+
+      it('should throw when packageId is undefined', () => {
+        const caseObj = createCaseWithMethods(createMockCase({ packageId: undefined }), mockService);
+
+        expect(() => caseObj.getInstanceStats(START_TIME, END_TIME, MAESTRO_TEST_CONSTANTS.PACKAGE_VERSION)).toThrow('Package ID is undefined');
+        expect(mockService.getInstanceStats).not.toHaveBeenCalled();
       });
     });
 
@@ -88,6 +118,13 @@ describe('Case Models', () => {
           { processKeys: [MAESTRO_TEST_CONSTANTS.CASE_PROCESS_KEY] }
         );
       });
+
+      it('should throw when processKey is undefined', () => {
+        const caseObj = createCaseWithMethods(createMockCase({ processKey: undefined }), mockService);
+
+        expect(() => caseObj.getInstanceStatusTimeline(START_TIME, END_TIME)).toThrow('Process key is undefined');
+        expect(mockService.getInstanceStatusTimeline).not.toHaveBeenCalled();
+      });
     });
 
     describe('case.getIncidentsTimeline()', () => {
@@ -107,6 +144,13 @@ describe('Case Models', () => {
           endTime,
           { processKeys: [MAESTRO_TEST_CONSTANTS.CASE_PROCESS_KEY] }
         );
+      });
+
+      it('should throw when processKey is undefined', () => {
+        const caseObj = createCaseWithMethods(createMockCase({ processKey: undefined }), mockService);
+
+        expect(() => caseObj.getIncidentsTimeline(START_TIME, END_TIME)).toThrow('Process key is undefined');
+        expect(mockService.getIncidentsTimeline).not.toHaveBeenCalled();
       });
     });
   });

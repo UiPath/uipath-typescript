@@ -701,4 +701,45 @@ describe('ToolCallEventHelper', () => {
       expect(events).toEqual([{ n: 1 }, { n: 2 }]);
     });
   });
+
+  describe('deprecated end aliases', () => {
+    it('should emit endToolCall when sendEndToolCall is called', () => {
+      const { emitSpy, toolCall } = createToolCall();
+
+      toolCall.sendEndToolCall();
+
+      expect(toolCall.ended).toBe(true);
+      expect(toolCall.deleted).toBe(true);
+      expect(emitSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          exchange: expect.objectContaining({
+            message: expect.objectContaining({
+              toolCall: expect.objectContaining({ toolCallId: TOOL_CALL_ID, endToolCall: {} }),
+            }),
+          }),
+        })
+      );
+    });
+
+    it('should register an end handler through onEndToolCall and invoke it on dispatch', () => {
+      const { toolCall } = createToolCall();
+      const endSpy = vi.fn();
+      toolCall.onEndToolCall(endSpy);
+
+      toolCall.dispatch({ toolCallId: TOOL_CALL_ID, endToolCall: {} });
+
+      expect(endSpy).toHaveBeenCalledWith({});
+    });
+  });
+
+  describe('error scope', () => {
+    it('should report inErrorScope from the parent message', () => {
+      const { message, toolCall } = createToolCall();
+      expect(toolCall.inErrorScope).toBe(false);
+
+      message.sendErrorStart({ errorId: 'msg-err-1', message: 'message error' });
+
+      expect(toolCall.inErrorScope).toBe(true);
+    });
+  });
 });
