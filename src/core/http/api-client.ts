@@ -122,7 +122,7 @@ export class ApiClient {
       const response = await fetchWithRetry(
         fullUrl,
         { method, headers, body },
-        { retry: retrySettings, timeoutMs, signal: options.signal }
+        { retry: retrySettings, timeoutMs, signal: options.signal, ...(options.bufferReceipt && { bufferReceipt: true }) }
       );
 
       if (!response.ok) {
@@ -130,6 +130,10 @@ export class ApiClient {
         const httpError = ErrorFactory.createFromHttpStatus(response.status, errorInfo);
         tracedCall?.end({ statusCode: response.status, error: httpError });
         throw httpError;
+      }
+      if (options.expectedStatus !== undefined && response.status !== options.expectedStatus) {
+        await response.body?.cancel();
+        throw new ServerError({ message: 'Unexpected response status', statusCode: response.status });
       }
       // Ended once the body is read, so the code that awaited this call runs while the call's
       // click is still open and its own calls sit under that click.

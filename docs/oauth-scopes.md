@@ -471,3 +471,11 @@ Caller's platform roles govern access
 | `getById()` | `Traces.Api` |
 | `getAll()` | `Traces.Api` |
 | `query()` | `Traces.Api` |
+
+## Resolve
+
+| Method | Delegated user scope |
+|---|---|
+| `create`, `send`, `history`, `turn`, `waitForReplies`, `resume`, `delete` | `CX.Conversations` |
+
+`open` is local. Every server call also requires the tenant action and an agent grant for the signed-in app.

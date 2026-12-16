@@ -57,7 +57,7 @@ function createAttemptSignal(timeoutMs: number | undefined, external?: AbortSign
 }
 
 /** Waits before the next try, stopping early if the caller cancels. */
-function delayBeforeRetry(durationMs: number, signal?: AbortSignal): Promise<void> {
+export function delayBeforeRetry(durationMs: number, signal?: AbortSignal): Promise<void> {
   if (!signal) return wait(durationMs);
   if (signal.aborted) return Promise.reject(signal.reason);
 
@@ -78,6 +78,8 @@ function delayBeforeRetry(durationMs: number, signal?: AbortSignal): Promise<voi
 
 /** What the loop needs besides the request itself. */
 export interface FetchWithRetryOptions {
+  /** Buffer a successful acknowledgement before considering the attempt complete. */
+  bufferReceipt?: boolean;
   /**
    * Retry options with defaults already applied. Each caller applies its own, so the loop does not
    * need to know who is calling. Required, so nobody picks up another caller's defaults by mistake.
@@ -113,7 +115,10 @@ export async function fetchWithRetry(
     let response: Response | undefined;
     let failure: unknown;
     try {
-      response = await fetch(url, { ...init, signal });
+      const result = await fetch(url, { ...init, signal });
+      response = options.bufferReceipt && result.ok && result.body
+        ? new Response(await result.arrayBuffer(), { headers: result.headers, status: result.status })
+        : result;
     } catch (error) {
       failure = error;
     } finally {

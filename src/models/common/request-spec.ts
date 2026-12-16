@@ -62,6 +62,10 @@ export interface PaginationMetadata {
  * Base interface for all API requests
  */
 export interface RequestSpec {
+  /** Reject an unexpected successful status before decoding its body. */
+  expectedStatus?: number;
+  /** Include reading a small acknowledgement body in the retry budget. */
+  bufferReceipt?: boolean;
   /** HTTP method for the request */
   method?: HttpMethod;
   
