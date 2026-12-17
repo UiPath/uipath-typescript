@@ -102,6 +102,8 @@ emailed.
 
 ## Security notes
 
+- Give each app its own `AppSessionKey`. A token only works for the sign-in method that issued it, but
+  two apps of the same kind that share a key accept each other's tokens.
 - The code has 8 digits because there is no store to count wrong guesses. With a 10-minute expiry and
   public-app rate limits, guessing is not practical. If you need a lockout, keep a counter per challenge
   in a Data Fabric entity that only the function can reach.

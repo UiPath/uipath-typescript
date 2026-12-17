@@ -3,7 +3,7 @@ import { defineFunction, logger } from "@uipath/coded-functions-js-sdk";
 import { readAsset, readSessionKey } from "../lib/assets.js";
 import { sendCodeEmail } from "../lib/mailer.js";
 import { CODE_SECONDS, checkChallenge, createChallenge, normalizeEmail } from "../lib/otp.js";
-import { issueSession, readSession } from "../lib/session.js";
+import { ISSUER, issueSession, readSession } from "../lib/session.js";
 
 /**
  * Signs visitors in with a code sent to their email, and shows how a protected action checks the
@@ -69,7 +69,7 @@ export default defineFunction({
       case "verifyCode": {
         const email = checkChallenge(secret, input.challenge, input.code);
         if (!email) return fail("invalid_code");
-        const { token, expiresAt } = issueSession(secret, { sub: email, email, iss: "otp" });
+        const { token, expiresAt } = issueSession(secret, { sub: email, email, iss: ISSUER });
         return { ok: true, token, expiresAt, user: { email } };
       }
 

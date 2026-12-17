@@ -2,7 +2,7 @@
 import { defineFunction, logger } from "@uipath/coded-functions-js-sdk";
 import { readAsset, readSessionKey } from "../lib/assets.js";
 import { verifyIdToken } from "../lib/microsoft.js";
-import { issueSession, readSession } from "../lib/session.js";
+import { ISSUER, issueSession, readSession } from "../lib/session.js";
 
 /**
  * Signs visitors in with their Microsoft account, and shows how a protected action checks the session
@@ -62,7 +62,7 @@ export default defineFunction({
         }
         if (!user) return fail("not_allowed");
 
-        const { token, expiresAt } = issueSession(secret, { sub: user.sub, email: user.email, name: user.name, iss: "microsoft" });
+        const { token, expiresAt } = issueSession(secret, { sub: user.sub, email: user.email, name: user.name, iss: ISSUER });
         return { ok: true, token, expiresAt, user: { email: user.email, ...(user.name ? { name: user.name } : {}) } };
       }
 

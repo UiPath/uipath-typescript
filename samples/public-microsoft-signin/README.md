@@ -106,6 +106,8 @@ key.
 
 ## Security notes
 
+- Give each app its own `AppSessionKey`. A token only works for the sign-in method that issued it, but
+  two apps of the same kind that share a key accept each other's tokens.
 - The function checks the ID token itself; nothing else trusts it. `aud` must be your client id, so a
   token issued to another app is refused.
 - Set `EntraAllowedTenants` (or a single-tenant authority) unless any Microsoft account may sign in.

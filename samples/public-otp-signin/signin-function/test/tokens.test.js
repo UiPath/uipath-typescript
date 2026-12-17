@@ -49,3 +49,8 @@ test("emails are trimmed, lowercased and checked", () => {
   assert.equal(normalizeEmail("not an email"), null);
   assert.equal(normalizeEmail(42), null);
 });
+
+test("a session token from another sign-in method is refused, even with the same key", () => {
+  const { token } = issueSession(secret, { sub: "tenant:object", email: "ana@contoso.com", iss: "microsoft" }, now);
+  assert.equal(readSession(secret, token, now + 1), null);
+});
