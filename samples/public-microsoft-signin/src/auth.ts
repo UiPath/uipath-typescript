@@ -42,7 +42,10 @@ async function runAuth(input: AuthInput): Promise<AuthOutput> {
   const delays = [1000, 1000, 2000, 2000, 3000, 3000, 5000, 5000, 5000, 5000, 5000, 5000, 5000, 5000]
   for (const delay of delays) {
     await new Promise(resolve => setTimeout(resolve, delay))
-    const output = await jobs.getOutput(job.key).catch(() => null)
+    const output = await jobs.getOutput(job.key).catch((error: unknown) => {
+      console.warn(error)
+      return null
+    })
     if (isAuthOutput(output)) return output
   }
   throw new AuthUnavailableError('The sign-in service did not answer in time.')
