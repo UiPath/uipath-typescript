@@ -4909,6 +4909,13 @@
 </div>
 </div>
 <p>Keep <code>getAppBase()</code> as the router <code>basename</code>. It returns <code>/</code> outside UiPath hosting, so the same router code works on both.</p>
+<div class="admonition note">
+<p class="admonition-title">Host that serves the app under a subpath</p>
+<p>The steps above assume the app sits at the root of its domain. A subpath host, such as a GitHub Pages project site at <code>https://&lt;user&gt;.github.io/&lt;repo&gt;/</code>, needs two more changes. Build with that path as the base (<code>npm run build -- --base=/&lt;repo&gt;/</code>), and add the app root to <code>index.html</code> so that <code>getAppBase()</code> returns it:</p>
+<div class="highlight"><span class="filename">index.html</span><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="p">&lt;</span><span class="nt">meta</span> <span class="na">name</span><span class="o">=</span><span class="s">&quot;uipath:app-base&quot;</span> <span class="na">content</span><span class="o">=</span><span class="s">&quot;/&lt;repo&gt;/&quot;</span><span class="p">&gt;</span>
+</code></pre></div>
+<p>The router <code>basename</code> and the redirect URL are then <code>/&lt;repo&gt;/</code> and <code>https://&lt;user&gt;.github.io/&lt;repo&gt;/</code>. Register that URL as described in <a href="#3-register-the-redirect-url">Register the redirect URL</a>.</p>
+</div>
 <h3 id="6-serve-indexhtml-for-every-route">6. Serve <code>index.html</code> for every route<a class="headerlink" href="#6-serve-indexhtml-for-every-route" title="Permanent link">&para;</a></h3>
 <p>A coded app is a single-page app: the browser asks the host for <code>/invoices/42</code>, and only <code>index.html</code> knows how to render it. Configure the host to answer any path that is not a file with <code>index.html</code>. Each host page shows the setting. Without it, refreshing a route or opening a link to one returns the host's 404 page.</p>
 <p>The redirect URL needs the same treatment when it has a path. A redirect URL at the root of the domain always works.</p>
@@ -4941,7 +4948,7 @@
 <div class="admonition tip">
 <p class="admonition-title">A separate configuration file per environment</p>
 <p>To build against a different tenant or external application on the external host, keep those values in a second file and pass its path to the bundler plugin:</p>
-<div class="highlight"><span class="filename">vite.config.ts</span><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="nx">uipathCodedApps</span><span class="p">({</span><span class="w"> </span><span class="nx">configPath</span><span class="o">:</span><span class="w"> </span><span class="kt">process.env.UIPATH_CONFIG</span><span class="w"> </span><span class="o">??</span><span class="w"> </span><span class="s1">&#39;uipath.json&#39;</span><span class="w"> </span><span class="p">})</span>
+<div class="highlight"><span class="filename">vite.config.ts</span><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="nx">uipathCodedApps</span><span class="p">({</span><span class="w"> </span><span class="nx">configPath</span><span class="o">:</span><span class="w"> </span><span class="kt">process.env.UIPATH_CONFIG</span><span class="w"> </span><span class="o">??</span><span class="w"> </span><span class="s1">&#39;uipath.json&#39;</span><span class="w"> </span><span class="p">})</span>
 </code></pre></div>
 <p>Then set <code>UIPATH_CONFIG=uipath.hosted.json</code> in the host's build environment.</p>
 </div>
@@ -4949,9 +4956,9 @@
 <h2 id="calls-that-need-a-folder">Calls that need a folder<a class="headerlink" href="#calls-that-need-a-folder" title="Permanent link">&para;</a></h2>
 <p>On UiPath hosting the platform tells the SDK which Orchestrator folder the app is deployed in, and a call that needs a folder and names none uses that folder. An externally hosted app is not deployed in a folder, so such a call fails with an error that asks for a folder context.</p>
 <p>Pass <code>folderId</code>, <code>folderKey</code> or <code>folderPath</code> on those calls. To set a default for the whole app instead, add <code>folderKey</code> to <code>uipath.json</code>. The build writes it into the page as the <code>uipath:folder-key</code> meta tag, and the SDK uses that as the default folder:</p>
-<div class="highlight"><span class="filename">uipath.json</span><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="p">{</span>
-<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="w">  </span><span class="nt">&quot;folderKey&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;&lt;folder-key&gt;&quot;</span>
-<a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a><span class="p">}</span>
+<div class="highlight"><span class="filename">uipath.json</span><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="p">{</span>
+<a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a><span class="w">  </span><span class="nt">&quot;folderKey&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;&lt;folder-key&gt;&quot;</span>
+<a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a><span class="p">}</span>
 </code></pre></div>
 <hr />
 <h2 id="not-available-outside-uipath-hosting">Not available outside UiPath hosting<a class="headerlink" href="#not-available-outside-uipath-hosting" title="Permanent link">&para;</a></h2>
