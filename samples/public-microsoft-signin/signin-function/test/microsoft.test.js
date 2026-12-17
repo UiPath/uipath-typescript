@@ -12,6 +12,7 @@ const now = 1_800_000_000;
 const { privateKey, publicKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
 const jwk = { ...publicKey.export({ format: "jwk" }), kid: "key-1" };
 const getKeys = async () => [jwk];
+const enc = (/** @type {unknown} */ part) => Buffer.from(JSON.stringify(part)).toString("base64url");
 
 /** @param {Record<string, unknown>} overrides @param {Record<string, unknown>} [header] */
 function idToken(overrides = {}, header = { alg: "RS256", kid: "key-1" }, key = privateKey) {
@@ -26,7 +27,6 @@ function idToken(overrides = {}, header = { alg: "RS256", kid: "key-1" }, key = 
     exp: now + 3600,
     ...overrides,
   };
-  const enc = (/** @type {unknown} */ part) => Buffer.from(JSON.stringify(part)).toString("base64url");
   const data = `${enc(header)}.${enc(claims)}`;
   return `${data}.${sign("RSA-SHA256", Buffer.from(data), key).toString("base64url")}`;
 }
