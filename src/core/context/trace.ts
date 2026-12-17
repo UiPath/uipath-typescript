@@ -96,7 +96,7 @@ export function traceHeaders(trace: TraceContext | undefined, url: string, apiBa
 /** Whether an unreadable address was reported: every request checks one, so the console gets it once per page. */
 let originCheckReported = false;
 
-function sameOrigin(url: string, baseUrl: string): boolean {
+export function sameOrigin(url: string, baseUrl: string): boolean {
   try {
     return new URL(url).origin === new URL(baseUrl).origin;
   } catch (error) {
