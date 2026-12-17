@@ -155,6 +155,15 @@ Build with an absolute base path for the external host:
 
 Keep `getAppBase()` as the router `basename`. It returns `/` outside UiPath hosting, so the same router code works on both.
 
+!!! note "Host that serves the app under a subpath"
+    The steps above assume the app sits at the root of its domain. A subpath host, such as a GitHub Pages project site at `https://<user>.github.io/<repo>/`, needs two more changes. Build with that path as the base (`npm run build -- --base=/<repo>/`), and add the app root to `index.html` so that `getAppBase()` returns it:
+
+    ```html title="index.html"
+    <meta name="uipath:app-base" content="/<repo>/">
+    ```
+
+    The router `basename` and the redirect URL are then `/<repo>/` and `https://<user>.github.io/<repo>/`. Register that URL as described in [Register the redirect URL](#3-register-the-redirect-url).
+
 ### 6. Serve `index.html` for every route
 
 A coded app is a single-page app: the browser asks the host for `/invoices/42`, and only `index.html` knows how to render it. Configure the host to answer any path that is not a file with `index.html`. Each host page shows the setting. Without it, refreshing a route or opening a link to one returns the host's 404 page.
