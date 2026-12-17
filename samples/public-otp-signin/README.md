@@ -109,6 +109,8 @@ emailed.
   in a Data Fabric entity that only the function can reach.
 - Anyone with the link can start `SignIn`, and each start uses Robot Units. Watch usage, and set
   `AllowedEmailDomains` if your visitors come from known companies.
-- A visitor whose email isn't allowed gets the same answer as everyone else, so the app doesn't reveal
-  who has access.
+- A visitor whose email isn't allowed gets the same answer as everyone else, so the answer doesn't
+  reveal who has access. The timing can: an allowed address waits for the email to go out, so a
+  patient caller can tell the two apart. If the list of who has access is itself sensitive, add a
+  rate limit in front of `sendCode` or pad its answer to a fixed time.
 - The function returns nothing secret: the visitor's browser reads every answer.

@@ -53,8 +53,8 @@ export default defineFunction({
         const email = normalizeEmail(input.email);
         if (!email) return fail("invalid_request");
         const { code, challenge } = createChallenge(secret, email);
-        // A visitor whose email isn't allowed gets the same answer and no email, so the app doesn't
-        // reveal who has access.
+        // A disallowed email gets the same answer and no email. Response timing still differs (see the
+        // README's Security notes).
         if (await isAllowed(ctx, email)) {
           try {
             await sendCodeEmail(ctx, email, code, CODE_SECONDS / 60);
