@@ -1,6 +1,8 @@
 // @ts-check
 import { FunctionError } from "@uipath/coded-functions-js-sdk";
 
+const CAMEL_TO_SNAKE = /([a-z])([A-Z])/g;
+
 /**
  * Reads an Orchestrator asset as the function's own robot. A Secret asset can only be read this way:
  * it's left out of the ordinary assets listing, and this endpoint needs the robot key of a running job.
@@ -15,7 +17,7 @@ import { FunctionError } from "@uipath/coded-functions-js-sdk";
  */
 export async function readAsset(ctx, name, { optional = false } = {}) {
   if (!ctx.robot?.accessToken || !ctx.robot.key || !ctx.platform) {
-    const value = process.env[name.replace(/([a-z])([A-Z])/g, "$1_$2").toUpperCase()];
+    const value = process.env[name.replace(CAMEL_TO_SNAKE, "$1_$2").toUpperCase()];
     if (value || optional) return value || undefined;
     throw new FunctionError(`Asset '${name}' is not set.`, 500, "ASSET_MISSING");
   }
