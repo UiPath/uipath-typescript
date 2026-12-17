@@ -8,6 +8,7 @@ export const CODE_SECONDS = 10 * 60;
 export const CODE_DIGITS = 8;
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const CODE_SEPARATORS = /[\s-]/g;
 const CODE = new RegExp(`^\\d{${CODE_DIGITS}}$`);
 
 /** @param {unknown} value @returns {string | null} */
@@ -18,7 +19,7 @@ export function normalizeEmail(value) {
 }
 
 /** @param {unknown} value */
-export const normalizeCode = (value) => (typeof value === "string" ? value.replace(/[\s-]/g, "") : "");
+export const normalizeCode = (value) => (typeof value === "string" ? value.replace(CODE_SEPARATORS, "") : "");
 
 /**
  * Makes a code and a challenge for it. The challenge goes to the browser and holds no code: only the
