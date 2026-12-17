@@ -8,6 +8,7 @@ export const CODE_SECONDS = 10 * 60;
 export const CODE_DIGITS = 8;
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const CODE = new RegExp(`^\\d{${CODE_DIGITS}}$`);
 
 /** @param {unknown} value @returns {string | null} */
 export function normalizeEmail(value) {
@@ -43,7 +44,7 @@ export function createChallenge(secret, email, now = Math.floor(Date.now() / 100
  */
 export function checkChallenge(secret, challenge, code, now) {
   const digits = normalizeCode(code);
-  if (!new RegExp(`^\\d{${CODE_DIGITS}}$`).test(digits)) return null;
+  if (!CODE.test(digits)) return null;
   const payload = verify(secret, "otp", challenge, digits, now);
   return payload && typeof payload.email === "string" ? payload.email : null;
 }
