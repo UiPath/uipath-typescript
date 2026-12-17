@@ -4,7 +4,7 @@
 
 **Problem**: Requests to UiPath APIs may be blocked by CORS — both during local development and from deployed app domains.
 
-**Solution**: Use `https://api.uipath.com` as the `baseUrl` in your `uipath.json`.
+**Solution**: Use `https://api.uipath.com` as the `baseUrl` in your `uipath.json`. This also applies to an app hosted outside UiPath. See [External Hosting](coded-apps/external-hosting/index.md#4-use-the-api-domain).
 
 ```json
 {

@@ -96,6 +96,12 @@ Open that URL and sign in to see the finished app:
 
 ---
 
+## Hosting on Lovable instead
+
+Lovable's **Publish** button serves the app from a `lovable.app` address instead of UiPath. The app works the same way there, with a few changes to its configuration: the full `uipath.json`, a registered redirect URL, and an absolute base path. See [External Hosting → Lovable](../coded-apps/external-hosting/lovable.md).
+
+---
+
 ## Troubleshooting
 
 - **Skill import from a git URL fails** — upload the coded-apps skill as a zip instead (the skills repo's symlinks break direct git import).
@@ -115,4 +121,5 @@ Common to all builders:
 - [Coded Apps → Getting Started](../coded-apps/getting-started.md)
 - [Coded Apps → CLI Reference](../coded-apps/cli-reference.md)
 - [CI/CD: GitHub Actions](../coded-apps/ci-cd-github-actions.md)
+- [External Hosting → Lovable](../coded-apps/external-hosting/lovable.md)
 - [Authentication](../authentication.md)
