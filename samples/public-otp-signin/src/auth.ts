@@ -78,8 +78,12 @@ const SESSION_KEY = 'otp-signin:session'
 export function loadSession(): Session | undefined {
   const raw = sessionStorage.getItem(SESSION_KEY)
   if (!raw) return undefined
-  const session = JSON.parse(raw) as Session
-  if (Date.parse(session.expiresAt) > Date.now()) return session
+  try {
+    const session = JSON.parse(raw) as Session
+    if (Date.parse(session.expiresAt) > Date.now()) return session
+  } catch (error) {
+    console.warn('Could not restore the session from storage', error)
+  }
   sessionStorage.removeItem(SESSION_KEY)
   return undefined
 }
