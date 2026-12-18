@@ -8,8 +8,18 @@ import {
   OntologyGetByIdOptions,
   OntologyGetByNameOptions,
   OntologyValidateArtifactContentOptions,
+  OntologyFolderScopedOptions,
+  OntologyGetOperationsOptions,
+  OntologyGetOperationOptions,
+  OntologyInvokeOperationOptions,
+  OntologyInvokeOperationResponse,
+  OntologyOperationGetResponse,
 } from '@/models/ontology/ontology.types';
-import { RawOntologyGetResponse, RawOntologyListResponse } from '@/models/ontology/ontology.internal-types';
+import {
+  RawOntologyGetResponse,
+  RawOntologyListResponse,
+  RawOntologyOperationGetResponse,
+} from '@/models/ontology/ontology.internal-types';
 import { ONTOLOGY_PAGINATION, ONTOLOGY_OFFSET_PARAMS, ONTOLOGY_MAX_PAGE_SIZE } from '@/utils/constants/common';
 import { ONTOLOGY_ENDPOINTS } from '@/utils/constants/endpoints';
 import { FOLDER_KEY } from '@/utils/constants/headers';
@@ -74,14 +84,39 @@ export class OntologyService extends BaseService implements OntologyServiceModel
 
   @track('Ontologies.GetByName')
   async getByName(name: string, options?: OntologyGetByNameOptions): Promise<OntologyGetResponse> {
-    const override = resolveOverride('Ontology', name, options?.folderPath);
-    const resolvedName = override?.name ?? name;
-    // An override's folderPath redirects the folder, so it replaces the caller's folder: sent
-    // alongside a folder key, the path would be ignored, as the service lets a key win.
-    const headers = override?.folderPath
-      ? this.getHeaders(undefined, override.folderPath, 'Ontologies.getByName')
-      : this.getHeaders(options?.folderKey, options?.folderPath, 'Ontologies.getByName');
+    const { name: resolvedName, headers } = this.byName(name, options, 'Ontologies.getByName');
     return this.fetchOntology(resolvedName, headers);
+  }
+
+  @track('Ontologies.GetOperations')
+  async getOperations(ontologyName: string, options?: OntologyGetOperationsOptions): Promise<OntologyOperationGetResponse[]> {
+    const { name, headers } = this.byName(ontologyName, options, 'Ontologies.getOperations');
+    const response = await this.get<RawOntologyOperationGetResponse[]>(ONTOLOGY_ENDPOINTS.OPERATION.COLLECTION(name), { headers });
+    return response.data.map(toOperation);
+  }
+
+  @track('Ontologies.GetOperation')
+  async getOperation(ontologyName: string, operationName: string, options?: OntologyGetOperationOptions): Promise<OntologyOperationGetResponse> {
+    const { name, headers } = this.byName(ontologyName, options, 'Ontologies.getOperation');
+    const response = await this.get<RawOntologyOperationGetResponse>(ONTOLOGY_ENDPOINTS.OPERATION.BY_NAME(name, operationName), { headers });
+    return toOperation(response.data);
+  }
+
+  @track('Ontologies.InvokeOperation')
+  async invokeOperation<TParams extends object = Record<string, unknown>>(
+    ontologyName: string,
+    operationName: string,
+    params?: TParams,
+    options?: OntologyInvokeOperationOptions
+  ): Promise<OntologyInvokeOperationResponse> {
+    const { name, headers } = this.byName(ontologyName, options, 'Ontologies.invokeOperation');
+    // The answer is passed through as sent: a read's rows are keyed by the operation's own column names.
+    const response = await this.post<OntologyInvokeOperationResponse>(
+      ONTOLOGY_ENDPOINTS.OPERATION.INVOKE(name, operationName),
+      { params: params ?? {} },
+      { headers }
+    );
+    return response.data;
   }
 
   @track('Ontologies.ValidateArtifactContent')
@@ -96,6 +131,20 @@ export class OntologyService extends BaseService implements OntologyServiceModel
       }
     );
     return response.data;
+  }
+
+  /**
+   * The ontology name and folder headers for a call that addresses an ontology by name. In an app
+   * deployed with a solution, a resource override redirects the name, and its folder path replaces
+   * the caller's folder: sent alongside a folder key, the path would be ignored, as the service lets
+   * a key win.
+   */
+  private byName(name: string, options: OntologyFolderScopedOptions | undefined, resourceType: string): { name: string; headers: Record<string, string> } {
+    const override = resolveOverride('Ontology', name, options?.folderPath);
+    const headers = override?.folderPath
+      ? this.getHeaders(undefined, override.folderPath, resourceType)
+      : this.getHeaders(options?.folderKey, options?.folderPath, resourceType);
+    return { name: override?.name ?? name, headers };
   }
 
   /**
@@ -178,6 +227,26 @@ export class OntologyService extends BaseService implements OntologyServiceModel
   private toOntology(raw: RawOntologyGetResponse): OntologyGetResponse {
     return transformData(raw, OntologyMap) as OntologyGetResponse;
   }
+}
+
+/**
+ * An operation with SDK field names. Only the two schema keys are renamed: their contents name the
+ * operation's own parameters and columns, so they are passed through untouched. A field the service
+ * leaves out is set to its empty value, so it matches the type.
+ */
+function toOperation(raw: RawOntologyOperationGetResponse): OntologyOperationGetResponse {
+  const { input_schema: inputSchema, output_schema: outputSchema, ...rest } = raw;
+  return {
+    ...rest,
+    label: rest.label ?? null,
+    description: rest.description ?? null,
+    statement: rest.statement ?? null,
+    targets: rest.targets ?? [],
+    objects: rest.objects ?? [],
+    relationships: rest.relationships ?? [],
+    inputSchema: inputSchema ?? null,
+    outputSchema: outputSchema ?? null,
+  };
 }
 
 /** Whether `path` names a folder: `'.'` (the current folder) reads as no path, as in `resolveFolderHeaders`. */
