@@ -82,3 +82,25 @@ export const CONVERSATIONAL_AGENT_TEST_CONSTANTS = {
   ERROR_CONVERSATION_NOT_FOUND: 'Conversation not found',
   ERROR_UPLOAD_FAILED: 'Failed to upload to file storage: 403 Forbidden',
 } as const;
+
+/**
+ * Local robot (UiPath Assistant) test constants
+ */
+export const LOCAL_ROBOT_TEST_CONSTANTS = {
+  CONVERSATION_ID: 'local-robot-conversation',
+  EXCHANGE_ID: 'local-robot-exchange',
+  OTHER_EXCHANGE_ID: 'local-robot-other-exchange',
+  MESSAGE_ID: 'local-robot-message',
+  TOOL_CALL_ID: 'local-robot-tool-call',
+  OTHER_TOOL_CALL_ID: 'local-robot-other-tool-call',
+  TOOL_NAME: 'create_invoice',
+  RELEASE_KEY: 'AAAAAAAA-1111-2222-3333-444444444444',
+  OTHER_RELEASE_KEY: 'BBBBBBBB-1111-2222-3333-444444444444',
+  PROCESS_NAME: 'Create Invoice',
+  FOLDER_PATH: 'Shared/Finance',
+  ASSISTANT_TOKEN: 'assistant-token',
+  REFRESHED_ASSISTANT_TOKEN: 'refreshed-assistant-token',
+  TOOL_INPUT: { customer: 'ACME' },
+  JOB_OUTPUT: { invoiceId: 'INV-001' },
+  JOB_ERROR: 'The process faulted on the robot',
+} as const;

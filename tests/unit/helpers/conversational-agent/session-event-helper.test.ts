@@ -155,6 +155,21 @@ describe('SessionEventHelper', () => {
       );
     });
 
+    it('should send localRobotAvailable on the startExchange event', () => {
+      const { emitSpy, session } = createManagerWithSession();
+
+      session.startExchange({ exchangeId: 'ex-local', localRobotAvailable: true });
+
+      expect(emitSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          exchange: expect.objectContaining({
+            exchangeId: 'ex-local',
+            startExchange: expect.objectContaining({ localRobotAvailable: true }),
+          }),
+        })
+      );
+    });
+
     it('should auto-generate exchangeId when not provided', () => {
       const { session } = createManagerWithSession();
 

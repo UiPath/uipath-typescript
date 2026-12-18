@@ -213,6 +213,7 @@ nav:
               - Conversations:
                 - conversations/index.md
               - Session: api/interfaces/SessionStream.md
+              - Local Robot: api/interfaces/LocalRobot.md
               - Exchanges: api/interfaces/ExchangeServiceModel.md
               - Messages: api/interfaces/MessageServiceModel.md
               - User Settings: api/interfaces/UserSettingsServiceModel.md
