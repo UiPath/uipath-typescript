@@ -66,7 +66,7 @@ import { ENTITY_TEST_CONSTANTS } from "../../../utils/constants/entities";
 import { TEST_CONSTANTS } from "../../../utils/constants/common";
 import { OVERRIDE_TEST_CONSTANTS } from "../../../utils/constants/overrides";
 import { DATA_FABRIC_ENDPOINTS, DATA_FABRIC_TENANT_FOLDER_ID } from "../../../../src/utils/constants/endpoints";
-import { ValidationError } from "../../../../src/core/errors";
+import { NotFoundError, ValidationError } from "../../../../src/core/errors";
 import { SqlFieldType, FieldSchemaPayload, EntityClassId } from "@/models/data-fabric/entities.internal-types";
 
 // ===== MOCKING =====
@@ -351,6 +351,21 @@ describe("EntityService Unit Tests", () => {
       await expect(
         entityService.getById(ENTITY_TEST_CONSTANTS.ENTITY_ID),
       ).rejects.toThrow(TEST_CONSTANTS.ERROR_MESSAGE);
+    });
+
+    it("should throw NotFoundError when API returns 204 empty body", async () => {
+      mockApiClient.get.mockResolvedValue(undefined);
+
+      await expect(
+        entityService.getById(ENTITY_TEST_CONSTANTS.ENTITY_ID),
+      ).rejects.toMatchObject({
+        name: "NotFoundError",
+        statusCode: 404,
+        message: `Entity with id '${ENTITY_TEST_CONSTANTS.ENTITY_ID}' not found.`,
+      });
+      await expect(
+        entityService.getById(ENTITY_TEST_CONSTANTS.ENTITY_ID),
+      ).rejects.toBeInstanceOf(NotFoundError);
     });
   });
 
@@ -2324,6 +2339,21 @@ describe("EntityService Unit Tests", () => {
       await expect(
         entityService.getByName(ENTITY_TEST_CONSTANTS.ENTITY_NAME),
       ).rejects.toThrow(TEST_CONSTANTS.ERROR_MESSAGE);
+    });
+
+    it("should throw NotFoundError when API returns 204 empty body", async () => {
+      mockApiClient.get.mockResolvedValue(undefined);
+
+      await expect(
+        entityService.getByName(ENTITY_TEST_CONSTANTS.ENTITY_NAME),
+      ).rejects.toMatchObject({
+        name: "NotFoundError",
+        statusCode: 404,
+        message: `Entity with name '${ENTITY_TEST_CONSTANTS.ENTITY_NAME}' not found.`,
+      });
+      await expect(
+        entityService.getByName(ENTITY_TEST_CONSTANTS.ENTITY_NAME),
+      ).rejects.toBeInstanceOf(NotFoundError);
     });
 
     it("redirects the URL entity name when a runtime override matches (unscoped entity.<name> key)", async () => {

@@ -1,4 +1,4 @@
-import { ValidationError } from '../../core/errors';
+import { NotFoundError, ValidationError } from '../../core/errors';
 import { BaseService } from '../base';
 import { type EntityResource, isEntityResource } from '@/resources';
 import { EntityServiceModel, EntityGetResponse, createEntityWithMethods } from '../../models/data-fabric/entities.models';
@@ -211,7 +211,11 @@ function toEntityCloneJob(raw: RawEntityCloneJob): EntityCloneJob {
 export class EntityService extends BaseService implements EntityServiceModel {
   @track('Entities.GetById')
   async getById(id: string, options?: EntityGetByIdOptions): Promise<EntityGetResponse> {
-    return this.fetchEntityMetadata(DATA_FABRIC_ENDPOINTS.ENTITY.GET_BY_ID(id), options?.folderKey);
+    return this.fetchEntityMetadata(
+      DATA_FABRIC_ENDPOINTS.ENTITY.GET_BY_ID(id),
+      `Entity with id '${id}' not found.`,
+      options?.folderKey
+    );
   }
 
   getByName(entityName: string, options?: EntityGetByNameOptions): Promise<EntityGetResponse>;
@@ -219,7 +223,12 @@ export class EntityService extends BaseService implements EntityServiceModel {
   @track('Entities.GetByName')
   async getByName(nameOrHandle: string | EntityResource, options?: EntityGetByNameOptions): Promise<EntityGetResponse> {
     const entityName = isEntityResource(nameOrHandle) ? nameOrHandle.name : nameOrHandle;
-    return this.fetchEntityMetadata(DATA_FABRIC_ENDPOINTS.ENTITY.GET_BY_NAME(applyEntityNameOverride(entityName)), options?.folderKey);
+    const resolvedName = applyEntityNameOverride(entityName);
+    return this.fetchEntityMetadata(
+      DATA_FABRIC_ENDPOINTS.ENTITY.GET_BY_NAME(resolvedName),
+      `Entity with name '${resolvedName}' not found.`,
+      options?.folderKey
+    );
   }
 
   @track('Entities.GetAllRecords')
@@ -1189,12 +1198,19 @@ export class EntityService extends BaseService implements EntityServiceModel {
     }
   }
 
-  private async fetchEntityMetadata(endpoint: string, folderKey?: string): Promise<EntityGetResponse> {
+  private async fetchEntityMetadata(
+    endpoint: string,
+    notFoundMessage: string,
+    folderKey?: string
+  ): Promise<EntityGetResponse> {
     const response = await this.get<RawEntityGetResponse>(
       endpoint,
       { headers: createHeaders({ [FOLDER_KEY]: folderKey }) }
     );
-    const metadata = transformData(response.data as RawEntityGetResponse, EntityMap);
+    if (!response.data) {
+      throw new NotFoundError({ message: notFoundMessage });
+    }
+    const metadata = transformData(response.data, EntityMap);
     this.applyFieldMappings(metadata);
     return createEntityWithMethods(metadata, this);
   }
