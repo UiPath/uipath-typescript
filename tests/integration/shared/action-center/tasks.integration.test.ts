@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, afterEach } from 'vitest';
 import {
   getServices,
   getTestConfig,
@@ -449,6 +449,12 @@ describeIntegration('Action Center Tasks - Integration Tests', 'both', modes, (m
       registerResource('tasks', { id: criteriaTaskId, folderId });
     });
 
+    // In a hook so a failed case can't leave the task assigned for the next one.
+    afterEach(async () => {
+      const { tasks } = getServices();
+      await tasks.unassign(criteriaTaskId);
+    });
+
     it('should assign to a single user by userNameOrEmail', async () => {
       const { tasks } = getServices();
 
@@ -459,8 +465,6 @@ describeIntegration('Action Center Tasks - Integration Tests', 'both', modes, (m
 
       const task = await tasks.getById(criteriaTaskId, {}, folderId);
       expect(task.assignedToUser).toBeDefined();
-
-      await tasks.unassign(criteriaTaskId);
     });
 
     it('should assign to a directory group with the AllUsers criteria', async () => {
@@ -482,8 +486,6 @@ describeIntegration('Action Center Tasks - Integration Tests', 'both', modes, (m
       expect(result.data).toEqual([
         { taskId: criteriaTaskId, userId: groupId, assignmentCriteria: TaskAssignmentCriteria.AllUsers },
       ]);
-
-      await tasks.unassign(criteriaTaskId);
     });
   });
 
