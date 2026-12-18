@@ -528,6 +528,24 @@ describe('MessageEventHelper', () => {
       expect(tcStartSpy).toHaveBeenCalled();
     });
 
+    it('should expose localExecution on a local robot tool call start event', () => {
+      const { message } = createMessage();
+      const tcStartSpy = vi.fn();
+      message.onToolCallStart(tcStartSpy);
+      const localExecution = { releaseKey: 'release-key', processName: 'Create Invoice', folderPath: 'Shared' };
+
+      message.dispatch({
+        messageId: MESSAGE_ID,
+        toolCall: {
+          toolCallId: 'disp-tc-local',
+          startToolCall: { toolName: 'create_invoice', isClientSideTool: true, localExecution },
+        },
+      });
+
+      expect(tcStartSpy.mock.calls[0][0].startEvent.localExecution).toEqual(localExecution);
+      expect(tcStartSpy.mock.calls[0][0].startEvent.isClientSideTool).toBe(true);
+    });
+
     it('should dispatch interrupt start events', () => {
       const { message } = createMessage();
       const intStartSpy = vi.fn();

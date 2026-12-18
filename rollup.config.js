@@ -186,6 +186,12 @@ const serviceEntries = [
     output: 'conversational-agent/index'
   },
   {
+    // Browser only; loads @uipath/robot with a dynamic import() and is never imported by the main entry
+    name: 'local-robot',
+    input: 'src/services/conversational-agent/local-robot/index.ts',
+    output: 'local-robot/index'
+  },
+  {
     name: 'feedback',
     input: 'src/services/agents/feedback/index.ts',
     output: 'feedback/index'

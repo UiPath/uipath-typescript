@@ -150,6 +150,49 @@ import type { ConnectionStatus } from '@/core/websocket';
  * });
  * ```
  *
+ * ## Local robot tool calls
+ *
+ * An agent's RPA process tools can run on the user's own machine, on their local robot
+ * (UiPath Assistant), instead of on a server robot. Agents that have such tools return
+ * `hasLocalRobotTools: true` from `getById()`.
+ *
+ * Local robot tool calls use the client-side tool events and are identified by
+ * `localExecution` on the tool call start event, which names the process to run. The server
+ * sends them only in exchanges started with `localRobotAvailable: true`, which a client sends
+ * after confirming Assistant is running. The client runs the process when it receives
+ * `onExecutingToolCall` and ends the tool call with the result. When it can't start the
+ * process locally (Assistant closed, the user didn't allow the site, or the process isn't on
+ * the robot), it ends the tool call with `localExecutionUnavailable: true`; the agent then runs the process
+ * on the server in a new, ordinary server-side tool call. A process that starts and then fails
+ * ends with the error and is not retried on the server.
+ *
+ * Most browser apps should use `enableLocalRobot` from
+ * `@uipath/uipath-typescript/local-robot` (see {@link LocalRobot}), which does all of the
+ * above through Robot.js. Client-side tool handlers of your own should skip tool calls that
+ * have `localExecution`. In sessions without `echo: true`, pass `onToolCallEnd` to learn when
+ * the helper ends a tool call, since the server does not send a client its own events back.
+ *
+ * ```typescript
+ * import { enableLocalRobot } from '@uipath/uipath-typescript/local-robot';
+ *
+ * const agent = await conversationalAgent.getById(<agentId>, <folderId>);
+ * const conversation = await agent.conversations.create({ label: 'Local Robot Demo' });
+ * const session = conversation.startSession();
+ *
+ * // 1. Run the agent's local robot tool calls on the user's UiPath Assistant
+ * const robot = enableLocalRobot(session, { hasLocalRobotTools: agent.hasLocalRobotTools });
+ *
+ * session.onSessionStarted(async () => {
+ *   // 2. Start exchanges through the helper: it sets localRobotAvailable when Assistant runs
+ *   const exchange = await robot.startExchange();
+ *   await exchange.sendMessageWithContentPart({ data: 'Create the invoice for ACME' });
+ *
+ *   // 3. To stop the response, end the exchange through the helper: it cancels open
+ *   //    local robot tool calls first, so the server records them
+ *   //    robot.endExchange(exchange);
+ * });
+ * ```
+ *
  * ## App-scoped authentication (anonymous, sign-in-free chat)
  *
  * Conversational Agents can be driven with an **app-scoped token** — one issued to an

@@ -19,6 +19,9 @@ export * from './user';
 // Connection types
 export * from './connections';
 
+// Local robot types (the helper itself is in the `local-robot` subpath)
+export * from './local-robot';
+
 // ==================== Feature Types ====================
 // Feature flags
 export * from './feature-flags.types';
