@@ -1,6 +1,7 @@
 import { Config } from '../config/config';
 import { ExecutionContext } from '../context/execution';
 import { currentTraceContext, traceHeaders } from '@/core/context/trace';
+import { licensingHeaders } from '@/core/context/licensing';
 import { sessionTracerOf } from '@/core/tracing/types';
 import { RequestSpec } from '../../models/common/request-spec';
 import { TokenManager } from '../auth/token-manager';
@@ -115,6 +116,7 @@ export class ApiClient {
     const headers: Record<string, string> = {
       ...defaultHeaders,
       ...traceHeaders(tracedCall?.trace ?? currentTraceContext(this.executionContext), fullUrl, this.config.baseUrl),
+      ...licensingHeaders(fullUrl, this.config.baseUrl),
       ...options.headers
     };
 
