@@ -39,8 +39,10 @@ export class ActionCenterTokenManager {
       sendRequest: () => this.sendMessageToParent(ActionCenterEventNames.REFRESHTOKEN, {
         clientId: this.config.clientId,
         scope: this.config.scope,
+        supportsSignInPending: true,
       }),
       responseEventType: ActionCenterEventNames.TOKENREFRESHED,
+      pendingEventType: ActionCenterEventNames.TOKENREFRESHPENDING,
       extractToken: (data): HostTokenResponse | undefined => {
         const content = (data as ActionCenterEventResponsePayload)?.content;
         const token = content?.token;
