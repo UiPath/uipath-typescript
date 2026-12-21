@@ -138,8 +138,10 @@ The constructor reads `ctx.platform` — `baseUrl`, reduced to its origin, and t
 `ctx.robot.getAccessToken()`, the instance calls it before each request while
 `ctx.robot.accessToken` is set, and sends the token it returns. Depending on
 the runtime, that token is renewed as it nears expiry. If the getter rejects or
-returns no token, the call fails with an `AuthenticationError` that gives the
-reason, and `UIPATH_ACCESS_TOKEN` is not used in its place. Without the getter,
+returns no token, the call sends the last token the instance had, the getter's
+last answer or else `ctx.robot.accessToken`, while that token's `exp` claim says
+it has not expired. Otherwise the call fails with an `AuthenticationError` that
+gives the reason, and `UIPATH_ACCESS_TOKEN` is not used in its place. Without the getter,
 the instance reads `ctx.robot.accessToken` again for every request, so a token
 the runtime renews in place applies from the next call. While the context holds no token, `UIPATH_ACCESS_TOKEN` is the fallback, but
 only if `ctx.platform` is null, its `baseUrl` is empty or not http(s), or

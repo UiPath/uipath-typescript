@@ -9,6 +9,7 @@ import type { CodedFunctionRobot } from '@/core/config/function-context';
 import { TEST_CONSTANTS } from '@tests/utils/constants/common';
 import { clearContractEnv } from '@tests/utils/env-contract';
 import { functionContext } from '@tests/utils/function-context';
+import { createTestJwt } from '@tests/utils/jwt';
 
 // The auth service and token manager are the real ones here, so these tests cover the whole path
 // behind the public method. Only the network is replaced.
@@ -175,6 +176,42 @@ describe('UiPath.getValidToken()', () => {
       'Could not get an access token for this call: The job\'s access token expired and the host did not issue a new one.',
     );
     await expect(rejection).rejects.toHaveProperty('cause', expiry);
+  });
+
+  it('should send the getter\'s last token while it is unexpired when a later request for one fails', async () => {
+    const renewed = createTestJwt({ exp: Math.floor((Date.now() + HOUR_MS) / 1000) });
+    const getAccessToken = vi.fn<() => Promise<string>>()
+      .mockResolvedValueOnce(renewed)
+      .mockRejectedValueOnce(new Error('A recent access token request failed; calls without scopes reject for up to 30 s.'));
+    const sdk = new UiPath(functionContext({ robot: { accessToken: TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN, getAccessToken } }));
+
+    await expect(sdk.getValidToken()).resolves.toBe(renewed);
+    await expect(sdk.getValidToken()).resolves.toBe(renewed);
+    expect(getAccessToken).toHaveBeenCalledTimes(2);
+  });
+
+  it('should send the context\'s unexpired token when the getter fails before it ever answers', async () => {
+    const started = createTestJwt({ exp: Math.floor((Date.now() + HOUR_MS) / 1000) });
+    const getAccessToken = vi.fn(async (): Promise<string> => {
+      throw new Error('The host did not answer the access token request.');
+    });
+    const sdk = new UiPath(functionContext({ robot: { accessToken: started, getAccessToken } }));
+
+    await expect(sdk.getValidToken()).resolves.toBe(started);
+  });
+
+  it('should fail a call when the getter fails and its last token has expired', async () => {
+    const failure = new Error('The host did not answer the access token request.');
+    const getAccessToken = vi.fn<() => Promise<string>>()
+      .mockResolvedValueOnce(createTestJwt({ exp: Math.floor((Date.now() - HOUR_MS) / 1000) }))
+      .mockRejectedValueOnce(failure);
+    const started = createTestJwt({ exp: Math.floor((Date.now() + HOUR_MS) / 1000) });
+    const sdk = new UiPath(functionContext({ robot: { accessToken: started, getAccessToken } }));
+    await sdk.getValidToken();
+
+    const rejection = sdk.getValidToken();
+    await expect(rejection).rejects.toBeInstanceOf(AuthenticationError);
+    await expect(rejection).rejects.toHaveProperty('cause', failure);
   });
 
   it.each([

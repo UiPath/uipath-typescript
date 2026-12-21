@@ -33,6 +33,7 @@ import { DEBUG_JOB_KEY_QUERY_PARAM } from '../utils/runtime/constants';
 import { SessionLicense } from './licensing/session-license';
 import { ApiClient } from './http/api-client';
 import { SessionStore } from '../utils/storage/session-store';
+import { decodeJwtClaims } from '../utils/encoding/jwt';
 import { MemoryStore } from '../utils/storage/memory-store';
 import { hostEmbeddingOrigin } from './auth/host-token-request';
 
@@ -202,13 +203,19 @@ export class UiPath implements IUiPath {
         if (own === undefined) return fallbackSecret;
         const robot = context.robot;
         if (typeof robot?.getAccessToken !== 'function') return own;
-        const answer: unknown = await robot.getAccessToken();
-        const token = typeof answer === 'string' ? nonBlank(answer) : undefined;
-        if (token === undefined) {
-          throw new Error('ctx.robot.getAccessToken() answered with no token.');
+        try {
+          const answer: unknown = await robot.getAccessToken();
+          const token = typeof answer === 'string' ? nonBlank(answer) : undefined;
+          if (token === undefined) {
+            throw new Error('ctx.robot.getAccessToken() answered with no token.');
+          }
+          answered = token;
+          return token;
+        } catch (error) {
+          const last = answered ?? own;
+          if (isUnexpiredJwt(last)) return last;
+          throw error;
         }
-        answered = token;
-        return token;
       },
     };
   }
@@ -624,4 +631,9 @@ export class UiPath implements IUiPath {
       context.set(DEBUG_CONTEXT_KEY, { jobKey });
     }
   }
+}
+
+function isUnexpiredJwt(token: string): boolean {
+  const exp = decodeJwtClaims(token)?.['exp'];
+  return typeof exp === 'number' && exp * 1000 > Date.now();
 }
