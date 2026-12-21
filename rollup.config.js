@@ -297,8 +297,8 @@ const serviceEntries = [
   }
 ];
 
-// Keep the service client and modular imports on the same classes at runtime
-// and in declarations. A second copy would have incompatible private fields.
+// Keep the service client and modular imports on the same classes in
+// declarations. A second copy would have incompatible private fields.
 const serviceImports = new Map(
   serviceEntries.filter(({ input }) => input.endsWith('/index.ts')).map(({ input, name }) => [
     input.replace(/^src\//, '@/').replace(/\/index\.ts$/, ''),
@@ -323,37 +323,36 @@ const bundleOnlyServiceClient = {
       .flatMap((chunk) => Object.keys(chunk.modules ?? {}))
       .filter((id) => id.startsWith(source) && id !== client);
     if (inlined.length > 0) {
-      this.error(`The services client must import SDK code through its subpath entry points, but the bundle inlines ${inlined.map((id) => path.relative(__dirname, id)).join(', ')}.`);
+      this.error(`The services client must import SDK code through its subpath entry points, but its declarations inline ${inlined.map((id) => path.relative(__dirname, id)).join(', ')}.`);
     }
   }
 };
 
-// Generate ESM, CJS, and DTS builds for each service entry
+// Generate ESM and CJS builds of all service entries, which share their common code in dist/chunks
+const serviceInputs = Object.fromEntries(serviceEntries.map(({ input, output }) => [output, input]));
+
+// ESM bundle
+configs.push({
+  input: serviceInputs,
+  output: { dir: 'dist', format: 'es', entryFileNames: '[name].mjs', chunkFileNames: 'chunks/[name]-[hash].mjs' },
+  plugins: createPlugins(false),
+  external: allDependencies
+});
+
+// CommonJS bundle
+configs.push({
+  input: serviceInputs,
+  output: { dir: 'dist', format: 'cjs', exports: 'named', entryFileNames: '[name].cjs', chunkFileNames: 'chunks/[name]-[hash].cjs' },
+  plugins: createPlugins(false),
+  external: allDependencies
+});
+
+// Type definitions reference only modules shipped in this package.
 serviceEntries.forEach(({ name, input, output }) => {
-  const shared = name === 'services' ? [reuseServiceModules] : [];
-  const bundled = name === 'services' ? [...shared, bundleOnlyServiceClient] : shared;
-
-  // ESM bundle
-  configs.push({
-    input,
-    output: { file: `dist/${output}.mjs`, format: 'es', inlineDynamicImports: true },
-    plugins: [...bundled, ...createPlugins(false)],
-    external: allDependencies
-  });
-
-  // CommonJS bundle
-  configs.push({
-    input,
-    output: { file: `dist/${output}.cjs`, format: 'cjs', exports: 'named', inlineDynamicImports: true },
-    plugins: [...bundled, ...createPlugins(false)],
-    external: allDependencies
-  });
-
-  // Type definitions reference only modules shipped in this package.
   configs.push({
     input,
     output: { file: `dist/${output}.d.ts`, format: 'es' },
-    plugins: [...shared, alias(aliasConfig), dts()]
+    plugins: [...(name === 'services' ? [reuseServiceModules, bundleOnlyServiceClient] : []), alias(aliasConfig), dts()]
   });
 });
 

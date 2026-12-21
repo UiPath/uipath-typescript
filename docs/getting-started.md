@@ -130,9 +130,8 @@ Choose `/core` to import individual services or `/services` to access them all o
 
     Each property creates its service on first access. Later reads on that client
     return the same instance. Each client owns its own services. The import loads
-    every service module, and each module bundles its own copy of the SDK core,
-    so an app that uses it is over 1 MB minified. Use modular imports when bundle
-    size matters.
+    every service module, so an app that uses it includes all of them, about
+    460 KB minified. Use modular imports when bundle size matters.
 
     In a [coded function](authentication.md#coded-functions), create `new UiPath(ctx)`
     inside the handler and pass that client to helpers. Each invocation then uses
