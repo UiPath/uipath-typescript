@@ -1,24 +1,21 @@
 import { UiPath as CoreUiPath } from '@/core';
 import type { IUiPath } from '@/core/types';
 import { TaskCatalogs, Tasks } from '@/services/action-center';
-import { AgentHub } from '@/services/agenthub';
 import { Agents } from '@/services/agents';
 import { Feedback } from '@/services/agents/feedback';
 import { AgentMemory } from '@/services/agents/memory';
-import { ConversationalAgent, Exchanges, Messages, UserSettings } from '@/services/conversational-agent';
+import { ConversationalAgent, Exchanges, Messages } from '@/services/conversational-agent';
 import { ChoiceSets, Entities } from '@/services/data-fabric';
 import { DocumentUnderstanding } from '@/services/document-understanding';
 import { Governance } from '@/services/governance';
 import { Connections, Connectors, Elements } from '@/services/integration-service';
 import { CaseInstances, Cases } from '@/services/maestro/cases';
 import { MaestroProcesses, ProcessIncidents, ProcessInstances } from '@/services/maestro/processes';
-import { Notifications, Subscriptions } from '@/services/notification';
 import { AgentTraces, Decisions, Traces } from '@/services/observability/traces';
 import { Ontologies } from '@/services/ontology';
 import { Assets } from '@/services/orchestrator/assets';
 import { Attachments } from '@/services/orchestrator/attachments';
 import { Buckets } from '@/services/orchestrator/buckets';
-import { OrchestratorDuModule } from '@/services/orchestrator/du-module';
 import { Folders } from '@/services/orchestrator/folders';
 import { Functions } from '@/services/orchestrator/functions';
 import { Jobs } from '@/services/orchestrator/jobs';
@@ -53,11 +50,8 @@ type ServiceConstructor<T extends BaseService> = new (client: IUiPath) => T;
 export class UiPath extends CoreUiPath {
   readonly #services = new Map<ServiceConstructor<BaseService>, BaseService>();
 
-  /**
-   * AgentHub chat completions.
-   * @internal
-   */
-  get agentHub(): AgentHub { return this.#service(AgentHub); }
+  /** Agent feedback. */
+  get agentFeedback(): Feedback { return this.#service(Feedback); }
 
   /**
    * Agent memory usage.
@@ -101,8 +95,14 @@ export class UiPath extends CoreUiPath {
    */
   get connectors(): Connectors { return this.#service(Connectors); }
 
-  /** Conversational agents, conversations and sessions. */
+  /** Conversational agents, conversations, sessions and user settings. */
   get conversationalAgent(): ConversationalAgent { return this.#service(ConversationalAgent); }
+
+  /** Conversation exchanges. */
+  get conversationExchanges(): Exchanges { return this.#service(Exchanges); }
+
+  /** Conversation messages. */
+  get conversationMessages(): Messages { return this.#service(Messages); }
 
   /** Decision traces. */
   get decisions(): Decisions { return this.#service(Decisions); }
@@ -121,12 +121,6 @@ export class UiPath extends CoreUiPath {
 
   /** Data Fabric entities and records. */
   get entities(): Entities { return this.#service(Entities); }
-
-  /** Conversation exchanges. */
-  get exchanges(): Exchanges { return this.#service(Exchanges); }
-
-  /** Agent feedback. */
-  get feedback(): Feedback { return this.#service(Feedback); }
 
   /** Orchestrator folders. */
   get folders(): Folders { return this.#service(Folders); }
@@ -152,29 +146,17 @@ export class UiPath extends CoreUiPath {
   /** Maestro process definitions. */
   get maestroProcesses(): MaestroProcesses { return this.#service(MaestroProcesses); }
 
-  /** Conversation messages. */
-  get messages(): Messages { return this.#service(Messages); }
-
-  /**
-   * The current user’s notification inbox.
-   * @internal
-   */
-  get notifications(): Notifications { return this.#service(Notifications); }
-
   /**
    * Ontologies.
    * @experimental
    */
   get ontologies(): Ontologies { return this.#service(Ontologies); }
 
-  /**
-   * Document Understanding operations in Orchestrator.
-   * @internal
-   */
-  get orchestratorDuModule(): OrchestratorDuModule { return this.#service(OrchestratorDuModule); }
-
   /** Users in the Orchestrator tenant. */
   get orchestratorUsers(): OrchestratorUsers { return this.#service(OrchestratorUsers); }
+
+  /** Platform user settings. */
+  get platformSettings(): Settings { return this.#service(Settings); }
 
   /** Orchestrator processes. */
   get processes(): Processes { return this.#service(Processes); }
@@ -191,15 +173,6 @@ export class UiPath extends CoreUiPath {
   /** Platform roles. */
   get roles(): Roles { return this.#service(Roles); }
 
-  /** Platform settings. */
-  get settings(): Settings { return this.#service(Settings); }
-
-  /**
-   * Notification subscriptions.
-   * @internal
-   */
-  get subscriptions(): Subscriptions { return this.#service(Subscriptions); }
-
   /** Action Center task catalogs. */
   get taskCatalogs(): TaskCatalogs { return this.#service(TaskCatalogs); }
 
@@ -211,9 +184,6 @@ export class UiPath extends CoreUiPath {
 
   /** Platform users. */
   get users(): Users { return this.#service(Users); }
-
-  /** Conversational Agent user settings. */
-  get userSettings(): UserSettings { return this.#service(UserSettings); }
 
   #service<T extends BaseService>(Service: ServiceConstructor<T>): T {
     const cached = this.#services.get(Service);

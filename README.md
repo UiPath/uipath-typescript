@@ -281,8 +281,12 @@ export default defineFunction({
 ```
 
 Each client creates a service on first access and reuses it. You can still
-construct a separate service with the same client. The `/services` import loads
-all service modules. For smaller bundles, use `/core` with individual imports.
+construct a separate service with the same client.
+
+The `/services` import loads every service module, and each module bundles its
+own copy of the SDK core. An app that imports it is several times larger than
+one that imports `/core` and the services it uses, at over 1 MB minified. When
+bundle size matters, use `/core` with individual imports.
 
 ### Modular imports
 

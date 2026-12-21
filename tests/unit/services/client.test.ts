@@ -17,11 +17,22 @@ import { functionContext, TEST_PLATFORM } from '@tests/utils/function-context';
 // Check the public aliases, excluding internal services and legacy *Service exports.
 const modules = import.meta.glob<Record<string, unknown>>([
   '@/services/**/index.ts',
+  '!@/services/agenthub/index.ts',
   '!@/services/maestro/business-apps/index.ts',
+  '!@/services/notification/index.ts',
+  '!@/services/orchestrator/du-module/index.ts',
   '!@/services/orchestrator/triggers/index.ts',
 ], { eager: true });
 const services = new Map(Object.values(modules).flatMap(module => Object.entries(module))
-  .filter(([name, value]) => !name.endsWith('Service') && typeof value === 'function' && value.prototype instanceof BaseService));
+  .filter(([name, value]) => !name.endsWith('Service') && name !== 'UserSettings'
+    && typeof value === 'function' && value.prototype instanceof BaseService));
+const propertyNames: Record<string, string> = {
+  Exchanges: 'conversationExchanges',
+  Feedback: 'agentFeedback',
+  Messages: 'conversationMessages',
+  Settings: 'platformSettings',
+};
+const propertyOf = (name: string) => propertyNames[name] ?? name[0].toLowerCase() + name.slice(1);
 
 describe('UiPath service properties', () => {
   let restoreEnv: () => void;
@@ -38,13 +49,20 @@ describe('UiPath service properties', () => {
   });
 
   it.each([...services])('provides one %s per client', (name, Service) => {
-    const key = name[0].toLowerCase() + name.slice(1);
+    const key = propertyOf(name);
     const first = new UiPath(functionContext());
     const second = new UiPath(functionContext());
     const service = Reflect.get(first, key);
     expect(service).toBeInstanceOf(Service);
     expect(Reflect.get(first, key)).toBe(service);
     expect(Reflect.get(second, key)).not.toBe(service);
+  });
+
+  it('exposes a property for the public services only', () => {
+    const properties = Object.entries(Object.getOwnPropertyDescriptors(UiPath.prototype))
+      .filter(([, descriptor]) => descriptor.get)
+      .map(([property]) => property);
+    expect(properties.sort()).toEqual([...services.keys()].map(propertyOf).sort());
   });
 
   it('creates services only on first access and leaves the modular client unchanged', () => {

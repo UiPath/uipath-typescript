@@ -314,15 +314,30 @@ const reuseServiceModules = {
   }
 };
 
+const bundleOnlyServiceClient = {
+  name: 'bundle-only-service-client',
+  generateBundle(_, bundle) {
+    const source = path.resolve(__dirname, 'src') + path.sep;
+    const client = path.resolve(__dirname, 'src/services/client.ts');
+    const inlined = Object.values(bundle)
+      .flatMap((chunk) => Object.keys(chunk.modules ?? {}))
+      .filter((id) => id.startsWith(source) && id !== client);
+    if (inlined.length > 0) {
+      this.error(`The services client must import SDK code through its subpath entry points, but the bundle inlines ${inlined.map((id) => path.relative(__dirname, id)).join(', ')}.`);
+    }
+  }
+};
+
 // Generate ESM, CJS, and DTS builds for each service entry
 serviceEntries.forEach(({ name, input, output }) => {
   const shared = name === 'services' ? [reuseServiceModules] : [];
+  const bundled = name === 'services' ? [...shared, bundleOnlyServiceClient] : shared;
 
   // ESM bundle
   configs.push({
     input,
     output: { file: `dist/${output}.mjs`, format: 'es', inlineDynamicImports: true },
-    plugins: [...shared, ...createPlugins(false)],
+    plugins: [...bundled, ...createPlugins(false)],
     external: allDependencies
   });
 
@@ -330,7 +345,7 @@ serviceEntries.forEach(({ name, input, output }) => {
   configs.push({
     input,
     output: { file: `dist/${output}.cjs`, format: 'cjs', exports: 'named', inlineDynamicImports: true },
-    plugins: [...shared, ...createPlugins(false)],
+    plugins: [...bundled, ...createPlugins(false)],
     external: allDependencies
   });
 

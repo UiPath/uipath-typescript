@@ -108,6 +108,10 @@ Choose `/core` to import individual services or `/services` to access them all o
     property for each public service. The property name is the service class
     name with a lowercase first letter. For example, `Connections` becomes
     `sdk.connections` and `MaestroProcesses` becomes `sdk.maestroProcesses`.
+    A few names add their product: `Messages` and `Exchanges` become
+    `sdk.conversationMessages` and `sdk.conversationExchanges`, `Feedback`
+    becomes `sdk.agentFeedback` and `Settings` becomes `sdk.platformSettings`.
+    Conversational Agent user settings are at `sdk.conversationalAgent.user`.
 
     ```typescript
     import { UiPath } from '@uipath/uipath-typescript/services';
@@ -126,7 +130,9 @@ Choose `/core` to import individual services or `/services` to access them all o
 
     Each property creates its service on first access. Later reads on that client
     return the same instance. Each client owns its own services. The import loads
-    all service modules, so use modular imports when bundle size matters.
+    every service module, and each module bundles its own copy of the SDK core,
+    so an app that uses it is over 1 MB minified. Use modular imports when bundle
+    size matters.
 
     In a [coded function](authentication.md#coded-functions), create `new UiPath(ctx)`
     inside the handler and pass that client to helpers. Each invocation then uses
