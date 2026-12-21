@@ -35,7 +35,7 @@ import type { JobContext } from "@uipath/coded-functions-js-sdk";
 
 The identity of the caller. `null` if the platform cannot identify the caller (unauthenticated request).
 
-A job invocation has no caller, so `ctx.user?.sub` and `ctx.user?.accessToken` are both `undefined` there. Guard on `ctx.user?.accessToken` rather than on `ctx.user` itself, and use [`ctx.robot.accessToken`](#accesstoken_1) for a job's outbound calls.
+A job invocation has no caller, so `ctx.user?.sub` and `ctx.user?.accessToken` are both `undefined` there. Guard on `ctx.user?.accessToken` rather than on `ctx.user` itself, and send the function's workload token on a job's outbound calls, read as [`getAccessToken`](#getaccesstoken) shows.
 
 ### IdentityContext
 
@@ -67,16 +67,15 @@ The function's own platform identity — the serverless robot it runs as. `null`
 
 ```
 interface RobotContext {
-  key: string | null;          // serverless robot key
-  accessToken: string | null;  // platform-issued workload token (~24h RS256 JWT)
+  key: string | null;                                 // serverless robot key
+  accessToken: string | null;                         // the workload token the invocation started with (~24h RS256 JWT)
+  getAccessToken(scopes?: string): Promise<string>;   // a current workload token
 }
 ```
 
 #### `accessToken`
 
-A platform-issued RS256 JWT (`sub_type: robot.user`, ~24h TTL) for the function's service account. Use for Secret Vault pattern — reads assets without requiring the caller to have folder access.
-
-In a long job, read `ctx.robot.accessToken` right before each outbound call. The runtime renews the token before it expires and puts the new one in the property. A value your code assigns to the property stays there for the rest of the run.
+The workload token the invocation started with: a platform-issued RS256 JWT (`sub_type: robot.user`, ~24h TTL) for the function's service account. It stays the same for the whole run. To send the function's workload token, as the Secret Vault pattern does to read assets the caller has no folder access to, read it as [`getAccessToken`](#getaccesstoken) shows.
 
 **Availability:**
 
@@ -86,12 +85,38 @@ In a long job, read `ctx.robot.accessToken` right before each outbound call. The
 | Job invocation (deployed) | Yes                                      |
 | Local `serve`             | No — use `UIPATH_ACCESS_TOKEN` in `.env` |
 
+#### `getAccessToken`
+
+`getAccessToken(scopes?)` asks the host for a workload token on each call. `getAccessToken` needs CLI 0.4.0 or later on the host.
+
+Read the token right before each request you send, with this expression:
+
 ```
 const token =
-  ctx.robot?.accessToken ||
+  (await ctx.robot?.getAccessToken()) ||
   process.env["UIPATH_ACCESS_TOKEN"] ||
   "";
 ```
+
+Reading it each time costs little, and keeps a long job sending a current token. A client built from a token, such as the UiPath SDK's `new UiPath({ secret })`, sends that token on every call it makes: build the client right after you read the token, and build a new one for each later round of calls.
+
+`scopes` is one space-separated string, such as `"OR.Assets OR.Jobs"`. Without it, the token carries the job's default scopes.
+
+| Context                 | Resolves to                                                                    |
+| ----------------------- | ------------------------------------------------------------------------------ |
+| Job on a Robot          | A token the Robot issues, for the scopes asked for or the job's default scopes |
+| Job on serverless       | The job's workload token, whatever scopes are asked for                        |
+| HTTP trigger (deployed) | The request's token, `accessToken`                                             |
+| Local `run`             | `accessToken`, when the runtime context carries `workloadAccessToken`          |
+| Local `serve`           | `ctx.robot` is `null`; the expression reads `UIPATH_ACCESS_TOKEN`              |
+
+Where the host lacks the token call (`GetUserAccessToken`), the getter resolves to `accessToken` and stops asking that host for the rest of the run.
+
+**When it rejects.** The promise rejects:
+
+- when the invocation has no workload token and no host to ask for one;
+- when the host reports an error, answers with an empty token, or takes longer than 30 seconds;
+- at once, on a call without `scopes` within 30 seconds of a failed one, including the runtime's own calls for its trace and debug senders. The first such call after that asks the host again, and the others keep rejecting until it gets an answer.
 
 #### `key`
 
@@ -279,7 +304,7 @@ export default defineFunction({
 
     // Token selection
     const token =
-      ctx.robot?.accessToken ||
+      (await ctx.robot?.getAccessToken()) ||
       process.env["UIPATH_ACCESS_TOKEN"] ||
       "";
 

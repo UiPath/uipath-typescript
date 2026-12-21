@@ -11,6 +11,7 @@ handler: async (input, ctx) => {
   ctx.user?.name                // caller's display name (if present in claims)
   ctx.user?.email               // caller's email (if present in claims)
   ctx.robot?.accessToken        // platform-issued workload token (~24h RS256 JWT)
+  ctx.robot?.getAccessToken()   // a current workload token
   ctx.robot?.key                // serverless robot key (for Orchestrator per-robot endpoints)
   ctx.platform?.baseUrl         // bare authority, e.g. "https://cloud.uipath.com"
   ctx.platform?.orgId           // organization id (GUID)
@@ -30,7 +31,7 @@ handler: async (input, ctx) => {
 
 `ctx.user` is `null` if the platform cannot identify the caller (e.g. unauthenticated local call). `ctx.robot`, `ctx.job`, `ctx.trace`, `ctx.release` and `ctx.package` are `null` on local runs. `ctx.release` and `ctx.package` are also `null` on a job without a release, such as a Studio Web debug run, and on a handler version that predates these fields. An offline Robot gets `ctx.package` without `ctx.release`. A served function whose package id or version is not ASCII gets a `null` `ctx.package`, because the handler cannot send it as a header. On serverless and on a Robot `ctx.trace` is always set, since both fall back to the job key when Orchestrator sends no trace id.
 
-A job has no caller, so there is no caller identity to read: on a job invocation `ctx.user?.sub` and `ctx.user?.accessToken` are both `undefined`. Guard on `ctx.user?.accessToken` rather than on `ctx.user` itself, and use `ctx.robot.accessToken` for a job's outbound calls.
+A job has no caller, so there is no caller identity to read: on a job invocation `ctx.user?.sub` and `ctx.user?.accessToken` are both `undefined`. Guard on `ctx.user?.accessToken` rather than on `ctx.user` itself, and send the function's [workload token](#the-workload-token-ctxrobotaccesstoken) on a job's outbound calls.
 
 ## The workload token (`ctx.robot.accessToken`)
 
@@ -45,7 +46,7 @@ Token characteristics:
 | `client_id` | platform service client |
 | TTL         | ~24 hours               |
 
-Use this token to call Orchestrator with the function's own service account identity (not the calling user). See [Calling Orchestrator — Secret Vault pattern](../calling-orchestrator/#pattern-1--secret-vault).
+Use this token to call Orchestrator with the function's own service account identity (not the calling user). Read it as [`getAccessToken`](../api/function-context/#getaccesstoken) shows. See [Calling Orchestrator — Secret Vault pattern](../calling-orchestrator/#pattern-1--secret-vault).
 
 **Local dev fallback** — the token is absent locally. Put `UIPATH_ACCESS_TOKEN` in a `.env` file at the project root (or export it in your shell): `serve` loads `.env` on both runtimes — see [Getting Started — local dev](../getting-started/#2-run-locally).
 
@@ -57,9 +58,9 @@ Then in your handler:
 
 ```
 const workloadToken =
-  ctx.robot?.accessToken ||
+  (await ctx.robot?.getAccessToken()) ||
   process.env["UIPATH_ACCESS_TOKEN"] ||
-  ""
+  "";
 ```
 
 ## accessToken
