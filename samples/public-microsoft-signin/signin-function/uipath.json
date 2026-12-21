@@ -1,0 +1,13 @@
+{
+  "$schema": "https://cloud.uipath.com/draft/2024-12/uipath",
+  "targetRuntime": "javascript",
+  "packOptions": {
+    "fileExtensionsIncluded": [],
+    "filesIncluded": [],
+    "filesExcluded": [],
+    "directoriesExcluded": ["test"]
+  },
+  "functions": {
+    "auth": "functions/auth.js:default"
+  }
+}

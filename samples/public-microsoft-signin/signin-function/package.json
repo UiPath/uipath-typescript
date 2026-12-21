@@ -1,0 +1,13 @@
+{
+  "name": "microsoft-sign-in",
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "test": "node --test"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@uipath/coded-functions-js-sdk": "^0.8.0",
+    "typescript": "^5.9.0"
+  }
+}

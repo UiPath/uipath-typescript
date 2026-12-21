@@ -1,0 +1,9 @@
+{
+  "orgName": "<your-org-name>",
+  "tenantName": "<your-tenant-name>",
+  "baseUrl": "https://cloud.uipath.com",
+  "scope": "OR.Execution OR.Jobs",
+  "access": [
+    { "resource": "process", "key": "SignIn.Shared", "mode": "session" }
+  ]
+}

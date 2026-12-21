@@ -1,0 +1,10 @@
+node_modules
+dist
+*.local
+uipath.json
+.uipath
+.uipath-build.json
+# The function's config lists its entry points and holds no secrets.
+!/signin-function/uipath.json
+# The repository ignores lib/ as build output; the function's lib/ is source.
+!/signin-function/lib/
