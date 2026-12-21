@@ -32,7 +32,7 @@
     "lint": "oxlint"
   },
   "dependencies": {
-    "@uipath/core-telemetry": "^1.0.0"
+    "@uipath/core-telemetry": "^1.0.1"
   },
   "devDependencies": {
     "@rollup/plugin-commonjs": "^25.0.0",
