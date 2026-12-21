@@ -202,6 +202,8 @@ curl -X POST http://localhost:7070/hello \
 # {"message":"Hello, Alice!"}
 ```
 
+The server answers this machine only: requests addressed to `localhost`, `127.0.0.1` or `[::1]`, from a terminal or from a page served on one of those hosts, such as a Vite dev server on `http://localhost:5173`. It answers a page on any other origin with `403 Forbidden`.
+
 For local access to Orchestrator, your function handlers read credentials from environment variables (`UIPATH_ACCESS_TOKEN`, `UIPATH_BASE_URL`, `UIPATH_ORG_ID`, `UIPATH_TENANT_ID`). Put them in a `.env` file at the project root:
 
 ```
