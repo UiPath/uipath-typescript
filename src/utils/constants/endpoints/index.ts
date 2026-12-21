@@ -20,6 +20,7 @@ export * from './agents/memory';
 
 // AgentHub LLM gateway
 export * from './agenthub/agenthub';
+export * from './resolve/resolve';
 
 // Conversational Agent
 export * from './conversational-agent/conversational-agent';

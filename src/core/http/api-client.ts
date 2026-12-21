@@ -3,7 +3,7 @@ import { ExecutionContext } from '../context/execution';
 import { currentTraceContext, traceHeaders } from '@/core/context/trace';
 import { licensingHeaders } from '@/core/context/licensing';
 import { sessionTracerOf } from '@/core/tracing/types';
-import { RequestSpec } from '../../models/common/request-spec';
+import type { ApiRequestSpec } from '@/models/common/http.internal-types';
 import { TokenManager } from '../auth/token-manager';
 import { errorResponseParser } from '../errors/parser';
 import { ErrorFactory } from '../errors/error-factory';
@@ -67,7 +67,7 @@ export class ApiClient {
   }
 
 
-  private async request<T>(method: string, path: string, options: RequestSpec = {}): Promise<T> {
+  private async request<T>(method: string, path: string, options: ApiRequestSpec = {}): Promise<T> {
     // Ensure path starts with a forward slash
     const normalizedPath = path.startsWith('/') ? path.substring(1) : path;
     
@@ -124,7 +124,7 @@ export class ApiClient {
       const response = await fetchWithRetry(
         fullUrl,
         { method, headers, body },
-        { retry: retrySettings, timeoutMs, signal: options.signal }
+        { retry: retrySettings, timeoutMs, signal: options.signal, ...(options.bufferResponseBody && { bufferResponseBody: true }) }
       );
 
       if (!response.ok) {
@@ -132,6 +132,10 @@ export class ApiClient {
         const httpError = ErrorFactory.createFromHttpStatus(response.status, errorInfo);
         tracedCall?.end({ statusCode: response.status, error: httpError });
         throw httpError;
+      }
+      if (options.expectedStatus !== undefined && response.status !== options.expectedStatus) {
+        await response.body?.cancel();
+        throw new ServerError({ message: 'Unexpected response status', statusCode: response.status });
       }
       // Ended once the body is read, so the code that awaited this call runs while the call's
       // click is still open and its own calls sit under that click.
@@ -152,28 +156,28 @@ export class ApiClient {
 
   }
 
-  async get<T>(path: string, options: RequestSpec = {}): Promise<T> {
+  async get<T>(path: string, options: ApiRequestSpec = {}): Promise<T> {
     return this.request<T>('GET', path, options);
   }
 
-  async post<T>(path: string, data?: unknown, options: RequestSpec = {}): Promise<T> {
+  async post<T>(path: string, data?: unknown, options: ApiRequestSpec = {}): Promise<T> {
     return this.request<T>('POST', path, { ...options, body: data });
   }
 
-  async put<T>(path: string, data?: unknown, options: RequestSpec = {}): Promise<T> {
+  async put<T>(path: string, data?: unknown, options: ApiRequestSpec = {}): Promise<T> {
     return this.request<T>('PUT', path, { ...options, body: data });
   }
 
-  async patch<T>(path: string, data?: unknown, options: RequestSpec = {}): Promise<T> {
+  async patch<T>(path: string, data?: unknown, options: ApiRequestSpec = {}): Promise<T> {
     return this.request<T>('PATCH', path, { ...options, body: data });
   }
 
-  async delete<T>(path: string, options: RequestSpec = {}): Promise<T> {
+  async delete<T>(path: string, options: ApiRequestSpec = {}): Promise<T> {
     return this.request<T>('DELETE', path, options);
   }
 
   /** Turns the response body into the result the caller asked for: nothing, a blob, XML text or parsed JSON. */
-  private async readBody<T>(response: Response, headers: Record<string, string>, options: RequestSpec): Promise<T> {
+  private async readBody<T>(response: Response, headers: Record<string, string>, options: ApiRequestSpec): Promise<T> {
     if (response.status === 204) {
       return undefined as T;
     }

@@ -402,6 +402,7 @@ passes `'both'` and runs under both.
 | `INTEGRATION_TEST_FOLDER_ID` | Default folder ID for tests | (uses default folder) |
 | `MAESTRO_TEST_PROCESS_KEY` | Pre-existing Maestro process for read-only tests | (optional) |
 | `ORCHESTRATOR_TEST_PROCESS_KEY` | Pre-existing Orchestrator process for start tests | (optional) |
+| `INTEGRATION_TEST_RESOLVE_AGENT_ID` | GUID of a published, synthetic Resolve agent approved for the app. Set only with a delegated user token authorized for chat and deletion. | (Resolve suite skipped when unset) |
 | `INTEGRATION_TEST_FORM_TRIGGER_KEY` | Key of a published, enabled Form Trigger | (required for the Form Triggers `getSchemaByKey` test) |
 | `DATA_FABRIC_TEST_ENTITY_ID` | Pre-existing Data Fabric entity for record tests | (optional) |
 | `DATA_FABRIC_TEST_JOIN_FIELD_NAME` | Join key field on the base entity | (required for the join test) |
