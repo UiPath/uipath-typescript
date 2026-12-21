@@ -5106,7 +5106,7 @@ invocation created it.</p>
 the runtime, that token is renewed as it nears expiry. If the getter rejects or
 returns no token, the call sends the last token the instance had, the getter's
 last answer or else <code>ctx.robot.accessToken</code>, while that token's <code>exp</code> claim says
-it has not expired. Otherwise the call fails with an <code>AuthenticationError</code> that
+it has not expired, and logs one warning until the getter answers again. Otherwise the call fails with an <code>AuthenticationError</code> that
 gives the reason, and <code>UIPATH_ACCESS_TOKEN</code> is not used in its place. Without the getter,
 the instance reads <code>ctx.robot.accessToken</code> again for every request, so a token
 the runtime renews in place applies from the next call. While the context holds no token, <code>UIPATH_ACCESS_TOKEN</code> is the fallback, but
@@ -5116,8 +5116,8 @@ a host that only the context names. If the token clears during the
 invocation and no fallback applies, the next call fails with an
 <code>AuthenticationError</code> that says why. To call as another identity, use
 <code>sdk.updateToken()</code>, which selects the supplied token for this instance: a
-getter need not follow an assignment to <code>ctx.robot.accessToken</code>. <code>ctx.platform.folderKey</code> is the
-fallback folder for a call that needs a folder and names none, such as a lookup
+getter need not follow an assignment to <code>ctx.robot.accessToken</code>.</p>
+<p><code>ctx.platform.folderKey</code> is the fallback folder for a call that needs a folder and names none, such as a lookup
 by name, which runs against the invocation's folder. Integration Service calls
 are left unscoped: Integration Service rejects a connection outside the folder a
 call names, and the connection a function uses often lives in another folder.
