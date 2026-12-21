@@ -272,7 +272,7 @@ export default defineFunction({
 
 Construct the SDK **inside the handler**, once per invocation. A single instance hoisted to module scope would keep serving the org, tenant and token of whichever invocation created it.
 
-The constructor reads `ctx.platform` — `baseUrl`, reduced to its origin, and the `orgId` and `tenantId` GUIDs, which the platform accepts in place of names — and `ctx.robot.accessToken` as the bearer token. When the context also has `ctx.robot.getAccessToken()`, the instance calls it before each request while `ctx.robot.accessToken` is set, and sends the token it returns. Depending on the runtime, that token is renewed as it nears expiry. If the getter rejects or returns no token, the call fails with an `AuthenticationError` that gives the reason, and `UIPATH_ACCESS_TOKEN` is not used in its place. Without the getter, the instance reads `ctx.robot.accessToken` again for every request, so a token the runtime renews in place applies from the next call. While the context holds no token, `UIPATH_ACCESS_TOKEN` is the fallback, but only if `ctx.platform` is null, its `baseUrl` is empty or not http(s), or `UIPATH_BASE_URL` has the same origin, so the environment's token never goes to a host that only the context names. If the token clears during the invocation and no fallback applies, the next call fails with an `AuthenticationError` that says why. To call as another identity, use `sdk.updateToken()`, which selects the supplied token for this instance: a getter need not follow an assignment to `ctx.robot.accessToken`. `ctx.platform.folderKey` is the fallback folder for a call that needs a folder and names none, such as a lookup by name, which runs against the invocation's folder. Integration Service calls are left unscoped: Integration Service rejects a connection outside the folder a call names, and the connection a function uses often lives in another folder. Explicit `folderId`, `folderKey` or `folderPath` options still win. On a local run, where `ctx.platform` is null, the constructor falls through to the environment contract below; when neither supplies a coordinate, the error names it.
+The constructor reads `ctx.platform` — `baseUrl`, reduced to its origin, and the `orgId` and `tenantId` GUIDs, which the platform accepts in place of names — and `ctx.robot.accessToken` as the bearer token. When the context also has `ctx.robot.getAccessToken()`, the instance calls it before each request while `ctx.robot.accessToken` is set, and sends the token it returns. Depending on the runtime, that token is renewed as it nears expiry. If the getter rejects or returns no token, the call sends the last token the instance had, the getter's last answer or else `ctx.robot.accessToken`, while that token's `exp` claim says it has not expired. Otherwise the call fails with an `AuthenticationError` that gives the reason, and `UIPATH_ACCESS_TOKEN` is not used in its place. Without the getter, the instance reads `ctx.robot.accessToken` again for every request, so a token the runtime renews in place applies from the next call. While the context holds no token, `UIPATH_ACCESS_TOKEN` is the fallback, but only if `ctx.platform` is null, its `baseUrl` is empty or not http(s), or `UIPATH_BASE_URL` has the same origin, so the environment's token never goes to a host that only the context names. If the token clears during the invocation and no fallback applies, the next call fails with an `AuthenticationError` that says why. To call as another identity, use `sdk.updateToken()`, which selects the supplied token for this instance: a getter need not follow an assignment to `ctx.robot.accessToken`. `ctx.platform.folderKey` is the fallback folder for a call that needs a folder and names none, such as a lookup by name, which runs against the invocation's folder. Integration Service calls are left unscoped: Integration Service rejects a connection outside the folder a call names, and the connection a function uses often lives in another folder. Explicit `folderId`, `folderKey` or `folderPath` options still win. On a local run, where `ctx.platform` is null, the constructor falls through to the environment contract below; when neither supplies a coordinate, the error names it.
 
 ## Server-side and scripts (environment contract)
 
@@ -1505,6 +1505,25 @@ const [save, setSave] = useState<{ validate: boolean } | undefined>(undefined);
 <ValidationStation sdk={sdk} data={data} save={save} />
 ```
 
+### Naming the downloaded document
+
+`showDownloadButton` adds "Download document" to the viewer's menu. `documentName` sets the name of the saved file:
+
+```
+<ValidationStation
+  sdk={sdk}
+  data={data}
+  options={{
+    documentViewerOptions: {
+      documentName: "invoice-0042.pdf",
+      floatingButtonsOptions: { showDownloadButton: true },
+    },
+  }}
+/>
+```
+
+The viewer adds the extension of the file type when the name does not end with it. The [Document Viewer README](../document-viewer/README.md#naming-the-downloaded-document) gives the rules.
+
 ## Hosting the web component
 
 The widgets in this package render the Validation Station **web component**, which ships as a prebuilt Angular bundle in `@uipath/du-validation-station-wc`. The bundle is **not** imported by the package — it is loaded at runtime from a URL you host, via `@uipath/du-utils`.
@@ -1612,7 +1631,7 @@ The widgets now render `@uipath/du-validation-station-wc` `1.0.0`, the first sta
 From 1.0.0:
 
 - **A Flow `processedDocument` opens in the compact display mode again.** rc.6 had switched it to modern. Set `DisplayMode: 'modern'` in `customizationInfo` to keep the modern mode.
-- **`documentViewerOptions.documentName`** names the file "Download document" saves, for example `invoice.pdf`. Without it, the file is still `document.<ext>`.
+- **`documentViewerOptions.documentName`** names the file "Download document" saves, for example `invoice.pdf`. Without it, the file is still `document.<ext>`. See [Naming the downloaded document](#naming-the-downloaded-document).
 - **`FeatureCustomization.FieldListFilters`** in `customizationInfo` sets the field-list filters a validator starts with (`HideConfirmed`, `HideEmpty`, `HideNoIssues`, `SelectedFieldIds`), over the filters the user last used.
 
 From rc.8:
