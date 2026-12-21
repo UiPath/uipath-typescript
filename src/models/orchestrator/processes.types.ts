@@ -258,6 +258,24 @@ export type ProcessRef =
 export interface ProcessStartRefOptions extends ProcessStartOptions, BaseProcessStartRequest {}
 
 /**
+ * Options for starting a process through a handle declared with `withArguments()`: the same as
+ * {@link ProcessStartRefOptions}, except that `inputArguments` is an object typed by the declaration,
+ * which the SDK serializes.
+ */
+export interface ProcessStartTypedOptions<I> extends Omit<ProcessStartRefOptions, 'inputArguments'> {
+  /** Input arguments, typed by the handle's declaration. */
+  inputArguments?: I;
+}
+
+/**
+ * The options argument of `start()` for a typed handle: required, with `inputArguments`, when the
+ * process has a required input argument.
+ */
+export type ProcessStartTypedArgs<I> = {} extends I
+  ? [options?: ProcessStartTypedOptions<I>]
+  : [options: ProcessStartTypedOptions<I> & { inputArguments: I }];
+
+/**
  * Interface for robot metadata
  */
 export interface RobotMetadata {

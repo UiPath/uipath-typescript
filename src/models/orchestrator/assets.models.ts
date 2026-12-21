@@ -1,6 +1,6 @@
 import { AssetGetAllOptions, AssetGetResponse, AssetGetByIdOptions, AssetGetByKeyOptions, AssetGetByNameOptions, AssetGetSecretValueOptions, AssetNewValue, AssetRef, AssetUpdateValueByIdOptions, AssetUpdateValueOptions } from './assets.types';
 import { PaginatedResponse, NonPaginatedResponse, HasPaginationOptions } from '../../utils/pagination';
-import type { AssetResource } from '@/resources';
+import type { AssetResource, AssetValueOf } from '@/resources';
 
 /**
  * Service for managing UiPath Assets.
@@ -226,7 +226,10 @@ export interface AssetServiceModel {
    * - `Integer` → `number` (integer)
    * - `Bool` → `boolean`
    *
-   * @param assetRef - Asset ref (`{ id }`, `{ name }`, or `{ key }` (GUID))
+   * A handle from `uipath_resources.ts` scopes the name lookup to its folder, applies its runtime
+   * overrides, and, when declared with a `type`, restricts `newValue` to that type at compile time.
+   *
+   * @param assetRef - Asset ref (`{ id }`, `{ name }`, or `{ key }` (GUID)), or a handle from `uipath_resources.ts`
    * @param newValue - New value to apply
    * @param options - Folder scoping (`folderId` / `folderKey` / `folderPath`)
    * @returns Promise resolving when the asset has been updated
@@ -242,8 +245,15 @@ export interface AssetServiceModel {
    * // Update by GUID key
    * await assets.updateValue({ key: '5f6dadf1-3677-49dc-8aca-c2999dd4b3ba' }, true, { folderPath: 'Shared/Finance' });
    * ```
+   * @example
+   * ```typescript
+   * import { ProjectResources } from './uipath_resources';
+   *
+   * // Declared with type: 'integer', so only a number compiles
+   * await assets.updateValue(ProjectResources.invoiceThreshold, 500);
+   * ```
    */
-  updateValue(assetRef: AssetRef, newValue: AssetNewValue, options?: AssetUpdateValueOptions): Promise<void>;
+  updateValue<R extends AssetRef>(assetRef: R, newValue: AssetValueOf<R>, options?: AssetUpdateValueOptions): Promise<void>;
 
   /**
    * Updates the value of an existing asset by ID.

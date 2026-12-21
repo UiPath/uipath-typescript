@@ -1,5 +1,5 @@
 import { FolderScopedService } from '../../folder-scoped';
-import type { QueueResource } from '@/resources';
+import { type FieldShape, type QueueItemOf, type QueueItemShape, type QueueResource, type QueueSpecificDataOf, type TypedQueueResource, isQueueResource } from '@/resources';
 import { unpackFolderScopedHandle } from '@/utils/overrides/handles';
 import {
   QueueGetResponse,
@@ -22,8 +22,9 @@ import {
 import {
   QueueServiceModel,
   QueueGetWithMethodsResponse,
+  TypedQueueGetResponse,
   createQueueWithMethods
-} from '../../../models/orchestrator/queues.models';
+} from '@/models/orchestrator/queues.models';
 import type { QueueBoundOperations } from '../../../models/orchestrator/queues.internal-types';
 import {
   addPrefixToKeys,
@@ -172,6 +173,10 @@ export class QueueService extends FolderScopedService implements QueueServiceMod
   }
 
   getByName(name: string, options?: QueueGetByNameOptions): Promise<QueueGetWithMethodsResponse>;
+  getByName<D extends QueueItemShape, O extends FieldShape>(
+    queue: TypedQueueResource<D, O>,
+    options?: QueueGetByNameOptions
+  ): Promise<TypedQueueGetResponse<TypedQueueResource<D, O>>>;
   getByName(queue: QueueResource, options?: QueueGetByNameOptions): Promise<QueueGetWithMethodsResponse>;
   @track('Queues.GetByName')
   async getByName(nameOrHandle: string | QueueResource, options: QueueGetByNameOptions = {}): Promise<QueueGetWithMethodsResponse> {
@@ -260,31 +265,37 @@ export class QueueService extends FolderScopedService implements QueueServiceMod
     }, apiOptions) as any;
   }
 
+  insertItemByName<Q extends string | QueueResource>(
+    queue: Q,
+    specificData: QueueSpecificDataOf<Q>,
+    options?: QueueInsertItemOptions
+  ): Promise<QueueItemOf<Q>>;
   @track('Queues.InsertItemByName')
   async insertItemByName(
-    queueName: string,
+    queue: string | QueueResource,
     specificData: Record<string, QueueItemValue>,
     options: QueueInsertItemOptions = {}
   ): Promise<QueueItem> {
+    const { name: queueName, options: scoped, overrideScope } = unpackFolderScopedHandle(queue, options);
     if (!queueName) {
       throw new ValidationError({ message: 'queueName is required for insertItemByName' });
     }
 
     // Runtime override redirects the design-time queue name (+ optionally folderPath) before the
     // wire body and folder headers are built, mirroring how `getByNameLookup` handles it for reads.
-    const override = resolveOverride('Queue', queueName, options.folderPath);
+    const override = resolveOverride('Queue', queueName, overrideScope ? overrideScope.folderPath : scoped.folderPath);
     const resolvedName = override?.name ?? queueName;
-    const resolvedFolderPath = override?.folderPath ?? options.folderPath;
+    const resolvedFolderPath = override?.folderPath ?? scoped.folderPath;
 
     const headers = resolveFolderHeaders({
-      folderId: options.folderId,
-      folderKey: options.folderKey,
+      folderId: scoped.folderId,
+      folderKey: scoped.folderKey,
       folderPath: resolvedFolderPath,
       resourceType: 'Queues.insertItemByName',
       fallbackFolderKey: this.config.folderKey
     });
 
-    return this.addItem(resolvedName, headers, specificData, options);
+    return this.addItem(resolvedName, headers, specificData, scoped);
   }
 
   // The bound path reports under the same events as the name-based methods it replaces.
@@ -329,16 +340,19 @@ export class QueueService extends FolderScopedService implements QueueServiceMod
     return transformQueueItem(response.data);
   }
 
+  startTransaction<R extends QueueRef>(queue: R, options?: QueueStartTransactionOptions): Promise<QueueItemOf<R> | null>;
   @track('Queues.StartTransaction')
   async startTransaction(queue: QueueRef, options: QueueStartTransactionOptions = {}): Promise<QueueItem | null> {
+    const handle = isQueueResource(queue) ? unpackFolderScopedHandle(queue, options) : undefined;
+    const scoped = handle?.options ?? options;
     // Runtime override applies to the {name} branch — redirects both the wire name and folderPath
     // header. The {id} branch resolves via the API's own id→name lookup, so overrides don't apply.
-    let resolvedFolderPath = options.folderPath;
+    let resolvedFolderPath = scoped.folderPath;
     let queueName: string;
     if (queue?.name) {
-      const override = resolveOverride('Queue', queue.name, options.folderPath);
+      const override = resolveOverride('Queue', queue.name, handle ? handle.overrideScope?.folderPath : options.folderPath);
       queueName = override?.name ?? queue.name;
-      resolvedFolderPath = override?.folderPath ?? options.folderPath;
+      resolvedFolderPath = override?.folderPath ?? scoped.folderPath;
     } else if (queue?.id == null) {
       throw new ValidationError({ message: 'queue id or name is required for startTransaction' });
     } else {
@@ -346,8 +360,8 @@ export class QueueService extends FolderScopedService implements QueueServiceMod
     }
 
     const headers = resolveFolderHeaders({
-      folderId: options.folderId,
-      folderKey: options.folderKey,
+      folderId: scoped.folderId,
+      folderKey: scoped.folderKey,
       folderPath: resolvedFolderPath,
       resourceType: 'Queues.startTransaction',
       fallbackFolderKey: this.config.folderKey

@@ -1,6 +1,6 @@
 // ===== IMPORTS =====
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { resource } from '@/resources';
+import { field, resource } from '@/resources';
 import { QueueService } from '../../../../src/services/orchestrator/queues';
 import { ApiClient } from '../../../../src/core/http/api-client';
 import { PaginationHelpers } from '../../../../src/utils/pagination/helpers';
@@ -1134,6 +1134,90 @@ describe('QueueService Unit Tests', () => {
       } finally {
         delete (globalThis as Record<symbol, unknown>)[OVERRIDE_KEY];
       }
+    });
+  });
+
+  describe('resource handles', () => {
+    const review = resource.queue({ name: QUEUE_TEST_CONSTANTS.QUEUE_NAME, folderPath: TEST_CONSTANTS.FOLDER_PATH_WITH_SPACE });
+    const typedReview = review.withItemData({
+      specificData: { InvoiceId: field.string(), amountDue: field.number(), Vendor_Name: field.string().optional() },
+      outputData: { paymentId: field.string() },
+    });
+    const scopedOverrideKey = `queue.${QUEUE_TEST_CONSTANTS.QUEUE_NAME}.${TEST_CONSTANTS.FOLDER_PATH_WITH_SPACE}`;
+
+    function publishOverride(key: string): void {
+      (globalThis as Record<symbol, unknown>)[Symbol.for(OVERRIDE_TEST_CONSTANTS.CHANNEL_KEY)] = () => ({
+        [key]: { name: OVERRIDE_TEST_CONSTANTS.TARGET_NAME, folderPath: OVERRIDE_TEST_CONSTANTS.TARGET_FOLDER_PATH },
+      });
+    }
+
+    afterEach(() => {
+      delete (globalThis as Record<symbol, unknown>)[Symbol.for(OVERRIDE_TEST_CONSTANTS.CHANNEL_KEY)];
+    });
+
+    it('insertItemByName posts to the queue a typed handle names, scoped to its folder', async () => {
+      mockApiClient.post.mockResolvedValue(createMockRawQueueItem());
+
+      const item = await queueService.insertItemByName(typedReview, QUEUE_TEST_CONSTANTS.ITEM_SPECIFIC_CONTENT);
+
+      const [, body, requestSpec] = mockApiClient.post.mock.calls[0];
+      expect(body.itemData.Name).toBe(QUEUE_TEST_CONSTANTS.QUEUE_NAME);
+      expect(body.itemData.SpecificContent).toEqual(QUEUE_TEST_CONSTANTS.ITEM_SPECIFIC_CONTENT);
+      expect(requestSpec.headers[FOLDER_PATH_ENCODED]).toBe(TEST_CONSTANTS.FOLDER_PATH_WITH_SPACE_ENCODED);
+      expect(item.specificData).toEqual(QUEUE_TEST_CONSTANTS.ITEM_SPECIFIC_CONTENT);
+    });
+
+    it('insertItemByName lets an explicit folder option take precedence over the handle folder', async () => {
+      mockApiClient.post.mockResolvedValue(createMockRawQueueItem());
+
+      await queueService.insertItemByName(review, QUEUE_TEST_CONSTANTS.ITEM_SPECIFIC_CONTENT, { folderId: TEST_CONSTANTS.FOLDER_ID });
+
+      const [, , requestSpec] = mockApiClient.post.mock.calls[0];
+      expect(requestSpec.headers[FOLDER_ID]).toBe(TEST_CONSTANTS.FOLDER_ID.toString());
+      expect(requestSpec.headers[FOLDER_PATH_ENCODED]).toBeUndefined();
+    });
+
+    it('insertItemByName applies the override published under the handle folder', async () => {
+      publishOverride(scopedOverrideKey);
+      mockApiClient.post.mockResolvedValue(createMockRawQueueItem());
+
+      await queueService.insertItemByName(typedReview, QUEUE_TEST_CONSTANTS.ITEM_SPECIFIC_CONTENT, { folderId: TEST_CONSTANTS.FOLDER_ID });
+
+      const [, body, requestSpec] = mockApiClient.post.mock.calls[0];
+      expect(body.itemData.Name).toBe(OVERRIDE_TEST_CONSTANTS.TARGET_NAME);
+      expect(requestSpec.headers[FOLDER_PATH_ENCODED]).toBe(OVERRIDE_TEST_CONSTANTS.TARGET_FOLDER_PATH_ENCODED);
+    });
+
+    it('startTransaction acquires from the queue a handle names, scoped to its folder', async () => {
+      mockApiClient.post.mockResolvedValue(createMockRawQueueItem({ Status: 'InProgress' }));
+
+      const item = await queueService.startTransaction(typedReview);
+
+      const [, body, requestSpec] = mockApiClient.post.mock.calls[0];
+      expect(body.transactionData.Name).toBe(QUEUE_TEST_CONSTANTS.QUEUE_NAME);
+      expect(requestSpec.headers[FOLDER_PATH_ENCODED]).toBe(TEST_CONSTANTS.FOLDER_PATH_WITH_SPACE_ENCODED);
+      expect(item!.specificData).toEqual(QUEUE_TEST_CONSTANTS.ITEM_SPECIFIC_CONTENT);
+    });
+
+    it('startTransaction applies the override published under the handle folder', async () => {
+      publishOverride(scopedOverrideKey);
+      mockApiClient.post.mockResolvedValue(createMockRawQueueItem({ Status: 'InProgress' }));
+
+      await queueService.startTransaction(review, { folderKey: TEST_CONSTANTS.FOLDER_KEY });
+
+      const [, body, requestSpec] = mockApiClient.post.mock.calls[0];
+      expect(body.transactionData.Name).toBe(OVERRIDE_TEST_CONSTANTS.TARGET_NAME);
+      expect(requestSpec.headers[FOLDER_PATH_ENCODED]).toBe(OVERRIDE_TEST_CONSTANTS.TARGET_FOLDER_PATH_ENCODED);
+    });
+
+    it('startTransaction keeps a plain { name } ref keyed by the call folder for overrides', async () => {
+      publishOverride(scopedOverrideKey);
+      mockApiClient.post.mockResolvedValue(createMockRawQueueItem({ Status: 'InProgress' }));
+
+      await queueService.startTransaction({ name: QUEUE_TEST_CONSTANTS.QUEUE_NAME }, { folderId: TEST_CONSTANTS.FOLDER_ID });
+
+      const [, body] = mockApiClient.post.mock.calls[0];
+      expect(body.transactionData.Name).toBe(QUEUE_TEST_CONSTANTS.QUEUE_NAME);
     });
   });
 

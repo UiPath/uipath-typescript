@@ -1881,5 +1881,79 @@ describe('BucketService Unit Tests', () => {
       }
     });
   });
+  describe('file operations with a uipath_resources.ts handle', () => {
+    const handle = () =>
+      resource.bucket({ name: BUCKET_TEST_CONSTANTS.BUCKET_NAME, folderPath: TEST_CONSTANTS.FOLDER_PATH_WITH_SPACE });
+
+    it('getFileMetaData scopes the lookup and the listing to the handle folderPath', async () => {
+      mockApiClient.get.mockResolvedValue({ value: [createMockBucketApiResponse()] });
+      vi.mocked(PaginationHelpers.getAll).mockResolvedValue({ items: [], totalCount: 0 });
+
+      await bucketService.getFileMetaData(handle());
+
+      const [, lookupOpts] = mockApiClient.get.mock.calls[0];
+      expect(lookupOpts?.params?.$filter).toBe(`Name eq '${BUCKET_TEST_CONSTANTS.BUCKET_NAME}'`);
+      expect(lookupOpts?.headers?.[FOLDER_PATH_ENCODED]).toBe(TEST_CONSTANTS.FOLDER_PATH_WITH_SPACE_ENCODED);
+      const [paginationConfig] = vi.mocked(PaginationHelpers.getAll).mock.calls[0];
+      expect((paginationConfig as { headers?: Record<string, string> }).headers?.[FOLDER_PATH_ENCODED]).toBe(
+        TEST_CONSTANTS.FOLDER_PATH_WITH_SPACE_ENCODED,
+      );
+    });
+
+    it('uploadFile scopes the lookup and the write-URI request to the handle folderPath', async () => {
+      mockApiClient.get
+        .mockResolvedValueOnce({ value: [createMockBucketApiResponse()] })
+        .mockResolvedValueOnce(createMockWriteUriApiResponse({ RequiresAuth: false, Headers: { Keys: [], Values: [] } }));
+      vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(new Response(null, { status: 201 }));
+
+      await bucketService.uploadFile(handle(), BUCKET_TEST_CONSTANTS.FILE_PATH, new Blob([BUCKET_TEST_CONSTANTS.FILE_CONTENT]));
+
+      const [, lookupOpts] = mockApiClient.get.mock.calls[0];
+      expect(lookupOpts?.headers?.[FOLDER_PATH_ENCODED]).toBe(TEST_CONSTANTS.FOLDER_PATH_WITH_SPACE_ENCODED);
+      const [writeUriEndpoint, writeUriOpts] = mockApiClient.get.mock.calls[1];
+      expect(writeUriEndpoint).toBe(BUCKET_ENDPOINTS.GET_WRITE_URI(BUCKET_TEST_CONSTANTS.BUCKET_ID));
+      expect(writeUriOpts?.headers?.[FOLDER_PATH_ENCODED]).toBe(TEST_CONSTANTS.FOLDER_PATH_WITH_SPACE_ENCODED);
+    });
+
+    it('follows the override keyed by the handle folder, even when the call names another folder', async () => {
+      const OVERRIDE_KEY = Symbol.for(OVERRIDE_TEST_CONSTANTS.CHANNEL_KEY);
+      (globalThis as Record<symbol, unknown>)[OVERRIDE_KEY] = () => ({
+        [`bucket.${BUCKET_TEST_CONSTANTS.BUCKET_NAME}.${TEST_CONSTANTS.FOLDER_PATH_WITH_SPACE}`]: {
+          name: OVERRIDE_TEST_CONSTANTS.TARGET_NAME,
+          folderPath: OVERRIDE_TEST_CONSTANTS.TARGET_FOLDER_PATH,
+        },
+      });
+
+      try {
+        mockApiClient.get.mockResolvedValue({
+          value: [{ Id: BUCKET_TEST_CONSTANTS.BUCKET_ID, Name: OVERRIDE_TEST_CONSTANTS.TARGET_NAME }],
+        });
+        vi.mocked(PaginationHelpers.getAll).mockResolvedValue({ items: [], totalCount: 0 });
+
+        await bucketService.getFileMetaData(handle(), { folderPath: BUCKET_TEST_CONSTANTS.FOLDER_PATH });
+
+        const [, lookupOpts] = mockApiClient.get.mock.calls[0];
+        expect(lookupOpts?.params?.$filter).toBe(`Name eq '${OVERRIDE_TEST_CONSTANTS.TARGET_NAME}'`);
+        expect(lookupOpts?.headers?.[FOLDER_PATH_ENCODED]).toBe(OVERRIDE_TEST_CONSTANTS.TARGET_FOLDER_PATH_ENCODED);
+        const [paginationConfig] = vi.mocked(PaginationHelpers.getAll).mock.calls[0];
+        expect((paginationConfig as { headers?: Record<string, string> }).headers?.[FOLDER_PATH_ENCODED]).toBe(
+          OVERRIDE_TEST_CONSTANTS.TARGET_FOLDER_PATH_ENCODED,
+        );
+      } finally {
+        delete (globalThis as Record<symbol, unknown>)[OVERRIDE_KEY];
+      }
+    });
+
+    it('lets an explicit folder option scope the call over the handle folderPath', async () => {
+      mockApiClient.get.mockResolvedValue({ value: [createMockBucketApiResponse()] });
+      vi.mocked(PaginationHelpers.getAll).mockResolvedValue({ items: [], totalCount: 0 });
+
+      await bucketService.getFileMetaData(handle(), { folderId: TEST_CONSTANTS.FOLDER_ID });
+
+      const [, lookupOpts] = mockApiClient.get.mock.calls[0];
+      expect(lookupOpts?.headers).toMatchObject({ [FOLDER_ID]: TEST_CONSTANTS.FOLDER_ID.toString() });
+      expect(lookupOpts?.headers?.[FOLDER_PATH_ENCODED]).toBeUndefined();
+    });
+  });
 });
 

@@ -1,6 +1,6 @@
 // ===== IMPORTS =====
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { resource } from '@/resources';
+import { field, resource } from '@/resources';
 import { ProcessService } from '../../../../src/services/orchestrator/processes';
 import { PROCESS_ENDPOINTS } from '../../../../src/utils/constants/endpoints';
 import { ApiClient } from '../../../../src/core/http/api-client';
@@ -1082,6 +1082,100 @@ describe('ProcessService Unit Tests', () => {
       } finally {
         delete (globalThis as Record<symbol, unknown>)[OVERRIDE_KEY];
       }
+    });
+  });
+
+  describe('start with a resource handle', () => {
+    const nightly = resource.process({ name: PROCESS_TEST_CONSTANTS.PROCESS_NAME, folderPath: PROCESS_TEST_CONSTANTS.FOLDER_PATH });
+    const typedNightly = nightly.withArguments({
+      input: { batchSize: field.number(), tags: field.array(field.string()).optional() },
+      output: { processed: field.number() },
+    });
+
+    beforeEach(() => {
+      mockApiClient.post.mockResolvedValue(createMockProcessStartApiResponse([createMockProcessStartResponse()]));
+    });
+
+    afterEach(() => {
+      delete (globalThis as Record<symbol, unknown>)[Symbol.for(OVERRIDE_TEST_CONSTANTS.CHANNEL_KEY)];
+    });
+
+    it('scopes the job to the handle folderPath when options name no folder', async () => {
+      await service.start(nightly);
+
+      const [, body, requestSpec] = mockApiClient.post.mock.calls[0];
+      expect(body.startInfo.releaseName).toBe(PROCESS_TEST_CONSTANTS.PROCESS_NAME);
+      expect(requestSpec.headers[FOLDER_PATH_ENCODED]).toBe(PROCESS_TEST_CONSTANTS.FOLDER_PATH_ENCODED);
+    });
+
+    it('lets an explicit folder option take precedence over the handle folderPath', async () => {
+      await service.start(nightly, { folderId: TEST_CONSTANTS.FOLDER_ID });
+
+      const [, , requestSpec] = mockApiClient.post.mock.calls[0];
+      expect(requestSpec.headers[FOLDER_ID]).toBe(TEST_CONSTANTS.FOLDER_ID.toString());
+      expect(requestSpec.headers[FOLDER_PATH_ENCODED]).toBeUndefined();
+    });
+
+    it('applies the override published under the handle folder, whatever folder the call names', async () => {
+      (globalThis as Record<symbol, unknown>)[Symbol.for(OVERRIDE_TEST_CONSTANTS.CHANNEL_KEY)] = () => ({
+        [`process.${PROCESS_TEST_CONSTANTS.PROCESS_NAME}.${PROCESS_TEST_CONSTANTS.FOLDER_PATH}`]: {
+          name: OVERRIDE_TEST_CONSTANTS.TARGET_NAME,
+          folderPath: OVERRIDE_TEST_CONSTANTS.TARGET_FOLDER_PATH,
+        },
+      });
+
+      await service.start(typedNightly, { inputArguments: { batchSize: PROCESS_TEST_CONSTANTS.TYPED_INPUT_BATCH_SIZE }, folderPath: TEST_CONSTANTS.FOLDER_PATH_WITH_SPACE });
+
+      const [, body, requestSpec] = mockApiClient.post.mock.calls[0];
+      expect(body.startInfo.releaseName).toBe(OVERRIDE_TEST_CONSTANTS.TARGET_NAME);
+      expect(requestSpec.headers[FOLDER_PATH_ENCODED]).toBe(OVERRIDE_TEST_CONSTANTS.TARGET_FOLDER_PATH_ENCODED);
+    });
+
+    it('serializes object inputArguments from a typed handle to the JSON string StartJobs takes', async () => {
+      const inputArguments = { batchSize: PROCESS_TEST_CONSTANTS.TYPED_INPUT_ARGUMENTS.batchSize, tags: [...PROCESS_TEST_CONSTANTS.TYPED_INPUT_ARGUMENTS.tags] };
+
+      await service.start(typedNightly, { inputArguments, jobPriority: JobPriority.High });
+
+      const [, body] = mockApiClient.post.mock.calls[0];
+      expect(body.startInfo.inputArguments).toBe(JSON.stringify(inputArguments));
+      expect(body.startInfo.jobPriority).toBe(JobPriority.High);
+    });
+
+    it('passes string inputArguments through unchanged', async () => {
+      const inputArguments = JSON.stringify({ batchSize: PROCESS_TEST_CONSTANTS.TYPED_INPUT_BATCH_SIZE });
+
+      await service.start(nightly, { inputArguments });
+
+      const [, body] = mockApiClient.post.mock.calls[0];
+      expect(body.startInfo.inputArguments).toBe(inputArguments);
+    });
+
+    it('rejects inputArguments that cannot be sent as JSON with ValidationError before hitting the API', async () => {
+      const circular: { batchSize: number; self?: unknown } = { batchSize: PROCESS_TEST_CONSTANTS.TYPED_INPUT_BATCH_SIZE };
+      circular.self = circular;
+
+      await expect(service.start(typedNightly, { inputArguments: circular })).rejects.toBeInstanceOf(ValidationError);
+      expect(mockApiClient.post).not.toHaveBeenCalled();
+    });
+
+    it('passes null inputArguments through unchanged', async () => {
+      await service.start(nightly, { inputArguments: null });
+
+      const [, body] = mockApiClient.post.mock.calls[0];
+      expect(body.startInfo.inputArguments).toBeNull();
+    });
+
+    it('keeps a plain { name } ref keyed by the call folder for overrides', async () => {
+      (globalThis as Record<symbol, unknown>)[Symbol.for(OVERRIDE_TEST_CONSTANTS.CHANNEL_KEY)] = () => ({
+        [`process.${PROCESS_TEST_CONSTANTS.PROCESS_NAME}.${TEST_CONSTANTS.FOLDER_PATH_WITH_SPACE}`]: {
+          name: OVERRIDE_TEST_CONSTANTS.TARGET_NAME,
+        },
+      });
+
+      await service.start({ name: PROCESS_TEST_CONSTANTS.PROCESS_NAME }, { folderPath: TEST_CONSTANTS.FOLDER_PATH_WITH_SPACE });
+
+      const [, body] = mockApiClient.post.mock.calls[0];
+      expect(body.startInfo.releaseName).toBe(OVERRIDE_TEST_CONSTANTS.TARGET_NAME);
     });
   });
 

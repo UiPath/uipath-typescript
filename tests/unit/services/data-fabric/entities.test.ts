@@ -1,6 +1,6 @@
 // ===== IMPORTS =====
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { resource } from "../../../../src/resources";
+import { field, resource } from "@/resources";
 import { EntityService } from "../../../../src/services/data-fabric/entities";
 import { ApiClient } from "../../../../src/core/http/api-client";
 import { PaginationHelpers } from "../../../../src/utils/pagination/helpers";
@@ -2348,6 +2348,101 @@ describe("EntityService Unit Tests", () => {
       } finally {
         delete (globalThis as Record<symbol, unknown>)[OVERRIDE_KEY];
       }
+    });
+  });
+
+  describe("resource handles", () => {
+    const customers = resource.entity({ name: ENTITY_TEST_CONSTANTS.ENTITY_NAME }).withFields({
+      name: field.string(),
+      age: field.number(),
+      email: field.string().optional(),
+    });
+
+    beforeEach(() => {
+      vi.mocked(PaginationHelpers.getAll).mockReset();
+    });
+
+    afterEach(() => {
+      delete (globalThis as Record<symbol, unknown>)[Symbol.for(OVERRIDE_TEST_CONSTANTS.CHANNEL_KEY)];
+    });
+
+    function overrideEntityName(): void {
+      (globalThis as Record<symbol, unknown>)[Symbol.for(OVERRIDE_TEST_CONSTANTS.CHANNEL_KEY)] = () => ({
+        [`entity.${ENTITY_TEST_CONSTANTS.ENTITY_NAME}`]: { name: OVERRIDE_TEST_CONSTANTS.TARGET_NAME },
+      });
+    }
+
+    it("getRecordsByName reads the records of the entity a handle names", async () => {
+      vi.mocked(PaginationHelpers.getAll).mockResolvedValue({ items: createMockEntityRecords(1), totalCount: 1 });
+
+      await entityService.getRecordsByName(customers);
+
+      const [config] = vi.mocked(PaginationHelpers.getAll).mock.calls[0];
+      expect(config.getEndpoint()).toBe(
+        DATA_FABRIC_ENDPOINTS.ENTITY.GET_ENTITY_RECORDS_BY_NAME(ENTITY_TEST_CONSTANTS.ENTITY_NAME),
+      );
+    });
+
+    it("getRecordsByName applies a runtime override to a handle", async () => {
+      overrideEntityName();
+      vi.mocked(PaginationHelpers.getAll).mockResolvedValue({ items: [], totalCount: 0 });
+
+      await entityService.getRecordsByName(customers);
+
+      const [config] = vi.mocked(PaginationHelpers.getAll).mock.calls[0];
+      expect(config.getEndpoint()).toBe(
+        DATA_FABRIC_ENDPOINTS.ENTITY.GET_ENTITY_RECORDS_BY_NAME(OVERRIDE_TEST_CONSTANTS.TARGET_NAME),
+      );
+    });
+
+    it("getRecordByName reads one record of the entity a handle names, after overrides", async () => {
+      overrideEntityName();
+      mockApiClient.get.mockResolvedValue({ Id: ENTITY_TEST_CONSTANTS.RECORD_ID });
+
+      const record = await entityService.getRecordByName(customers, ENTITY_TEST_CONSTANTS.RECORD_ID);
+
+      expect(record.Id).toBe(ENTITY_TEST_CONSTANTS.RECORD_ID);
+      expect(mockApiClient.get).toHaveBeenCalledWith(
+        DATA_FABRIC_ENDPOINTS.ENTITY.GET_RECORD_BY_NAME(OVERRIDE_TEST_CONSTANTS.TARGET_NAME, ENTITY_TEST_CONSTANTS.RECORD_ID),
+        { params: {}, headers: {} },
+      );
+    });
+
+    it("insertRecord sends the typed record to the entity a handle names, after overrides", async () => {
+      overrideEntityName();
+      mockApiClient.post.mockResolvedValue(createMockSingleInsertResponse(ENTITY_TEST_CONSTANTS.TEST_RECORD_DATA));
+
+      await entityService.insertRecord(customers, ENTITY_TEST_CONSTANTS.TEST_RECORD_DATA);
+
+      expect(mockApiClient.post).toHaveBeenCalledWith(
+        DATA_FABRIC_ENDPOINTS.ENTITY.INSERT_BY_NAME(OVERRIDE_TEST_CONSTANTS.TARGET_NAME),
+        ENTITY_TEST_CONSTANTS.TEST_RECORD_DATA,
+        { params: {}, headers: {} },
+      );
+    });
+
+    it("queryRecords queries the entity a handle names", async () => {
+      vi.mocked(PaginationHelpers.getAll).mockResolvedValue({ items: [], totalCount: 0 });
+
+      await entityService.queryRecords(customers, {
+        filterGroup: { queryFilters: [{ fieldName: "age", operator: QueryFilterOperator.GreaterThan, value: "18" }] },
+      });
+
+      const [config] = vi.mocked(PaginationHelpers.getAll).mock.calls[0];
+      expect(config.getEndpoint()).toBe(DATA_FABRIC_ENDPOINTS.ENTITY.QUERY_BY_NAME(ENTITY_TEST_CONSTANTS.ENTITY_NAME));
+    });
+
+    it("getByName with a typed handle returns the entity with record methods attached", async () => {
+      mockApiClient.get.mockResolvedValue(createMockEntityResponse());
+
+      const entity = await entityService.getByName(customers);
+
+      expect(mockApiClient.get).toHaveBeenCalledWith(
+        DATA_FABRIC_ENDPOINTS.ENTITY.GET_BY_NAME(ENTITY_TEST_CONSTANTS.ENTITY_NAME),
+        { headers: {} },
+      );
+      expect(entity.insertRecord).toBeTypeOf("function");
+      expect(entity.queryRecords).toBeTypeOf("function");
     });
   });
 

@@ -1,7 +1,7 @@
 import { RequestOptions } from '../common/types';
-import { ProcessGetAllOptions, ProcessGetResponse, ProcessRef, ProcessStartRefOptions, ProcessStartRequest, ProcessStartResponse, ProcessGetByIdOptions, ProcessGetByNameOptions, ProcessStartOptions } from './processes.types';
+import { ProcessGetAllOptions, ProcessGetResponse, ProcessRef, ProcessStartRefOptions, ProcessStartRequest, ProcessStartResponse, ProcessGetByIdOptions, ProcessGetByNameOptions, ProcessStartOptions, ProcessStartTypedArgs } from './processes.types';
 import { PaginatedResponse, NonPaginatedResponse, HasPaginationOptions } from '../../utils/pagination';
-import type { ProcessResource } from '@/resources';
+import type { FieldShape, ProcessResource, ShapeInput, TypedProcessResource } from '@/resources';
 
 /**
  * Service for managing and executing UiPath Automation Processes.
@@ -164,7 +164,7 @@ export interface ProcessServiceModel {
    * );
    * ```
    */
-  start(processRef: ProcessRef, options?: ProcessStartRefOptions): Promise<ProcessStartResponse[]>;
+  start(processRef: ProcessRef & { arguments?: never }, options?: ProcessStartRefOptions): Promise<ProcessStartResponse[]>;
   /**
    * Starts a process — legacy `ProcessStartRequest` form.
    *
@@ -180,4 +180,24 @@ export interface ProcessServiceModel {
    * @deprecated Use the ref-based form: `start(processRef, { folderId })`. See {@link ProcessRef}.
    */
   start(request: ProcessStartRequest, folderId: number, options?: RequestOptions): Promise<ProcessStartResponse[]>;
+
+  /**
+   * Starts a process declared with `withArguments()` in `uipath_resources.ts`. `inputArguments` is an
+   * object typed by the declaration, and is required when the process has a required input argument;
+   * the SDK serializes it. The handle's folder and runtime overrides apply as for `getByName()`.
+   *
+   * @param process - Handle created with `resource.process().withArguments()` from `@uipath/uipath-typescript/resources`
+   * @param options - Folder scoping, startInfo fields and typed `inputArguments`
+   * @returns Promise resolving to an array of started process instances of {@link ProcessStartResponse}
+   * @example
+   * ```typescript
+   * import { ProjectResources } from './uipath_resources';
+   *
+   * await processes.start(ProjectResources.nightly, { inputArguments: { batchSize: 50 } });
+   * ```
+   */
+  start<I extends FieldShape, O extends FieldShape>(
+    process: TypedProcessResource<I, O>,
+    ...options: ProcessStartTypedArgs<ShapeInput<I>>
+  ): Promise<ProcessStartResponse[]>;
 }

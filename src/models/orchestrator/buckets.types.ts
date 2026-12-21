@@ -40,6 +40,8 @@ export interface BucketGetByNameOptions extends FolderScopedOptions {}
  * {@link BucketServiceModel} (`uploadFile`, `deleteFile`, `getReadUri`,
  * `getFiles`, `getFileMetaData`). `{ name }` triggers an internal
  * folder-scoped lookup so runtime overrides apply; `{ id }` skips the lookup.
+ * A `resource.bucket()` handle is a `{ name }` ref that also brings its declared
+ * folder, used when the call names none, and keys its override by that folder.
  *
  * Narrower than the generic {@link ResourceRef} — buckets don't have a public GUID key
  * on their operational routes, so `{ key }` is intentionally not part of this union.

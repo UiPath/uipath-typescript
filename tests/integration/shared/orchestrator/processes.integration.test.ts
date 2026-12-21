@@ -186,6 +186,26 @@ describeIntegration('Orchestrator Processes - Integration Tests', 'both', modes,
       }
     });
 
+    it('should start a process through a withArguments() handle scoped to its folder, serializing the input', async () => {
+      const { processes } = getServices();
+      const config = getTestConfig();
+      const folderId = config.folderId ? Number(config.folderId) : undefined;
+      if (!folderId || !config.folderPath) {
+        throw new Error('INTEGRATION_TEST_FOLDER_ID and INTEGRATION_TEST_FOLDER_PATH must be configured to start through a handle');
+      }
+      const allProcesses = await processes.getAll({ folderId, pageSize: 1 });
+      if (allProcesses.items.length === 0) {
+        throw new Error('No processes available to test starting through a handle');
+      }
+      const typed = resource.process({ name: allProcesses.items[0].name, folderPath: config.folderPath }).withArguments({});
+
+      const result = await processes.start(typed, { inputArguments: {} });
+
+      expect(Array.isArray(result)).toBe(true);
+      expect(result.length).toBeGreaterThan(0);
+      expect(result[0].key).toBeDefined();
+    });
+
     it('should start a process using the ref-based { key } form', async () => {
       const { processes } = getServices();
       const config = getTestConfig();

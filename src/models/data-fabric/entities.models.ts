@@ -1,4 +1,14 @@
-import type { EntityResource } from '@/resources';
+import type {
+  EntityBatchUpdateOf,
+  EntityFieldNameOf,
+  EntityInsertOf,
+  EntityResource,
+  EntityRowOf,
+  EntityUpdateOf,
+  EntityUpsertOf,
+  FieldShape,
+  TypedEntityResource,
+} from '@/resources';
 import {
   EntityGetRecordsByIdOptions,
   EntityGetRecordByIdOptions,
@@ -201,9 +211,12 @@ export interface EntityServiceModel {
    * value (see {@link EntityFieldDataType.MULTILINE_MAX}); use {@link getRecordByName} for
    * the guaranteed full value.
    *
-   * @param entityName - Name of the entity
+   * Pass a handle from `uipath_resources.ts` instead of a name to apply its runtime overrides; a handle
+   * declared with `withFields()` also types the records.
+   *
+   * @param entity - Name of the entity, or its handle
    * @param options - Query options. The `folderKey` property is **experimental**.
-   * @returns Promise resolving to entity records ({@link EntityRecord}) — a NonPaginatedResponse, or a PaginatedResponse when pagination options are used.
+   * @returns Promise resolving to entity records ({@link EntityRecord}, typed by a `withFields()` handle) — a NonPaginatedResponse, or a PaginatedResponse when pagination options are used.
    * @example
    * ```typescript
    * // Basic usage (non-paginated)
@@ -215,11 +228,19 @@ export interface EntityServiceModel {
    * // Folder-scoped entity: pass the entity's folder key
    * const records = await entities.getRecordsByName("Customer", { folderKey: "<folderKey>" });
    * ```
+   * @example
+   * ```typescript
+   * import { ProjectResources } from './uipath_resources';
+   *
+   * // A handle declared with withFields() types every record
+   * const { items } = await entities.getRecordsByName(ProjectResources.customers);
+   * console.log(items[0].Status); // typed from the declaration
+   * ```
    */
-  getRecordsByName<T extends EntityGetAllRecordsOptions = EntityGetAllRecordsOptions>(entityName: string, options?: T): Promise<
+  getRecordsByName<T extends EntityGetAllRecordsOptions = Record<never, never>, H extends string | EntityResource = string>(entity: H, options?: T): Promise<
     T extends HasPaginationOptions<T>
-      ? PaginatedResponse<EntityRecord>
-      : NonPaginatedResponse<EntityRecord>
+      ? PaginatedResponse<EntityRowOf<H, T>>
+      : NonPaginatedResponse<EntityRowOf<H, T>>
   >;
 
   /**
@@ -269,10 +290,10 @@ export interface EntityServiceModel {
    * Sibling of {@link getRecordById} that addresses the entity by name. Returns the full record,
    * including the complete content of `MULTILINE_MAX` fields.
    *
-   * @param entityName - Name of the entity
+   * @param entity - Name of the entity, or its handle (a `withFields()` handle types the record)
    * @param recordId - UUID of the record
    * @param options - Query options. The `folderKey` property is **experimental**.
-   * @returns Promise resolving to a single entity record ({@link EntityRecord})
+   * @returns Promise resolving to a single entity record ({@link EntityRecord}, typed by a `withFields()` handle)
    * @example
    * ```typescript
    * // First, get records to obtain the record ID
@@ -286,7 +307,11 @@ export interface EntityServiceModel {
    * const record = await entities.getRecordByName("Customer", recordId, { folderKey: "<folderKey>" });
    * ```
    */
-  getRecordByName(entityName: string, recordId: string, options?: EntityGetRecordByNameOptions): Promise<EntityRecord>;
+  getRecordByName<H extends string | EntityResource, T extends EntityGetRecordByNameOptions = Record<never, never>>(
+    entity: H,
+    recordId: string,
+    options?: T
+  ): Promise<EntityRowOf<H, T>>;
 
   /**
    * Inserts a single record into an entity, identified by ref (`{ id }` or `{ name }`)
@@ -294,8 +319,8 @@ export interface EntityServiceModel {
    * Note: Data Fabric supports trigger events only on individual inserts, not on inserting multiple records.
    * Use this method if you need trigger events to fire for the inserted record.
    *
-   * @param entityRef - Entity ref (`{ id }` (GUID) or `{ name }`)
-   * @param data - Record to insert
+   * @param entityRef - Entity ref (`{ id }` (GUID) or `{ name }`), or a handle from `uipath_resources.ts`
+   * @param data - Record to insert; typed by a `withFields()` handle, which leaves out auto-number and file fields
    * @param options - Insert options. The `folderKey` property is **experimental**.
    * @returns Promise resolving to the inserted record with generated record ID ({@link EntityInsertResponse})
    * @example
@@ -309,8 +334,18 @@ export interface EntityServiceModel {
    * // Folder-scoped entity: pass the entity's folder key
    * await entities.insertRecord({ name: "Customer" }, { name: "John", age: 30 }, { folderKey: "<folderKey>" });
    * ```
+   * @example
+   * ```typescript
+   * import { ProjectResources } from './uipath_resources';
+   *
+   * // A handle declared with withFields() checks field names and value types
+   * await entities.insertRecord(ProjectResources.customers, {
+   *   Name: "John",
+   *   Status: ProjectResources.customers.fields.Status.values.Active,
+   * });
+   * ```
    */
-  insertRecord(entityRef: EntityRef, data: Record<string, any>, options?: EntityInsertRecordOptions): Promise<EntityInsertResponse>;
+  insertRecord<R extends EntityRef>(entityRef: R, data: EntityInsertOf<R>, options?: EntityInsertRecordOptions): Promise<EntityInsertResponse>;
 
   /**
    * Inserts a single record into an entity by entity ID
@@ -354,8 +389,8 @@ export interface EntityServiceModel {
    * Note: Records inserted using insertRecords will not trigger Data Fabric trigger events. Use {@link insertRecord} if you need
    * trigger events to fire for each inserted record.
    *
-   * @param entityRef - Entity ref (`{ id }` (GUID) or `{ name }`)
-   * @param data - Array of records to insert
+   * @param entityRef - Entity ref (`{ id }` (GUID) or `{ name }`), or a handle from `uipath_resources.ts`
+   * @param data - Array of records to insert; typed by a `withFields()` handle
    * @param options - Insert options. The `folderKey` property is **experimental**.
    * @returns Promise resolving to insert response ({@link EntityBatchInsertResponse})
    * @example
@@ -370,7 +405,7 @@ export interface EntityServiceModel {
    * await entities.insertRecords({ name: "Customer" }, [{ name: "John", age: 30 }], { folderKey: "<folderKey>" });
    * ```
    */
-  insertRecords(entityRef: EntityRef, data: Record<string, any>[], options?: EntityInsertRecordsOptions): Promise<EntityBatchInsertResponse>;
+  insertRecords<R extends EntityRef>(entityRef: R, data: EntityInsertOf<R>[], options?: EntityInsertRecordsOptions): Promise<EntityBatchInsertResponse>;
 
   /**
    * Inserts one or more records into an entity by entity ID
@@ -427,9 +462,9 @@ export interface EntityServiceModel {
    * Note: Data Fabric supports trigger events only on individual updates, not on updating multiple records.
    * Use this method if you need trigger events to fire for the updated record.
    *
-   * @param entityRef - Entity ref (`{ id }` (GUID) or `{ name }`)
+   * @param entityRef - Entity ref (`{ id }` (GUID) or `{ name }`), or a handle from `uipath_resources.ts`
    * @param recordId - UUID of the record to update
-   * @param data - Key-value pairs of fields to update
+   * @param data - Key-value pairs of fields to update; typed by a `withFields()` handle
    * @param options - Update options. The `folderKey` property is **experimental**.
    * @returns Promise resolving to the updated record ({@link EntityUpdateRecordResponse})
    * @example
@@ -444,7 +479,7 @@ export interface EntityServiceModel {
    * await entities.updateRecord({ name: "Customer" }, "<recordId>", { name: "John Updated" }, { folderKey: "<folderKey>" });
    * ```
    */
-  updateRecord(entityRef: EntityRef, recordId: string, data: Record<string, any>, options?: EntityUpdateRecordOptions): Promise<EntityUpdateRecordResponse>;
+  updateRecord<R extends EntityRef>(entityRef: R, recordId: string, data: EntityUpdateOf<R>, options?: EntityUpdateRecordOptions): Promise<EntityUpdateRecordResponse>;
 
   /**
    * Updates a single record in an entity by entity ID
@@ -492,8 +527,8 @@ export interface EntityServiceModel {
    *
    * Note: Records updated using updateRecords will not trigger Data Fabric trigger events. Use {@link updateRecord} if you need trigger events to fire for each updated record.
    *
-   * @param entityRef - Entity ref (`{ id }` (GUID) or `{ name }`)
-   * @param data - Array of records to update. Each record MUST contain the record id.
+   * @param entityRef - Entity ref (`{ id }` (GUID) or `{ name }`), or a handle from `uipath_resources.ts`
+   * @param data - Array of records to update. Each record MUST contain the record id. Typed by a `withFields()` handle.
    * @param options - Update options. The `folderKey` property is **experimental**.
    * @returns Promise resolving to update response ({@link EntityUpdateResponse})
    * @example
@@ -508,7 +543,7 @@ export interface EntityServiceModel {
    * await entities.updateRecords({ name: "Customer" }, [{ Id: "123", name: "John Updated" }], { folderKey: "<folderKey>" });
    * ```
    */
-  updateRecords(entityRef: EntityRef, data: EntityRecord[], options?: EntityUpdateRecordsOptions): Promise<EntityUpdateResponse>;
+  updateRecords<R extends EntityRef>(entityRef: R, data: EntityBatchUpdateOf<R>[], options?: EntityUpdateRecordsOptions): Promise<EntityUpdateResponse>;
 
   /**
    * Updates data in an entity by entity ID
@@ -590,9 +625,9 @@ export interface EntityServiceModel {
    * @experimental Writing across related entities requires the multi-entity write feature to be
    * enabled for your tenant.
    */
-  upsert(
-    entityRef: EntityRef,
-    data: Record<string, any>,
+  upsert<R extends EntityRef, D extends EntityUpsertOf<R, D>>(
+    entityRef: R,
+    data: D,
     options?: EntityUpsertOptions
   ): Promise<EntityUpsertResponse>;
 
@@ -693,7 +728,11 @@ export interface EntityServiceModel {
    * Cross-entity joins are supported via the `joins` option — see {@link EntityJoin}
    * for constraints and the result-row key format.
    *
-   * @param entityRef - Entity ref (`{ id }` (GUID) or `{ name }`)
+   * A handle declared with `withFields()` checks the field names in `filterGroup` and `sortOptions` and
+   * types the returned records. Rows from a query that sets `selectedFields`, `aggregates` or `joins`
+   * keep the untyped {@link EntityRecord} shape.
+   *
+   * @param entityRef - Entity ref (`{ id }` (GUID) or `{ name }`), or a handle from `uipath_resources.ts`
    * @param options - Query options including filterGroup, selectedFields, sortOptions, aggregates, groupBy, joins, havingFilter, and pagination. The `folderKey` property is **experimental**.
    * @returns Promise resolving to {@link NonPaginatedResponse} without pagination options,
    *   or {@link PaginatedResponse} when `pageSize`, `cursor`, or `jumpToPage` are provided
@@ -718,11 +757,21 @@ export interface EntityServiceModel {
    *   const page2 = await entities.queryRecords({ name: "Customer" }, { cursor: page1.nextCursor });
    * }
    * ```
+   * @example
+   * ```typescript
+   * import { QueryFilterOperator } from '@uipath/uipath-typescript/entities';
+   * import { ProjectResources } from './uipath_resources';
+   *
+   * // Field names are checked against the declaration; items are typed records
+   * const { items } = await entities.queryRecords(ProjectResources.customers, {
+   *   filterGroup: { queryFilters: [{ fieldName: "Status", operator: QueryFilterOperator.Equals, value: "1" }] },
+   * });
+   * ```
    */
-  queryRecords<T extends EntityQueryRecordsOptions = EntityQueryRecordsOptions>(entityRef: EntityRef, options?: T): Promise<
+  queryRecords<T extends EntityQueryRecordsOptions<EntityFieldNameOf<R>> = Record<never, never>, R extends EntityRef = EntityRef>(entityRef: R, options?: T): Promise<
     T extends HasPaginationOptions<T>
-      ? PaginatedResponse<EntityRecord>
-      : NonPaginatedResponse<EntityRecord>
+      ? PaginatedResponse<EntityRowOf<R, T>>
+      : NonPaginatedResponse<EntityRowOf<R, T>>
   >;
 
   /**
@@ -1021,6 +1070,23 @@ export interface EntityServiceModel {
   getByName(entityName: string, options?: EntityGetByNameOptions): Promise<EntityGetResponse>;
 
   /**
+   * Retrieves entity metadata for an entity declared with `withFields()` in `uipath_resources.ts`. The
+   * returned entity's record methods are typed by the declaration.
+   *
+   * @param entity - Handle created with `resource.entity().withFields()` from `@uipath/uipath-typescript/resources`
+   * @param options - Optional lookup options; pass `folderKey` to scope the lookup to an organizational unit. The `folderKey` property is **experimental**.
+   * @returns Promise resolving to the {@link TypedEntityGetResponse} entity metadata with typed operation methods
+   * @example
+   * ```typescript
+   * import { ProjectResources } from './uipath_resources';
+   *
+   * const customers = await entities.getByName(ProjectResources.customers);
+   * const { items } = await customers.getAllRecords(); // typed records
+   * ```
+   */
+  getByName<S extends FieldShape>(entity: TypedEntityResource<S>, options?: EntityGetByNameOptions): Promise<TypedEntityGetResponse<TypedEntityResource<S>>>;
+
+  /**
    * Retrieves entity metadata for an entity declared in `uipath_resources.ts`.
    *
    * @param entity - Handle created with `resource.entity()` from `@uipath/uipath-typescript/resources`
@@ -1315,9 +1381,10 @@ export interface EntityServiceModel {
 }
 
 /**
- * Entity methods interface - defines operations that can be performed on an entity
+ * Entity methods interface - defines operations that can be performed on an entity. `H` is the
+ * handle the entity was fetched with; a `withFields()` handle types the record methods.
  */
-export interface EntityMethods {
+export interface EntityMethods<H extends EntityResource = EntityResource> {
   /**
    * Insert a single record into this entity
    *
@@ -1328,7 +1395,7 @@ export interface EntityMethods {
    * @param options - Insert options
    * @returns Promise resolving to the inserted record with generated record ID
    */
-  insertRecord(data: Record<string, any>, options?: EntityInsertRecordOptions): Promise<EntityInsertResponse>;
+  insertRecord(data: EntityInsertOf<H>, options?: EntityInsertRecordOptions): Promise<EntityInsertResponse>;
 
   /**
    * Insert multiple records into this entity using insertRecords
@@ -1340,7 +1407,7 @@ export interface EntityMethods {
    * @param options - Insert options
    * @returns Promise resolving to batch insert response
    */
-  insertRecords(data: Record<string, any>[], options?: EntityInsertRecordsOptions): Promise<EntityBatchInsertResponse>;
+  insertRecords(data: EntityInsertOf<H>[], options?: EntityInsertRecordsOptions): Promise<EntityBatchInsertResponse>;
 
   /**
    * Update a single record in this entity
@@ -1358,7 +1425,7 @@ export interface EntityMethods {
    * @param options - Update options
    * @returns Promise resolving to the updated record
    */
-  updateRecord(recordId: string, data: Record<string, any>, options?: EntityUpdateRecordOptions): Promise<EntityUpdateRecordResponse>;
+  updateRecord(recordId: string, data: EntityUpdateOf<H>, options?: EntityUpdateRecordOptions): Promise<EntityUpdateRecordResponse>;
 
   /**
    * Update data in this entity
@@ -1376,7 +1443,7 @@ export interface EntityMethods {
    * @param options - Update options
    * @returns Promise resolving to update response
    */
-  updateRecords(data: EntityRecord[], options?: EntityUpdateRecordsOptions): Promise<EntityUpdateResponse>;
+  updateRecords(data: EntityBatchUpdateOf<H>[], options?: EntityUpdateRecordsOptions): Promise<EntityUpdateResponse>;
 
   /**
    * Upserts a record into this entity, optionally with its related child records.
@@ -1390,7 +1457,7 @@ export interface EntityMethods {
    * @experimental Writing across related entities requires the multi-entity write feature to be
    * enabled for your tenant.
    */
-  upsert(data: Record<string, any>, options?: EntityUpsertOptions): Promise<EntityUpsertResponse>;
+  upsert<D extends EntityUpsertOf<H, D>>(data: D, options?: EntityUpsertOptions): Promise<EntityUpsertResponse>;
 
   /**
    * Delete data from this entity
@@ -1425,10 +1492,10 @@ export interface EntityMethods {
    * @param options - Query options. The `folderKey` property is **experimental**.
    * @returns Promise resolving to query response
    */
-  getAllRecords<T extends EntityGetAllRecordsOptions = EntityGetAllRecordsOptions>(options?: T): Promise<
+  getAllRecords<T extends EntityGetAllRecordsOptions = Record<never, never>>(options?: T): Promise<
     T extends HasPaginationOptions<T>
-      ? PaginatedResponse<EntityRecord>
-      : NonPaginatedResponse<EntityRecord>
+      ? PaginatedResponse<EntityRowOf<H, T>>
+      : NonPaginatedResponse<EntityRowOf<H, T>>
   >;
 
   /**
@@ -1440,7 +1507,7 @@ export interface EntityMethods {
    * @param options - Query options including expansionLevel
    * @returns Promise resolving to the entity record
    */
-  getRecord(recordId: string, options?: EntityGetRecordByIdOptions): Promise<EntityRecord>;
+  getRecord<T extends EntityGetRecordByIdOptions = Record<never, never>>(recordId: string, options?: T): Promise<EntityRowOf<H, T>>;
 
   /**
    * Downloads an attachment stored in a File-type field of an entity record
@@ -1566,10 +1633,10 @@ export interface EntityMethods {
    * });
    * ```
    */
-  queryRecords<T extends EntityQueryRecordsOptions = EntityQueryRecordsOptions>(options?: T): Promise<
+  queryRecords<T extends EntityQueryRecordsOptions<EntityFieldNameOf<H>> = Record<never, never>>(options?: T): Promise<
     T extends HasPaginationOptions<T>
-      ? PaginatedResponse<EntityRecord>
-      : NonPaginatedResponse<EntityRecord>
+      ? PaginatedResponse<EntityRowOf<H, T>>
+      : NonPaginatedResponse<EntityRowOf<H, T>>
   >;
 
   /**
@@ -1649,6 +1716,11 @@ export interface EntityMethods {
  * Entity with methods combining metadata with operation methods
  */
 export type EntityGetResponse = RawEntityGetResponse & EntityMethods;
+
+/**
+ * Entity metadata with record methods typed by the `withFields()` handle `H` it was fetched with.
+ */
+export type TypedEntityGetResponse<H extends EntityResource> = RawEntityGetResponse & EntityMethods<H>;
 
 /**
  * Creates entity methods that can be attached to entity data

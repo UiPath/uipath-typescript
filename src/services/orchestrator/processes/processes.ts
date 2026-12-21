@@ -1,5 +1,5 @@
 import { FolderScopedService } from '../../folder-scoped';
-import type { ProcessResource } from '@/resources';
+import { type FieldShape, type ProcessResource, type ShapeInput, type TypedProcessResource, isProcessResource } from '@/resources';
 import { unpackFolderScopedHandle } from '@/utils/overrides/handles';
 import { CollectionResponse, RequestOptions } from '../../../models/common/types';
 import {
@@ -12,7 +12,9 @@ import {
   ProcessGetByIdOptions,
   ProcessGetByNameOptions,
   ProcessStartOptions,
-} from '../../../models/orchestrator/processes.types';
+  ProcessStartTypedArgs,
+  ProcessStartTypedOptions,
+} from '@/models/orchestrator/processes.types';
 import { ProcessServiceModel } from '../../../models/orchestrator/processes.models';
 import { addPrefixToKeys, pascalToCamelCaseKeys, transformData, transformRequest, transformOptions } from '../../../utils/transform';
 import { createHeaders } from '../../../utils/http/headers';
@@ -85,13 +87,17 @@ export class ProcessService extends FolderScopedService implements ProcessServic
     }, apiOptions) as any;
   }
 
-  start(processRef: ProcessRef, options?: ProcessStartRefOptions): Promise<ProcessStartResponse[]>;
+  start(processRef: ProcessRef & { arguments?: never }, options?: ProcessStartRefOptions): Promise<ProcessStartResponse[]>;
   start(request: ProcessStartRequest, options?: ProcessStartOptions): Promise<ProcessStartResponse[]>;
   start(request: ProcessStartRequest, folderId: number, options?: RequestOptions): Promise<ProcessStartResponse[]>;
+  start<I extends FieldShape, O extends FieldShape>(
+    process: TypedProcessResource<I, O>,
+    ...options: ProcessStartTypedArgs<ShapeInput<I>>
+  ): Promise<ProcessStartResponse[]>;
   @track('Processes.Start')
   async start(
     firstArg: ProcessRef | ProcessStartRequest,
-    optionsOrFolderId?: ProcessStartRefOptions | ProcessStartOptions | number,
+    optionsOrFolderId?: ProcessStartRefOptions | ProcessStartTypedOptions<unknown> | ProcessStartOptions | number,
     legacyOptions?: RequestOptions,
   ): Promise<ProcessStartResponse[]> {
     // A ProcessRef declares exactly one of `name`/`key` and NEVER carries
@@ -108,6 +114,8 @@ export class ProcessService extends FolderScopedService implements ProcessServic
     let folderId: number | undefined;
     let folderKey: string | undefined;
     let folderPath: string | undefined;
+    // A handle's override is published under the folder it was declared in, whatever folder the call names.
+    let overrideFolderPath: string | undefined;
     let queryOptions: RequestOptions = {};
     let startInfoExtras: Record<string, unknown> = {};
 
@@ -117,11 +125,14 @@ export class ProcessService extends FolderScopedService implements ProcessServic
       queryOptions = legacyOptions ?? {};
     } else if (looksLikeRef) {
       // Ref form: start(processRef, options?) — options combines folder scoping + startInfo fields
-      const { folderId: fid, folderKey: fkey, folderPath: fpath, expand, select, filter, orderby, ...restStartInfo } =
-        (optionsOrFolderId ?? {}) as ProcessStartRefOptions;
+      const refOptions = (optionsOrFolderId ?? {}) as ProcessStartRefOptions;
+      const scoped = isProcessResource(firstArg) ? unpackFolderScopedHandle(firstArg, refOptions) : undefined;
+      const { folderId: fid, folderKey: fkey, folderPath: fpath, expand, select, filter, orderby, inputArguments, ...restStartInfo } =
+        scoped?.options ?? refOptions;
       folderId = fid;
       folderKey = fkey;
       folderPath = fpath;
+      overrideFolderPath = scoped ? scoped.overrideScope?.folderPath : fpath;
       // Only carry OData keys the caller actually supplied — mirrors the two legacy branches'
       // rest-spread shape and stops `addPrefixToKeys` from producing `$expand: undefined` etc.
       // downstream `toSearchParams` filters undefined, so this is defence-in-depth against a
@@ -132,7 +143,10 @@ export class ProcessService extends FolderScopedService implements ProcessServic
         ...(filter !== undefined && { filter }),
         ...(orderby !== undefined && { orderby }),
       };
-      startInfoExtras = restStartInfo;
+      startInfoExtras = {
+        ...restStartInfo,
+        ...(inputArguments !== undefined && { inputArguments: serializeInputArguments(inputArguments) }),
+      };
     } else {
       // Legacy form: start(request, options?)
       const { folderId: fid, folderKey: fkey, folderPath: fpath, ...rest } =
@@ -162,7 +176,7 @@ export class ProcessService extends FolderScopedService implements ProcessServic
     // Resolve the effective identity + folderPath. Overrides apply to name/key on both the
     // new ref form and the legacy processName/processKey path — matching Assets and Queues.
     const identity = looksLikeRef
-      ? resolveProcessRefIdentity(firstArg as ProcessRef, folderPath)
+      ? resolveProcessRefIdentity(firstArg as ProcessRef, overrideFolderPath)
       : resolveLegacyIdentity(firstArg as ProcessStartRequest, folderPath);
 
     const headers = resolveFolderHeaders({
@@ -283,6 +297,18 @@ function addTraceContext(startInfo: Record<string, unknown>, trace: TraceContext
   if (!trace.spanId) return;
   startInfo.traceId = trace.traceId;
   startInfo.parentSpanId = trace.spanId;
+}
+
+/** Typed handles take `inputArguments` as an object; StartJobs takes it as a JSON string. */
+function serializeInputArguments(inputArguments: unknown): unknown {
+  if (inputArguments === null || typeof inputArguments !== 'object') return inputArguments;
+  try {
+    return JSON.stringify(inputArguments);
+  } catch (error) {
+    throw new ValidationError({
+      message: `Processes.start: inputArguments cannot be sent as JSON (${error instanceof Error ? error.message : String(error)}).`,
+    });
+  }
 }
 
 /**

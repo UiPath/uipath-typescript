@@ -18,4 +18,8 @@ export const RESOURCE_TEST_CONSTANTS = {
 
   LOCAL_QUEUE_NAME: 'Local',
   PLAIN_NAME: 'Plain',
+
+  CHOICE_VALUES: { Pending: 0, Approved: 1, Rejected: 2 },
+  ENUM_VALUES: ['low', 'high'],
+  RELATED_ENTITY_NAME: 'Invoices',
 } as const;

@@ -1,4 +1,4 @@
-import type { QueueResource } from '@/resources';
+import type { FieldShape, QueueItemOf, QueueItemShape, QueueOutputDataOf, QueueResource, QueueSpecificDataOf, TypedQueueResource } from '@/resources';
 import {
   QueueGetAllOptions,
   QueueGetByIdOptions,
@@ -25,6 +25,11 @@ import { ValidationError } from '../../core/errors/validation';
  * alone are {@link QueueGetResponse}.
  */
 export type QueueGetWithMethodsResponse = QueueGetResponse & QueueMethods;
+
+/**
+ * A queue fetched with a `withItemData()` handle `H`: its bound methods type item data by the declaration.
+ */
+export type TypedQueueGetResponse<H extends QueueResource> = QueueGetResponse & QueueMethods<H>;
 
 /**
  * Service for managing UiPath Queues
@@ -141,6 +146,26 @@ export interface QueueServiceModel {
   getByName(name: string, options?: QueueGetByNameOptions): Promise<QueueGetWithMethodsResponse>;
 
   /**
+   * Retrieves a single queue declared with `withItemData()` in `uipath_resources.ts`. The returned
+   * queue's bound methods type item data by the declaration.
+   *
+   * @param queue - Handle created with `resource.queue().withItemData()` from `@uipath/uipath-typescript/resources`
+   * @param options - Optional folder override and query parameters
+   * @returns Promise resolving to a single {@link TypedQueueGetResponse}
+   * @example
+   * ```typescript
+   * import { ProjectResources } from './uipath_resources';
+   *
+   * const review = await queues.getByName(ProjectResources.review);
+   * await review.insertItem({ InvoiceId: 'INV-1001', Amount: 1520 }); // checked against the declaration
+   * ```
+   */
+  getByName<D extends QueueItemShape, O extends FieldShape>(
+    queue: TypedQueueResource<D, O>,
+    options?: QueueGetByNameOptions
+  ): Promise<TypedQueueGetResponse<TypedQueueResource<D, O>>>;
+
+  /**
    * Retrieves a single queue declared in `uipath_resources.ts`.
    *
    * The handle's `folderPath` scopes the lookup. A folder option passed explicitly
@@ -235,8 +260,8 @@ export interface QueueServiceModel {
    * transaction yet, so `completeTransaction` applies only once a robot has
    * acquired it.
    *
-   * @param queueName - Name of the queue to insert into
-   * @param specificData - The item's business payload (stored as the queue item's specific content)
+   * @param queue - Name of the queue to insert into, or its handle from `uipath_resources.ts`
+   * @param specificData - The item's business payload (stored as the queue item's specific content); typed by a `withItemData()` handle
    * @param options Item metadata (priority, reference, defer/due dates) and folder scoping (`folderId` / `folderKey` / `folderPath`)
    * @returns Promise resolving to the created {@link QueueItem}
    * @example
@@ -259,12 +284,19 @@ export interface QueueServiceModel {
    *   dueDate: new Date('2026-08-15')
    * });
    * ```
+   * @example
+   * ```typescript
+   * import { ProjectResources } from './uipath_resources';
+   *
+   * // A withItemData() handle checks the payload and types the returned item
+   * const item = await queues.insertItemByName(ProjectResources.review, { InvoiceId: 'INV-1001', Amount: 1520 });
+   * ```
    */
-  insertItemByName(
-    queueName: string,
-    specificData: Record<string, QueueItemValue>,
+  insertItemByName<Q extends string | QueueResource>(
+    queue: Q,
+    specificData: QueueSpecificDataOf<Q>,
     options?: QueueInsertItemOptions
-  ): Promise<QueueItem>;
+  ): Promise<QueueItemOf<Q>>;
 
   /**
    * Starts a transaction: acquires the next available item from a queue and
@@ -291,7 +323,7 @@ export interface QueueServiceModel {
    * to `completeTransaction` so the follow-up scopes to the same folder
    * without the caller having to re-derive it.
    *
-   * @param queue - Queue selector: `{ name: '<queueName>' }` or `{ id: <queueId> }`
+   * @param queue - Queue selector: `{ name: '<queueName>' }`, `{ id: <queueId> }`, or a handle from `uipath_resources.ts` (a `withItemData()` handle types the item)
    * @param options - Folder scoping (`folderId` / `folderKey` / `folderPath`)
    * @returns Promise resolving to the acquired {@link QueueItem} (in `InProgress` status with `processingStartTime` set), or `null` when no item is available
    * @example
@@ -327,7 +359,7 @@ export interface QueueServiceModel {
    * }
    * ```
    */
-  startTransaction(queue: QueueRef, options?: QueueStartTransactionOptions): Promise<QueueItem | null>;
+  startTransaction<R extends QueueRef>(queue: R, options?: QueueStartTransactionOptions): Promise<QueueItemOf<R> | null>;
 
   /**
    * Completes a transaction: reports the processing outcome of a queue item
@@ -386,7 +418,7 @@ export interface QueueServiceModel {
  * that queue: runtime overrides redirect name lookups, not a queue object the
  * caller already holds.
  */
-export interface QueueMethods {
+export interface QueueMethods<H extends QueueResource = QueueResource> {
   /**
    * Gets this queue's items with optional filtering and pagination.
    *
@@ -395,8 +427,8 @@ export interface QueueMethods {
    */
   getAllItems<T extends Omit<QueueGetAllItemsOptions, 'folderId' | 'folderKey' | 'folderPath'> = Omit<QueueGetAllItemsOptions, 'folderId' | 'folderKey' | 'folderPath'>>(options?: T): Promise<
     T extends HasPaginationOptions<T>
-      ? PaginatedResponse<QueueItem>
-      : NonPaginatedResponse<QueueItem>
+      ? PaginatedResponse<QueueItemOf<H>>
+      : NonPaginatedResponse<QueueItemOf<H>>
   >;
 
   /**
@@ -404,14 +436,14 @@ export interface QueueMethods {
    *
    * The payload must be flat — nested objects and arrays are rejected.
    *
-   * @param specificData - The item's business payload (keys are stored exactly as provided)
+   * @param specificData - The item's business payload (keys are stored exactly as provided); typed by a `withItemData()` handle
    * @param options Optional item metadata (priority, reference, defer/due dates) — folder scoping comes from the queue
    * @returns Promise resolving to the created {@link QueueItem}
    */
   insertItem(
-    specificData: Record<string, QueueItemValue>,
+    specificData: QueueSpecificDataOf<H>,
     options?: Omit<QueueInsertItemOptions, 'folderId' | 'folderKey' | 'folderPath'>
-  ): Promise<QueueItem>;
+  ): Promise<QueueItemOf<H>>;
 
   /**
    * Acquires the next available item from this queue, marking it `InProgress`.
@@ -423,20 +455,20 @@ export interface QueueMethods {
    *
    * @returns Promise resolving to the acquired {@link QueueItem}, or `null`
    */
-  startTransaction(): Promise<QueueItem | null>;
+  startTransaction(): Promise<QueueItemOf<H> | null>;
 
   /**
    * Reports the processing outcome of one of this queue's items.
    *
    * @param itemId - Queue item ID of the transaction to complete
    * @param outcome - The caller's verdict on its own processing of the item; Orchestrator records it as-is
-   * @param options Completion details (output data, failure details, new defer/due dates) — folder scoping comes from the queue
+   * @param options Completion details (output data, typed by a `withItemData()` handle; failure details; new defer/due dates) — folder scoping comes from the queue
    * @returns Promise that resolves once the outcome is recorded
    */
   completeTransaction(
     itemId: number,
     outcome: QueueTransactionOutcome,
-    options?: Omit<QueueCompleteTransactionOptions, 'folderId' | 'folderKey' | 'folderPath'>
+    options?: Omit<QueueCompleteTransactionOptions, 'folderId' | 'folderKey' | 'folderPath' | 'outputData'> & { outputData?: QueueOutputDataOf<H> }
   ): Promise<void>;
 }
 
