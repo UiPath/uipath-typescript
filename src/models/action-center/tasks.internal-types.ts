@@ -15,6 +15,7 @@ export const TASK_TYPE_ENDPOINTS: Record<TaskType, string> = {
 export enum ActionCenterEventNames {
   TOKENREFRESHED = 'AC.tokenRefreshed',
   REFRESHTOKEN = 'AC.refreshToken',
+  TOKENREFRESHPENDING = 'AC.tokenRefreshPending',
 }
 
 export type TokenWithExpiry = {

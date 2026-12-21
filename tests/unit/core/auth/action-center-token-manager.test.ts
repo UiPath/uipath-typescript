@@ -1,5 +1,9 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { AUTHENTICATION_TIMEOUT } from '@/core/auth/host-token-request';
+import {
+  AUTHENTICATION_TIMEOUT,
+  SIGN_IN_PENDING_DEFAULT_TIMEOUT,
+  SIGN_IN_PENDING_MAX_TIMEOUT,
+} from '@/core/auth/host-token-request';
 import { ActionCenterTokenManager } from '@/core/auth/action-center-token-manager';
 import { ActionCenterEventNames } from '@/models/action-center/tasks.internal-types';
 import { AuthenticationError } from '@/core/errors';
@@ -170,7 +174,7 @@ describe('ActionCenterTokenManager', () => {
     expect(mock.parentPostMessage).toHaveBeenCalledWith(
       {
         eventType: ActionCenterEventNames.REFRESHTOKEN,
-        content: { clientId: MOCK_CONFIG.clientId, scope: MOCK_CONFIG.scope },
+        content: { clientId: MOCK_CONFIG.clientId, scope: MOCK_CONFIG.scope, supportsSignInPending: true },
       },
       VALID_ORIGIN
     );
@@ -227,6 +231,53 @@ describe('ActionCenterTokenManager', () => {
     vi.advanceTimersByTime(AUTHENTICATION_TIMEOUT + 1);
 
     await expect(refreshPromise).rejects.toBeInstanceOf(AuthenticationError);
+  });
+
+  // ---- sign-in pending ----
+
+  it('keeps waiting past the normal timeout after AC.tokenRefreshPending', async () => {
+    const expired: TokenInfo = { token: 'tok-old', type: 'secret', expiresAt: new Date(0) };
+
+    const refreshPromise = manager.refreshAccessToken(expired);
+    mock.dispatch({ origin: VALID_ORIGIN, data: { eventType: ActionCenterEventNames.TOKENREFRESHPENDING, content: { timeoutMs: 60_000 } } });
+    vi.advanceTimersByTime(AUTHENTICATION_TIMEOUT + 1);
+    mock.dispatch(makeRefreshedEvent(VALID_ORIGIN, 'tok-after-sign-in'));
+
+    await expect(refreshPromise).resolves.toBe('tok-after-sign-in');
+  });
+
+  it('times out after the timeout AC.tokenRefreshPending names', async () => {
+    const expired: TokenInfo = { token: 'tok-old', type: 'secret', expiresAt: new Date(0) };
+
+    const refreshPromise = manager.refreshAccessToken(expired);
+    mock.dispatch({ origin: VALID_ORIGIN, data: { eventType: ActionCenterEventNames.TOKENREFRESHPENDING, content: { timeoutMs: 60_000 } } });
+    vi.advanceTimersByTime(60_001);
+
+    await expect(refreshPromise).rejects.toThrow('timed out after 60000ms');
+  });
+
+  it('caps the pending timeout and defaults it when none is named', async () => {
+    const expired: TokenInfo = { token: 'tok-old', type: 'secret', expiresAt: new Date(0) };
+
+    const capped = manager.refreshAccessToken(expired);
+    mock.dispatch({ origin: VALID_ORIGIN, data: { eventType: ActionCenterEventNames.TOKENREFRESHPENDING, content: { timeoutMs: 24 * 60 * 60 * 1000 } } });
+    vi.advanceTimersByTime(SIGN_IN_PENDING_MAX_TIMEOUT + 1);
+    await expect(capped).rejects.toThrow(`timed out after ${SIGN_IN_PENDING_MAX_TIMEOUT}ms`);
+
+    const defaulted = manager.refreshAccessToken(expired);
+    mock.dispatch({ origin: VALID_ORIGIN, data: { eventType: ActionCenterEventNames.TOKENREFRESHPENDING } });
+    vi.advanceTimersByTime(SIGN_IN_PENDING_DEFAULT_TIMEOUT + 1);
+    await expect(defaulted).rejects.toThrow(`timed out after ${SIGN_IN_PENDING_DEFAULT_TIMEOUT}ms`);
+  });
+
+  it('ignores AC.tokenRefreshPending from another origin', async () => {
+    const expired: TokenInfo = { token: 'tok-old', type: 'secret', expiresAt: new Date(0) };
+
+    const refreshPromise = manager.refreshAccessToken(expired);
+    mock.dispatch({ origin: 'https://evil.example.com', data: { eventType: ActionCenterEventNames.TOKENREFRESHPENDING, content: { timeoutMs: 60_000 } } });
+    vi.advanceTimersByTime(AUTHENTICATION_TIMEOUT + 1);
+
+    await expect(refreshPromise).rejects.toThrow(`timed out after ${AUTHENTICATION_TIMEOUT}ms`);
   });
 
   // ---- deduplication ----

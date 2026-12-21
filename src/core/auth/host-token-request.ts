@@ -3,6 +3,10 @@ import { AuthenticationError, HttpStatus } from '../errors';
 import { embeddingOrigin, isHostEmbedded } from '../../utils/platform';
 
 export const AUTHENTICATION_TIMEOUT = 8000;
+/** Wait after a "sign-in pending" message that names no timeout of its own. */
+export const SIGN_IN_PENDING_DEFAULT_TIMEOUT = 5 * 60 * 1000;
+/** Upper bound on what a host's "sign-in pending" message can extend the wait to. */
+export const SIGN_IN_PENDING_MAX_TIMEOUT = 10 * 60 * 1000;
 
 export function isTokenExpired(tokenInfo: TokenInfo): boolean {
   if (!tokenInfo?.expiresAt) return true;
@@ -42,6 +46,12 @@ export interface HostTokenRequestOptions {
   onTokenRefreshed: (tokenInfo: TokenInfo) => void;
   /** Called with the debug job key when the host's response carries one. */
   onDebugJobKey?: (jobKey: string) => void;
+  /**
+   * Event type the host sends when it cannot answer at once because the user has to sign in first. Each such message
+   * restarts the wait with its `content.timeoutMs` (capped at {@link SIGN_IN_PENDING_MAX_TIMEOUT}), so a person has
+   * time to finish signing in. Hosts that never send it keep the {@link AUTHENTICATION_TIMEOUT}.
+   */
+  pendingEventType?: string;
 }
 
 export interface HostTokenRequest {
@@ -82,7 +92,7 @@ function waitForMessage(
  * function; they differ only in the event names and message shape they use.
  */
 export function requestHostToken(options: HostTokenRequestOptions): HostTokenRequest {
-  const { pinnedOrigin, sendRequest, responseEventType, extractToken, onTokenRefreshed, onDebugJobKey } = options;
+  const { pinnedOrigin, sendRequest, responseEventType, extractToken, onTokenRefreshed, onDebugJobKey, pendingEventType } = options;
 
   const controller = new AbortController();
 
@@ -95,16 +105,32 @@ export function requestHostToken(options: HostTokenRequestOptions): HostTokenReq
     );
 
   const promise = (async (): Promise<string> => {
-    const timer = setTimeout(
-      () =>
-        controller.abort(
-          new AuthenticationError({
-            message: `Token refresh timed out after ${AUTHENTICATION_TIMEOUT}ms waiting for host response`,
-            statusCode: HttpStatus.UNAUTHORIZED,
-          })
-        ),
-      AUTHENTICATION_TIMEOUT
-    );
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const startTimer = (timeoutMs: number): void => {
+      clearTimeout(timer);
+      timer = setTimeout(
+        () =>
+          controller.abort(
+            new AuthenticationError({
+              message: `Token refresh timed out after ${timeoutMs}ms waiting for host response`,
+              statusCode: HttpStatus.UNAUTHORIZED,
+            })
+          ),
+        timeoutMs
+      );
+    };
+    startTimer(AUTHENTICATION_TIMEOUT);
+
+    const onPending = (event: MessageEvent): void => {
+      if (event.origin !== pinnedOrigin || event.data?.eventType !== pendingEventType) return;
+      const requested = Number(event.data?.content?.timeoutMs);
+      startTimer(Number.isFinite(requested) && requested > 0
+        ? Math.min(requested, SIGN_IN_PENDING_MAX_TIMEOUT)
+        : SIGN_IN_PENDING_DEFAULT_TIMEOUT);
+    };
+    if (pendingEventType) {
+      window.addEventListener('message', onPending);
+    }
 
     try {
       // Register listener before sending — avoids any race between send and response
@@ -135,6 +161,7 @@ export function requestHostToken(options: HostTokenRequestOptions): HostTokenReq
       return token.accessToken;
     } finally {
       clearTimeout(timer);
+      window.removeEventListener('message', onPending);
     }
   })();
 
