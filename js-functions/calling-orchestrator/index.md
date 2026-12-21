@@ -19,7 +19,7 @@ ______________________________________________________________________
 
 ## Pattern 1 — Secret Vault
 
-The function uses `ctx.robot.accessToken` — a platform-issued RS256 JWT (~24h TTL). The calling user has no folder access; the function's service account is the only principal that reads the restricted folder.
+The function sends its own workload token, read with `ctx.robot.getAccessToken()` — a platform-issued RS256 JWT (~24h TTL). The calling user has no folder access; the function's service account is the only principal that reads the restricted folder.
 
 ### Orchestrator setup
 
@@ -55,13 +55,13 @@ export default defineFunction({
   output: defineSchema<GetAssetOutput>(),
   handler: async (inp, ctx) => {
     const workloadToken =
-      ctx.robot?.accessToken ||             // populated by platform when deployed
-      process.env["UIPATH_ACCESS_TOKEN"] || // local dev fallback
+      (await ctx.robot?.getAccessToken()) || // populated by platform when deployed
+      process.env["UIPATH_ACCESS_TOKEN"] ||  // local dev fallback
       "";
 
     if (!workloadToken) {
       throw new FunctionError(
-        "Workload token not available — ctx.robot.accessToken is absent (local dev: set UIPATH_ACCESS_TOKEN in your shell)",
+        "Workload token not available — ctx.robot is null (local dev: set UIPATH_ACCESS_TOKEN in your shell)",
         500,
       );
     }
@@ -125,13 +125,17 @@ The SDK cannot return a Credential's `username` / `password` — OData returns t
 // constructor takes.
 const { baseUrl, orgId, tenantId } = ctx.platform;
 const base = `${baseUrl}/${orgId}/${tenantId}/orchestrator_`;
+const token =
+  (await ctx.robot?.getAccessToken()) ||
+  process.env["UIPATH_ACCESS_TOKEN"] ||
+  "";
 
 const res = await fetch(
   `${base}/odata/Assets/UiPath.Server.Configuration.OData.GetRobotAssetByNameForRobotKey`,
   {
     method: "POST",
     headers: {
-      Authorization: `Bearer ${ctx.robot.accessToken}`,
+      Authorization: `Bearer ${token}`,
       "Content-Type": "application/json",
       "X-UIPATH-OrganizationUnitId": String(folderId),  // numeric Id, not the folder Key
     },
