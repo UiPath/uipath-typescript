@@ -192,6 +192,7 @@ export class UiPath implements IUiPath {
 
     const fallbackSecret = this.#environmentToken;
     let answered: string | undefined;
+    let warnedOfFailure = false;
     return {
       current: () => {
         const own = accessTokenFromFunctionContext(context);
@@ -210,11 +211,16 @@ export class UiPath implements IUiPath {
             throw new Error('ctx.robot.getAccessToken() answered with no token.');
           }
           answered = token;
+          warnedOfFailure = false;
           return token;
         } catch (error) {
           const last = answered ?? own;
-          if (isUnexpiredJwt(last)) return last;
-          throw error;
+          if (!isUnexpiredJwt(last)) throw error;
+          if (!warnedOfFailure) {
+            warnedOfFailure = true;
+            console.warn('[UiPath SDK] ctx.robot.getAccessToken() failed; calls send the last token until it expires or the getter answers again:', error);
+          }
+          return last;
         }
       },
     };

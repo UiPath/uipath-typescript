@@ -178,19 +178,29 @@ describe('UiPath.getValidToken()', () => {
     await expect(rejection).rejects.toHaveProperty('cause', expiry);
   });
 
-  it('should send the getter\'s last token while it is unexpired when a later request for one fails', async () => {
+  it('should send the getter\'s last token while it is unexpired when later requests for one fail, warning once per failure streak', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const renewed = createTestJwt({ exp: Math.floor((Date.now() + HOUR_MS) / 1000) });
+    const failure = new Error('A recent access token request failed; calls without scopes reject for up to 30 s.');
     const getAccessToken = vi.fn<() => Promise<string>>()
       .mockResolvedValueOnce(renewed)
-      .mockRejectedValueOnce(new Error('A recent access token request failed; calls without scopes reject for up to 30 s.'));
+      .mockRejectedValueOnce(failure)
+      .mockRejectedValueOnce(failure)
+      .mockResolvedValueOnce(renewed)
+      .mockRejectedValueOnce(failure);
     const sdk = new UiPath(functionContext({ robot: { accessToken: TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN, getAccessToken } }));
 
-    await expect(sdk.getValidToken()).resolves.toBe(renewed);
-    await expect(sdk.getValidToken()).resolves.toBe(renewed);
-    expect(getAccessToken).toHaveBeenCalledTimes(2);
+    for (let call = 0; call < 5; call += 1) {
+      await expect(sdk.getValidToken()).resolves.toBe(renewed);
+    }
+
+    expect(getAccessToken).toHaveBeenCalledTimes(5);
+    expect(warn).toHaveBeenCalledTimes(2);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('ctx.robot.getAccessToken() failed'), failure);
   });
 
   it('should send the context\'s unexpired token when the getter fails before it ever answers', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
     const started = createTestJwt({ exp: Math.floor((Date.now() + HOUR_MS) / 1000) });
     const getAccessToken = vi.fn(async (): Promise<string> => {
       throw new Error('The host did not answer the access token request.');
