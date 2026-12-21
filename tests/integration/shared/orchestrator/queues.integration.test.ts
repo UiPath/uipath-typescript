@@ -3,7 +3,7 @@ import { getServices, getTestConfig, describeIntegration, InitMode } from '../..
 import { generateRandomString } from '../../utils/helpers';
 import { QueueItemReviewStatus, QueueItemStatus, QueuePriority, QueueTransactionOutcome } from '../../../../src/models/orchestrator/queues.types';
 import type { QueueGetWithMethodsResponse } from '../../../../src/models/orchestrator/queues.models';
-import { resource } from '@/resources';
+import { field, resource } from '@/resources';
 
 const modes: InitMode[] = ['v0', 'v1'];
 
@@ -281,6 +281,24 @@ describeIntegration('Orchestrator Queues - Integration Tests', 'both', modes, ()
       expect((item as any).outputDataJson).toBeUndefined();
       // ...and the payload keys preserved EXACTLY as provided.
       expect(item.specificData).toEqual(payload);
+    });
+
+    it('should insert a typed item through a withItemData() handle scoped to its folder', async () => {
+      const { queues } = getServices();
+      const config = getTestConfig();
+      if (!config.folderPath) {
+        throw new Error('INTEGRATION_TEST_FOLDER_PATH must be configured for handle inserts');
+      }
+      const review = resource.queue({ name: testQueue.name, folderPath: config.folderPath }).withItemData({
+        specificData: { InvoiceId: field.string(), amountDue: field.number() },
+      });
+      const reference = `sdk-it-${generateRandomString(10)}`;
+
+      const item = await queues.insertItemByName(review, { InvoiceId: reference, amountDue: 7 }, { reference });
+
+      expect(item.queueId).toBe(testQueue.id);
+      expect(item.folderId).toBe(testQueue.folderId);
+      expect(item.specificData).toEqual({ InvoiceId: reference, amountDue: 7 });
     });
 
     it('should round-trip every insert field the low-code parity contract requires', async () => {

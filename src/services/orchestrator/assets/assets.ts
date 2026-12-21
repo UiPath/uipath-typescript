@@ -3,7 +3,7 @@ import { AssetGetResponse, AssetGetAllOptions, AssetGetByIdOptions, AssetGetByKe
 import { AssetServiceModel } from '../../../models/orchestrator/assets.models';
 import type { RawSecretAssetResponse } from '@/models/orchestrator/assets.internal-types';
 import { resolveRefToId } from '../../../utils/validation/resolve-ref';
-import type { AssetResource } from '@/resources';
+import { type AssetResource, type AssetValueOf, isAssetResource } from '@/resources';
 import { unpackFolderScopedHandle } from '@/utils/overrides/handles';
 import { addPrefixToKeys, pascalToCamelCaseKeys, transformData, transformOptions } from '../../../utils/transform';
 import { createHeaders } from '../../../utils/http/headers';
@@ -179,6 +179,7 @@ export class AssetService extends FolderScopedService implements AssetServiceMod
     return value;
   }
 
+  updateValue<R extends AssetRef>(assetRef: R, newValue: AssetValueOf<R>, options?: AssetUpdateValueOptions): Promise<void>;
   @track('Assets.UpdateValue')
   async updateValue(assetRef: AssetRef, newValue: AssetNewValue, options?: AssetUpdateValueOptions): Promise<void> {
     if (newValue === null || newValue === undefined) {
@@ -193,14 +194,17 @@ export class AssetService extends FolderScopedService implements AssetServiceMod
       assetRef,
       {
         byName: async (name) => {
+          const folderOptions = { folderId: options?.folderId, folderKey: options?.folderKey, folderPath: options?.folderPath };
+          const handle = isAssetResource(assetRef) ? unpackFolderScopedHandle(assetRef, folderOptions) : undefined;
           const { result: asset, effectiveFolder: folder } = await this.getByNameLookup<Record<string, unknown>, AssetGetResponse>(
             'Asset',
             ASSET_ENDPOINTS.GET_BY_FOLDER,
             name,
-            { folderId: options?.folderId, folderKey: options?.folderKey, folderPath: options?.folderPath },
+            handle?.options ?? folderOptions,
             (raw) => transformData(pascalToCamelCaseKeys(raw), AssetMap),
             AssetMap,
             'Assets.updateValue',
+            handle?.overrideScope,
           );
           preFetched = asset;
           return { id: asset.id, ...folder };

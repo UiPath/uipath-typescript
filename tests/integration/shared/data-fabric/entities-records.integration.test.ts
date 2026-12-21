@@ -1199,6 +1199,19 @@ describeIntegration('Data Fabric Entities Records - Integration Tests', 'both', 
         expect(Array.isArray(result.items)).toBe(true);
         expect(typeof result.totalCount).toBe('number');
       });
+
+      it('should retrieve records through a withFields() handle', async () => {
+        const { entities } = getServices();
+        const handle = resource.entity({ name: byNameEntityName }).withFields({});
+
+        const result = await entities.getRecordsByName(handle, { pageSize: 5 });
+
+        expect(Array.isArray(result.items)).toBe(true);
+        for (const record of result.items) {
+          expect(typeof record.Id).toBe('string');
+          expect(typeof record.CreateTime).toBe('string');
+        }
+      });
     });
 
     describe('queryRecords (by name ref)', () => {
@@ -1208,6 +1221,19 @@ describeIntegration('Data Fabric Entities Records - Integration Tests', 'both', 
         const result = await entities.queryRecords({ name: byNameEntityName }, { pageSize: 5 });
 
         expect(result).toBeDefined();
+        expect(Array.isArray(result.items)).toBe(true);
+        expect(typeof result.totalCount).toBe('number');
+      });
+
+      it('should query records through a withFields() handle, sorting on a system field', async () => {
+        const { entities } = getServices();
+        const handle = resource.entity({ name: byNameEntityName }).withFields({});
+
+        const result = await entities.queryRecords(handle, {
+          pageSize: 5,
+          sortOptions: [{ fieldName: 'CreateTime', isDescending: true }],
+        });
+
         expect(Array.isArray(result.items)).toBe(true);
         expect(typeof result.totalCount).toBe('number');
       });

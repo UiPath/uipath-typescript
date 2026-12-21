@@ -53,4 +53,7 @@ export const PROCESS_TEST_CONSTANTS = {
   PROCESS_NAME_WITH_QUOTE: "Joe's Process",
   PROCESS_NAME_WITH_QUOTE_ESCAPED: "Joe''s Process",
   MISSING_PROCESS_NAME: 'MissingProcess',
+
+  TYPED_INPUT_ARGUMENTS: { batchSize: 50, tags: ['eu', 'us'] },
+  TYPED_INPUT_BATCH_SIZE: 5,
 } as const;

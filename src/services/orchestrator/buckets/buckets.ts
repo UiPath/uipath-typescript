@@ -1,5 +1,5 @@
 import { FolderScopedService } from '../../folder-scoped';
-import type { BucketResource } from '@/resources';
+import { isBucketResource, type BucketResource } from '@/resources';
 import { unpackFolderScopedHandle } from '@/utils/overrides/handles';
 import { ValidationError, HttpStatus } from '../../../core/errors';
 import { publicBindingKey } from '../../../core/http/public-app-client';
@@ -624,6 +624,7 @@ export class BucketService extends FolderScopedService implements BucketServiceM
     if (bucketIdOrRef == null || typeof bucketIdOrRef === 'number') {
       return { id: (bucketIdOrRef ?? 0) as number, effectiveFolder: {} };
     }
+    const handle = isBucketResource(bucketIdOrRef) ? unpackFolderScopedHandle(bucketIdOrRef, folderScope) : undefined;
     return resolveRefToId<number>(
       bucketIdOrRef,
       {
@@ -632,10 +633,11 @@ export class BucketService extends FolderScopedService implements BucketServiceM
             'Bucket',
             BUCKET_ENDPOINTS.GET_BY_FOLDER,
             name,
-            folderScope,
+            handle?.options ?? folderScope,
             (raw) => pascalToCamelCaseKeys(raw) as BucketGetResponse,
             undefined,
             callerLabel,
+            handle?.overrideScope,
           );
           return { id: result.id, ...effectiveFolder };
         },

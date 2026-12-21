@@ -37,9 +37,15 @@
  * @module
  */
 import { ValidationError } from '@/core/errors';
+import type { EntityRecord } from '@/models/data-fabric/entities.types';
+import type { AssetNewValue } from '@/models/orchestrator/assets.types';
+import type { QueueItem, QueueItemValue } from '@/models/orchestrator/queues.types';
 import { resolveConnection } from '@/utils/overrides/handles';
 import { resolveOverride } from '@/utils/overrides/resolve-override';
 import { isCurrentFolderPath } from '@/utils/folder/folder-headers';
+import type { FieldBase, FieldShape, OmitFieldKinds, ShapeInput, ShapeValue } from './fields';
+
+export * from './fields';
 
 /** Kinds a project can declare. Each is the lowercase `resource` string written into `bindings_v2.json`. */
 export type ResourceKind = 'asset' | 'bucket' | 'queue' | 'process' | 'entity' | 'connection';
@@ -132,11 +138,11 @@ export interface EntityDeclaration {
 export interface EntityResource extends ResourceHandle<'entity'> {}
 
 /** Declaration accepted by {@link resource.connection}. */
-export interface ConnectionDeclaration {
+export interface ConnectionDeclaration<C extends string = string> {
   /** Connection GUID, the binding's key. Admins remap it to another connection at deployment. */
   id: string;
   /** Key of the connector the connection belongs to, e.g. `uipath-slack`. */
-  connector: string;
+  connector: C;
   /** Display label for readers of the file; never used to look the connection up. */
   name?: string;
 }
@@ -152,10 +158,10 @@ export interface ResolvedConnection {
  * Handle returned by {@link resource.connection}; accepted wherever a connection id is,
  * e.g. `connections.getById()`, `execute()` and the `elements.getInstance*()` methods.
  */
-export interface ConnectionResource {
+export interface ConnectionResource<C extends string = string> {
   readonly kind: 'connection';
   readonly id: string;
-  readonly connector: string;
+  readonly connector: C;
   readonly name?: string;
   /**
    * Resolved connection id and folder after runtime overrides — the same lookup every
@@ -163,6 +169,168 @@ export interface ConnectionResource {
    */
   readonly value: ResolvedConnection;
 }
+
+/** Field kinds a queue item's specific data can hold: Orchestrator stores it as a flat map of simple values. */
+export type QueueItemFieldKind = 'string' | 'number' | 'boolean' | 'date' | 'datetime' | 'uuid' | 'enum';
+
+/** Shape of a queue item's specific data. */
+export type QueueItemShape = Record<string, FieldBase<QueueItemFieldKind>>;
+
+/** An entity handle that also describes the entity's fields, from {@link DeclaredEntityResource.withFields}. */
+export interface TypedEntityResource<S extends FieldShape = FieldShape> extends EntityResource {
+  readonly fields: S;
+}
+
+/** Handle returned by {@link resource.entity}. */
+export interface DeclaredEntityResource extends EntityResource {
+  /**
+   * Describes the entity's fields, so the Entities service types its records. Returns a new handle;
+   * the name, overrides and bindings are unchanged.
+   *
+   * @param fields - Each field name mapped to a `field` builder
+   */
+  withFields<S extends FieldShape>(fields: S): TypedEntityResource<S>;
+}
+
+/** Input and output arguments of a typed process handle. */
+export interface ProcessArguments<I extends FieldShape = FieldShape, O extends FieldShape = FieldShape> {
+  readonly input: I;
+  readonly output: O;
+}
+
+/** A process handle that also describes its arguments, from {@link DeclaredProcessResource.withArguments}. */
+export interface TypedProcessResource<I extends FieldShape = FieldShape, O extends FieldShape = FieldShape> extends ProcessResource {
+  readonly arguments: ProcessArguments<I, O>;
+}
+
+/** Handle returned by {@link resource.process}. */
+export interface DeclaredProcessResource extends ProcessResource {
+  /**
+   * Describes the process's input and output arguments, so `processes.start()` types its input.
+   * Returns a new handle; the name, folder, overrides and bindings are unchanged.
+   *
+   * @param args - Input and output argument shapes; an omitted one means no arguments
+   */
+  withArguments<I extends FieldShape = EmptyShape, O extends FieldShape = EmptyShape>(
+    args: { input?: I; output?: O },
+  ): TypedProcessResource<I, O>;
+}
+
+/** Specific and output data of a typed queue handle. */
+export interface QueueItemData<D extends QueueItemShape = QueueItemShape, O extends FieldShape = FieldShape> {
+  readonly specificData: D;
+  readonly outputData: O;
+}
+
+/** A queue handle that also describes its items' data, from {@link DeclaredQueueResource.withItemData}. */
+export interface TypedQueueResource<D extends QueueItemShape = QueueItemShape, O extends FieldShape = FieldShape> extends QueueResource {
+  readonly itemData: QueueItemData<D, O>;
+}
+
+/** Handle returned by {@link resource.queue}. */
+export interface DeclaredQueueResource extends QueueResource {
+  /**
+   * Describes the queue's item data, so the Queues service types inserted and acquired items.
+   * Returns a new handle; the name, folder, overrides and bindings are unchanged.
+   *
+   * @param data - Specific and output data shapes; an omitted one means no fields
+   */
+  withItemData<D extends QueueItemShape = EmptyShape, O extends FieldShape = EmptyShape>(
+    data: { specificData?: D; outputData?: O },
+  ): TypedQueueResource<D, O>;
+}
+
+/** A shape with no fields. */
+export type EmptyShape = Record<never, never>;
+
+/** Fields Data Fabric adds to every record. */
+export interface EntitySystemFields {
+  Id: string;
+  CreatedBy: string;
+  CreateTime: string;
+  UpdatedBy?: string | null;
+  UpdateTime?: string | null;
+  RecordOwner?: string | null;
+}
+
+type EntityWritableShape<S extends FieldShape> = OmitFieldKinds<S, 'autoNumber' | 'file'>;
+
+/** A record of the entity `H` describes; {@link EntityRecord} for any other handle or ref. */
+export type EntityRecordOf<H> = H extends TypedEntityResource<infer S> ? EntitySystemFields & ShapeValue<S> : EntityRecord;
+
+/** Data an insert into `H` takes: every field except auto-number and file fields. */
+export type EntityInsertOf<H> = H extends TypedEntityResource<infer S> ? ShapeValue<EntityWritableShape<S>> : Record<string, any>;
+
+/** Data an update of one `H` record takes: any of the insertable fields. */
+export type EntityUpdateOf<H> = H extends TypedEntityResource<infer S> ? Partial<ShapeValue<EntityWritableShape<S>>> : Record<string, any>;
+
+/** One item of a batch update of `H` records: the record's `Id` plus the fields to change. */
+export type EntityBatchUpdateOf<H> = H extends TypedEntityResource<infer S>
+  ? Partial<ShapeValue<EntityWritableShape<S>>> & { Id: string }
+  : EntityRecord;
+
+type EntityChildRecords = Record<string, unknown> | readonly Record<string, unknown>[];
+
+/**
+ * Data an upsert into `H` takes: the insertable fields, typed, plus child records nested under their
+ * entity name. `D` is the data passed: a key that is not an insertable field must hold child records.
+ */
+export type EntityUpsertOf<H, D = unknown> = H extends TypedEntityResource<infer S>
+  ? Partial<ShapeValue<EntityWritableShape<S>>> & { Id?: string } & {
+      [K in Exclude<keyof D, keyof EntityWritableShape<S> | 'Id'>]: K extends keyof S ? never : EntityChildRecords;
+    }
+  : Record<string, any>;
+
+/** Field names a query on `H` can filter and sort by. Dotted names reach joined entities. */
+export type EntityFieldNameOf<H> = H extends TypedEntityResource<infer S>
+  ? (keyof S & string) | keyof EntitySystemFields | `${string}.${string}`
+  : string;
+
+type OptionType<T, K extends string> = K extends keyof T ? T[K] : undefined;
+
+type KeepsEntityShape<T> = [OptionType<T, 'selectedFields' | 'aggregates' | 'groupBy' | 'joins'>] extends [undefined]
+  ? [OptionType<T, 'expansionLevel'>] extends [0 | undefined] ? true : false
+  : false;
+
+/**
+ * A row a read of `H` with options `T` returns: a typed record when `T` keeps rows in the entity's
+ * shape, otherwise {@link EntityRecord}. Selected fields, aggregates, joins and an `expansionLevel`
+ * above 0 change the row, and so does an options type that allows any of them.
+ */
+export type EntityRowOf<H, T> = H extends TypedEntityResource
+  ? KeepsEntityShape<T> extends true ? EntityRecordOf<H> : EntityRecord
+  : EntityRecord;
+
+/** Input arguments of the process `H` describes. */
+export type ProcessInputOf<H> = H extends TypedProcessResource<infer I, FieldShape> ? ShapeInput<I> : Record<string, unknown>;
+
+/** Output arguments of the process `H` describes. */
+export type ProcessOutputOf<H> = H extends TypedProcessResource<FieldShape, infer O> ? ShapeValue<O> : Record<string, unknown>;
+
+/** Specific data an insert into the queue `H` describes takes. A date or date-time field also takes a `Date`. */
+export type QueueSpecificDataOf<H> = H extends TypedQueueResource<infer D, FieldShape> ? ShapeInput<D, string | Date> : Record<string, QueueItemValue>;
+
+/** Output data of an item in the queue `H` describes. */
+export type QueueOutputDataOf<H> = H extends TypedQueueResource<QueueItemShape, infer O>
+  ? [keyof O] extends [never] ? Record<string, never> : ShapeValue<O>
+  : Record<string, unknown>;
+
+/** An item of the queue `H` describes; {@link QueueItem} for any other handle or ref. */
+export type QueueItemOf<H> = H extends TypedQueueResource<infer D, infer O>
+  ? Omit<QueueItem, 'specificData' | 'outputData'> & { specificData: ShapeValue<D> | null; outputData: ShapeValue<O> | null }
+  : QueueItem;
+
+interface AssetTypeValues {
+  text: string;
+  integer: number;
+  bool: boolean;
+  credential: never;
+  secret: never;
+  json: never;
+}
+
+/** Value `assets.updateValue()` takes for `H`: by the asset's declared type, or any supported value without one. */
+export type AssetValueOf<H> = H extends AssetResource<infer T> ? AssetTypeValues[T] : AssetNewValue;
 
 function requireValue(kind: ResourceKind, field: string, value: string): void {
   if (!value) {
@@ -183,21 +351,37 @@ function resolve(kind: NamedResourceKind, name: string, folderPath?: string): Re
   };
 }
 
+// The getter is redefined on every handle: spreading a handle would read `value` once and freeze the result.
+// Chain methods are non-enumerable so a handle's own keys stay its declaration.
+function buildHandle<K extends NamedResourceKind, E extends object, M extends object = Record<never, never>>(
+  kind: K,
+  name: string,
+  folderPath: string | undefined,
+  extra: E,
+  methods?: M,
+) {
+  const handle = {
+    kind,
+    name,
+    ...(folderPath !== undefined && { folderPath }),
+    ...extra,
+    get value(): ResolvedResource {
+      return resolve(kind, name, folderPath);
+    },
+  };
+  for (const [key, method] of Object.entries(methods ?? {})) {
+    Object.defineProperty(handle, key, { value: method, enumerable: false });
+  }
+  return Object.freeze(handle) as Readonly<typeof handle & M>;
+}
+
 function folderScoped<K extends NamedResourceKind, T>(
   kind: K,
   declaration: FolderScopedDeclaration & { type?: T },
 ): FolderScopedResource<K> & { readonly type?: T } {
   const { name, folderPath, type } = declaration;
   requireName(kind, name);
-  return Object.freeze({
-    kind,
-    name,
-    ...(folderPath !== undefined && { folderPath }),
-    ...(type !== undefined && { type }),
-    get value(): ResolvedResource {
-      return resolve(kind, name, folderPath);
-    },
-  });
+  return buildHandle(kind, name, folderPath, type !== undefined ? { type } : {});
 }
 
 /**
@@ -231,39 +415,62 @@ export const resource = {
    * Declares an Orchestrator queue the project uses.
    *
    * @param declaration - Queue name and optional folder path
-   * @returns Frozen {@link QueueResource} handle to pass to the Queues service
+   * @returns Frozen {@link DeclaredQueueResource} handle to pass to the Queues service; chain `withItemData()` to type its items
    * @throws ValidationError when `name` is empty
    */
-  queue(declaration: QueueDeclaration): QueueResource {
-    return folderScoped('queue', declaration);
+  queue(declaration: QueueDeclaration): DeclaredQueueResource {
+    const { name, folderPath } = declaration;
+    requireName('queue', name);
+    return buildHandle('queue', name, folderPath, {}, {
+      withItemData<D extends QueueItemShape = EmptyShape, O extends FieldShape = EmptyShape>(
+        data: { specificData?: D; outputData?: O },
+      ): TypedQueueResource<D, O> {
+        const itemData = Object.freeze({
+          specificData: Object.freeze({ ...data.specificData }) as D,
+          outputData: Object.freeze({ ...data.outputData }) as O,
+        });
+        return buildHandle('queue', name, folderPath, { itemData });
+      },
+    });
   },
 
   /**
    * Declares an Orchestrator process the project uses.
    *
    * @param declaration - Process name, optional folder path and optional process kind
-   * @returns Frozen {@link ProcessResource} handle to pass to the Processes service
+   * @returns Frozen {@link DeclaredProcessResource} handle to pass to the Processes service; chain `withArguments()` to type its arguments
    * @throws ValidationError when `name` is empty
    */
-  process(declaration: ProcessDeclaration): ProcessResource {
-    return folderScoped('process', declaration);
+  process(declaration: ProcessDeclaration): DeclaredProcessResource {
+    const { name, folderPath, type } = declaration;
+    requireName('process', name);
+    const typeField = type !== undefined ? { type } : {};
+    return buildHandle('process', name, folderPath, typeField, {
+      withArguments<I extends FieldShape = EmptyShape, O extends FieldShape = EmptyShape>(
+        args: { input?: I; output?: O },
+      ): TypedProcessResource<I, O> {
+        const processArguments = Object.freeze({
+          input: Object.freeze({ ...args.input }) as I,
+          output: Object.freeze({ ...args.output }) as O,
+        });
+        return buildHandle('process', name, folderPath, { ...typeField, arguments: processArguments });
+      },
+    });
   },
 
   /**
    * Declares a Data Fabric entity the project uses.
    *
    * @param declaration - Entity name
-   * @returns Frozen {@link EntityResource} handle to pass to the Entities service
+   * @returns Frozen {@link DeclaredEntityResource} handle to pass to the Entities service; chain `withFields()` to type its records
    * @throws ValidationError when `name` is empty
    */
-  entity(declaration: EntityDeclaration): EntityResource {
+  entity(declaration: EntityDeclaration): DeclaredEntityResource {
     const { name } = declaration;
     requireName('entity', name);
-    return Object.freeze({
-      kind: 'entity' as const,
-      name,
-      get value(): ResolvedResource {
-        return resolve('entity', name);
+    return buildHandle('entity', name, undefined, {}, {
+      withFields<S extends FieldShape>(fields: S): TypedEntityResource<S> {
+        return buildHandle('entity', name, undefined, { fields: Object.freeze({ ...fields }) });
       },
     });
   },
@@ -277,7 +484,7 @@ export const resource = {
    * @returns Frozen {@link ConnectionResource} handle to pass to the Connections, Elements and execute APIs
    * @throws ValidationError when `id` or `connector` is empty
    */
-  connection(declaration: ConnectionDeclaration): ConnectionResource {
+  connection<C extends string>(declaration: ConnectionDeclaration<C>): ConnectionResource<C> {
     const { id, connector, name } = declaration;
     requireValue('connection', 'id', id);
     requireValue('connection', 'connector', connector);

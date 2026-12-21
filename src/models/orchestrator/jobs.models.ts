@@ -104,9 +104,12 @@ export interface JobServiceModel {
    * as a JSON string in `outputArguments`) and file-based output (stored as a blob attachment for
    * large outputs). Returns the parsed JSON output or `null` if the job has no output.
    *
+   * Pass the output type of a process declared with `withArguments()` as `T` to type the result,
+   * e.g. `jobs.getOutput<ProcessOutputOf<typeof ProjectResources.nightly>>(jobKey, folderId)`.
+   *
    * @param jobKey - The unique key (GUID) of the job to retrieve output from
    * @param folderId - The folder ID where the job resides
-   * @returns Promise resolving to the parsed output as `Record<string, unknown>`, or `null` if no output exists
+   * @returns Promise resolving to the parsed output as `Record<string, unknown>` (or `T`), or `null` if no output exists
    *
    * @example
    * ```typescript
@@ -129,7 +132,7 @@ export interface JobServiceModel {
    * }
    * ```
    */
-  getOutput(jobKey: string, folderId: number): Promise<Record<string, unknown> | null>;
+  getOutput<T extends object = Record<string, unknown>>(jobKey: string, folderId: number): Promise<T | null>;
   /**
    * Gets the output of a job started by a public coded app. No folder is needed in public mode.
    *
@@ -141,7 +144,7 @@ export interface JobServiceModel {
    * const output = await jobs.getOutput(<jobKey>);
    * ```
    */
-  getOutput(jobKey: string): Promise<Record<string, unknown> | null>;
+  getOutput<T extends object = Record<string, unknown>>(jobKey: string): Promise<T | null>;
 
   /**
    * Stops one or more jobs by their UUID keys.
@@ -305,7 +308,7 @@ export interface JobMethods {
    * as a JSON string in `outputArguments`) and file-based output (stored as a blob attachment for
    * large outputs). Returns the parsed JSON output or `null` if the job has no output.
    *
-   * @returns Promise resolving to the parsed output as `Record<string, unknown>`, or `null` if no output exists
+   * @returns Promise resolving to the parsed output as `Record<string, unknown>` (or `T`), or `null` if no output exists
    *
    * @example
    * ```typescript
@@ -317,7 +320,7 @@ export interface JobMethods {
    * }
    * ```
    */
-  getOutput(): Promise<Record<string, unknown> | null>;
+  getOutput<T extends object = Record<string, unknown>>(): Promise<T | null>;
 
   /**
    * Stops this job.
@@ -395,10 +398,10 @@ export interface JobMethods {
  */
 function createJobMethods(jobData: RawJobGetResponse, service: JobServiceModel): JobMethods {
   return {
-    async getOutput(): Promise<Record<string, unknown> | null> {
+    async getOutput<T extends object = Record<string, unknown>>(): Promise<T | null> {
       if (!jobData.key) throw new Error('Job key is undefined');
       if (!jobData.folderId) throw new Error('Job folderId is undefined');
-      return service.getOutput(jobData.key, jobData.folderId);
+      return service.getOutput<T>(jobData.key, jobData.folderId);
     },
     async stop(options?: JobStopOptions): Promise<void> {
       if (!jobData.key) throw new Error('Job key is undefined');

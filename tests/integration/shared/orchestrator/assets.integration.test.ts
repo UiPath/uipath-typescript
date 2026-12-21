@@ -352,6 +352,22 @@ describeIntegration('Orchestrator Assets - Integration Tests', 'both', modes, ()
       await assets.updateValue({ id: target.id }, previousValue, { folderId });
     });
 
+    it('should update through a uipath_resources.ts handle scoped to its folder', async () => {
+      const { assets } = getServices();
+      const config = getTestConfig();
+      if (!config.folderPath) {
+        throw new Error('INTEGRATION_TEST_FOLDER_PATH must be configured to update through a handle');
+      }
+      const newValue = `sdk-test-ref-handle-${Date.now()}`;
+
+      await assets.updateValue(resource.asset({ name: target.name, folderPath: config.folderPath, type: 'text' }), newValue);
+
+      const refreshed = await assets.getById(target.id, folderId);
+      expect(refreshed.value).toBe(newValue);
+
+      await assets.updateValue({ id: target.id }, previousValue, { folderId });
+    });
+
     it('should resolve {key} (GUID) and persist the change', async () => {
       const { assets } = getServices();
       const newValue = `sdk-test-ref-key-${Date.now()}`;

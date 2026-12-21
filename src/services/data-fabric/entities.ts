@@ -1,7 +1,18 @@
 import { ValidationError } from '../../core/errors';
 import { BaseService } from '../base';
-import { type EntityResource, isEntityResource } from '@/resources';
-import { EntityServiceModel, EntityGetResponse, createEntityWithMethods } from '../../models/data-fabric/entities.models';
+import {
+  type EntityBatchUpdateOf,
+  type EntityFieldNameOf,
+  type EntityInsertOf,
+  type EntityResource,
+  type EntityRowOf,
+  type EntityUpdateOf,
+  type EntityUpsertOf,
+  type FieldShape,
+  type TypedEntityResource,
+  isEntityResource,
+} from '@/resources';
+import { EntityServiceModel, EntityGetResponse, TypedEntityGetResponse, createEntityWithMethods } from '@/models/data-fabric/entities.models';
 import {
   EntityGetRecordsByIdOptions,
   EntityGetAllRecordsOptions,
@@ -193,6 +204,10 @@ function unwrapEntityRef(entityRef: EntityRef, callerLabel: string): { byId: boo
   });
 }
 
+function entityNameOf(entity: string | EntityResource): string {
+  return isEntityResource(entity) ? entity.name : entity;
+}
+
 /** Map the clone-job wire shape to the public type, renaming `createdAt` to `createdTime`. */
 function toEntityCloneJob(raw: RawEntityCloneJob): EntityCloneJob {
   return {
@@ -215,10 +230,11 @@ export class EntityService extends BaseService implements EntityServiceModel {
   }
 
   getByName(entityName: string, options?: EntityGetByNameOptions): Promise<EntityGetResponse>;
+  getByName<S extends FieldShape>(entity: TypedEntityResource<S>, options?: EntityGetByNameOptions): Promise<TypedEntityGetResponse<TypedEntityResource<S>>>;
   getByName(entity: EntityResource, options?: EntityGetByNameOptions): Promise<EntityGetResponse>;
   @track('Entities.GetByName')
   async getByName(nameOrHandle: string | EntityResource, options?: EntityGetByNameOptions): Promise<EntityGetResponse> {
-    const entityName = isEntityResource(nameOrHandle) ? nameOrHandle.name : nameOrHandle;
+    const entityName = entityNameOf(nameOrHandle);
     return this.fetchEntityMetadata(DATA_FABRIC_ENDPOINTS.ENTITY.GET_BY_NAME(applyEntityNameOverride(entityName)), options?.folderKey);
   }
 
@@ -234,16 +250,21 @@ export class EntityService extends BaseService implements EntityServiceModel {
     return this.getRecordsImpl<T>(true, entityId, options);
   }
 
-  @track('Entities.GetRecordsByName')
-  async getRecordsByName<T extends EntityGetAllRecordsOptions = EntityGetAllRecordsOptions>(
-    entityName: string,
+  getRecordsByName<T extends EntityGetAllRecordsOptions = Record<never, never>, H extends string | EntityResource = string>(
+    entity: H,
     options?: T
   ): Promise<
     T extends HasPaginationOptions<T>
-      ? PaginatedResponse<EntityRecord>
-      : NonPaginatedResponse<EntityRecord>
-  > {
-    return this.getRecordsImpl<T>(false, this.publicApp ? entityName : applyEntityNameOverride(entityName), options);
+      ? PaginatedResponse<EntityRowOf<H, T>>
+      : NonPaginatedResponse<EntityRowOf<H, T>>
+  >;
+  @track('Entities.GetRecordsByName')
+  async getRecordsByName(
+    entity: string | EntityResource,
+    options?: EntityGetAllRecordsOptions
+  ): Promise<PaginatedResponse<EntityRecord> | NonPaginatedResponse<EntityRecord>> {
+    const entityName = entityNameOf(entity);
+    return this.getRecordsImpl(false, this.publicApp ? entityName : applyEntityNameOverride(entityName), options);
   }
 
   @track('Entities.GetRecordById')
@@ -255,15 +276,22 @@ export class EntityService extends BaseService implements EntityServiceModel {
     return this.getRecordImpl(true, entityId, recordId, options);
   }
 
+  getRecordByName<H extends string | EntityResource, T extends EntityGetRecordByNameOptions = Record<never, never>>(
+    entity: H,
+    recordId: string,
+    options?: T
+  ): Promise<EntityRowOf<H, T>>;
   @track('Entities.GetRecordByName')
   async getRecordByName(
-    entityName: string,
+    entity: string | EntityResource,
     recordId: string,
     options: EntityGetRecordByNameOptions = {}
   ): Promise<EntityRecord> {
+    const entityName = entityNameOf(entity);
     return this.getRecordImpl(false, this.publicApp ? entityName : applyEntityNameOverride(entityName), recordId, options);
   }
 
+  insertRecord<R extends EntityRef>(entityRef: R, data: EntityInsertOf<R>, options?: EntityInsertRecordOptions): Promise<EntityInsertResponse>;
   @track('Entities.InsertRecord')
   async insertRecord(entityRef: EntityRef, data: Record<string, any>, options: EntityInsertRecordOptions = {}): Promise<EntityInsertResponse> {
     if (this.publicApp) {
@@ -282,6 +310,7 @@ export class EntityService extends BaseService implements EntityServiceModel {
     return this.insertRecordImpl(true, id, data, options);
   }
 
+  insertRecords<R extends EntityRef>(entityRef: R, data: EntityInsertOf<R>[], options?: EntityInsertRecordsOptions): Promise<EntityBatchInsertResponse>;
   @track('Entities.InsertRecords')
   async insertRecords(entityRef: EntityRef, data: Record<string, any>[], options: EntityInsertRecordsOptions = {}): Promise<EntityBatchInsertResponse> {
     const { byId, identifier } = unwrapEntityRef(entityRef, 'Entities.insertRecords');
@@ -293,6 +322,7 @@ export class EntityService extends BaseService implements EntityServiceModel {
     return this.insertRecordsImpl(true, id, data, options);
   }
 
+  updateRecord<R extends EntityRef>(entityRef: R, recordId: string, data: EntityUpdateOf<R>, options?: EntityUpdateRecordOptions): Promise<EntityUpdateRecordResponse>;
   @track('Entities.UpdateRecord')
   async updateRecord(entityRef: EntityRef, recordId: string, data: Record<string, any>, options: EntityUpdateRecordOptions = {}): Promise<EntityUpdateRecordResponse> {
     const { byId, identifier } = unwrapEntityRef(entityRef, 'Entities.updateRecord');
@@ -304,6 +334,7 @@ export class EntityService extends BaseService implements EntityServiceModel {
     return this.updateRecordImpl(true, entityId, recordId, data, options);
   }
 
+  updateRecords<R extends EntityRef>(entityRef: R, data: EntityBatchUpdateOf<R>[], options?: EntityUpdateRecordsOptions): Promise<EntityUpdateResponse>;
   @track('Entities.UpdateRecords')
   async updateRecords(entityRef: EntityRef, data: EntityRecord[], options: EntityUpdateRecordsOptions = {}): Promise<EntityUpdateResponse> {
     const { byId, identifier } = unwrapEntityRef(entityRef, 'Entities.updateRecords');
@@ -315,6 +346,7 @@ export class EntityService extends BaseService implements EntityServiceModel {
     return this.updateRecordsImpl(true, id, data, options);
   }
 
+  upsert<R extends EntityRef, D extends EntityUpsertOf<R, D>>(entityRef: R, data: D, options?: EntityUpsertOptions): Promise<EntityUpsertResponse>;
   @track('Entities.Upsert')
   async upsert(
     entityRef: EntityRef,
@@ -373,13 +405,17 @@ export class EntityService extends BaseService implements EntityServiceModel {
     return entities;
   }
 
-  @track('Entities.QueryRecords')
-  async queryRecords<T extends EntityQueryRecordsOptions = EntityQueryRecordsOptions>(
-    entityRef: EntityRef,
+  queryRecords<T extends EntityQueryRecordsOptions<EntityFieldNameOf<R>> = Record<never, never>, R extends EntityRef = EntityRef>(
+    entityRef: R,
     options?: T
-  ): Promise<T extends HasPaginationOptions<T> ? PaginatedResponse<EntityRecord> : NonPaginatedResponse<EntityRecord>> {
+  ): Promise<T extends HasPaginationOptions<T> ? PaginatedResponse<EntityRowOf<R, T>> : NonPaginatedResponse<EntityRowOf<R, T>>>;
+  @track('Entities.QueryRecords')
+  async queryRecords(
+    entityRef: EntityRef,
+    options?: EntityQueryRecordsOptions
+  ): Promise<PaginatedResponse<EntityRecord> | NonPaginatedResponse<EntityRecord>> {
     const { byId, identifier } = unwrapEntityRef(entityRef, 'Entities.queryRecords');
-    return this.queryRecordsImpl<T>(byId, identifier, options);
+    return this.queryRecordsImpl(byId, identifier, options);
   }
 
   @track('Entities.QueryRecordsById')

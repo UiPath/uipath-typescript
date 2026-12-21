@@ -49,6 +49,8 @@ const threshold = await assets.getByName(ProjectResources.invoiceThreshold);
 
 An explicit `folderId`, `folderKey` or `folderPath` option still wins over the handle's folder when you pass one; a `folderPath` of `''` or `'.'` names the folder the code runs in, so it leaves the handle's folder in place. An override published for the handle is still found under the folder the handle declares, whatever folder the call is scoped to.
 
+`processes.start()`, `queues.startTransaction()`, `assets.updateValue()` and the bucket file methods (`uploadFile`, `getFileMetaData`, `getFiles`, `getReadUri`, `deleteFile`) treat a handle the same way, whether or not it describes its data: the call runs in the folder the handle declares unless you pass a folder option, and the override is looked up under that declared folder. A plain `{ name }` reference has no folder of its own, so its override is still looked up under the folder the call names.
+
 A connection handle goes wherever a connection id does: `connections.getById()`, `execute()` and the `elements.getInstance*()` methods. When an admin mapped the connection to another one, the call goes to that connection in its own folder, even when you pass a folder option.
 
 ```typescript
@@ -94,6 +96,100 @@ ProjectResources.financeSlack.value;
 
 A handle also carries what was declared: `kind`, `name`, `folderPath` and `type`, or `id`, `connector` and `name` for a connection. The kind guards `isAssetResource`, `isBucketResource`, `isQueueResource`, `isProcessResource`, `isEntityResource`, `isConnectionResource` and `isResourceHandle(value, kind)` narrow a handle of unknown kind.
 
+## Typing the data
+
+A handle can also describe the data inside the resource, so the SDK types it. Chain the description after the declaration; the bindings, overrides and folder stay exactly as for the plain declaration.
+
+| Chain | On | Types |
+|-------|----|-------|
+| `.withFields({ ... })` | `resource.entity()` | Records read, inserted, updated, upserted and queried |
+| `.withArguments({ input?, output? })` | `resource.process()` | `inputArguments` of `processes.start()`, and job output |
+| `.withItemData({ specificData?, outputData? })` | `resource.queue()` | Items inserted, acquired and completed |
+
+An asset is typed by its declared `type`, and a connection by its `connector`; neither takes a chain.
+
+```typescript
+// uipath_resources.ts
+import { field, resource } from '@uipath/uipath-typescript/resources';
+
+export class ProjectResources {
+  static readonly discardRequests = resource
+    .entity({ name: 'InvoiceDiscardRequests' })
+    .withFields({
+      RefIncomingInvoice: field.relationship('IncomingInvoices'),
+      RequestedByUserId: field.string().optional(),
+      Status: field.choice({ Pending: 0, Approved: 1, Rejected: 2 }),
+      Tags: field.choices({ Urgent: 0, Vip: 1 }).optional(),
+      SequenceNo: field.autoNumber(),
+    });
+
+  static readonly echo = resource
+    .process({ name: 'Echo', folderPath: 'Shared' })
+    .withArguments({
+      input: { message: field.string(), mode: field.enum('fast', 'safe').optional() },
+      output: { reply: field.string() },
+    });
+
+  static readonly invoiceReview = resource
+    .queue({ name: 'InvoiceReview', folderPath: 'Finance/Shared' })
+    .withItemData({ specificData: { InvoiceId: field.string(), Amount: field.number() } });
+
+  static readonly invoiceThreshold = resource.asset({ name: 'InvoiceThreshold', folderPath: 'Finance/Shared', type: 'integer' });
+}
+```
+
+The SDK's own methods then check the data at compile time:
+
+```typescript
+import { QueryFilterOperator } from '@uipath/uipath-typescript/entities';
+import type { ProcessOutputOf } from '@uipath/uipath-typescript/resources';
+
+const { discardRequests, echo, invoiceReview, invoiceThreshold } = ProjectResources;
+
+const { items } = await entities.getRecordsByName(discardRequests);
+items[0].Status;            // 0 | 1 | 2
+items[0].RequestedByUserId; // string | null | undefined
+
+await entities.insertRecord(discardRequests, {
+  RefIncomingInvoice: invoiceId,
+  Status: discardRequests.fields.Status.values.Pending,
+}); // a missing required field, a write to SequenceNo or Status: 7 does not compile
+
+await entities.queryRecords(discardRequests, {
+  filterGroup: { queryFilters: [{ fieldName: 'Status', operator: QueryFilterOperator.Equals, value: '0' }] },
+}); // filter and sort field names are checked against the declaration
+
+const [job] = await processes.start(echo, { inputArguments: { message: 'hi' } }); // the SDK serializes the object
+const output = await jobs.getOutput<ProcessOutputOf<typeof echo>>(job.key, job.folderId);
+
+await queues.insertItemByName(invoiceReview, { InvoiceId: 'INV-1001', Amount: 1520 });
+const item = await queues.startTransaction(invoiceReview); // item.specificData is typed
+
+await assets.updateValue(invoiceThreshold, 500); // 'integer' takes a number only
+```
+
+| Field | Value in data | Notes |
+|-------|---------------|-------|
+| `field.string()`, `field.uuid()` | `string` | |
+| `field.number()` | `number` | |
+| `field.boolean()` | `boolean` | |
+| `field.date()` | `string` | `YYYY-MM-DD` |
+| `field.datetime()` | `string` | ISO 8601 |
+| `field.enum('a', 'b')` | `'a' \| 'b'` | |
+| `field.choice({ Low: 0, High: 1 })` | `0 \| 1` | Data Fabric stores the option's number; `.values.High` gives it by name |
+| `field.choices({ ... })` | `Array<0 \| 1>` | |
+| `field.relationship()` | `string` | The related record's `Id`; a read with `expansionLevel` above 0 returns objects, so it returns plain records |
+| `field.file()` | `string` | Read only; upload with `uploadAttachment()` |
+| `field.autoNumber()` | `number` | Read only |
+| `field.object({ ... })`, `field.array(item)` | nested | Not allowed in queue specific data, which Orchestrator stores flat |
+| `field.unknown()` | `unknown` | |
+
+`.optional()` marks a field that a read may return missing or `null`. In data you send, an optional field is left out rather than set to `null`: process input arguments and queue specific data take no `null`, and a process or queue declared without input takes no input data. Queue date and date-time fields also take a `Date` on insert. Inserts leave out auto-number and file fields; updates and upserts take any insertable field, and an upsert key that is not a field of the entity must hold child records.
+
+A read returns plain records when its rows no longer have the entity's shape: a query that sets `selectedFields`, `aggregates`, `groupBy` or `joins`, and any read with an `expansionLevel` above 0. The same goes for options held in a variable whose type allows any of those. `EntityRecordOf`, `EntityRowOf`, `EntityInsertOf`, `EntityUpdateOf`, `EntityUpsertOf`, `ProcessInputOf`, `ProcessOutputOf`, `QueueSpecificDataOf`, `QueueOutputDataOf` and `AssetValueOf` give the same types for your own code.
+
+The types describe the resource as declared. They are not checked against the tenant at run time, so after an override points a binding at a resource with a different schema, the types describe the declared one. `uip codedapp resources add --typed` and `uip codedapp resources sync --typed` write the description from the resource's schema when they add a declaration; without `--typed` they write the plain declaration, and a declaration already in the file is left as written.
+
 ## Where the bindings come from
 
 The SDK never reads `bindings_v2.json`. The file exists for Solutions and Orchestrator, which use it to list the project's dependencies and to offer overrides at deployment. Tooling writes it from the declarations:
@@ -109,4 +205,4 @@ Overrides are delivered by the host, not fetched by the SDK. A coded app's page 
 
 - Arguments must be string literals. A computed name, a spread or a template with `${}` is reported by the tooling and skipped.
 - A handle is a declaration, not a lookup. It does not check that the resource exists; `getByName` does, when it runs.
-- `getByName` is the method that accepts resource handles in this version, plus the connection-taking methods for connection handles. Other name-taking methods still take a name and folder option.
+- Resource handles are accepted by `getByName`, by the record methods of Entities, by `processes.start()`, `queues.insertItemByName()`, `queues.startTransaction()`, `assets.updateValue()` and the bucket file methods, and by the connection-taking methods for connection handles. Other name-taking methods still take a name and folder option.

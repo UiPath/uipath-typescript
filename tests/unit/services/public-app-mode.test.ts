@@ -7,7 +7,7 @@ import { JobService } from '@/services/orchestrator/jobs';
 import { AssetService } from '@/services/orchestrator/assets';
 import { ValidationError } from '@/core/errors';
 import { PUBLIC_APP_UNSUPPORTED_CALL } from '@/core/http/api-client';
-import { resource } from '@/resources';
+import { field, resource } from '@/resources';
 
 const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
 
@@ -109,6 +109,21 @@ describe('public coded app mode', () => {
     ]);
   });
 
+  it('reads entity records through a declared entity handle by its binding name', async () => {
+    fetchMock
+      .mockResolvedValueOnce(json({ Id: 'R-1', Title: 'x' }))
+      .mockResolvedValueOnce(json({ value: [{ Id: 'R-1', Title: 'x' }], totalRecordCount: 1 }));
+    const orders = resource.entity({ name: 'Orders' }).withFields({ Title: field.string() });
+    const entities = new EntityService(sdk);
+
+    expect(await entities.getRecordByName(orders, 'R-1')).toEqual({ Id: 'R-1', Title: 'x' });
+    expect(await entities.getRecordsByName(orders)).toEqual({ items: [{ Id: 'R-1', Title: 'x' }], totalCount: 1 });
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+      `${routes}/datafabric/entities/Orders/records/R-1`,
+      `${routes}/datafabric/entities/Orders/records`,
+    ]);
+  });
+
   it('pages entity records with start and limit', async () => {
     fetchMock.mockResolvedValueOnce(json({ value: [{ Id: 'R-3' }, { Id: 'R-4' }], totalRecordCount: 5 }));
 
@@ -144,6 +159,16 @@ describe('public coded app mode', () => {
       `${routes}/orchestrator/processes/Invoices.Shared/jobs`,
       `${routes}/orchestrator/buckets/Uploads.Shared/files?fileName=report.pdf`,
     ]);
+  });
+
+  it('serializes the typed input of a process declared with withArguments()', async () => {
+    fetchMock.mockResolvedValueOnce(json({ value: [{ Key: 'J-1' }] }));
+    const invoices = resource.process({ name: 'Invoices', folderPath: 'Shared' }).withArguments({ input: { batchSize: field.number() } });
+
+    await new ProcessService(sdk).start(invoices, { inputArguments: { batchSize: 5 } });
+
+    expect(fetchMock.mock.calls[0][0]).toBe(`${routes}/orchestrator/processes/Invoices.Shared/jobs`);
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ inputArguments: JSON.stringify({ batchSize: 5 }) });
   });
 
   it('rejects a bucket by id', async () => {

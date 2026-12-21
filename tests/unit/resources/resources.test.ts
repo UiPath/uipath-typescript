@@ -1,5 +1,6 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import {
+  field,
   resource,
   isAssetResource,
   isBucketResource,
@@ -222,5 +223,103 @@ describe('kind guards', () => {
     expect(isConnectionResource({ kind: 'connection' })).toBe(false);
     expect(isConnectionResource(IS_TEST_CONSTANTS.CONNECTION_ID)).toBe(false);
     expect(isConnectionResource(null)).toBe(false);
+  });
+});
+
+describe('typed declarations', () => {
+  afterEach(() => {
+    delete (globalThis as Record<symbol, unknown>)[OVERRIDE_KEY];
+  });
+
+  it('withFields() returns a new frozen entity handle that keeps the name and adds the fields', () => {
+    const declared = resource.entity({ name: RESOURCE_TEST_CONSTANTS.ENTITY_NAME });
+    const fields = { Status: field.choice(RESOURCE_TEST_CONSTANTS.CHOICE_VALUES), Note: field.string().optional() };
+
+    const typed = declared.withFields(fields);
+
+    expect(typed).not.toBe(declared);
+    expect(Object.isFrozen(typed)).toBe(true);
+    expect(Object.keys(typed)).toEqual(['kind', 'name', 'fields', 'value']);
+    expect(typed.kind).toBe('entity');
+    expect(typed.name).toBe(RESOURCE_TEST_CONSTANTS.ENTITY_NAME);
+    expect(typed.fields).toEqual(fields);
+    expect(Object.isFrozen(typed.fields)).toBe(true);
+    expect(isEntityResource(typed)).toBe(true);
+    expect(Object.keys(declared)).toEqual(['kind', 'name', 'value']);
+  });
+
+  it('withArguments() keeps the process name, folder and type and defaults an omitted side to no arguments', () => {
+    const declared = resource.process({
+      name: RESOURCE_TEST_CONSTANTS.PROCESS_NAME,
+      folderPath: FOLDER_PATH,
+      type: RESOURCE_TEST_CONSTANTS.PROCESS_TYPE,
+    });
+    const output = { processed: field.number() };
+
+    const typed = declared.withArguments({ output });
+
+    expect(Object.keys(typed)).toEqual(['kind', 'name', 'folderPath', 'type', 'arguments', 'value']);
+    expect(typed.folderPath).toBe(FOLDER_PATH);
+    expect(typed.type).toBe(RESOURCE_TEST_CONSTANTS.PROCESS_TYPE);
+    expect(typed.arguments).toEqual({ input: {}, output });
+    expect(Object.isFrozen(typed.arguments)).toBe(true);
+    expect(Object.isFrozen(typed.arguments.input)).toBe(true);
+    expect(isProcessResource(typed)).toBe(true);
+  });
+
+  it('withItemData() keeps the queue name and folder and defaults an omitted side to no fields', () => {
+    const declared = resource.queue({ name: RESOURCE_TEST_CONSTANTS.QUEUE_NAME, folderPath: FOLDER_PATH });
+    const specificData = { InvoiceId: field.string() };
+
+    const typed = declared.withItemData({ specificData });
+
+    expect(Object.keys(typed)).toEqual(['kind', 'name', 'folderPath', 'itemData', 'value']);
+    expect(typed.itemData).toEqual({ specificData, outputData: {} });
+    expect(Object.isFrozen(typed.itemData)).toBe(true);
+    expect(isQueueResource(typed)).toBe(true);
+  });
+
+  it('keeps the chain methods off the declaration keys and out of the typed handle', () => {
+    const entity = resource.entity({ name: RESOURCE_TEST_CONSTANTS.ENTITY_NAME });
+    const process = resource.process({ name: RESOURCE_TEST_CONSTANTS.PROCESS_NAME });
+    const queue = resource.queue({ name: RESOURCE_TEST_CONSTANTS.QUEUE_NAME });
+
+    expect(entity.withFields).toBeTypeOf('function');
+    expect(process.withArguments).toBeTypeOf('function');
+    expect(queue.withItemData).toBeTypeOf('function');
+    expect(Object.keys(entity)).not.toContain('withFields');
+    expect(entity.withFields({})).not.toHaveProperty('withFields');
+    expect(process.withArguments({})).not.toHaveProperty('withArguments');
+    expect(queue.withItemData({})).not.toHaveProperty('withItemData');
+  });
+
+  it('reads overrides when value is read, not when the typed handle is created', () => {
+    const typed = resource
+      .queue({ name: RESOURCE_TEST_CONSTANTS.QUEUE_NAME, folderPath: FOLDER_PATH })
+      .withItemData({ specificData: { InvoiceId: field.string() } });
+
+    publishOverrides({
+      [`queue.${RESOURCE_TEST_CONSTANTS.QUEUE_NAME}.${FOLDER_PATH}`]: {
+        name: OVERRIDE_TEST_CONSTANTS.TARGET_NAME,
+        folderPath: OVERRIDE_TEST_CONSTANTS.TARGET_FOLDER_PATH,
+      },
+    });
+
+    expect(typed.value).toEqual({ name: OVERRIDE_TEST_CONSTANTS.TARGET_NAME, folderPath: OVERRIDE_TEST_CONSTANTS.TARGET_FOLDER_PATH });
+  });
+
+  it.each([
+    ['entity', () => resource.entity({ name: RESOURCE_TEST_CONSTANTS.ENTITY_NAME }).withFields({}), `entity.${RESOURCE_TEST_CONSTANTS.ENTITY_NAME}`],
+    ['process', () => resource.process({ name: RESOURCE_TEST_CONSTANTS.PROCESS_NAME, folderPath: FOLDER_PATH }).withArguments({}), `process.${RESOURCE_TEST_CONSTANTS.PROCESS_NAME}.${FOLDER_PATH}`],
+  ] as const)('a typed %s handle resolves the same override key as its plain declaration', (_kind, build, key) => {
+    publishOverrides({ [key]: { name: OVERRIDE_TEST_CONSTANTS.TARGET_NAME } });
+
+    expect(build().value.name).toBe(OVERRIDE_TEST_CONSTANTS.TARGET_NAME);
+  });
+
+  it('keeps the literal connector key on a connection handle', () => {
+    const connection = resource.connection({ id: IS_TEST_CONSTANTS.CONNECTION_ID, connector: IS_TEST_CONSTANTS.CONNECTOR_KEY });
+
+    expect(connection.connector).toBe(IS_TEST_CONSTANTS.CONNECTOR_KEY);
   });
 });

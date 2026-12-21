@@ -202,9 +202,9 @@ export enum QueryFilterOperator {
  * Values are always strings. For numeric or boolean fields, pass the string representation
  * (e.g., `"42"`, `"true"`). For `In` / `NotIn` operators, use {@link valueList} instead of `value`.
  */
-export interface EntityQueryFilter {
+export interface EntityQueryFilter<F extends string = string> {
   /** Name of the field to filter on */
-  fieldName: string;
+  fieldName: F;
   /** Comparison operator */
   operator: QueryFilterOperator;
   /** Value to compare against (always a string; omit when using `valueList`) */
@@ -216,23 +216,23 @@ export interface EntityQueryFilter {
 /**
  * A group of query filters combined with a logical operator
  */
-export interface EntityQueryFilterGroup {
+export interface EntityQueryFilterGroup<F extends string = string> {
   /** Logical operator applied between filters in `queryFilters` (default: AND) */
   logicalOperator?: LogicalOperator;
   /** Logical operator applied between sibling filter groups (default: AND) */
   continueLogicalOperator?: LogicalOperator;
   /** Array of filter conditions */
-  queryFilters?: EntityQueryFilter[];
+  queryFilters?: EntityQueryFilter<F>[];
   /** Nested filter groups for complex boolean expressions */
-  filterGroups?: EntityQueryFilterGroup[];
+  filterGroups?: EntityQueryFilterGroup<F>[];
 }
 
 /**
  * Sort option for query results
  */
-export interface EntityQuerySortOption {
+export interface EntityQuerySortOption<F extends string = string> {
   /** Name of the field to sort by */
-  fieldName: string;
+  fieldName: F;
   /** Whether to sort in descending order (default: false) */
   isDescending?: boolean;
 }
@@ -359,13 +359,13 @@ export interface EntityJoin {
  * Use `pageSize`, `cursor`, or `jumpToPage` for SDK-managed pagination.
  * The SDK computes and manages offset parameters automatically.
  */
-export type EntityQueryRecordsOptions = {
+export type EntityQueryRecordsOptions<F extends string = string> = {
   /** Filter conditions to apply */
-  filterGroup?: EntityQueryFilterGroup;
+  filterGroup?: EntityQueryFilterGroup<F>;
   /** List of field names to include in results (returns all fields if omitted) */
   selectedFields?: string[];
   /** Sort options for the results */
-  sortOptions?: EntityQuerySortOption[];
+  sortOptions?: EntityQuerySortOption<F>[];
   /** Level of entity expansion for related fields (default: 0) */
   expansionLevel?: number;
   /** Aggregate expressions (COUNT, SUM, AVG, MIN, MAX) to apply across the result set. */

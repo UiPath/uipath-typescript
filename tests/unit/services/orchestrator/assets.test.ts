@@ -1030,6 +1030,48 @@ describe('AssetService Unit Tests', () => {
       );
     });
 
+    it('scopes the name lookup to a handle folderPath and applies the override published under it', async () => {
+      const OVERRIDE_KEY = Symbol.for(OVERRIDE_TEST_CONSTANTS.CHANNEL_KEY);
+      (globalThis as Record<symbol, unknown>)[OVERRIDE_KEY] = () => ({
+        [`asset.${ASSET_TEST_CONSTANTS.ASSET_NAME}.${ASSET_TEST_CONSTANTS.FOLDER_PATH}`]: {
+          name: OVERRIDE_TEST_CONSTANTS.TARGET_NAME,
+          folderPath: OVERRIDE_TEST_CONSTANTS.TARGET_FOLDER_PATH,
+        },
+      });
+
+      try {
+        mockApiClient.get.mockResolvedValueOnce({ value: [createMockRawAsset()] });
+        mockApiClient.put.mockResolvedValue({});
+
+        await assetService.updateValue(
+          resource.asset({ name: ASSET_TEST_CONSTANTS.ASSET_NAME, folderPath: ASSET_TEST_CONSTANTS.FOLDER_PATH, type: 'text' }),
+          'new-value',
+        );
+
+        const [, lookupSpec] = mockApiClient.get.mock.calls[0];
+        expect(lookupSpec.params.$filter).toBe(`Name eq '${OVERRIDE_TEST_CONSTANTS.TARGET_NAME}'`);
+        expect(lookupSpec.headers[FOLDER_PATH_ENCODED]).toBe(OVERRIDE_TEST_CONSTANTS.TARGET_FOLDER_PATH_ENCODED);
+        const [, , putSpec] = mockApiClient.put.mock.calls[0];
+        expect(putSpec.headers[FOLDER_PATH_ENCODED]).toBe(OVERRIDE_TEST_CONSTANTS.TARGET_FOLDER_PATH_ENCODED);
+      } finally {
+        delete (globalThis as Record<symbol, unknown>)[OVERRIDE_KEY];
+      }
+    });
+
+    it('scopes the name lookup to a handle folderPath when options name no folder', async () => {
+      mockApiClient.get.mockResolvedValueOnce({ value: [createMockRawAsset()] });
+      mockApiClient.put.mockResolvedValue({});
+
+      await assetService.updateValue(
+        resource.asset({ name: ASSET_TEST_CONSTANTS.ASSET_NAME, folderPath: TEST_CONSTANTS.FOLDER_PATH_WITH_SPACE }),
+        'new-value',
+      );
+
+      const [, lookupSpec] = mockApiClient.get.mock.calls[0];
+      expect(lookupSpec.params.$filter).toBe(`Name eq '${ASSET_TEST_CONSTANTS.ASSET_NAME}'`);
+      expect(lookupSpec.headers[FOLDER_PATH_ENCODED]).toBe(TEST_CONSTANTS.FOLDER_PATH_WITH_SPACE_ENCODED);
+    });
+
     it('rejects an empty ref with ValidationError before hitting the API', async () => {
       await expect(
         assetService.updateValue({} as never, 'x', { folderId: TEST_CONSTANTS.FOLDER_ID }),
