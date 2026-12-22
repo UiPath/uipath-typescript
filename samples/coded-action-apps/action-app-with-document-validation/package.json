@@ -14,7 +14,7 @@
   },
   "dependencies": {
     "@uipath/coded-action-app": "1.0.0-beta.2",
-    "@uipath/ui-widgets-validation-station": "1.1.0",
+    "@uipath/ui-widgets-validation-station": "1.4.0",
     "@uipath/uipath-typescript": "1.7.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
@@ -28,13 +28,13 @@
     "@typescript-eslint/eslint-plugin": "^8.46.4",
     "@typescript-eslint/parser": "^8.46.4",
     "@uipath/coded-apps-dev": "^1.0.0-beta.1",
-    "@uipath/du-validation-station-wc": "1.0.0-rc.1",
+    "@uipath/du-validation-station-wc": "1.0.0",
     "@vitejs/plugin-react": "^6.0.3",
     "eslint": "^9.39.1",
     "eslint-plugin-react-hooks": "^5.2.0",
     "eslint-plugin-react-refresh": "^0.4.24",
     "globals": "^16.5.0",
     "typescript": "^5.9.3",
-    "vite": "^8.2.1"
+    "vite": "^8.2.6"
   }
 }

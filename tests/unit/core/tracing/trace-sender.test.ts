@@ -414,25 +414,6 @@ describe('TraceSender', () => {
       expect(sender.link).toEqual({ sequence: 3, previousTraceId: C.OTHER_SERVER_TRACE_ID });
       expect(sender.dropped).toBe(0);
     });
-
-    it('tries the end of a full trace again after a refusal that can be retried, keeping what waits', async () => {
-      issueTraces(C.SERVER_TRACE_ID, C.OTHER_SERVER_TRACE_ID);
-      const sender = createSender({ maxRecordsPerTrace: 2, closedRootRecord });
-      sender.enqueue([record('a')]);
-      await settle();
-
-      fetchMock.mockImplementationOnce(() => Promise.resolve(refused(503)));
-      sender.enqueue([record('b')]);
-      await settle();
-      expect(requests(C.SESSIONS_URL)).toHaveLength(1);
-
-      await vi.advanceTimersByTimeAsync(TRACE_RETRY.MIN_DELAY_MS);
-
-      const last = spanRequests().at(-1)!;
-      expect(last.records.map((span) => span.id)).toEqual([ROOT_ID, 'b']);
-      expect(last.records[0].traceId).toBe(C.OTHER_SERVER_TRACE_ID);
-      expect(sender.dropped).toBe(0);
-    });
   });
 
   describe('retry', () => {

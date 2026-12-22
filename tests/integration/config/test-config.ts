@@ -32,6 +32,8 @@ export interface IntegrationConfig {
   folderKey?: string;
   folderPath?: string;
   maestroTestProcessKey?: string;
+  /** Key of a published, enabled Form Trigger the test identity can read. */
+  formTriggerKey?: string;
   /**
    * Process key of a statically-faulted Maestro process (faulted once ever, never run by
    * the suite). The incident read tests target it instead of the actively-faulting retry
@@ -81,15 +83,21 @@ export interface IntegrationConfig {
   casTestFolderId?: string;
   /**
    * Integration Service fixtures, all pointing at resources in the test tenant.
-   * The connector key is required by Connectors, Elements and Execute; the
-   * connection id by Connections, Elements and Execute; the event operation by
-   * Elements. The object name is optional — Elements resolves it from the
-   * connector and Execute from the connection when it is unset.
+   * The connector key is required by Connectors and Execute; the connection id
+   * by Connections, Connectors and Execute; the object name by Execute.
    */
   integrationServiceTestConnectorKey?: string;
   integrationServiceTestConnectionId?: string;
   integrationServiceTestObjectName?: string;
-  integrationServiceTestEventOperation?: string;
+  /**
+   * A connection on a connector that has events, for the Elements suite; it may be the
+   * connection above. The object name is optional: Elements takes the first object listed
+   * when it is unset.
+   */
+  integrationServiceTestElementsConnectorKey?: string;
+  integrationServiceTestElementsConnectionId?: string;
+  integrationServiceTestElementsObjectName?: string;
+  integrationServiceTestElementsEventOperation?: string;
   /**
    * A connection on a connector that runs on the version 4 engine, and one of that connector's
    * activities to run. Required by the version 4 Execute tests.
@@ -175,6 +183,7 @@ function validateConfig(rawConfig: Record<string, unknown>): IntegrationConfig {
     folderKey: typeof rawConfig.folderKey === 'string' ? rawConfig.folderKey : undefined,
     folderPath: typeof rawConfig.folderPath === 'string' ? rawConfig.folderPath : undefined,
     maestroTestProcessKey: typeof rawConfig.maestroTestProcessKey === 'string' ? rawConfig.maestroTestProcessKey : undefined,
+    formTriggerKey: typeof rawConfig.formTriggerKey === 'string' ? rawConfig.formTriggerKey : undefined,
     maestroIncidentsProcessKey: typeof rawConfig.maestroIncidentsProcessKey === 'string' ? rawConfig.maestroIncidentsProcessKey : undefined,
     maestroCaseProcessKey: typeof rawConfig.maestroCaseProcessKey === 'string' ? rawConfig.maestroCaseProcessKey : undefined,
     maestroCompletedCaseProcessKey: typeof rawConfig.maestroCompletedCaseProcessKey === 'string' ? rawConfig.maestroCompletedCaseProcessKey : undefined,
@@ -198,7 +207,10 @@ function validateConfig(rawConfig: Record<string, unknown>): IntegrationConfig {
     integrationServiceTestConnectorKey: typeof rawConfig.integrationServiceTestConnectorKey === 'string' ? rawConfig.integrationServiceTestConnectorKey : undefined,
     integrationServiceTestConnectionId: typeof rawConfig.integrationServiceTestConnectionId === 'string' ? rawConfig.integrationServiceTestConnectionId : undefined,
     integrationServiceTestObjectName: typeof rawConfig.integrationServiceTestObjectName === 'string' ? rawConfig.integrationServiceTestObjectName : undefined,
-    integrationServiceTestEventOperation: typeof rawConfig.integrationServiceTestEventOperation === 'string' ? rawConfig.integrationServiceTestEventOperation : undefined,
+    integrationServiceTestElementsConnectorKey: typeof rawConfig.integrationServiceTestElementsConnectorKey === 'string' ? rawConfig.integrationServiceTestElementsConnectorKey : undefined,
+    integrationServiceTestElementsConnectionId: typeof rawConfig.integrationServiceTestElementsConnectionId === 'string' ? rawConfig.integrationServiceTestElementsConnectionId : undefined,
+    integrationServiceTestElementsObjectName: typeof rawConfig.integrationServiceTestElementsObjectName === 'string' ? rawConfig.integrationServiceTestElementsObjectName : undefined,
+    integrationServiceTestElementsEventOperation: typeof rawConfig.integrationServiceTestElementsEventOperation === 'string' ? rawConfig.integrationServiceTestElementsEventOperation : undefined,
     integrationServiceTestV4ConnectorKey: typeof rawConfig.integrationServiceTestV4ConnectorKey === 'string' ? rawConfig.integrationServiceTestV4ConnectorKey : undefined,
     integrationServiceTestV4ConnectionId: typeof rawConfig.integrationServiceTestV4ConnectionId === 'string' ? rawConfig.integrationServiceTestV4ConnectionId : undefined,
     integrationServiceTestV4ScriptRef: typeof rawConfig.integrationServiceTestV4ScriptRef === 'string' ? rawConfig.integrationServiceTestV4ScriptRef : undefined,
@@ -240,6 +252,7 @@ export function loadIntegrationConfig(): IntegrationConfig {
     folderKey: process.env.INTEGRATION_TEST_FOLDER_KEY || undefined,
     folderPath: process.env.INTEGRATION_TEST_FOLDER_PATH || undefined,
     maestroTestProcessKey: process.env.MAESTRO_TEST_PROCESS_KEY || undefined,
+    formTriggerKey: process.env.INTEGRATION_TEST_FORM_TRIGGER_KEY || undefined,
     maestroIncidentsProcessKey: process.env.MAESTRO_TEST_INCIDENTS_PROCESS_KEY || undefined,
     maestroCaseProcessKey: process.env.MAESTRO_TEST_CASE_PROCESS_KEY || undefined,
     maestroCompletedCaseProcessKey: process.env.MAESTRO_TEST_COMPLETED_CASE_PROCESS_KEY || undefined,
@@ -263,7 +276,10 @@ export function loadIntegrationConfig(): IntegrationConfig {
     integrationServiceTestConnectorKey: process.env.INTEGRATION_SERVICE_TEST_CONNECTOR_KEY || undefined,
     integrationServiceTestConnectionId: process.env.INTEGRATION_SERVICE_TEST_CONNECTION_ID || undefined,
     integrationServiceTestObjectName: process.env.INTEGRATION_SERVICE_TEST_OBJECT_NAME || undefined,
-    integrationServiceTestEventOperation: process.env.INTEGRATION_SERVICE_TEST_EVENT_OPERATION || undefined,
+    integrationServiceTestElementsConnectorKey: process.env.INTEGRATION_SERVICE_TEST_ELEMENTS_CONNECTOR_KEY || undefined,
+    integrationServiceTestElementsConnectionId: process.env.INTEGRATION_SERVICE_TEST_ELEMENTS_CONNECTION_ID || undefined,
+    integrationServiceTestElementsObjectName: process.env.INTEGRATION_SERVICE_TEST_ELEMENTS_OBJECT_NAME || undefined,
+    integrationServiceTestElementsEventOperation: process.env.INTEGRATION_SERVICE_TEST_ELEMENTS_EVENT_OPERATION || undefined,
     integrationServiceTestV4ConnectorKey: process.env.INTEGRATION_SERVICE_TEST_V4_CONNECTOR_KEY || undefined,
     integrationServiceTestV4ConnectionId: process.env.INTEGRATION_SERVICE_TEST_V4_CONNECTION_ID || undefined,
     integrationServiceTestV4ScriptRef: process.env.INTEGRATION_SERVICE_TEST_V4_SCRIPT_REF || undefined,

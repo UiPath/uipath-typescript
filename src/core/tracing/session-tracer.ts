@@ -18,6 +18,7 @@ import {
   SessionEndReason,
   SessionStatus,
   SpanType,
+  SPAN_TRACE_ATTRIBUTE,
   SPAN_TYPE_ATTRIBUTE,
   TRACE_ATTRIBUTES,
   TRACE_LIMITS,
@@ -25,7 +26,7 @@ import {
 } from './constants';
 import { pageKey, templatePage, templateRoute } from './route-template';
 import { watchRoutes } from './route-watch';
-import { TraceSender, type PendingRecord, type TracedApp } from './trace-sender';
+import { TraceSender, type PendingRecord, type TraceLink, type TracedApp } from './trace-sender';
 import type { JobStartInfo, SessionTracer, TracedCall, TracedCallOutcome, TracedJobStart } from './types';
 import { isBrowser } from '../../utils/platform';
 import { warnTracing } from './warn';
@@ -52,6 +53,8 @@ export interface SessionTracerOptions {
   appSystemName?: string;
   /** Query parameter names whose values are kept on recorded page paths; every other parameter is dropped. */
   keptQueryParams?: readonly string[];
+  /** Records one trace takes before the session moves to a new one; the tracer's own limit when left out. */
+  maxRecordsPerTrace?: number;
   sdkVersion: string;
 }
 
@@ -84,6 +87,15 @@ export class BrowserSessionTracer implements SessionTracer {
   private stopWatchingRoutes?: () => void;
   /** Trace id the server issued; records are filed under it, so calls name it once it exists. */
   private serverTraceId?: string;
+  /**
+   * The server trace each running click started in. A click and everything it leads to stay in
+   * that trace, also when the session has moved to a new one meanwhile.
+   */
+  private readonly clickTraces = new WeakMap<Span, string>();
+  /** Server traces that can no longer be written to. What started in one is filed in the current trace. */
+  private readonly refusedTraces = new Set<string>();
+  /** Per server trace, the records that started in it and have not been handed to the sender. */
+  private readonly openRecords = new Map<string, number>();
   /** Names the app on calls made in the server's trace; set only when the server said which app this is. */
   private baggage?: string;
   private started = false;
@@ -101,8 +113,11 @@ export class BrowserSessionTracer implements SessionTracer {
       getToken: options.getToken,
       folderKey: options.folderKey,
       appSystemName: options.appSystemName,
+      maxRecordsPerTrace: options.maxRecordsPerTrace,
       rootRecord: () => this.rootRecord(),
-      closedRootRecord: () => this.rootRecord(new Date().toISOString(), SessionEndReason.TRACE_FULL),
+      closedRootRecord: (link) => this.rootRecord(new Date().toISOString(), SessionEndReason.TRACE_FULL, link),
+      openIn: (traceId) => this.openRecords.get(traceId) ?? 0,
+      onTraceRefused: (traceId) => this.onTraceRefused(traceId),
       onTraceId: (traceId, app) => this.onServerTraceId(traceId, app),
       isHidden: () => isBrowser && document.visibilityState === 'hidden',
       // Nothing more can be sent, so nothing more is recorded: the page stops paying for records that are thrown away.
@@ -112,7 +127,7 @@ export class BrowserSessionTracer implements SessionTracer {
     // The batch goes out on the interval, or at once when it is full. A record is under 1 KB, so a
     // full batch is far below the size the server accepts and needs no size trigger of its own.
     const batch = new options.sdk.BatchSpanProcessor({
-      exporter: new SenderExporter(this.sender),
+      exporter: new SenderExporter(this.sender, (traceId) => this.recordHandedOver(traceId)),
       // Spread over the interval, so pages opened together do not send together.
       scheduledDelayMillis: Math.round(TRACE_LIMITS.SEND_INTERVAL_MS * (0.8 + Math.random() * 0.2)),
       maxExportBatchSize: TRACE_LIMITS.MAX_RECORDS_PER_BATCH - 1,
@@ -126,6 +141,7 @@ export class BrowserSessionTracer implements SessionTracer {
         // A span is sent only once it ends, so one left open is never sent.
         onClose: (span, calls) => {
           if (calls > 0 || this.navigatingClicks.has(span)) span.end();
+          else this.recordHandedOver(this.clickTraces.get(span));
         },
         onActiveChange: () => this.reportActiveSpan(),
       },
@@ -136,12 +152,14 @@ export class BrowserSessionTracer implements SessionTracer {
   /**
    * The trace context of a call made now. Once the server has issued the trace, it names that trace
    * and the running click, or the session root between clicks, so a call or a job always sits under
-   * a record that exists. Before that, and when the app cannot be traced, it is the session's own
-   * id with no span.
+   * a record that exists. Under a click it names the trace the click started in, which is where the
+   * click's record is filed. Before a trace exists, and when the app cannot be traced, it is the
+   * session's own id with no span.
    */
   readonly traceContext: TraceContextProvider = (): TraceContext | undefined => {
-    if (!this.serverTraceId) return this.session.provider();
-    return this.inServerTrace(this.activeSpanId());
+    const traceId = this.traceNow();
+    if (!traceId) return this.session.provider();
+    return this.inServerTrace(traceId, this.activeSpanId());
   };
 
   /** Starts listening to the page. Calling it again does nothing. */
@@ -171,12 +189,15 @@ export class BrowserSessionTracer implements SessionTracer {
   startHttpCall(method: string, path: string): TracedCall | undefined {
     if (this.closed) return undefined;
     try {
+      // Read before the call is registered: the trace the request names is the one its record is filed in.
+      const traceId = this.traceNow();
       const settle = this.clicks.beginCall();
       const span = this.tracer.startSpan(
         `${method} ${templateRoute(path)}`.slice(0, TRACE_LIMITS.MAX_NAME_LENGTH),
         {
           kind: SpanKind.CLIENT,
           attributes: {
+            ...this.startedIn(traceId),
             [SPAN_TYPE_ATTRIBUTE]: SpanType.HTTP_CALL,
             [TRACE_ATTRIBUTES.HTTP_METHOD]: method,
             [TRACE_ATTRIBUTES.HTTP_ROUTE]: templateRoute(path),
@@ -188,7 +209,7 @@ export class BrowserSessionTracer implements SessionTracer {
       return {
         // Before the server issues the trace, this record's span id would name a parent in a trace
         // the record is never filed under, so the request carries the session's id alone.
-        trace: this.serverTraceId ? this.inServerTrace(span.spanContext().spanId) : { traceId: this.session.traceId },
+        trace: traceId ? this.inServerTrace(traceId, span.spanContext().spanId) : { traceId: this.session.traceId },
         end: (outcome: TracedCallOutcome = {}): void => {
           if (ended) return;
           ended = true;
@@ -215,6 +236,7 @@ export class BrowserSessionTracer implements SessionTracer {
         `Start job${info.processName ? ` ${info.processName}` : ''}`.slice(0, TRACE_LIMITS.MAX_NAME_LENGTH),
         {
           attributes: {
+            ...this.startedIn(this.traceNow()),
             [SPAN_TYPE_ATTRIBUTE]: SpanType.JOB_START,
             ...(info.processName ? { [TRACE_ATTRIBUTES.JOB_PROCESS_NAME]: info.processName } : {}),
             ...(info.folderKey ? { [TRACE_ATTRIBUTES.JOB_FOLDER_KEY]: info.folderKey } : {}),
@@ -265,14 +287,51 @@ export class BrowserSessionTracer implements SessionTracer {
     this.reportActiveSpan();
   }
 
-  /** The context of a call under the given span of the server's trace. */
-  private inServerTrace(spanId: string): TraceContext {
-    return { traceId: this.serverTraceId!, spanId, ...(this.baggage ? { baggage: this.baggage } : {}) };
+  /** The server stopped taking writes to a trace: what started in it is filed in the current trace from now on. */
+  private onTraceRefused(traceId: string): void {
+    this.refusedTraces.add(traceId);
+    this.openRecords.delete(traceId);
+  }
+
+  /**
+   * The server trace a record made now is filed in, and a call made now names: the trace the
+   * running click started in, so a click and what it leads to stay together, or the current trace
+   * between clicks. Undefined while no server trace exists.
+   */
+  private traceNow(): string | undefined {
+    const click = this.clicks.active();
+    const started = click ? this.clickTraces.get(click) : undefined;
+    return started && !this.refusedTraces.has(started) ? started : this.serverTraceId;
+  }
+
+  /** Marks a record as started in the given server trace, and counts it until it is handed to the sender. */
+  private startedIn(traceId: string | undefined): Record<string, string> {
+    if (!traceId) return {};
+    this.openRecords.set(traceId, (this.openRecords.get(traceId) ?? 0) + 1);
+    return { [SPAN_TRACE_ATTRIBUTE]: traceId };
+  }
+
+  /** A record reached the sender, or will never be sent. Once none is left for a trace the session left, that trace can be closed. */
+  private recordHandedOver(traceId: string | undefined): void {
+    if (!traceId) return;
+    const open = this.openRecords.get(traceId);
+    if (open === undefined) return;
+    if (open > 1) {
+      this.openRecords.set(traceId, open - 1);
+      return;
+    }
+    this.openRecords.delete(traceId);
+    if (traceId !== this.serverTraceId) void this.sender.flush();
+  }
+
+  /** The context of a call under the given span of a server trace. */
+  private inServerTrace(traceId: string, spanId: string): TraceContext {
+    return { traceId, spanId, ...(this.baggage ? { baggage: this.baggage } : {}) };
   }
 
   /** Keeps the session trace in step: it names a span only while records are filed under a server trace. */
   private reportActiveSpan(): void {
-    this.session.setActiveSpan(this.serverTraceId ? this.activeSpanId() : undefined);
+    this.session.setActiveSpan(this.traceNow() ? this.activeSpanId() : undefined);
   }
 
   /** The span a call made now sits under: the running click, or the session root between clicks. */
@@ -292,10 +351,12 @@ export class BrowserSessionTracer implements SessionTracer {
   /** The record of a click or submit; it ends when the click window closes. */
   private clickSpan(event: Event): Span {
     const target = describeTarget(event);
-    return this.tracer.startSpan(
+    const traceId = this.serverTraceId;
+    const span = this.tracer.startSpan(
       `${event.type} ${target}`.slice(0, TRACE_LIMITS.MAX_NAME_LENGTH),
       {
         attributes: {
+          ...this.startedIn(traceId),
           [SPAN_TYPE_ATTRIBUTE]: SpanType.CODED_EVENT,
           [TRACE_ATTRIBUTES.EVENT_NAME]: event.type,
           [TRACE_ATTRIBUTES.EVENT_TARGET]: target,
@@ -304,6 +365,8 @@ export class BrowserSessionTracer implements SessionTracer {
       },
       this.parentContext(this.rootSpanId),
     );
+    if (traceId) this.clickTraces.set(span, traceId);
+    return span;
   }
 
   private lifecycle(event: LifecycleEvent): void {
@@ -314,6 +377,7 @@ export class BrowserSessionTracer implements SessionTracer {
           `App ${event}`,
           {
             attributes: {
+              ...this.startedIn(this.serverTraceId),
               [SPAN_TYPE_ATTRIBUTE]: SpanType.APP_LIFECYCLE,
               [TRACE_ATTRIBUTES.LIFECYCLE_EVENT]: event,
               [TRACE_ATTRIBUTES.PAGE_PATH]: this.pagePath(),
@@ -345,6 +409,7 @@ export class BrowserSessionTracer implements SessionTracer {
         `App ${LifecycleEvent.NAVIGATED} ${path}`.slice(0, TRACE_LIMITS.MAX_NAME_LENGTH),
         {
           attributes: {
+            ...this.startedIn(this.traceNow()),
             [SPAN_TYPE_ATTRIBUTE]: SpanType.APP_LIFECYCLE,
             [TRACE_ATTRIBUTES.LIFECYCLE_EVENT]: LifecycleEvent.NAVIGATED,
             [TRACE_ATTRIBUTES.PAGE_PATH]: path,
@@ -393,9 +458,9 @@ export class BrowserSessionTracer implements SessionTracer {
   }
 
   /** The session's root record: running, with no end time, until `endedAt` is given. */
-  private rootRecord(endedAt?: string, endReason: SessionEndReason = SessionEndReason.PAGE_CLOSED): PendingRecord {
+  private rootRecord(endedAt?: string, endReason: SessionEndReason = SessionEndReason.PAGE_CLOSED, link: TraceLink = this.sender.link): PendingRecord {
     const startTime = this.startedAt.toISOString();
-    const { sequence, previousTraceId } = this.sender.link;
+    const { sequence, previousTraceId } = link;
     return {
       id: this.rootSpanId,
       name: ROOT_SPAN_NAME,
@@ -433,9 +498,11 @@ export class BrowserSessionTracer implements SessionTracer {
 /** Hands the spans OpenTelemetry batched to the sender, which owns retries. */
 class SenderExporter implements SpanExporter {
   private readonly sender: TraceSender;
+  private readonly onHandedOver: (traceId: string | undefined) => void;
 
-  constructor(sender: TraceSender) {
+  constructor(sender: TraceSender, onHandedOver: (traceId: string | undefined) => void) {
     this.sender = sender;
+    this.onHandedOver = onHandedOver;
   }
 
   export(spans: ReadableSpan[], resultCallback: (result: { code: number }) => void): void {
@@ -445,6 +512,7 @@ class SenderExporter implements SpanExporter {
       // The batch still counts as handed over, so OpenTelemetry does not retry it.
       warnTracing('records could not be prepared and were dropped', error);
     }
+    for (const span of spans) this.onHandedOver(startedInTrace(span));
     resultCallback({ code: 0 });
   }
 
@@ -453,12 +521,20 @@ class SenderExporter implements SpanExporter {
   }
 }
 
+/** The server trace a span started in, when one existed. */
+function startedInTrace(span: ReadableSpan): string | undefined {
+  const traceId = span.attributes[SPAN_TRACE_ATTRIBUTE];
+  return typeof traceId === 'string' ? traceId : undefined;
+}
+
 function toRecord(span: ReadableSpan): PendingRecord {
-  const { [SPAN_TYPE_ATTRIBUTE]: spanType, ...flat } = span.attributes;
+  const { [SPAN_TYPE_ATTRIBUTE]: spanType, [SPAN_TRACE_ATTRIBUTE]: _startedIn, ...flat } = span.attributes;
   const attributes = nestError(flat);
   const parentId = span.parentSpanContext?.spanId;
+  const traceId = startedInTrace(span);
   return {
     id: span.spanContext().spanId,
+    ...(traceId ? { traceId } : {}),
     ...(parentId ? { parentId } : {}),
     name: span.name,
     startTime: toIso(span.startTime),

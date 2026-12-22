@@ -262,6 +262,15 @@ nav:
       - CLI Reference: coded-apps/cli-reference.md
       - CI/CD:
         - GitHub Actions: coded-apps/ci-cd-github-actions.md
+      - External Hosting:
+        - coded-apps/external-hosting/index.md
+        - Vercel: coded-apps/external-hosting/vercel.md
+        - Replit: coded-apps/external-hosting/replit.md
+        - Bolt: coded-apps/external-hosting/bolt.md
+        - Lovable: coded-apps/external-hosting/lovable.md
+        - Azure: coded-apps/external-hosting/azure.md
+        - AWS: coded-apps/external-hosting/aws.md
+        - Google Cloud: coded-apps/external-hosting/gcp.md
   - Coded Action Apps:
       - Getting Started: coded-action-apps/getting-started.md
       - CLI Reference: coded-action-apps/cli-reference.md

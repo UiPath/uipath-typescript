@@ -27,8 +27,13 @@ export interface CodedFunctionPlatform {
  * `@uipath/coded-functions-js-sdk`.
  */
 export interface CodedFunctionRobot {
-  /** Platform-issued token the SDK uses to authenticate its calls. */
+  /** The invocation's platform-issued token. Without `getAccessToken`, the SDK sends it on each call. */
   accessToken: string | null;
+  /**
+   * The invocation's token, which the runtime may renew as it nears expiry. When the context has it
+   * and `accessToken` is set, the SDK calls it before each request and sends the token it returns.
+   */
+  getAccessToken?(scopes?: string): Promise<string>;
   /** Serverless robot key, sent where Orchestrator asks which robot is calling. */
   key?: string | null;
 }
@@ -72,7 +77,7 @@ export function isFunctionContext(
 export function configFromFunctionContext(
   context: CodedFunctionContext,
 ): PartialUiPathConfig | null {
-  const { platform, robot } = context;
+  const { platform } = context;
 
   // Ids go where names go and the token is the bearer value; baseUrl is reduced to its origin (org
   // and tenant are appended to it) and left out when it is not http(s), for the error to name.
@@ -81,10 +86,23 @@ export function configFromFunctionContext(
     baseUrl: baseUrl === undefined ? undefined : toHttpOrigin(baseUrl) ?? undefined,
     orgName: nonBlank(platform?.orgId),
     tenantName: nonBlank(platform?.tenantId),
-    secret: nonBlank(robot?.accessToken),
+    secret: accessTokenFromFunctionContext(context),
   };
 
   return Object.values(config).some(Boolean) ? config : null;
+}
+
+/**
+ * Whether the environment's token may stand in for the context's: only while the context names no base
+ * URL or the environment's own host, so that token never goes to a host only the context names.
+ */
+export function environmentTokenServesContext(
+  contextConfig: PartialUiPathConfig | null | undefined,
+  environment: PartialUiPathConfig | null,
+): boolean {
+  if (contextConfig?.baseUrl === undefined) return true;
+  const environmentBaseUrl = nonBlank(environment?.baseUrl);
+  return environmentBaseUrl !== undefined && toHttpOrigin(environmentBaseUrl) === contextConfig.baseUrl;
 }
 
 /**
@@ -101,4 +119,9 @@ export function folderKeyFromFunctionContext(context: CodedFunctionContext): str
  */
 export function robotKeyFromFunctionContext(context: CodedFunctionContext): string | undefined {
   return nonBlank(context.robot?.key);
+}
+
+/** The access token off a coded-function context, or undefined when it is null, empty or whitespace. */
+export function accessTokenFromFunctionContext(context: CodedFunctionContext): string | undefined {
+  return nonBlank(context.robot?.accessToken);
 }

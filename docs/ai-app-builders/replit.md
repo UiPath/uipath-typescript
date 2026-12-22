@@ -109,6 +109,12 @@ Open that URL and sign in to see the finished app:
 
 ---
 
+## Hosting on Replit instead
+
+Replit's **Publish** button serves the app from a `replit.app` address instead of UiPath. The app works the same way there, with a few changes to its configuration: the full `uipath.json`, a registered redirect URL, and an absolute base path. See [External Hosting → Replit](../coded-apps/external-hosting/replit.md).
+
+---
+
 ## Troubleshooting
 
 - **Skill *import* won't accept a git URL** — Replit's skill-import UI takes a zip (or a folder on paid plans), not an arbitrary git URL. This is only about the import UI: referencing the skill's `SKILL.md` URL in your *prompt* (Step 1, Option 1) still works. So for a persistent imported skill, use a zip.
@@ -128,4 +134,5 @@ Common to all builders:
 - [Coded Apps → Getting Started](../coded-apps/getting-started.md)
 - [Coded Apps → CLI Reference](../coded-apps/cli-reference.md)
 - [CI/CD: GitHub Actions](../coded-apps/ci-cd-github-actions.md)
+- [External Hosting → Replit](../coded-apps/external-hosting/replit.md)
 - [Authentication](../authentication.md)

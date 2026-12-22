@@ -131,6 +131,12 @@ Open that URL and sign in to see the finished app:
 
 ---
 
+## Hosting on Bolt instead
+
+Bolt's **Publish** button serves the app from a `bolt.host` address instead of UiPath. The app works the same way there, with a few changes to its configuration: the full `uipath.json`, a registered redirect URL, and an absolute base path. See [External Hosting → Bolt](../coded-apps/external-hosting/bolt.md).
+
+---
+
 ## Troubleshooting
 
 - **Agent says the skill "isn't available" although it's in your library** — the skill isn't enabled for this project. Project **Settings → Skills** → enable it, then start a new chat.
@@ -156,4 +162,5 @@ Common to all builders:
 - [Coded Apps → Getting Started](../coded-apps/getting-started.md)
 - [Coded Apps → CLI Reference](../coded-apps/cli-reference.md)
 - [CI/CD: GitHub Actions](../coded-apps/ci-cd-github-actions.md)
+- [External Hosting → Bolt](../coded-apps/external-hosting/bolt.md)
 - [Authentication](../authentication.md)

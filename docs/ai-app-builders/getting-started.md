@@ -44,6 +44,9 @@ Each one has a full video walkthrough — see [Guides](guides/index.md).
 | [Bolt](bolt.md) | Skills library (GitHub link) or prompt link | `.env` file (secrets not shell-readable) | Built-in terminal |
 | [Lovable](lovable.md) | Prompt link or zip import | Lovable Cloud Secrets (sandbox-readable) | Build sandbox |
 
+!!! tip "Hosting on the builder instead"
+    These guides deploy the app to UiPath. To serve it from the builder's own hosting, or from Azure, AWS or Google Cloud, see [Coded Apps → External Hosting](../coded-apps/external-hosting/index.md).
+
 ---
 
 ## The deploy flow
@@ -94,4 +97,5 @@ Sign-in problems land on a UiPath error page (`cloud.uipath.com/identity_/web/?e
 - [Coded Apps → Getting Started](../coded-apps/getting-started.md)
 - [Coded Apps → CLI Reference](../coded-apps/cli-reference.md)
 - [CI/CD: GitHub Actions](../coded-apps/ci-cd-github-actions.md)
+- [Coded Apps → External Hosting](../coded-apps/external-hosting/index.md)
 - [Authentication](../authentication.md)

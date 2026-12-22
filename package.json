@@ -1,6 +1,6 @@
 {
     "name": "@uipath/uipath-typescript",
-    "version": "1.8.8",
+    "version": "1.8.9",
     "description": "UiPath TypeScript SDK",
     "license": "MIT",
     "keywords": [
@@ -34,6 +34,16 @@
             "require": {
                 "types": "./dist/core/index.d.ts",
                 "default": "./dist/core/index.cjs"
+            }
+        },
+        "./services": {
+            "import": {
+                "types": "./dist/services/index.d.ts",
+                "default": "./dist/services/index.mjs"
+            },
+            "require": {
+                "types": "./dist/services/index.d.ts",
+                "default": "./dist/services/index.cjs"
             }
         },
         "./entities": {
@@ -134,6 +144,16 @@
             "require": {
                 "types": "./dist/folders/index.d.ts",
                 "default": "./dist/folders/index.cjs"
+            }
+        },
+        "./triggers": {
+            "import": {
+                "types": "./dist/triggers/index.d.ts",
+                "default": "./dist/triggers/index.mjs"
+            },
+            "require": {
+                "types": "./dist/triggers/index.d.ts",
+                "default": "./dist/triggers/index.cjs"
             }
         },
         "./orchestrator-users": {
@@ -397,7 +417,7 @@
     "dependencies": {
         "@opentelemetry/api": "^1.10.0",
         "@opentelemetry/sdk-trace": "^3.1.1",
-        "@uipath/core-telemetry": "^1.0.0-beta.3",
+        "@uipath/core-telemetry": "^1.0.1",
         "socket.io-client": "^4.8.1"
     },
     "devDependencies": {
