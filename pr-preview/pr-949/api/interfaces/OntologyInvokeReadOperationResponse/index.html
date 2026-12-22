@@ -4495,7 +4495,7 @@
 
   <h1>OntologyInvokeReadOperationResponse</h1>
 
-<p>What a read operation answers.</p>
+<p>What a read operation answers when it returns rows.</p>
 <h2 id="properties">Properties<a class="headerlink" href="#properties" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -4519,7 +4519,7 @@
 <tr>
 <td><a id="rows"></a> <code>rows</code></td>
 <td><code>Record</code>&lt;<code>string</code>, <code>unknown</code>&gt;[]</td>
-<td>The rows, each keyed by column name, exactly as the operation answers them.</td>
+<td>The rows, each keyed by column name, exactly as the operation answers them; a null value is left out of its row.</td>
 </tr>
 <tr>
 <td><a id="traceid"></a> <code>traceId</code></td>
