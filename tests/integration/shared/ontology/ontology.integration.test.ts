@@ -114,9 +114,10 @@ describeIntegration('Ontologies - Integration Tests', 'user', modes, () => {
     });
   });
 
+  // These need a deployed ontology with operations in INTEGRATION_TEST_FOLDER_KEY; without one they skip.
   describe('getOperations + getOperation + invokeOperation', () => {
-    let ontologyName!: string;
-    let operations!: OntologyOperationGetResponse[];
+    let ontologyName: string | undefined;
+    let operations: OntologyOperationGetResponse[] = [];
 
     beforeAll(async () => {
       const { items } = await ontologies.getAll({ folderKey, state: OntologyState.Deployed });
@@ -128,10 +129,10 @@ describeIntegration('Ontologies - Integration Tests', 'user', modes, () => {
           return;
         }
       }
-      throw new Error('No deployed ontology with operations in INTEGRATION_TEST_FOLDER_KEY; deploy one to run these tests');
     });
 
-    it('should list the operations with SDK field names and read one back by name', async () => {
+    it('should list the operations with SDK field names and read one back by name', async (ctx) => {
+      if (ontologyName === undefined) return ctx.skip();
       const [first] = operations;
 
       expect(first).not.toHaveProperty('input_schema');
@@ -142,13 +143,11 @@ describeIntegration('Ontologies - Integration Tests', 'user', modes, () => {
       expect(fetched.kind).toBe(first.kind);
     });
 
-    it('should run a read operation that takes no required parameters', async () => {
+    it('should run a read operation that takes no required parameters', async (ctx) => {
       const read = operations.find(
         (operation) => operation.kind === OntologyOperationKind.Read && (operation.inputSchema?.required ?? []).length === 0
       );
-      if (!read) {
-        throw new Error(`Ontology '${ontologyName}' has no read operation without required parameters; deploy one to run this test`);
-      }
+      if (ontologyName === undefined || !read) return ctx.skip();
 
       const answer = (await ontologies.invokeOperation(ontologyName, read.name, {}, { folderKey })) as OntologyInvokeReadOperationResponse;
 
