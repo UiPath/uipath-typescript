@@ -26,7 +26,7 @@ added x packages in 1s
 
 ## **Import & Initialize**
 
-The SDK supports two import patterns. Choose based on your SDK version.
+Choose `/core` to import individual services or `/services` to access them all on one client.
 
 ```
 // Import core SDK and only the services you need
@@ -52,6 +52,27 @@ const entities = new Entities(sdk);
 const allEntities = await entities.getAll();
 ```
 
+Import `UiPath` from `@uipath/uipath-typescript/services` to get a typed property for each public service. The property name is the service class name with a lowercase first letter. For example, `Connections` becomes `sdk.connections` and `MaestroProcesses` becomes `sdk.maestroProcesses`. A few names add their product: `Messages` and `Exchanges` become `sdk.conversationMessages` and `sdk.conversationExchanges`, `Feedback` becomes `sdk.agentFeedback` and `Settings` becomes `sdk.platformSettings`. Conversational Agent user settings are at `sdk.conversationalAgent.user`.
+
+```
+import { UiPath } from '@uipath/uipath-typescript/services';
+import { CaseInstances } from '@uipath/uipath-typescript/cases';
+
+// Reads configuration from the environment or the app's meta tags.
+const sdk = new UiPath();
+await sdk.initialize();
+
+const connections = await sdk.connections.getAll();
+const entities = await sdk.entities.getAll();
+
+// Custom options apply only to this separate instance.
+const cases = new CaseInstances(sdk, { useCaseAppRoutes: true });
+```
+
+Each property creates its service on first access. Later reads on that client return the same instance. Each client owns its own services. The import loads every service module, so an app that uses it includes all of them, about 460 KB minified. Use modular imports when bundle size matters.
+
+In a [coded function](../authentication/#coded-functions), create `new UiPath(ctx)` inside the handler and pass that client to helpers. Each invocation then uses its own tenant, folder and credentials.
+
 ```
 // Import everything from the main package
 import { UiPath } from '@uipath/uipath-typescript';
@@ -73,11 +94,25 @@ const allTasks = await sdk.tasks.getAll();
 const allEntities = await sdk.entities.getAll();
 ```
 
-**Note:** This pattern still works in newer versions but it includes all services in your bundle regardless of usage.
+The deprecated root import supports a subset of services. Its nested properties, such as `sdk.maestro.processes`, use a different layout from `/services`.
 
 ## **Telemetry**
 
-To improve the developer experience, the SDK collects basic usage data about method invocations. For details on UiPath’s privacy practices, see our [privacy policy](https://www.uipath.com/legal/privacy-policy).
+To improve the developer experience, the SDK collects basic usage data about method invocations. Telemetry is enabled by default. For details on UiPath’s privacy practices, see our [privacy policy](https://www.uipath.com/legal/privacy-policy).
+
+### **Disabling telemetry**
+
+Set `UIPATH_APPS_TELEMETRY_DISABLED` to `true` in the [deployment's environment variables](../coded-apps/ci-cd-github-actions/#coded-app-inside-solution). For the dev server, add it to `.env.local` (needs `@uipath/coded-apps-dev` 1.0.0 or later).
+
+```
+UIPATH_APPS_TELEMETRY_DISABLED=true
+```
+
+Set `UIPATH_TELEMETRY_DISABLED` to `true` in the process environment. The [UiPath CLI](https://www.npmjs.com/package/@uipath/cli) reads the same variable. On Deno, allow it with `--allow-env=UIPATH_TELEMETRY_DISABLED`.
+
+```
+export UIPATH_TELEMETRY_DISABLED=true
+```
 
 ## **Vibe Coding**
 

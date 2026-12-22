@@ -113,29 +113,46 @@ await tasks.complete({
 
 ### create()
 
-> **create**(`options`: `TaskCreateOptions`, `folderId`: `number`): `Promise`\<`TaskCreateResponse`>
+> **create**(`task`: `TaskCreateOptions`, `folderId`: `number`): `Promise`\<`TaskCreateResponse`>
 
-Creates a new task
+Creates a new task. Pass `type: TaskType.QuickForm` (with `taskSchemaKey` and `schema`) for a schema-first HITL task rendered in Action Center; otherwise the default `TaskType.External` shape is used.
+
+For QuickForm, `schema` is registered under `taskSchemaKey` on first use and reused (not updated) on subsequent calls with the same key, then the task is created in the same call. Schema keys are unique per tenant.
 
 #### Parameters
 
-- `options`: `TaskCreateOptions` — The task to be created
+- `task`: `TaskCreateOptions` — The task to create. Set `type` to select the task shape.
 - `folderId`: `number` — Required folder ID
 
 #### Returns
 
 `Promise`\<`TaskCreateResponse`>
 
-Promise resolving to the created task [TaskCreateResponse](../../type-aliases/TaskCreateResponse/)
+Promise resolving to the created [TaskCreateResponse](../../type-aliases/TaskCreateResponse/).
 
 #### Example
 
 ```
-import { TaskPriority } from '@uipath/uipath-typescript';
-const task = await tasks.create({
+import { TaskPriority, TaskType } from '@uipath/uipath-typescript';
+
+// External task (default)
+await tasks.create({
   title: "My Task",
   priority: TaskPriority.Medium
-}, <folderId>); // folderId is required
+}, <folderId>);
+
+// QuickForm task
+await tasks.create({
+  type: TaskType.QuickForm,
+  title: "Approve invoice",
+  taskSchemaKey: "8e4f2a91-3c7e-4d2b-9b5c-1a6f8d3e2c91",
+  schema: {
+    id: "8e4f2a91-3c7e-4d2b-9b5c-1a6f8d3e2c91",
+    fields: [{ id: "invoice", type: "text", label: "Invoice", direction: "input" }],
+    outcomes: [{ id: "approve", name: "Approve", type: "string", isPrimary: true }],
+  },
+  data: { invoice: "INV-1234" },
+}, <folderId>);
 ```
 
 ### createComment()
@@ -361,6 +378,112 @@ Promise resolving to [TaskDataGetResponse](../TaskDataGetResponse/)
 ```
 const task = await tasks.getDataByKey("<taskKey>", { folderId: <folderId> });
 console.log(task.data);
+```
+
+### getSchema()
+
+> **getSchema**(`taskId`: `number`, `options?`: `FolderScopedOptions`): `Promise`\<`null` | `TaskGetSchemaResponse`>
+
+Gets the schema of a task: the fields it holds and the outcomes it can be completed with. Use it to render the task's form in your own UI.
+
+Supported for App tasks and QuickForm tasks. The `type` of the response tells which shape it has:
+
+- `TaskType.App`: `schema` has `inputs` (read-only), `outputs` (filled in by the user), `inOuts` (pre-filled, editable) and `outcomes`. A property's `name` is its key in the task's `data`, and an outcome's `name` is the `action` to pass to `complete()`.
+- `TaskType.QuickForm`: the schema the task was created with, same as `getSchemaByKey()` returns for the task's `taskSchemaKey`. Its `schema` body is returned as it was registered.
+
+An App task's schema is returned only to a caller who can view apps in the task's folder and whose token has the `Apps` or `Apps.Read` scope. Without them, or when the task's app is no longer deployed in that folder, the schema has no fields and no outcomes.
+
+Other task types have no schema here and return null. A Form task's form definition is the `formLayout` returned by `getById()`.
+
+The task's type and keys are looked up automatically (one extra read). When called on a task object returned by the SDK, they are already known, so no lookup happens.
+
+#### Parameters
+
+- `taskId`: `number` — The task to get the schema for
+- `options?`: `FolderScopedOptions` — Folder scope (folderId, folderKey, or folderPath)
+
+#### Returns
+
+`Promise`\<`null` | `TaskGetSchemaResponse`>
+
+Promise resolving to a [TaskGetSchemaResponse](../../type-aliases/TaskGetSchemaResponse/), or null when the task has no schema (task types other than App and QuickForm, or a task whose schema is not available).
+
+#### Examples
+
+```
+const result = await tasks.getSchema(<taskId>, { folderId: <folderId> });
+```
+
+```
+const task = await tasks.getById(<taskId>, {}, <folderId>);
+const result = await task.getSchema();
+```
+
+```
+import { TaskType } from '@uipath/uipath-typescript/tasks';
+
+const task = await tasks.getById(<taskId>, {}, <folderId>);
+const result = await task.getSchema();
+
+if (result?.type === TaskType.App) {
+  // Editable fields of an App task, with their current values
+  const { outputs, inOuts, outcomes } = result.schema;
+  const editable = [...inOuts, ...outputs].map((property) => ({
+    name: property.name,
+    type: property.type,
+    required: property.required,
+    value: task.data?.[property.name],
+  }));
+
+  // Complete with one of the schema's outcomes (the schema has none when the caller cannot read it)
+  if (outcomes.length > 0) {
+    await task.complete({
+      type: TaskType.App,
+      data: { ...task.data, comment: "Looks good" },
+      action: outcomes[0].name,
+    });
+  }
+}
+
+if (result?.type === TaskType.QuickForm) {
+  // The schema body, as registered when the task was created
+  console.log(result.name, result.schema);
+}
+```
+
+### getSchemaByKey()
+
+> **getSchemaByKey**(`key`: `string`, `options?`: `FolderScopedOptions`): `Promise`\<`TaskSchemaGetResponse`>
+
+Gets the schema a QuickForm task was created with.
+
+The key is the `taskSchemaKey` of a QuickForm task, returned by `getAll()`, `getById()`, `getDataById()` and `getDataByKey()`. The folder is only used to check task view permission; it does not have to be the folder the schema was registered in.
+
+#### Parameters
+
+- `key`: `string` — The schema key (a task's `taskSchemaKey`)
+- `options?`: `FolderScopedOptions` — Folder scope (folderId, folderKey, or folderPath)
+
+#### Returns
+
+`Promise`\<`TaskSchemaGetResponse`>
+
+Promise resolving to the schema as a [TaskSchemaGetResponse](../TaskSchemaGetResponse/)
+
+#### Examples
+
+```
+const schema = await tasks.getSchemaByKey('<taskSchemaKey>', { folderId: <folderId> });
+console.log(schema.name, schema.schema);
+```
+
+```
+// Get the schema of a QuickForm task
+const task = await tasks.getDataById(<taskId>, { folderId: <folderId> });
+if (task.taskSchemaKey) {
+  const schema = await tasks.getSchemaByKey(task.taskSchemaKey, { folderId: <folderId> });
+  console.log(schema.name, schema.schema);
+}
 ```
 
 ### getUsers()
