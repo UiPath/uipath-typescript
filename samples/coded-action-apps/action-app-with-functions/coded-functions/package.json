@@ -1,0 +1,10 @@
+{
+  "name": "discount-approval-fn",
+  "version": "1.0.0",
+  "type": "module",
+  "devDependencies": {
+    "@uipath/coded-functions-js-sdk": "^0.8.0",
+    "typescript": "^5.7.0"
+  },
+  "description": "Coded functions for the action-app-with-functions sample"
+}
