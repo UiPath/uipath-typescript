@@ -52,7 +52,7 @@ export default defineFunction({
   input: defineSchema<ProcessInvoiceInput>(),
   output: defineSchema<ProcessInvoiceOutput>(),
   handler: async (input, ctx) => {
-    // When run by the platform, ctx.robot?.accessToken is available for Orchestrator calls.
+    // When run by the platform, read the workload token for Orchestrator calls as api/function-context.md#getaccesstoken shows.
     return { status: "processed" };
   },
 });

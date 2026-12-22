@@ -2383,6 +2383,8 @@
       
         
       
+        
+      
     
     
     
@@ -2552,6 +2554,288 @@
     
   
     GitHub Actions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_4" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../../coded-apps/external-hosting/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    External Hosting
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_3_4" id="__nav_3_4_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    External Hosting
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../coded-apps/external-hosting/vercel/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Vercel
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../coded-apps/external-hosting/replit/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Replit
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../coded-apps/external-hosting/bolt/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Bolt
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../coded-apps/external-hosting/lovable/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Lovable
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../coded-apps/external-hosting/azure/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Azure
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../coded-apps/external-hosting/aws/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    AWS
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../coded-apps/external-hosting/gcp/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Google Cloud
   
 
     
@@ -4827,7 +5111,7 @@
 </code></pre></div>
 <h2 id="user">user<a class="headerlink" href="#user" title="Permanent link">&para;</a></h2>
 <p>The identity of the caller. <code>null</code> if the platform cannot identify the caller (unauthenticated request).</p>
-<p>A job invocation has no caller, so <code>ctx.user?.sub</code> and <code>ctx.user?.accessToken</code> are both <code>undefined</code> there. Guard on <code>ctx.user?.accessToken</code> rather than on <code>ctx.user</code> itself, and use <a href="#accesstoken_1"><code>ctx.robot.accessToken</code></a> for a job's outbound calls.</p>
+<p>A job invocation has no caller, so <code>ctx.user?.sub</code> and <code>ctx.user?.accessToken</code> are both <code>undefined</code> there. Guard on <code>ctx.user?.accessToken</code> rather than on <code>ctx.user</code> itself, and send the function's workload token on a job's outbound calls, read as <a href="#getaccesstoken"><code>getAccessToken</code></a> shows.</p>
 <h3 id="identitycontext">IdentityContext<a class="headerlink" href="#identitycontext" title="Permanent link">&para;</a></h3>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="kd">interface</span><span class="w"> </span><span class="nx">IdentityContext</span><span class="w"> </span><span class="p">{</span>
 <a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="w">  </span><span class="nx">sub</span><span class="o">:</span><span class="w"> </span><span class="kt">string</span><span class="p">;</span><span class="w">                     </span><span class="c1">// caller&#39;s user ID</span>
@@ -4847,13 +5131,13 @@
 <p>The function's own platform identity — the serverless robot it runs as. <code>null</code> on local runs.</p>
 <h3 id="robotcontext">RobotContext<a class="headerlink" href="#robotcontext" title="Permanent link">&para;</a></h3>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="kd">interface</span><span class="w"> </span><span class="nx">RobotContext</span><span class="w"> </span><span class="p">{</span>
-<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="w">  </span><span class="nx">key</span><span class="o">:</span><span class="w"> </span><span class="kt">string</span><span class="w"> </span><span class="o">|</span><span class="w"> </span><span class="kc">null</span><span class="p">;</span><span class="w">          </span><span class="c1">// serverless robot key</span>
-<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="w">  </span><span class="nx">accessToken</span><span class="o">:</span><span class="w"> </span><span class="kt">string</span><span class="w"> </span><span class="o">|</span><span class="w"> </span><span class="kc">null</span><span class="p">;</span><span class="w">  </span><span class="c1">// platform-issued workload token (~24h RS256 JWT)</span>
-<a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="p">}</span>
+<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="w">  </span><span class="nx">key</span><span class="o">:</span><span class="w"> </span><span class="kt">string</span><span class="w"> </span><span class="o">|</span><span class="w"> </span><span class="kc">null</span><span class="p">;</span><span class="w">                                 </span><span class="c1">// serverless robot key</span>
+<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="w">  </span><span class="nx">accessToken</span><span class="o">:</span><span class="w"> </span><span class="kt">string</span><span class="w"> </span><span class="o">|</span><span class="w"> </span><span class="kc">null</span><span class="p">;</span><span class="w">                         </span><span class="c1">// the workload token the invocation started with (~24h RS256 JWT)</span>
+<a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="w">  </span><span class="nx">getAccessToken</span><span class="p">(</span><span class="nx">scopes?</span><span class="o">:</span><span class="w"> </span><span class="kt">string</span><span class="p">)</span><span class="o">:</span><span class="w"> </span><span class="nb">Promise</span><span class="o">&lt;</span><span class="kt">string</span><span class="o">&gt;</span><span class="p">;</span><span class="w">   </span><span class="c1">// a current workload token</span>
+<a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a><span class="p">}</span>
 </code></pre></div>
 <h4 id="accesstoken_1"><code>accessToken</code><a class="headerlink" href="#accesstoken_1" title="Permanent link">&para;</a></h4>
-<p>A platform-issued RS256 JWT (<code>sub_type: robot.user</code>, ~24h TTL) for the function's service account. Use for Secret Vault pattern — reads assets without requiring the caller to have folder access.</p>
-<p>In a long job, read <code>ctx.robot.accessToken</code> right before each outbound call. The runtime renews the token before it expires and puts the new one in the property. A value your code assigns to the property stays there for the rest of the run.</p>
+<p>The workload token the invocation started with: a platform-issued RS256 JWT (<code>sub_type: robot.user</code>, ~24h TTL) for the function's service account. It stays the same for the whole run. To send the function's workload token, as the Secret Vault pattern does to read assets the caller has no folder access to, read it as <a href="#getaccesstoken"><code>getAccessToken</code></a> shows.</p>
 <p><strong>Availability:</strong></p>
 <table>
 <thead>
@@ -4877,11 +5161,53 @@
 </tr>
 </tbody>
 </table>
+<h4 id="getaccesstoken"><code>getAccessToken</code><a class="headerlink" href="#getaccesstoken" title="Permanent link">&para;</a></h4>
+<p><code>getAccessToken(scopes?)</code> asks the host for a workload token on each call. <code>getAccessToken</code> needs CLI 0.4.0 or later on the host.</p>
+<p>Read the token right before each request you send, with this expression:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="kd">const</span><span class="w"> </span><span class="nx">token</span><span class="w"> </span><span class="o">=</span>
-<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="w">  </span><span class="nx">ctx</span><span class="p">.</span><span class="nx">robot</span><span class="o">?</span><span class="p">.</span><span class="nx">accessToken</span><span class="w"> </span><span class="o">||</span>
+<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="w">  </span><span class="p">(</span><span class="k">await</span><span class="w"> </span><span class="nx">ctx</span><span class="p">.</span><span class="nx">robot</span><span class="o">?</span><span class="p">.</span><span class="nx">getAccessToken</span><span class="p">())</span><span class="w"> </span><span class="o">||</span>
 <a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="w">  </span><span class="nx">process</span><span class="p">.</span><span class="nx">env</span><span class="p">[</span><span class="s2">&quot;UIPATH_ACCESS_TOKEN&quot;</span><span class="p">]</span><span class="w"> </span><span class="o">||</span>
 <a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a><span class="w">  </span><span class="s2">&quot;&quot;</span><span class="p">;</span>
 </code></pre></div>
+<p>Reading it each time costs little, and keeps a long job sending a current token. A client built from a token, such as the UiPath SDK's <code>new UiPath({ secret })</code>, sends that token on every call it makes: build the client right after you read the token, and build a new one for each later round of calls.</p>
+<p><code>scopes</code> is one space-separated string, such as <code>"OR.Assets OR.Jobs"</code>. Without it, the token carries the job's default scopes.</p>
+<table>
+<thead>
+<tr>
+<th>Context</th>
+<th>Resolves to</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Job on a Robot</td>
+<td>A token the Robot issues, for the scopes asked for or the job's default scopes</td>
+</tr>
+<tr>
+<td>Job on serverless</td>
+<td>The job's workload token, whatever scopes are asked for</td>
+</tr>
+<tr>
+<td>HTTP trigger (deployed)</td>
+<td>The request's token, <code>accessToken</code></td>
+</tr>
+<tr>
+<td>Local <code>run</code></td>
+<td><code>accessToken</code>, when the runtime context carries <code>workloadAccessToken</code></td>
+</tr>
+<tr>
+<td>Local <code>serve</code></td>
+<td><code>ctx.robot</code> is <code>null</code>; the expression reads <code>UIPATH_ACCESS_TOKEN</code></td>
+</tr>
+</tbody>
+</table>
+<p>Where the host lacks the token call (<code>GetUserAccessToken</code>), the getter resolves to <code>accessToken</code> and stops asking that host for the rest of the run.</p>
+<p><strong>When it rejects.</strong> The promise rejects:</p>
+<ul>
+<li>when the invocation has no workload token and no host to ask for one;</li>
+<li>when the host reports an error, answers with an empty token, or takes longer than 30 seconds;</li>
+<li>at once, on a call without <code>scopes</code> within 30 seconds of a failed one, including the runtime's own calls for its trace and debug senders. The first such call after that asks the host again, and the others keep rejecting until it gets an answer.</li>
+</ul>
 <h4 id="key"><code>key</code><a class="headerlink" href="#key" title="Permanent link">&para;</a></h4>
 <p>The serverless robot's key. Required by Orchestrator's per-robot endpoints — notably <code>GetRobotAssetByNameForRobotKey</code>, the only endpoint that releases a <strong>Credential</strong> asset's username and password (the OData asset endpoints return those fields empty). See <a href="../../calling-orchestrator/#credential-assets-are-not-readable-through-the-sdk">Calling Orchestrator — Credential assets are not readable through the SDK</a>.</p>
 <h2 id="platform">platform<a class="headerlink" href="#platform" title="Permanent link">&para;</a></h2>
@@ -5068,7 +5394,7 @@
 <a id="__codelineno-19-17" name="__codelineno-19-17" href="#__codelineno-19-17"></a>
 <a id="__codelineno-19-18" name="__codelineno-19-18" href="#__codelineno-19-18"></a><span class="w">    </span><span class="c1">// Token selection</span>
 <a id="__codelineno-19-19" name="__codelineno-19-19" href="#__codelineno-19-19"></a><span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">token</span><span class="w"> </span><span class="o">=</span>
-<a id="__codelineno-19-20" name="__codelineno-19-20" href="#__codelineno-19-20"></a><span class="w">      </span><span class="nx">ctx</span><span class="p">.</span><span class="nx">robot</span><span class="o">?</span><span class="p">.</span><span class="nx">accessToken</span><span class="w"> </span><span class="o">||</span>
+<a id="__codelineno-19-20" name="__codelineno-19-20" href="#__codelineno-19-20"></a><span class="w">      </span><span class="p">(</span><span class="k">await</span><span class="w"> </span><span class="nx">ctx</span><span class="p">.</span><span class="nx">robot</span><span class="o">?</span><span class="p">.</span><span class="nx">getAccessToken</span><span class="p">())</span><span class="w"> </span><span class="o">||</span>
 <a id="__codelineno-19-21" name="__codelineno-19-21" href="#__codelineno-19-21"></a><span class="w">      </span><span class="nx">process</span><span class="p">.</span><span class="nx">env</span><span class="p">[</span><span class="s2">&quot;UIPATH_ACCESS_TOKEN&quot;</span><span class="p">]</span><span class="w"> </span><span class="o">||</span>
 <a id="__codelineno-19-22" name="__codelineno-19-22" href="#__codelineno-19-22"></a><span class="w">      </span><span class="s2">&quot;&quot;</span><span class="p">;</span>
 <a id="__codelineno-19-23" name="__codelineno-19-23" href="#__codelineno-19-23"></a>

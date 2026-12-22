@@ -56,7 +56,7 @@ export default defineFunction({
   input: defineSchema<ProcessInvoiceInput>(),
   output: defineSchema<ProcessInvoiceOutput>(),
   handler: async (input, ctx) => {
-    // When run by the platform, ctx.robot?.accessToken is available for Orchestrator calls.
+    // When run by the platform, read the workload token for Orchestrator calls as api/function-context.md#getaccesstoken shows.
     return { status: "processed" };
   },
 });
@@ -202,6 +202,8 @@ curl -X POST http://localhost:7070/hello \
 # {"message":"Hello, Alice!"}
 ```
 
+The server answers this machine only: requests addressed to `localhost`, `127.0.0.1` or `[::1]`, from a terminal or from a page served on one of those hosts, such as a Vite dev server on `http://localhost:5173`. It answers a page on any other origin with `403 Forbidden`.
+
 For local access to Orchestrator, your function handlers read credentials from environment variables (`UIPATH_ACCESS_TOKEN`, `UIPATH_BASE_URL`, `UIPATH_ORG_ID`, `UIPATH_TENANT_ID`). Put them in a `.env` file at the project root:
 
 ```
@@ -278,6 +280,7 @@ handler: async (input, ctx) => {
   ctx.user?.name                // caller's display name (if present in claims)
   ctx.user?.email               // caller's email (if present in claims)
   ctx.robot?.accessToken        // platform-issued workload token (~24h RS256 JWT)
+  ctx.robot?.getAccessToken()   // a current workload token
   ctx.robot?.key                // serverless robot key (for Orchestrator per-robot endpoints)
   ctx.platform?.baseUrl         // bare authority, e.g. "https://cloud.uipath.com"
   ctx.platform?.orgId           // organization id (GUID)
@@ -297,7 +300,7 @@ handler: async (input, ctx) => {
 
 `ctx.user` is `null` if the platform cannot identify the caller (e.g. unauthenticated local call). `ctx.robot`, `ctx.job`, `ctx.trace`, `ctx.release` and `ctx.package` are `null` on local runs. `ctx.release` and `ctx.package` are also `null` on a job without a release, such as a Studio Web debug run, and on a handler version that predates these fields. An offline Robot gets `ctx.package` without `ctx.release`. A served function whose package id or version is not ASCII gets a `null` `ctx.package`, because the handler cannot send it as a header. On serverless and on a Robot `ctx.trace` is always set, since both fall back to the job key when Orchestrator sends no trace id.
 
-A job has no caller, so there is no caller identity to read: on a job invocation `ctx.user?.sub` and `ctx.user?.accessToken` are both `undefined`. Guard on `ctx.user?.accessToken` rather than on `ctx.user` itself, and use `ctx.robot.accessToken` for a job's outbound calls.
+A job has no caller, so there is no caller identity to read: on a job invocation `ctx.user?.sub` and `ctx.user?.accessToken` are both `undefined`. Guard on `ctx.user?.accessToken` rather than on `ctx.user` itself, and send the function's [workload token](#the-workload-token-ctxrobotaccesstoken) on a job's outbound calls.
 
 ## The workload token (`ctx.robot.accessToken`)
 
@@ -312,7 +315,7 @@ Token characteristics:
 | `client_id` | platform service client |
 | TTL         | ~24 hours               |
 
-Use this token to call Orchestrator with the function's own service account identity (not the calling user). See [Calling Orchestrator — Secret Vault pattern](../calling-orchestrator/#pattern-1--secret-vault).
+Use this token to call Orchestrator with the function's own service account identity (not the calling user). Read it as [`getAccessToken`](../api/function-context/#getaccesstoken) shows. See [Calling Orchestrator — Secret Vault pattern](../calling-orchestrator/#pattern-1--secret-vault).
 
 **Local dev fallback** — the token is absent locally. Put `UIPATH_ACCESS_TOKEN` in a `.env` file at the project root (or export it in your shell): `serve` loads `.env` on both runtimes — see [Getting Started — local dev](../getting-started/#2-run-locally).
 
@@ -324,9 +327,9 @@ Then in your handler:
 
 ```
 const workloadToken =
-  ctx.robot?.accessToken ||
+  (await ctx.robot?.getAccessToken()) ||
   process.env["UIPATH_ACCESS_TOKEN"] ||
-  ""
+  "";
 ```
 
 ## accessToken
@@ -473,7 +476,7 @@ ______________________________________________________________________
 
 ## Pattern 1 — Secret Vault
 
-The function uses `ctx.robot.accessToken` — a platform-issued RS256 JWT (~24h TTL). The calling user has no folder access; the function's service account is the only principal that reads the restricted folder.
+The function sends its own workload token, read with `ctx.robot.getAccessToken()` — a platform-issued RS256 JWT (~24h TTL). The calling user has no folder access; the function's service account is the only principal that reads the restricted folder.
 
 ### Orchestrator setup
 
@@ -509,13 +512,13 @@ export default defineFunction({
   output: defineSchema<GetAssetOutput>(),
   handler: async (inp, ctx) => {
     const workloadToken =
-      ctx.robot?.accessToken ||             // populated by platform when deployed
-      process.env["UIPATH_ACCESS_TOKEN"] || // local dev fallback
+      (await ctx.robot?.getAccessToken()) || // populated by platform when deployed
+      process.env["UIPATH_ACCESS_TOKEN"] ||  // local dev fallback
       "";
 
     if (!workloadToken) {
       throw new FunctionError(
-        "Workload token not available — ctx.robot.accessToken is absent (local dev: set UIPATH_ACCESS_TOKEN in your shell)",
+        "Workload token not available — ctx.robot is null (local dev: set UIPATH_ACCESS_TOKEN in your shell)",
         500,
       );
     }
@@ -579,13 +582,17 @@ The SDK cannot return a Credential's `username` / `password` — OData returns t
 // constructor takes.
 const { baseUrl, orgId, tenantId } = ctx.platform;
 const base = `${baseUrl}/${orgId}/${tenantId}/orchestrator_`;
+const token =
+  (await ctx.robot?.getAccessToken()) ||
+  process.env["UIPATH_ACCESS_TOKEN"] ||
+  "";
 
 const res = await fetch(
   `${base}/odata/Assets/UiPath.Server.Configuration.OData.GetRobotAssetByNameForRobotKey`,
   {
     method: "POST",
     headers: {
-      Authorization: `Bearer ${ctx.robot.accessToken}`,
+      Authorization: `Bearer ${token}`,
       "Content-Type": "application/json",
       "X-UIPATH-OrganizationUnitId": String(folderId),  // numeric Id, not the folder Key
     },
@@ -962,11 +969,11 @@ ______________________________________________________________________
 
 ## The workload token is absent locally
 
-`ctx.robot` is only populated by the platform in a deployed environment. In local `serve` mode it is `null`, so `ctx.robot?.accessToken` is `undefined`. Always provide an environment variable fallback:
+`ctx.robot` is only populated by the platform in a deployed environment. In local `serve` mode it is `null`, so `await ctx.robot?.getAccessToken()` is `undefined`. Always provide an environment variable fallback, as [`getAccessToken`](../api/function-context/#getaccesstoken) shows:
 
 ```
 const token =
-  ctx.robot?.accessToken ||
+  (await ctx.robot?.getAccessToken()) ||
   process.env["UIPATH_ACCESS_TOKEN"] ||
   "";
 ```
@@ -1768,7 +1775,7 @@ export default defineFunction({
   output: defineSchema<ProcessInvoiceOutput>(),
   handler: async (input, ctx) => {
     // Called as a job: there is no caller identity (ctx.user?.accessToken is undefined);
-    // use ctx.robot?.accessToken, which the platform provides for a deployed job.
+    // read the workload token as function-context.md#getaccesstoken shows.
     return { status: "processed" };
   },
 });
@@ -1971,7 +1978,7 @@ import type { JobContext } from "@uipath/coded-functions-js-sdk";
 
 The identity of the caller. `null` if the platform cannot identify the caller (unauthenticated request).
 
-A job invocation has no caller, so `ctx.user?.sub` and `ctx.user?.accessToken` are both `undefined` there. Guard on `ctx.user?.accessToken` rather than on `ctx.user` itself, and use [`ctx.robot.accessToken`](#accesstoken_1) for a job's outbound calls.
+A job invocation has no caller, so `ctx.user?.sub` and `ctx.user?.accessToken` are both `undefined` there. Guard on `ctx.user?.accessToken` rather than on `ctx.user` itself, and send the function's workload token on a job's outbound calls, read as [`getAccessToken`](#getaccesstoken) shows.
 
 ### IdentityContext
 
@@ -2003,16 +2010,15 @@ The function's own platform identity — the serverless robot it runs as. `null`
 
 ```
 interface RobotContext {
-  key: string | null;          // serverless robot key
-  accessToken: string | null;  // platform-issued workload token (~24h RS256 JWT)
+  key: string | null;                                 // serverless robot key
+  accessToken: string | null;                         // the workload token the invocation started with (~24h RS256 JWT)
+  getAccessToken(scopes?: string): Promise<string>;   // a current workload token
 }
 ```
 
 #### `accessToken`
 
-A platform-issued RS256 JWT (`sub_type: robot.user`, ~24h TTL) for the function's service account. Use for Secret Vault pattern — reads assets without requiring the caller to have folder access.
-
-In a long job, read `ctx.robot.accessToken` right before each outbound call. The runtime renews the token before it expires and puts the new one in the property. A value your code assigns to the property stays there for the rest of the run.
+The workload token the invocation started with: a platform-issued RS256 JWT (`sub_type: robot.user`, ~24h TTL) for the function's service account. It stays the same for the whole run. To send the function's workload token, as the Secret Vault pattern does to read assets the caller has no folder access to, read it as [`getAccessToken`](#getaccesstoken) shows.
 
 **Availability:**
 
@@ -2022,12 +2028,38 @@ In a long job, read `ctx.robot.accessToken` right before each outbound call. The
 | Job invocation (deployed) | Yes                                      |
 | Local `serve`             | No — use `UIPATH_ACCESS_TOKEN` in `.env` |
 
+#### `getAccessToken`
+
+`getAccessToken(scopes?)` asks the host for a workload token on each call. `getAccessToken` needs CLI 0.4.0 or later on the host.
+
+Read the token right before each request you send, with this expression:
+
 ```
 const token =
-  ctx.robot?.accessToken ||
+  (await ctx.robot?.getAccessToken()) ||
   process.env["UIPATH_ACCESS_TOKEN"] ||
   "";
 ```
+
+Reading it each time costs little, and keeps a long job sending a current token. A client built from a token, such as the UiPath SDK's `new UiPath({ secret })`, sends that token on every call it makes: build the client right after you read the token, and build a new one for each later round of calls.
+
+`scopes` is one space-separated string, such as `"OR.Assets OR.Jobs"`. Without it, the token carries the job's default scopes.
+
+| Context                 | Resolves to                                                                    |
+| ----------------------- | ------------------------------------------------------------------------------ |
+| Job on a Robot          | A token the Robot issues, for the scopes asked for or the job's default scopes |
+| Job on serverless       | The job's workload token, whatever scopes are asked for                        |
+| HTTP trigger (deployed) | The request's token, `accessToken`                                             |
+| Local `run`             | `accessToken`, when the runtime context carries `workloadAccessToken`          |
+| Local `serve`           | `ctx.robot` is `null`; the expression reads `UIPATH_ACCESS_TOKEN`              |
+
+Where the host lacks the token call (`GetUserAccessToken`), the getter resolves to `accessToken` and stops asking that host for the rest of the run.
+
+**When it rejects.** The promise rejects:
+
+- when the invocation has no workload token and no host to ask for one;
+- when the host reports an error, answers with an empty token, or takes longer than 30 seconds;
+- at once, on a call without `scopes` within 30 seconds of a failed one, including the runtime's own calls for its trace and debug senders. The first such call after that asks the host again, and the others keep rejecting until it gets an answer.
 
 #### `key`
 
@@ -2215,7 +2247,7 @@ export default defineFunction({
 
     // Token selection
     const token =
-      ctx.robot?.accessToken ||
+      (await ctx.robot?.getAccessToken()) ||
       process.env["UIPATH_ACCESS_TOKEN"] ||
       "";
 

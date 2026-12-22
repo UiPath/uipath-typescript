@@ -2656,6 +2656,8 @@
       
         
       
+        
+      
     
     
     
@@ -2825,6 +2827,288 @@
     
   
     GitHub Actions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_4" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../coded-apps/external-hosting/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    External Hosting
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_3_4" id="__nav_3_4_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    External Hosting
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../coded-apps/external-hosting/vercel/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Vercel
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../coded-apps/external-hosting/replit/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Replit
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../coded-apps/external-hosting/bolt/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Bolt
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../coded-apps/external-hosting/lovable/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Lovable
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../coded-apps/external-hosting/azure/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Azure
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../coded-apps/external-hosting/aws/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    AWS
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../coded-apps/external-hosting/gcp/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Google Cloud
   
 
     
@@ -4816,8 +5100,24 @@ hoisted to module scope would keep serving the org, tenant and token of whicheve
 invocation created it.</p>
 <p>The constructor reads <code>ctx.platform</code> — <code>baseUrl</code>, reduced to its origin, and the
 <code>orgId</code> and <code>tenantId</code> GUIDs, which the platform accepts in place of names — and
-<code>ctx.robot.accessToken</code> as the bearer token. <code>ctx.platform.folderKey</code> is the
-fallback folder for a call that needs a folder and names none, such as a lookup
+<code>ctx.robot.accessToken</code> as the bearer token. When the context also has
+<code>ctx.robot.getAccessToken()</code>, the instance calls it before each request while
+<code>ctx.robot.accessToken</code> is set, and sends the token it returns. Depending on
+the runtime, that token is renewed as it nears expiry. If the getter rejects or
+returns no token, the call sends the last token the instance had, the getter's
+last answer or else <code>ctx.robot.accessToken</code>, while that token's <code>exp</code> claim says
+it has not expired, and logs one warning until the getter answers again. Otherwise the call fails with an <code>AuthenticationError</code> that
+gives the reason, and <code>UIPATH_ACCESS_TOKEN</code> is not used in its place. Without the getter,
+the instance reads <code>ctx.robot.accessToken</code> again for every request, so a token
+the runtime renews in place applies from the next call. While the context holds no token, <code>UIPATH_ACCESS_TOKEN</code> is the fallback, but
+only if <code>ctx.platform</code> is null, its <code>baseUrl</code> is empty or not http(s), or
+<code>UIPATH_BASE_URL</code> has the same origin, so the environment's token never goes to
+a host that only the context names. If the token clears during the
+invocation and no fallback applies, the next call fails with an
+<code>AuthenticationError</code> that says why. To call as another identity, use
+<code>sdk.updateToken()</code>, which selects the supplied token for this instance: a
+getter need not follow an assignment to <code>ctx.robot.accessToken</code>.</p>
+<p><code>ctx.platform.folderKey</code> is the fallback folder for a call that needs a folder and names none, such as a lookup
 by name, which runs against the invocation's folder. Integration Service calls
 are left unscoped: Integration Service rejects a connection outside the folder a
 call names, and the connection a function uses often lives in another folder.
@@ -4949,7 +5249,7 @@ other's inherited fields. If the merge still carries <code>secret</code> beside 
 <a id="__codelineno-12-6" name="__codelineno-12-6" href="#__codelineno-12-6"></a><span class="p">});</span>
 </code></pre></div>
 <p>Call it before each request instead of keeping the result. It answers from memory until a renewal is due, and calls made at the same time share one renewal. <code>sdk.getToken()</code> only reads the token the SDK holds and never renews it, so a token read from it can expire while your app still holds it.</p>
-<p>The SDK renews the tokens of its own OAuth sign-in. A token you passed as <code>secret</code> is returned as it is: the SDK does not know when it expires and cannot renew it.</p>
+<p>The SDK renews the tokens of its own OAuth sign-in. A token you passed as <code>secret</code> is returned as it is: the SDK does not know when it expires and cannot renew it. An instance built from a coded function's context returns the context's token, from <code>ctx.robot.getAccessToken()</code> when the context has it.</p>
 <p><code>getValidToken()</code> rejects with an <code>AuthenticationError</code> when it cannot return a token, for example before sign-in or when the renewal failed. A renewal can fail for a temporary reason such as a network error, so retry before calling <code>sdk.initialize()</code> to sign in again.</p>
 <h3 id="available-auth-methods">Available Auth Methods<a class="headerlink" href="#available-auth-methods" title="Permanent link">&para;</a></h3>
 <ul>
