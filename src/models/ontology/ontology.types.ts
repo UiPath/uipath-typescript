@@ -232,15 +232,27 @@ export interface OntologyOperationColumn {
 }
 
 /**
- * What a read operation answers.
+ * What a read operation answers when it returns rows.
  */
 export interface OntologyInvokeReadOperationResponse {
   /** The columns, in order. */
   columns: OntologyOperationColumn[];
-  /** The rows, each keyed by column name, exactly as the operation answers them. */
+  /** The rows, each keyed by column name, exactly as the operation answers them; a null value is left out of its row. */
   rows: Record<string, unknown>[];
   /** How many rows there are. */
   rowCount: number;
+  /** Identifier of the run, for support and tracing. */
+  traceId: string;
+}
+
+/**
+ * What a read operation that returns one row answers. No match is a 404, several a 422.
+ */
+export interface OntologyInvokeReadOneOperationResponse {
+  /** The columns, in order. */
+  columns: OntologyOperationColumn[];
+  /** The row, keyed by column name, exactly as the operation answers it; a null value is left out. */
+  row: Record<string, unknown>;
   /** Identifier of the run, for support and tracing. */
   traceId: string;
 }
@@ -256,6 +268,10 @@ export interface OntologyInvokeWriteOperationResponse {
 }
 
 /**
- * What running an operation answers: rows for a read, the count of changed records for a write.
+ * What running an operation answers: rows for a read, one row for a read that returns one,
+ * the count of changed records for a write.
  */
-export type OntologyInvokeOperationResponse = OntologyInvokeReadOperationResponse | OntologyInvokeWriteOperationResponse;
+export type OntologyInvokeOperationResponse =
+  | OntologyInvokeReadOperationResponse
+  | OntologyInvokeReadOneOperationResponse
+  | OntologyInvokeWriteOperationResponse;

@@ -5,6 +5,7 @@ import {
   OntologyState,
   OntologyValidationSeverity,
   OntologyValidateArtifactContentResponse,
+  OntologyInvokeReadOneOperationResponse,
   OntologyInvokeReadOperationResponse,
   OntologyInvokeWriteOperationResponse,
 } from '@/models/ontology/ontology.types';
@@ -68,6 +69,15 @@ export const createMockReadAnswer = (): OntologyInvokeReadOperationResponse => (
   ],
   rows: [{ invoice_id: ONTOLOGY_TEST_CONSTANTS.ROW_ID, Amount: 1250.5 }],
   rowCount: 1,
+  traceId: ONTOLOGY_TEST_CONSTANTS.TRACE_ID,
+});
+
+export const createMockReadOneAnswer = (): OntologyInvokeReadOneOperationResponse => ({
+  columns: [
+    { name: 'invoice_id', type: 'xsd:string' },
+    { name: 'Amount', type: 'xsd:decimal' },
+  ],
+  row: { invoice_id: ONTOLOGY_TEST_CONSTANTS.ROW_ID, Amount: 1250.5 },
   traceId: ONTOLOGY_TEST_CONSTANTS.TRACE_ID,
 });
 

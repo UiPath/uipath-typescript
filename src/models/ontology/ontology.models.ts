@@ -293,7 +293,7 @@ export interface OntologyServiceModel {
    * @param operationName - Name of the operation
    * @param params - The operation's parameters, by name; omit for an operation that takes none
    * @param options - Optional folder to run in (`folderKey` or `folderPath`; a key wins); defaults to the configured folder
-   * @returns Promise resolving to the {@link OntologyInvokeOperationResponse}: an {@link OntologyInvokeReadOperationResponse} for a read, an {@link OntologyInvokeWriteOperationResponse} for a write
+   * @returns Promise resolving to the {@link OntologyInvokeOperationResponse}: an {@link OntologyInvokeReadOperationResponse} for a read, an {@link OntologyInvokeReadOneOperationResponse} for a read that returns one row, an {@link OntologyInvokeWriteOperationResponse} for a write
    *
    * @example
    * ```typescript
@@ -314,6 +314,16 @@ export interface OntologyServiceModel {
    *   for (const row of answer.rows) {
    *     console.log(row.invoiceId, row.amount);
    *   }
+   * }
+   * ```
+   *
+   * @example
+   * ```typescript
+   * const ontologies = new Ontologies(sdk);
+   * // An operation that returns one row answers it as `row`; no match is a 404, several a 422.
+   * const answer = await ontologies.invokeOperation('SourceToPay', 'invoiceById', { invoiceId: 'INV-30001' });
+   * if ('row' in answer) {
+   *   console.log(answer.row.status);
    * }
    * ```
    *

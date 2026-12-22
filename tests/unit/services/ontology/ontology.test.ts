@@ -11,6 +11,7 @@ import {
   createMockValidationFailure,
   createMockRawOperation,
   createMockReadAnswer,
+  createMockReadOneAnswer,
   createMockWriteAnswer,
 } from '@tests/utils/mocks/ontology';
 import { createMockError } from '@tests/utils/mocks/core';
@@ -875,6 +876,16 @@ describe('OntologyService Unit Tests', () => {
       expect(result).toEqual(answer);
       expect(result).toHaveProperty(['rows', 0, 'invoice_id'], ONTOLOGY_TEST_CONSTANTS.ROW_ID);
       expect(result).toHaveProperty(['rows', 0, 'Amount'], 1250.5);
+    });
+
+    it('should return the one row of a read that returns one, untouched', async () => {
+      const answer = createMockReadOneAnswer();
+      mockApiClient.post.mockResolvedValue(answer);
+
+      const result = await service.invokeOperation(ONTOLOGY_TEST_CONSTANTS.ONTOLOGY_NAME, ONTOLOGY_TEST_CONSTANTS.OPERATION_NAME);
+
+      expect(result).toEqual(answer);
+      expect(result).toHaveProperty(['row', 'invoice_id'], ONTOLOGY_TEST_CONSTANTS.ROW_ID);
     });
 
     it('should return a write answer', async () => {
