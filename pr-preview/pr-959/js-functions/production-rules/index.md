@@ -167,11 +167,11 @@ ______________________________________________________________________
 
 ## The workload token is absent locally
 
-`ctx.robot` is only populated by the platform in a deployed environment. In local `serve` mode it is `null`, so `ctx.robot?.accessToken` is `undefined`. Always provide an environment variable fallback:
+`ctx.robot` is only populated by the platform in a deployed environment. In local `serve` mode it is `null`, so `await ctx.robot?.getAccessToken()` is `undefined`. Always provide an environment variable fallback, as [`getAccessToken`](../api/function-context/#getaccesstoken) shows:
 
 ```
 const token =
-  ctx.robot?.accessToken ||
+  (await ctx.robot?.getAccessToken()) ||
   process.env["UIPATH_ACCESS_TOKEN"] ||
   "";
 ```

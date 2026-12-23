@@ -154,7 +154,7 @@ session.onSessionStarted(async () => {
 
   // 3. To stop the response, end the exchange through the helper: it cancels open
   //    local robot tool calls first, so the server records them
-  //    robot.endExchange(exchange);
+  stopButton.onclick = () => robot.endExchange(exchange);
 });
 ```
 

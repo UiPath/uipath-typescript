@@ -4865,7 +4865,7 @@ the helper ends a tool call, since the server does not send a client its own eve
 <a id="__codelineno-2-14" name="__codelineno-2-14" href="#__codelineno-2-14"></a>
 <a id="__codelineno-2-15" name="__codelineno-2-15" href="#__codelineno-2-15"></a><span class="w">  </span><span class="c1">// 3. To stop the response, end the exchange through the helper: it cancels open</span>
 <a id="__codelineno-2-16" name="__codelineno-2-16" href="#__codelineno-2-16"></a><span class="w">  </span><span class="c1">//    local robot tool calls first, so the server records them</span>
-<a id="__codelineno-2-17" name="__codelineno-2-17" href="#__codelineno-2-17"></a><span class="w">  </span><span class="c1">//    robot.endExchange(exchange);</span>
+<a id="__codelineno-2-17" name="__codelineno-2-17" href="#__codelineno-2-17"></a><span class="w">  </span><span class="nx">stopButton</span><span class="p">.</span><span class="nx">onclick</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">robot</span><span class="p">.</span><span class="nx">endExchange</span><span class="p">(</span><span class="nx">exchange</span><span class="p">);</span>
 <a id="__codelineno-2-18" name="__codelineno-2-18" href="#__codelineno-2-18"></a><span class="p">});</span>
 </code></pre></div>
 <h2 id="app-scoped-authentication-anonymous-sign-in-free-chat">App-scoped authentication (anonymous, sign-in-free chat)<a class="headerlink" href="#app-scoped-authentication-anonymous-sign-in-free-chat" title="Permanent link">&para;</a></h2>

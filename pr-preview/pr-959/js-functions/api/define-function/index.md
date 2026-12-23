@@ -306,7 +306,7 @@ export default defineFunction({
   output: defineSchema<ProcessInvoiceOutput>(),
   handler: async (input, ctx) => {
     // Called as a job: there is no caller identity (ctx.user?.accessToken is undefined);
-    // use ctx.robot?.accessToken, which the platform provides for a deployed job.
+    // read the workload token as function-context.md#getaccesstoken shows.
     return { status: "processed" };
   },
 });
