@@ -37,7 +37,6 @@ jobs:
         package:
           - telemetry
           - coded-action-app
-          - coded-app-templates
     defaults:
       run:
         working-directory: packages/${{ matrix.package }}
@@ -87,7 +86,6 @@ jobs:
       matrix:
         package:
           - telemetry
-          - coded-app-templates
     defaults:
       run:
         working-directory: packages/${{ matrix.package }}
