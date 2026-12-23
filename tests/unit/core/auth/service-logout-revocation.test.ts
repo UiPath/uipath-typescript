@@ -1,5 +1,6 @@
 import { inspect } from 'node:util';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import '@tests/utils/document';
 import { memorySessionStorage } from '@tests/utils/session-storage';
 import { AuthService } from '@/core/auth/service';
 import { AUTH_STORAGE_KEYS } from '@/core/auth/constants';

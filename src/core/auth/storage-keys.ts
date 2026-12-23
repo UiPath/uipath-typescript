@@ -7,6 +7,6 @@ import { UiPathMetaTags } from '@/utils/runtime/constants';
  * @internal
  */
 export function getStorageKeyForPage(key: string): string {
-  const templateId = typeof document === 'undefined' ? undefined : getMetaTagContent(UiPathMetaTags.TEMPLATE_ID);
+  const templateId = getMetaTagContent(UiPathMetaTags.TEMPLATE_ID);
   return templateId ? `${key}-${templateId}` : key;
 }
