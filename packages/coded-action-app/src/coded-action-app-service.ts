@@ -9,10 +9,12 @@ import {
   ActionCenterEventResponsePayload,
   TaskWithCloudUserId,
 } from './types.internal';
-import { telemetryClient, track } from './telemetry';
+import { telemetryClient, track, trackEvent } from './telemetry';
+import { SDK_RUN_EVENT } from './telemetry/constants';
 import { loadFromMetaTags } from './telemetry/runtime';
 
 const INIT_TIMEOUT = 3000;
+const GET_TASK_EVENT = 'CodedActionApp.GetTask';
 
 /**
  * Service for bi-directional communication between coded action apps and Action Center
@@ -105,10 +107,11 @@ export class CodedActionAppService implements CodedActionAppServiceModel {
    * @throws {Error} If the host origin (`basedomain` query parameter) is missing.
    * @throws {Error} If Action Center does not respond within the allotted timeout.
    */
-  @track('CodedActionApp.GetTask')
   getTask(): Promise<Task> {
+    // Not `@track`: the user id is only known once Action Center replies.
     return new Promise((resolve, reject) => {
       if (!this.parentOrigin) {
+        trackEvent(GET_TASK_EVENT, SDK_RUN_EVENT);
         reject(new Error('Cannot get task: basedomain query parameter is missing'));
         return;
       }
@@ -123,11 +126,13 @@ export class CodedActionAppService implements CodedActionAppServiceModel {
 
         const task = event.data?.content as TaskWithCloudUserId;
         telemetryClient.setUserId(task?.cloudUserId ?? '');
+        trackEvent(GET_TASK_EVENT, SDK_RUN_EVENT);
         resolve(task);
       };
 
       const timer = setTimeout(() => {
         this.cleanup(messageListener);
+        trackEvent(GET_TASK_EVENT, SDK_RUN_EVENT);
         reject(new Error('Timeout: Task data not received from Action Center'));
       }, INIT_TIMEOUT);
 
