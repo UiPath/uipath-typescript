@@ -13,6 +13,7 @@ export const WEBSOCKET_LOGGER_TEST_CONSTANTS = {
 export const WEBSOCKET_TEST_CONSTANTS = {
   SOCKET_ID: 'socket-123',
   TOKEN: 'test-token',
+  REFRESHED_TOKEN: 'refreshed-token',
   TOKEN_REFRESH_FAILED: 'token refresh failed',
   SYNC_HANDLER_FAILURE: 'sync failure',
   ASYNC_HANDLER_FAILURE: 'async failure',

@@ -7,6 +7,8 @@ import { ConnectionStatus, LogLevel } from '@/core/websocket/types';
 import { WEBSOCKET_QUERY_PARAMS } from '@/utils/constants/headers';
 import { ValidationError } from '@/core/errors';
 import { TEST_CONSTANTS } from '@tests/utils/mocks';
+import { WEBSOCKET_TEST_CONSTANTS } from '@tests/utils/constants';
+import { WEBSOCKET_EVENTS } from '@/services/conversational-agent/constants';
 
 // ===== MOCKING =====
 
@@ -26,8 +28,17 @@ const mockConfig = {
 
 const mockContext = {};
 
+const stopTokenSync = vi.fn();
+let tokenChangeListener: (() => void) | undefined;
+
 const mockTokenManager = {
-  getValidToken: vi.fn().mockResolvedValue('test-token')
+  getValidToken: vi.fn().mockResolvedValue(WEBSOCKET_TEST_CONSTANTS.TOKEN),
+  getToken: vi.fn().mockReturnValue(WEBSOCKET_TEST_CONSTANTS.TOKEN),
+  onTokenChange: vi.fn((listener: () => void) => {
+    tokenChangeListener = listener;
+    listener();
+    return stopTokenSync;
+  })
 };
 
 let mockInstance: any;
@@ -58,7 +69,7 @@ describe('WebSocketSession Unit Tests', () => {
   });
 
   afterEach(() => {
-    vi.clearAllMocks();
+    vi.restoreAllMocks();
   });
 
   // ==================== Constructor ====================
@@ -233,6 +244,225 @@ describe('WebSocketSession Unit Tests', () => {
       const socket = await socketPromise;
       expect(socket).toBe(mockSocketInstance);
       expect(session.connectionStatus).toBe(ConnectionStatus.Connected);
+    });
+  });
+
+  // ==================== reauthorizeIfStale() ====================
+  describe('reauthorizeIfStale()', () => {
+    type AuthCallback = (cb: (data: { token: string }) => void) => void;
+
+    /** Connects and completes the socket's auth with the token manager's token. */
+    async function connectAndAuthenticate(session: WebSocketSession): Promise<void> {
+      session.connect();
+      const { auth } = vi.mocked(io).mock.calls[0][1] as { auth: AuthCallback };
+      await new Promise<void>((resolve) => auth(() => resolve()));
+      mockSocketInstance.connected = true;
+    }
+
+    beforeEach(() => {
+      mockTokenManager.getToken.mockReturnValue(WEBSOCKET_TEST_CONSTANTS.TOKEN);
+    });
+
+    it('should not reauthorize while the socket has the current token', async () => {
+      const session = new WebSocketSession(mockInstance);
+      await connectAndAuthenticate(session);
+
+      session.reauthorizeIfStale(mockSocketInstance);
+
+      expect(mockSocketInstance.emit).not.toHaveBeenCalled();
+    });
+
+    it('should send the refreshed token once after the token changes', async () => {
+      const session = new WebSocketSession(mockInstance);
+      await connectAndAuthenticate(session);
+      mockTokenManager.getToken.mockReturnValue(WEBSOCKET_TEST_CONSTANTS.REFRESHED_TOKEN);
+
+      session.reauthorizeIfStale(mockSocketInstance);
+      session.reauthorizeIfStale(mockSocketInstance);
+
+      expect(mockSocketInstance.emit).toHaveBeenCalledTimes(1);
+      expect(mockSocketInstance.emit).toHaveBeenCalledWith(WEBSOCKET_EVENTS.REAUTHORIZE, {
+        token: WEBSOCKET_TEST_CONSTANTS.REFRESHED_TOKEN
+      });
+    });
+
+    it('should not reauthorize a socket that is not connected', async () => {
+      const session = new WebSocketSession(mockInstance);
+      await connectAndAuthenticate(session);
+      mockSocketInstance.connected = false;
+      mockTokenManager.getToken.mockReturnValue(WEBSOCKET_TEST_CONSTANTS.REFRESHED_TOKEN);
+
+      session.reauthorizeIfStale(mockSocketInstance);
+
+      expect(mockSocketInstance.emit).not.toHaveBeenCalled();
+    });
+
+    it('should not reauthorize when there is no token', async () => {
+      const session = new WebSocketSession(mockInstance);
+      await connectAndAuthenticate(session);
+      mockTokenManager.getToken.mockReturnValue(undefined);
+
+      session.reauthorizeIfStale(mockSocketInstance);
+
+      expect(mockSocketInstance.emit).not.toHaveBeenCalled();
+    });
+  });
+
+  // ==================== token sync while connected ====================
+  describe('token sync while connected', () => {
+    type AuthCallback = (cb: (data: { token: string }) => void) => void;
+
+    /** Connects, completes auth and fires the socket's connect event. */
+    async function connectSocket(session: WebSocketSession): Promise<void> {
+      session.connect();
+      const { auth } = vi.mocked(io).mock.calls[0][1] as { auth: AuthCallback };
+      await new Promise<void>((resolve) => auth(() => resolve()));
+      mockSocketInstance.connected = true;
+      const onConnect = mockSocketInstance.on.mock.calls.find(([event]: [string]) => event === 'connect')[1];
+      onConnect();
+    }
+
+    beforeEach(() => {
+      tokenChangeListener = undefined;
+      mockTokenManager.getToken.mockReturnValue(WEBSOCKET_TEST_CONSTANTS.TOKEN);
+    });
+
+    it('should send the refreshed token as soon as it changes', async () => {
+      const session = new WebSocketSession(mockInstance);
+      await connectSocket(session);
+      expect(mockSocketInstance.emit).not.toHaveBeenCalled();
+
+      mockTokenManager.getToken.mockReturnValue(WEBSOCKET_TEST_CONSTANTS.REFRESHED_TOKEN);
+      tokenChangeListener!();
+
+      expect(mockSocketInstance.emit).toHaveBeenCalledWith(WEBSOCKET_EVENTS.REAUTHORIZE, {
+        token: WEBSOCKET_TEST_CONSTANTS.REFRESHED_TOKEN
+      });
+    });
+
+    it('should not send the token while the socket is reconnecting', async () => {
+      const session = new WebSocketSession(mockInstance);
+      await connectSocket(session);
+      mockSocketInstance.connected = false;
+
+      mockTokenManager.getToken.mockReturnValue(WEBSOCKET_TEST_CONSTANTS.REFRESHED_TOKEN);
+      tokenChangeListener!();
+
+      expect(mockSocketInstance.emit).not.toHaveBeenCalled();
+    });
+
+    it('should stop following token changes once disconnected', async () => {
+      const session = new WebSocketSession(mockInstance);
+      await connectSocket(session);
+
+      session.disconnect();
+
+      expect(stopTokenSync).toHaveBeenCalledTimes(1);
+    });
+
+    it('should not throw into the token update when sending fails', async () => {
+      const session = new WebSocketSession(mockInstance);
+      await connectSocket(session);
+      mockSocketInstance.emit.mockImplementation(() => {
+        throw new Error(WEBSOCKET_TEST_CONSTANTS.SYNC_HANDLER_FAILURE);
+      });
+
+      mockTokenManager.getToken.mockReturnValue(WEBSOCKET_TEST_CONSTANTS.REFRESHED_TOKEN);
+
+      expect(() => tokenChangeListener!()).not.toThrow();
+      expect(mockSocketInstance.emit).toHaveBeenCalled();
+    });
+
+    it('should stop following token changes when the server closes the socket, and resume on reconnect', async () => {
+      const session = new WebSocketSession(mockInstance);
+      await connectSocket(session);
+      const onDisconnect = mockSocketInstance.on.mock.calls.find(([event]: [string]) => event === 'disconnect')[1];
+
+      mockSocketInstance.connected = false;
+      onDisconnect(WEBSOCKET_TEST_CONSTANTS.DISCONNECT_REASON);
+      expect(stopTokenSync).toHaveBeenCalledTimes(1);
+
+      mockTokenManager.getToken.mockReturnValue(WEBSOCKET_TEST_CONSTANTS.REFRESHED_TOKEN);
+      mockSocketInstance.connected = true;
+      mockSocketInstance.on.mock.calls.find(([event]: [string]) => event === 'connect')[1]();
+
+      expect(mockTokenManager.onTokenChange).toHaveBeenCalledTimes(2);
+      expect(mockSocketInstance.emit).toHaveBeenCalledWith(WEBSOCKET_EVENTS.REAUTHORIZE, {
+        token: WEBSOCKET_TEST_CONSTANTS.REFRESHED_TOKEN
+      });
+    });
+
+    it('should keep following token changes when a winding-down socket disconnects', async () => {
+      const session = new WebSocketSession(mockInstance);
+      await connectSocket(session);
+      const oldSocket = mockSocketInstance;
+      session.deprecateSocket(oldSocket);
+      stopTokenSync.mockClear();
+
+      mockSocketInstance = { ...oldSocket, id: 'socket-456', connected: false, on: vi.fn(), emit: vi.fn() };
+      session.connect();
+      mockSocketInstance.connected = true;
+      mockSocketInstance.on.mock.calls.find(([event]: [string]) => event === 'connect')[1]();
+      oldSocket.on.mock.calls.find(([event]: [string]) => event === 'disconnect')[1](WEBSOCKET_TEST_CONSTANTS.DISCONNECT_REASON);
+
+      expect(stopTokenSync).not.toHaveBeenCalled();
+    });
+
+    it('should keep the token out of the debug log of outgoing events', () => {
+      const debugSpy = vi.spyOn(console, 'debug').mockImplementation(() => {});
+      const session = new WebSocketSession(mockInstance, { logLevel: LogLevel.Debug });
+      session.connect();
+      const logOutgoing = mockSocketInstance.onAnyOutgoing.mock.calls[0][0];
+
+      logOutgoing(WEBSOCKET_EVENTS.REAUTHORIZE, { token: WEBSOCKET_TEST_CONSTANTS.REFRESHED_TOKEN });
+
+      expect(debugSpy).toHaveBeenCalledWith(expect.any(String), 'Outgoing:', expect.objectContaining({ data: '[REDACTED]' }));
+      expect(JSON.stringify(debugSpy.mock.calls)).not.toContain(WEBSOCKET_TEST_CONSTANTS.REFRESHED_TOKEN);
+    });
+
+    it('should send a token that changed during a reconnect once connected again', async () => {
+      const session = new WebSocketSession(mockInstance);
+      await connectSocket(session);
+      mockSocketInstance.connected = false;
+      mockTokenManager.getToken.mockReturnValue(WEBSOCKET_TEST_CONSTANTS.REFRESHED_TOKEN);
+      tokenChangeListener!();
+      expect(mockSocketInstance.emit).not.toHaveBeenCalled();
+
+      mockSocketInstance.connected = true;
+      const onConnect = mockSocketInstance.on.mock.calls.find(([event]: [string]) => event === 'connect')[1];
+      onConnect();
+
+      expect(mockTokenManager.onTokenChange).toHaveBeenCalledTimes(1);
+      expect(mockSocketInstance.emit).toHaveBeenCalledWith(WEBSOCKET_EVENTS.REAUTHORIZE, {
+        token: WEBSOCKET_TEST_CONSTANTS.REFRESHED_TOKEN
+      });
+    });
+
+    it.each([
+      { recovered: true, reauthorizes: true },
+      { recovered: false, reauthorizes: false }
+    ])('should reauthorize after reconnecting only if the session was recovered ($recovered)', async ({ recovered, reauthorizes }) => {
+      const session = new WebSocketSession(mockInstance);
+      await connectSocket(session);
+      mockSocketInstance.connected = false;
+      mockSocketInstance.on.mock.calls.find(([event]: [string]) => event === 'disconnect')[1](WEBSOCKET_TEST_CONSTANTS.DISCONNECT_REASON);
+
+      // The reconnect handshake sends the refreshed token.
+      mockTokenManager.getToken.mockReturnValue(WEBSOCKET_TEST_CONSTANTS.REFRESHED_TOKEN);
+      mockTokenManager.getValidToken.mockResolvedValueOnce(WEBSOCKET_TEST_CONSTANTS.REFRESHED_TOKEN);
+      const { auth } = vi.mocked(io).mock.calls[0][1] as { auth: AuthCallback };
+      await new Promise<void>((resolve) => auth(() => resolve()));
+      mockSocketInstance.recovered = recovered;
+      mockSocketInstance.connected = true;
+      mockSocketInstance.on.mock.calls.find(([event]: [string]) => event === 'connect')[1]();
+
+      if (reauthorizes) {
+        expect(mockSocketInstance.emit).toHaveBeenCalledWith(WEBSOCKET_EVENTS.REAUTHORIZE, {
+          token: WEBSOCKET_TEST_CONSTANTS.REFRESHED_TOKEN
+        });
+      } else {
+        expect(mockSocketInstance.emit).not.toHaveBeenCalled();
+      }
     });
   });
 });

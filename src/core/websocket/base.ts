@@ -87,6 +87,9 @@ export abstract class BaseWebSocket {
   /** Token manager for token refresh */
   protected _tokenManager: TokenManager;
 
+  /** Token each socket last authenticated with */
+  protected readonly _socketTokens = new WeakMap<Socket, string>();
+
   /**
    * Create a new BaseWebSocket instance
    * @param config WebSocket configuration
@@ -178,7 +181,10 @@ export abstract class BaseWebSocket {
     // This ensures fresh tokens are used after expiry/refresh
     const auth = (cb: (data: { token: string }) => void) => {
       this.getValidToken()
-        .then(token => cb({ token }))
+        .then(token => {
+          this._socketTokens.set(socket, token);
+          cb({ token });
+        })
         .catch(error => {
           this._logger.error('Failed to get token for WebSocket auth:', error);
           // Pass empty token - server will reject and trigger connect_error
@@ -201,7 +207,7 @@ export abstract class BaseWebSocket {
 
     // Debug logging for outgoing events
     socket.onAnyOutgoing((event, data) => {
-      this._logger.debug('Outgoing:', { socketId: socket.id, event, data });
+      this._logger.debug('Outgoing:', { socketId: socket.id, event, data: this.outgoingLogData(event, data) });
     });
 
     // Handle incoming events and dispatch to registered handlers
@@ -235,6 +241,10 @@ export abstract class BaseWebSocket {
         this._logger.debug('Disconnecting abandoned socket');
         socket.disconnect();
       } else {
+        // A recovered session skips the handshake auth, so the server still has the old token.
+        if (socket.recovered) {
+          this._socketTokens.delete(socket);
+        }
         this._socket = socket;
         this._setConnectionStatus(ConnectionStatus.Connected);
       }
@@ -259,6 +269,7 @@ export abstract class BaseWebSocket {
     // Handle disconnection
     socket.on('disconnect', (reason) => {
       this._logger.debug('Disconnected:', { socketId: socket.id, reason });
+      this.onSocketDisconnected(socket);
     });
 
     // Initiate connection
@@ -353,6 +364,24 @@ export abstract class BaseWebSocket {
   protected onDisconnectedWhileWaiting(): void {
     // Subclasses should override to call connect with appropriate options
     this._logger.warn('getConnectedSocket called while disconnected. Subclass should override onDisconnectedWhileWaiting.');
+  }
+
+  /**
+   * Called when a socket disconnects, including server-side closes that leave the status unchanged.
+   *
+   * @param _socket - The socket that disconnected
+   */
+  protected onSocketDisconnected(_socket: Socket): void {}
+
+  /**
+   * Payload to log for an outgoing event. Subclasses override it to keep credentials out of logs.
+   *
+   * @param _event - Event name
+   * @param data - Event payload
+   * @returns The payload to log
+   */
+  protected outgoingLogData(_event: string, data: unknown): unknown {
+    return data;
   }
 
   // ==================== Event Handling ====================
