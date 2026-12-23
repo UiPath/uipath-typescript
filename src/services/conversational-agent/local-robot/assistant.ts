@@ -4,10 +4,7 @@
  * the answer.
  */
 
-// These match Robot.js 1.3.3 (Constants.DEFAULT_PORT, GET_PORT and UIPATH_TOKEN).
-export const DEFAULT_ASSISTANT_PORT = 2323;
-export const ASSISTANT_TOKEN_KEY = 'uipathToken';
-export const ASSISTANT_CHECK_TIMEOUT_MS = 3_000;
+import { ASSISTANT_CHECK_TIMEOUT_MS, ASSISTANT_TOKEN_KEY, DEFAULT_ASSISTANT_PORT } from '@/utils/constants/local-robot';
 
 /**
  * - `NotRunning`: nothing answers on the port (Assistant closed or not installed), or the request was blocked.

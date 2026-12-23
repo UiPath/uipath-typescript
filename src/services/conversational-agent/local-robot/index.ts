@@ -1,7 +1,7 @@
 /**
  * Local Robot Module (browser only)
  *
- * Runs a conversational agent's RPA process tools on the user's local robot (UiPath Assistant) through Robot.js.
+ * Runs a conversational agent's process tools on the user's local robot (UiPath Assistant) through Robot.js.
  * Kept in its own subpath so the SDK's main entry, and Node.js users, never load Robot.js.
  *
  * @example

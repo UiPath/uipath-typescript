@@ -1,5 +1,5 @@
 /**
- * Types for running an agent's RPA process tools on the user's local robot (UiPath Assistant).
+ * Types for running an agent's process tools on the user's local robot (UiPath Assistant).
  *
  * The helper that implements {@link LocalRobot} is browser-only and lives in its own subpath,
  * `@uipath/uipath-typescript/local-robot`, so the main entry never loads Robot.js.
@@ -66,17 +66,16 @@ export interface LocalRobotOptions {
 export interface LocalRobotExchangeOptions extends Pick<ExchangeStartEvent, 'localRobotAvailable'> {}
 
 /**
- * Options for {@link LocalRobot.startExchange}: the same as `session.startExchange()`.
+ * Options for {@link LocalRobot.startExchange}: the same as `session.startExchange()`, except
+ * `localRobotAvailable`, which the helper sets.
  */
-export interface LocalRobotStartExchangeOptions extends ExchangeStartEvent {
+export interface LocalRobotStartExchangeOptions extends Omit<ExchangeStartEvent, 'localRobotAvailable'> {
   /** Exchange ID to use. Generated when omitted. */
   exchangeId?: string;
-  /** Custom properties for the exchange's event helper, as in `session.startExchange()`. */
-  properties?: Record<string, unknown>;
 }
 
 /**
- * Runs an agent's RPA process tools on the user's local robot (UiPath Assistant), returned by
+ * Runs an agent's process tools on the user's local robot (UiPath Assistant), returned by
  * `enableLocalRobot` from `@uipath/uipath-typescript/local-robot`. Browser only.
  *
  * ## enableLocalRobot()

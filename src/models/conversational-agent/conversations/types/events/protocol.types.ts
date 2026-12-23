@@ -131,7 +131,7 @@ export interface ExchangeStartEvent {
   clientSideTools?: ClientSideTool[];
   /**
    * Set to `true` when the user's local robot (UiPath Assistant) is running and this client can
-   * run RPA process tools on it. The server then sends eligible process tools to this client as
+   * run process tools on it. The server then sends eligible process tools to this client as
    * local robot tool calls, identified by {@link ToolCallStartEvent.localExecution}. Omit it when
    * Assistant isn't running, so every process tool runs on the server as before.
    *
@@ -377,7 +377,7 @@ export interface AsyncInputStreamChunkEvent {
 }
 
 /**
- * Identifies the RPA process a local robot tool call runs on the user's local robot (UiPath Assistant).
+ * Identifies the process a local robot tool call runs on the user's local robot (UiPath Assistant).
  * Sent on {@link ToolCallStartEvent.localExecution}.
  */
 export interface LocalExecution {
@@ -461,7 +461,7 @@ export interface ToolCallStartEvent {
   isClientSideTool?: boolean;
   /**
    * Present on a local robot tool call: a client-side tool call (`isClientSideTool: true`) that
-   * runs an RPA process on the user's local robot (UiPath Assistant) instead of on the server.
+   * runs a process on the user's local robot (UiPath Assistant) instead of on the server.
    * The server sends these only in exchanges started with
    * {@link ExchangeStartEvent.localRobotAvailable} set to `true`.
    *

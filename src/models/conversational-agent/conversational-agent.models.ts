@@ -152,7 +152,7 @@ import type { ConnectionStatus } from '@/core/websocket';
  *
  * ## Local robot tool calls
  *
- * An agent's RPA process tools can run on the user's own machine, on their local robot
+ * An agent's process tools can run on the user's own machine, on their local robot
  * (UiPath Assistant), instead of on a server robot. Agents that have such tools return
  * `hasLocalRobotTools: true` from `getById()`.
  *

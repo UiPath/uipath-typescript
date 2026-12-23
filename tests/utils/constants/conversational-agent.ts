@@ -103,4 +103,18 @@ export const LOCAL_ROBOT_TEST_CONSTANTS = {
   TOOL_INPUT: { customer: 'ACME' },
   JOB_OUTPUT: { invoiceId: 'INV-001' },
   JOB_ERROR: 'The process faulted on the robot',
+  /** What Robot.js rejects a failed job with: Assistant's error object, not an Error */
+  ASSISTANT_JOB_ERROR: { Message: 'The process faulted on the robot', state: 'Faulted' },
+  JOB_STATUS: 'Running',
+  CONNECTION_LOST: 'connection lost',
+  JOB_REFUSED: 'refused',
+  JOB_STOPPED: 'stopped',
+  FETCH_FAILED: 'Failed to fetch',
+  OTHER_MESSAGE_ID: 'local-robot-other-message',
+  CLIENT_SIDE_TOOL_NAME: 'get_location',
+  EXCHANGE_END_REASON: 'stop',
+  CONSENT_DECLINED: 'consent declined',
+  APP_CALLBACK_ERROR: 'app error',
+  LOGGER_ERROR: 'logger broke',
+  STORAGE_ERROR: 'storage unavailable',
 } as const;

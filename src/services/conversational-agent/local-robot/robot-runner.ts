@@ -5,17 +5,13 @@
  * use and never from the SDK's main entry.
  */
 
-import type { UiPathRobot } from '@uipath/robot';
 import type { LocalExecution, LocalRobotLogger, ToolCallInputValue, ToolCallOutputValue } from '@/models/conversational-agent';
 import { LocalRobotUnavailableReason } from '@/models/conversational-agent/conversations/types/events/protocol.types';
-import { AssistantStatus, checkAssistant, DEFAULT_ASSISTANT_PORT } from './assistant';
+import { CONSENT_TIMEOUT_MS, DEFAULT_ASSISTANT_PORT } from '@/utils/constants/local-robot';
+import { AssistantStatus, checkAssistant } from './assistant';
 
-// Past this, a process list that hasn't arrived is most likely waiting on a consent prompt the user ignored.
-export const CONSENT_TIMEOUT_MS = 20_000;
-
-// Robot.js types, taken from its public entry: its main module only exports UiPathRobot, so the rest are derived
-// from it instead of imported from its internal dist/ paths. Types only; nothing here loads Robot.js.
-type RobotApi = Pick<typeof UiPathRobot, 'settings' | 'init'>;
+// Derived from Robot.js's only public export, not its internal dist/ paths; types only.
+type RobotApi = Pick<typeof import('@uipath/robot').UiPathRobot, 'init'>;
 type IRobotSDK = ReturnType<RobotApi['init']>;
 type RobotProcess = Awaited<ReturnType<IRobotSDK['getProcesses']>>[number];
 type JobPromise = ReturnType<RobotProcess['start']>;
@@ -69,7 +65,7 @@ export class RobotRunner {
 
   /** Asks Assistant whether it runs, on the port Robot.js uses. Never shows the consent prompt. */
   async checkAssistant(context: string): Promise<AssistantStatus> {
-    const port = this.sdk?.settings?.portNumber ?? DEFAULT_ASSISTANT_PORT;
+    const port = this.sdk?.settings.portNumber ?? DEFAULT_ASSISTANT_PORT;
     const { status, details } = await checkAssistant(port);
     this.logger.info(`Assistant check (${context}): ${status}`, details);
     return status;
@@ -109,13 +105,11 @@ export class RobotRunner {
         statusSeen = true;
         this.logger.info(`${processName}: ${String(status)}`);
       });
-      // Decided per run: the job started once Assistant accepted it. Only a job that never started may fall back
-      // to the server; one that started may have done part of its work already.
+      // Only a job Assistant never accepted may fall back: one that started may have done part of its work.
       run.accepted = (job.job as StartableJob).startPromise?.then(() => true, () => false);
       const output = await job;
       this.logger.info(`${processName}: local job completed`, { durationMs: Date.now() - startedAt });
-      // Robot.js resolves a job with a JobResult, an object of the process's output arguments. Copying it makes a plain
-      // object (a process without outputs gives {}), never an array or string.
+      // A JobResult is always an object of output arguments ({} without outputs).
       return { outcome: LocalRunOutcome.Completed, output: { ...output } };
     } catch (error) {
       const started = run.accepted ? await run.accepted : statusSeen;
@@ -124,7 +118,7 @@ export class RobotRunner {
         this.logger.info(`${processName}: local job cancelled`, details);
         return { outcome: LocalRunOutcome.Cancelled };
       }
-      const message = error instanceof Error ? error.message : String(error);
+      const message = errorMessage(error);
       if (!started) return this.notStarted(processName, message, details);
       this.logger.info(`${processName}: local job failed; it ran locally, so it isn't retried on the server`, details);
       return { outcome: LocalRunOutcome.Failed, output: message };
@@ -224,6 +218,23 @@ export class RobotRunner {
         throw error;
       });
     return this.loading;
+  }
+}
+
+/**
+ * The message of a run's error. Robot.js rejects a failed job with Assistant's error object, which isn't an `Error`.
+ */
+export function errorMessage(error: unknown): string {
+  if (error instanceof Error) return error.message;
+  if (typeof error !== 'object' || error === null) return String(error);
+  const { message, Message } = error as { message?: unknown; Message?: unknown };
+  if (typeof message === 'string') return message;
+  if (typeof Message === 'string') return Message;
+  try {
+    return JSON.stringify(error);
+  } catch (stringifyError) {
+    console.warn(stringifyError);
+    return String(error);
   }
 }
 
