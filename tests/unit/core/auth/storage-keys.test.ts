@@ -59,6 +59,10 @@ describe('getStorageKeyForPage', () => {
     expect(getStorageKeyForPage('key')).toBe('key');
   });
 
+  it('returns the key unchanged outside a document', () => {
+    expect(getStorageKeyForPage('key')).toBe('key');
+  });
+
   it('appends the template id', () => {
     setTemplateId(TEMPLATE_A);
     expect(getStorageKeyForPage('key')).toBe(`key-${TEMPLATE_A}`);
