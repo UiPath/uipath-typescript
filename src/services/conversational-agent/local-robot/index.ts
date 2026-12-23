@@ -4,6 +4,12 @@
  * Runs a conversational agent's process tools on the user's local robot (UiPath Assistant) through Robot.js.
  * Kept in its own subpath so the SDK's main entry, and Node.js users, never load Robot.js.
  *
+ * Robot.js is an optional peer dependency: apps that use this subpath install it themselves.
+ *
+ * ```bash
+ * npm install @uipath/robot
+ * ```
+ *
  * @example
  * ```typescript
  * import { enableLocalRobot } from '@uipath/uipath-typescript/local-robot';
