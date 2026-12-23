@@ -4536,10 +4536,11 @@
 
   <h1>LocalRobotStartExchangeOptions</h1>
 
-<p>Options for <a href="../LocalRobot/#startexchange">LocalRobot.startExchange</a>: the same as <code>session.startExchange()</code>.</p>
+<p>Options for <a href="../LocalRobot/#startexchange">LocalRobot.startExchange</a>: the same as <code>session.startExchange()</code>, except
+<code>localRobotAvailable</code>, which the helper sets.</p>
 <h2 id="extends">Extends<a class="headerlink" href="#extends" title="Permanent link">&para;</a></h2>
 <ul>
-<li><a href="../ExchangeStartEvent/"><code>ExchangeStartEvent</code></a></li>
+<li><code>Omit</code>&lt;<a href="../ExchangeStartEvent/"><code>ExchangeStartEvent</code></a>, <code>"localRobotAvailable"</code>&gt;</li>
 </ul>
 <h2 id="properties">Properties<a class="headerlink" href="#properties" title="Permanent link">&para;</a></h2>
 <table>
@@ -4567,19 +4568,9 @@
 <td>Exchange ID to use. Generated when omitted.</td>
 </tr>
 <tr>
-<td><a id="localrobotavailable"></a> <code>localRobotAvailable?</code></td>
-<td><code>boolean</code></td>
-<td>Set to <code>true</code> when the user's local robot (UiPath Assistant) is running and this client can run RPA process tools on it. The server then sends eligible process tools to this client as local robot tool calls, identified by <a href="../ToolCallStartEvent/#localexecution">ToolCallStartEvent.localExecution</a>. Omit it when Assistant isn't running, so every process tool runs on the server as before. Send it only after confirming Assistant answers, for example with <code>enableLocalRobot</code> from <code>@uipath/uipath-typescript/local-robot</code>, which sets it for you.</td>
-</tr>
-<tr>
 <td><a id="metadata"></a> <code>metadata?</code></td>
 <td><a href="../../type-aliases/JSONObject/"><code>JSONObject</code></a></td>
 <td>Optional metadata that can be used for any data pertaining to the starting event stream.</td>
-</tr>
-<tr>
-<td><a id="properties"></a> <code>properties?</code></td>
-<td><code>Record</code>&lt;<code>string</code>, <code>unknown</code>&gt;</td>
-<td>Custom properties for the exchange's event helper, as in <code>session.startExchange()</code>.</td>
 </tr>
 <tr>
 <td><a id="timestamp"></a> <code>timestamp?</code></td>

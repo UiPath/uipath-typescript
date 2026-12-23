@@ -4554,7 +4554,7 @@
 <tr>
 <td><a id="localrobotavailable"></a> <code>localRobotAvailable?</code></td>
 <td><code>boolean</code></td>
-<td>Set to <code>true</code> when the user's local robot (UiPath Assistant) is running and this client can run RPA process tools on it. The server then sends eligible process tools to this client as local robot tool calls, identified by <a href="../ToolCallStartEvent/#localexecution">ToolCallStartEvent.localExecution</a>. Omit it when Assistant isn't running, so every process tool runs on the server as before. Send it only after confirming Assistant answers, for example with <code>enableLocalRobot</code> from <code>@uipath/uipath-typescript/local-robot</code>, which sets it for you.</td>
+<td>Set to <code>true</code> when the user's local robot (UiPath Assistant) is running and this client can run process tools on it. The server then sends eligible process tools to this client as local robot tool calls, identified by <a href="../ToolCallStartEvent/#localexecution">ToolCallStartEvent.localExecution</a>. Omit it when Assistant isn't running, so every process tool runs on the server as before. Send it only after confirming Assistant answers, for example with <code>enableLocalRobot</code> from <code>@uipath/uipath-typescript/local-robot</code>, which sets it for you.</td>
 </tr>
 </tbody>
 </table>

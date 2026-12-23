@@ -8786,7 +8786,7 @@ session.onSessionStarted(() => {
 
 ## Local robot tool calls
 
-An agent's RPA process tools can run on the user's own machine, on their local robot (UiPath Assistant), instead of on a server robot. Agents that have such tools return `hasLocalRobotTools: true` from `getById()`.
+An agent's process tools can run on the user's own machine, on their local robot (UiPath Assistant), instead of on a server robot. Agents that have such tools return `hasLocalRobotTools: true` from `getById()`.
 
 Local robot tool calls use the client-side tool events and are identified by `localExecution` on the tool call start event, which names the process to run. The server sends them only in exchanges started with `localRobotAvailable: true`, which a client sends after confirming Assistant is running. The client runs the process when it receives `onExecutingToolCall` and ends the tool call with the result. When it can't start the process locally (Assistant closed, the user didn't allow the site, or the process isn't on the robot), it ends the tool call with `localExecutionUnavailable: true`; the agent then runs the process on the server in a new, ordinary server-side tool call. A process that starts and then fails ends with the error and is not retried on the server.
 
