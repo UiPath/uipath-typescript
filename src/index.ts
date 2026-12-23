@@ -27,6 +27,7 @@ export * from './models/platform';
 export * from './models/integration-service';
 export * from './models/observability';
 export * from './models/ontology';
+export * from './models/business-rules';
 
 // Export error handling functionality (public API only)
 export * from './core/errors';

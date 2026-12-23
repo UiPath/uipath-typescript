@@ -294,6 +294,11 @@ const serviceEntries = [
     name: 'ontologies',
     input: 'src/services/ontology/index.ts',
     output: 'ontologies/index'
+  },
+  {
+    name: 'business-rules',
+    input: 'src/services/business-rules/index.ts',
+    output: 'business-rules/index'
   }
 ];
 

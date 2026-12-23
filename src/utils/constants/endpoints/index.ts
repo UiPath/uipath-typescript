@@ -21,6 +21,9 @@ export * from './agents/memory';
 // AgentHub LLM gateway
 export * from './agenthub/agenthub';
 
+// Business Rules
+export * from './business-rules/business-rules';
+
 // Conversational Agent
 export * from './conversational-agent/conversational-agent';
 

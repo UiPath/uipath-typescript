@@ -35,6 +35,20 @@ describe('ErrorResponseParser Unit Tests', () => {
       expect(result.code).toBe('403');
     });
 
+    it('should read the message nested under error in a { error: { code, message } } body', async () => {
+      const response = new Response(
+        JSON.stringify({
+          error: { code: ERROR_PARSER_TEST_CONSTANTS.NESTED_ERROR_CODE, message: ERROR_PARSER_TEST_CONSTANTS.NESTED_ERROR_MESSAGE },
+        }),
+        { status: 404, statusText: 'Not Found', headers: { 'content-type': 'application/json' } }
+      );
+
+      const result = await errorResponseParser.parse(response);
+
+      expect(result.message).toBe(ERROR_PARSER_TEST_CONSTANTS.NESTED_ERROR_MESSAGE);
+      expect(result.code).toBe('404');
+    });
+
     it('should preserve a non-JSON error body in responseText', async () => {
       // Blob storage answers with XML, not JSON. Parsing the response directly
       // consumes the body, leaving nothing for the fallback to read — so the
