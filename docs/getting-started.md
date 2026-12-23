@@ -74,9 +74,9 @@
 
 ## **Import & Initialize**
 
-The SDK supports two import patterns. Choose based on your SDK version.
+Choose `/core` to import individual services or `/services` to access them all on one client.
 
-=== ">=1.0.0"
+=== "Modular imports"
 
     ```typescript
     // Import core SDK and only the services you need
@@ -102,7 +102,42 @@ The SDK supports two import patterns. Choose based on your SDK version.
     const allEntities = await entities.getAll();
     ```
 
-=== "Beta versions"
+=== "One client with all services"
+
+    Import `UiPath` from `@uipath/uipath-typescript/services` to get a typed
+    property for each public service. The property name is the service class
+    name with a lowercase first letter. For example, `Connections` becomes
+    `sdk.connections` and `MaestroProcesses` becomes `sdk.maestroProcesses`.
+    A few names add their product: `Messages` and `Exchanges` become
+    `sdk.conversationMessages` and `sdk.conversationExchanges`, `Feedback`
+    becomes `sdk.agentFeedback` and `Settings` becomes `sdk.platformSettings`.
+    Conversational Agent user settings are at `sdk.conversationalAgent.user`.
+
+    ```typescript
+    import { UiPath } from '@uipath/uipath-typescript/services';
+    import { CaseInstances } from '@uipath/uipath-typescript/cases';
+
+    // Reads configuration from the environment or the app's meta tags.
+    const sdk = new UiPath();
+    await sdk.initialize();
+
+    const connections = await sdk.connections.getAll();
+    const entities = await sdk.entities.getAll();
+
+    // Custom options apply only to this separate instance.
+    const cases = new CaseInstances(sdk, { useCaseAppRoutes: true });
+    ```
+
+    Each property creates its service on first access. Later reads on that client
+    return the same instance. Each client owns its own services. The import loads
+    every service module, so an app that uses it includes all of them, about
+    460 KB minified. Use modular imports when bundle size matters.
+
+    In a [coded function](authentication.md#coded-functions), create `new UiPath(ctx)`
+    inside the handler and pass that client to helpers. Each invocation then uses
+    its own tenant, folder and credentials.
+
+=== "Legacy root import"
 
     ```typescript
     // Import everything from the main package
@@ -125,7 +160,7 @@ The SDK supports two import patterns. Choose based on your SDK version.
     const allEntities = await sdk.entities.getAll();
     ```
 
-    **Note:** This pattern still works in newer versions but it includes all services in your bundle regardless of usage.
+    The deprecated root import supports a subset of services. Its nested properties, such as `sdk.maestro.processes`, use a different layout from `/services`.
 
 ## **Telemetry**
 

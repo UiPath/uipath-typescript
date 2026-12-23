@@ -10,6 +10,7 @@ import type { IUiPath } from '@/core/types';
 import type { UiPathConfig } from '@/core/config/config';
 import type { ExecutionContext } from '@/core/context/execution';
 import { currentTraceContext, traceHeaders } from '@/core/context/trace';
+import { licensingHeaders } from '@/core/context/licensing';
 import type { ResolvedRetryOptions } from '@/models/common/http.internal-types';
 import type { IntegrationServiceFolderContextOptions } from '@/models/integration-service/integration-service.types';
 import type { ExecuteMethod, ExecuteOptions, ExecuteResult } from '@/models/integration-service/execution.types';
@@ -141,6 +142,7 @@ export abstract class ConnectionRequestService extends BaseService {
     const headers: Record<string, string> = {
       Authorization: `Bearer ${token}`,
       ...tracing,
+      ...licensingHeaders(fullUrl, this.requestConfig.baseUrl),
       ...folderHeaders,
     };
 

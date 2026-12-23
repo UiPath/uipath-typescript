@@ -12,16 +12,19 @@ import {
   FOLDER_ID,
   FOLDER_KEY,
   FOLDER_PATH_ENCODED,
+  LICENSING_CONTEXT,
   TRACEPARENT,
   UIPATH_TRACEPARENT_ID,
 } from '../../../../src/utils/constants/headers';
 import { resource } from '@/resources';
 import { OVERRIDE_TEST_CONSTANTS } from '@tests/utils/constants/overrides';
 import { TRACE_CONTEXT_KEY } from '@/core/context/trace';
-import { TRACE_CONTEXT_TEST_CONSTANTS } from '@tests/utils/constants/tracing';
+import { TRACE_CONTEXT_TEST_CONSTANTS, TRACE_TEST_CONSTANTS } from '@tests/utils/constants/tracing';
+import { LICENSING_CONTEXT_TEST_CONSTANTS } from '@tests/utils/constants/licensing';
 
 const OBJECT_NAME = 'tickets';
 const OVERRIDE_KEY = Symbol.for(OVERRIDE_TEST_CONSTANTS.CHANNEL_KEY);
+const HOST_KEY = Symbol.for(TRACE_TEST_CONSTANTS.HOST_KEY);
 
 const buildResponse = (init: {
   status?: number;
@@ -48,6 +51,7 @@ describe('execute', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     vi.clearAllMocks();
+    Reflect.deleteProperty(globalThis, HOST_KEY);
   });
 
   it('executes a GET against the connection passthrough endpoint', async () => {
@@ -199,6 +203,22 @@ describe('execute', () => {
     const expected = `00-${TRACE_CONTEXT_TEST_CONSTANTS.TRACE_ID}-${TRACE_CONTEXT_TEST_CONSTANTS.SPAN_ID}-01`;
     expect(init.headers[UIPATH_TRACEPARENT_ID]).toBe(expected);
     expect(init.headers[TRACEPARENT]).toBeUndefined();
+  });
+
+  it('sends the licensing context the host reports', async () => {
+    const { instance } = createServiceTestDependencies();
+    Reflect.set(globalThis, HOST_KEY, {
+      capability: (name: string, major: number) =>
+        name === LICENSING_CONTEXT_TEST_CONSTANTS.CAPABILITY && major === LICENSING_CONTEXT_TEST_CONSTANTS.CAPABILITY_MAJOR
+          ? { current: () => LICENSING_CONTEXT_TEST_CONSTANTS.LICENSING_CONTEXT }
+          : undefined,
+    });
+    fetchSpy.mockResolvedValue(buildResponse({ body: '[]' }));
+
+    await execute(instance, IS_TEST_CONSTANTS.CONNECTION_ID, OBJECT_NAME);
+
+    const [, init] = fetchSpy.mock.calls[0];
+    expect(init.headers[LICENSING_CONTEXT]).toBe(LICENSING_CONTEXT_TEST_CONSTANTS.LICENSING_CONTEXT);
   });
 
   it('returns full envelope on non-2xx without throwing', async () => {

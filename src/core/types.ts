@@ -57,7 +57,9 @@ export interface IUiPath {
    * token the SDK holds and never renews it.
    *
    * The SDK renews the tokens of its own OAuth sign-in. A token passed as `secret` is returned as it
-   * is, and an app embedded in a UiPath host such as Action Center gets its token from the host.
+   * is, an instance built from a coded function's context returns the context's token, from
+   * `ctx.robot.getAccessToken()` when the context has it, and an app embedded in a UiPath host such
+   * as Action Center gets its token from the host.
    *
    * Rejects with an `AuthenticationError` when it cannot return a token: the SDK is not signed in, or
    * the renewal failed. A renewal can fail for a temporary reason such as a network error, so retry

@@ -511,6 +511,18 @@ describe('UiPath constructed from a coded-function context', () => {
     );
   });
 
+  it('warns once about a context baseUrl that is not http(s)', () => {
+    setContract({ UIPATH_BASE_URL: BASE_URL });
+    // The shared test setup gives the whole file one console.warn mock.
+    const warn = vi.mocked(console.warn);
+    warn.mockClear();
+
+    const sdk = new UiPath(functionContext({ platform: { ...TEST_PLATFORM, baseUrl: TEST_CONSTANTS.BASE_URL_NON_HTTP } }));
+
+    expect(sdk.isInitialized()).toBe(true);
+    expect(warn.mock.calls.filter(([message]) => String(message).includes(TEST_CONSTANTS.BASE_URL_NON_HTTP))).toHaveLength(1);
+  });
+
   it('lets the environment fill a coordinate the context left blank', () => {
     setContract({ UIPATH_ORG_NAME: ORG_ID });
 
@@ -532,6 +544,28 @@ describe('UiPath constructed from a coded-function context', () => {
 
     await expect(sdk.initialize()).rejects.toThrow(/ctx\.platform is null/);
     await expect(sdk.initialize()).rejects.not.toThrow(/ctx\.robot\.accessToken/);
+  });
+
+  it('uses the environment token for a context without one when the environment names its host', () => {
+    setContract({ UIPATH_BASE_URL: TEST_CONSTANTS.BASE_URL_WITH_PATH, UIPATH_ACCESS_TOKEN: TOKEN });
+
+    const sdk = new UiPath(functionContext({ robot: { accessToken: null } }));
+
+    expect(sdk.isInitialized()).toBe(true);
+  });
+
+  it.each([
+    ['names another host', { UIPATH_BASE_URL: TEST_CONSTANTS.BASE_URL_WITH_PORT, UIPATH_ACCESS_TOKEN: TOKEN }],
+    ['names no host', { UIPATH_ACCESS_TOKEN: TOKEN }],
+  ])('keeps the environment token from a base URL only the context names when the environment %s', async (_case, contract) => {
+    setContract(contract);
+
+    const sdk = new UiPath(functionContext({ robot: { accessToken: null } }));
+
+    expect(sdk.isInitialized()).toBe(false);
+    await expect(sdk.initialize()).rejects.toThrow(
+      'UIPATH_ACCESS_TOKEN is used only when UIPATH_BASE_URL names the origin of ctx.platform.baseUrl',
+    );
   });
 
   it('completes a token-only context from the environment coordinates', () => {
@@ -609,7 +643,7 @@ describe('UiPath folder scope from a coded-function context', () => {
       platform: { ...TEST_PLATFORM, folderKey: TEST_CONSTANTS.FOLDER_KEY },
       robot: null,
     }));
-    setContract({ UIPATH_ACCESS_TOKEN: TOKEN });
+    setContract({ UIPATH_BASE_URL: BASE_URL, UIPATH_ACCESS_TOKEN: TOKEN });
 
     await sdk.initialize();
 

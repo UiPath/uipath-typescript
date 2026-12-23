@@ -172,7 +172,7 @@ describe('AuthService', () => {
     it('should log the failure and return false when the token cannot be stored', () => {
       const service = createService(TEST_CONSTANTS.ORGANIZATION_ID);
       const error = new Error(TEST_CONSTANTS.ERROR_MESSAGE);
-      vi.spyOn(service, 'updateToken').mockImplementation(() => {
+      vi.spyOn(service.getTokenManager(), 'setToken').mockImplementation(() => {
         throw error;
       });
       const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
