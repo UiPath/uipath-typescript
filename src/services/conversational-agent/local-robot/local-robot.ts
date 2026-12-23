@@ -69,8 +69,10 @@ function safeLogger(logger: LocalRobotLogger): LocalRobotLogger {
 function logSafely(log: () => void): void {
   try {
     log();
-  } catch {
-    // Diagnostics only: losing a message is better than failing the tool call.
+  } catch (error) {
+    // Diagnostics only: losing a message is better than failing the tool call. The native console, not the app's
+    // logger, so this can't loop.
+    console.warn(error);
   }
 }
 
@@ -106,7 +108,8 @@ class LocalRobotSession implements LocalRobot {
   private readonly runner: RobotRunner;
   private readonly watchedExchanges = new WeakSet<ExchangeStream>();
   private readonly handledToolCalls = new WeakSet<ToolCallStream>();
-  private readonly openToolCalls = new Map<string, OpenToolCall>();
+  // Keyed by stream, not toolCallId: the protocol only makes a toolCallId unique within its message.
+  private readonly openToolCalls = new Map<ToolCallStream, OpenToolCall>();
   private readonly unsubscribers: Array<() => void>;
   private disposed = false;
 
@@ -177,7 +180,7 @@ class LocalRobotSession implements LocalRobot {
     for (const call of calls) {
       call.ended = true;
       call.cancelled = true;
-      this.openToolCalls.delete(call.toolCall.toolCallId);
+      this.openToolCalls.delete(call.toolCall);
       void this.runner.stop(call);
     }
   }
@@ -211,10 +214,13 @@ class LocalRobotSession implements LocalRobot {
     });
 
     toolCall.onExecutingToolCall(event => {
-      if (call.ended || this.openToolCalls.has(toolCall.toolCallId)) return;
+      // Also skip once the helper is disposed: a call still waiting for confirmation wasn't open yet when dispose
+      // cancelled the open calls, so approving it later must not start a job. (After endExchange the session drops
+      // the exchange's late events, so they never get here.)
+      if (call.ended || this.disposed || this.openToolCalls.has(toolCall)) return;
       // Tracked from executingToolCall, which comes only after any confirmation is approved: a declined call never
       // runs, so Stop must not send it a cancelled end. Calls awaiting confirmation are left to the app's own UI.
-      this.openToolCalls.set(toolCall.toolCallId, call);
+      this.openToolCalls.set(toolCall, call);
       const input = event.input ?? start.input ?? {};
       void this.runner.run(localExecution, input, call).then(result => {
         if (call.ended) {
@@ -253,7 +259,7 @@ class LocalRobotSession implements LocalRobot {
   private end(call: OpenToolCall, endEvent: ToolCallEndEvent): void {
     if (call.ended) return;
     call.ended = true;
-    this.openToolCalls.delete(call.toolCall.toolCallId);
+    this.openToolCalls.delete(call.toolCall);
     if (call.toolCall.ended || call.exchange.ended) {
       // The exchange ended first (for example, Stop without cancelAll); the server would drop this end.
       this.logger.warn(`Exchange or tool call ${call.toolCall.toolCallId} already ended; not sending its end`);

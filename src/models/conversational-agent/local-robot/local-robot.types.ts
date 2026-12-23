@@ -71,6 +71,8 @@ export interface LocalRobotExchangeOptions extends Pick<ExchangeStartEvent, 'loc
 export interface LocalRobotStartExchangeOptions extends ExchangeStartEvent {
   /** Exchange ID to use. Generated when omitted. */
   exchangeId?: string;
+  /** Custom properties for the exchange's event helper, as in `session.startExchange()`. */
+  properties?: Record<string, unknown>;
 }
 
 /**

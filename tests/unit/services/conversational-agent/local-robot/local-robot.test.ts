@@ -647,6 +647,32 @@ describe('enableLocalRobot', () => {
       expect(fetchMock).toHaveBeenCalledTimes(1); // only the exchange start check; the process never ran
     });
 
+    it('should track tool calls with the same toolCallId in different messages separately', async () => {
+      fetchMock.mockResolvedValue(assistantResponse(200));
+      robotMocks.sdk.getProcesses.mockReturnValue(new Promise(() => undefined));
+      const setup = createSession();
+      const robot = enableLocalRobot(setup.session, { hasLocalRobotTools: true });
+
+      const exchange = await startLocalToolCall(robot, setup);
+      // Same toolCallId in another message: the protocol only makes it unique within a message
+      const dispatchInOtherMessage = (toolCall: Omit<ToolCallEvent, 'toolCallId'>) => setup.manager.dispatch({
+        conversationId: C.CONVERSATION_ID,
+        exchange: {
+          exchangeId: C.EXCHANGE_ID,
+          message: {
+            messageId: 'local-robot-other-message',
+            startMessage: { role: MessageRole.Assistant },
+            toolCall: { toolCallId: C.TOOL_CALL_ID, ...toolCall }
+          }
+        }
+      });
+      dispatchInOtherMessage({ startToolCall: LOCAL_TOOL_CALL_START });
+      dispatchInOtherMessage({ executingToolCall: { input: { ...C.TOOL_INPUT } } });
+      robot.endExchange(exchange);
+
+      expect(setup.toolCallEnds()).toEqual([{ cancelled: true }, { cancelled: true }]);
+    });
+
     it('should only cancel tool calls of the exchange being ended', async () => {
       fetchMock.mockResolvedValue(assistantResponse(200));
       robotMocks.sdk.getProcesses.mockReturnValue(new Promise(() => undefined));
@@ -800,6 +826,44 @@ describe('enableLocalRobot', () => {
 
       expect(setup.toolCallEnds()).toEqual([{ cancelled: true }]);
       expect(await robot.exchangeOptions()).toEqual({});
+    });
+
+    it('should not run a tool call the user approves after the exchange ended', async () => {
+      fetchMock.mockResolvedValue(assistantResponse(200));
+      const process = createProcess(C.RELEASE_KEY);
+      robotMocks.sdk.getProcesses.mockResolvedValue([ process ]);
+      const setup = createSession();
+      const robot = enableLocalRobot(setup.session, { hasLocalRobotTools: true });
+
+      const exchange = await robot.startExchange({ exchangeId: C.EXCHANGE_ID });
+      setup.dispatchToolCall({ startToolCall: { ...LOCAL_TOOL_CALL_START, requireConfirmation: true } });
+      robot.endExchange(exchange);
+      // Approved after Stop: the session drops the ended exchange's late executingToolCall
+      setup.dispatchToolCall({ executingToolCall: { input: { ...C.TOOL_INPUT } } });
+      await flush();
+
+      expect(process.start).not.toHaveBeenCalled();
+      expect(fetchMock).toHaveBeenCalledTimes(1); // only the exchange start check
+      expect(setup.toolCallEnds()).toEqual([]);
+    });
+
+    it('should not run a tool call the user approves after dispose', async () => {
+      fetchMock.mockResolvedValue(assistantResponse(200));
+      const process = createProcess(C.RELEASE_KEY);
+      robotMocks.sdk.getProcesses.mockResolvedValue([ process ]);
+      const setup = createSession();
+      const robot = enableLocalRobot(setup.session, { hasLocalRobotTools: true });
+
+      await robot.startExchange({ exchangeId: C.EXCHANGE_ID });
+      setup.dispatchToolCall({ startToolCall: { ...LOCAL_TOOL_CALL_START, requireConfirmation: true } });
+      robot.dispose();
+      // Approved after the helper was disposed: executingToolCall still arrives
+      setup.dispatchToolCall({ executingToolCall: { input: { ...C.TOOL_INPUT } } });
+      await flush();
+
+      expect(process.start).not.toHaveBeenCalled();
+      expect(fetchMock).toHaveBeenCalledTimes(1); // only the exchange start check
+      expect(setup.toolCallEnds()).toEqual([]);
     });
   });
 

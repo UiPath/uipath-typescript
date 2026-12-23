@@ -5,8 +5,7 @@
  * use and never from the SDK's main entry.
  */
 
-import type { IRobotSDK } from '@uipath/robot/dist/iRobotSDK';
-import type { JobPromise, RobotProcess, Settings } from '@uipath/robot/dist/models';
+import type { UiPathRobot } from '@uipath/robot';
 import type { LocalExecution, LocalRobotLogger, ToolCallInputValue, ToolCallOutputValue } from '@/models/conversational-agent';
 import { LocalRobotUnavailableReason } from '@/models/conversational-agent/conversations/types/events/protocol.types';
 import { AssistantStatus, checkAssistant, DEFAULT_ASSISTANT_PORT } from './assistant';
@@ -14,15 +13,17 @@ import { AssistantStatus, checkAssistant, DEFAULT_ASSISTANT_PORT } from './assis
 // Past this, a process list that hasn't arrived is most likely waiting on a consent prompt the user ignored.
 export const CONSENT_TIMEOUT_MS = 20_000;
 
+// Robot.js types, taken from its public entry: its main module only exports UiPathRobot, so the rest are derived
+// from it instead of imported from its internal dist/ paths. Types only; nothing here loads Robot.js.
+type RobotApi = Pick<typeof UiPathRobot, 'settings' | 'init'>;
+type IRobotSDK = ReturnType<RobotApi['init']>;
+type RobotProcess = Awaited<ReturnType<IRobotSDK['getProcesses']>>[number];
+type JobPromise = ReturnType<RobotProcess['start']>;
+
 /** The Robot.js module object: CommonJS, so bundlers expose its export either directly or under `default`. */
 interface RobotModule {
   UiPathRobot?: RobotApi;
   default?: { UiPathRobot?: RobotApi };
-}
-
-interface RobotApi {
-  settings: Settings;
-  init(): IRobotSDK;
 }
 
 /** How a local run ended. `Fallback` means the process never started, so the server may run it instead. */
@@ -113,6 +114,8 @@ export class RobotRunner {
       run.accepted = (job.job as StartableJob).startPromise?.then(() => true, () => false);
       const output = await job;
       this.logger.info(`${processName}: local job completed`, { durationMs: Date.now() - startedAt });
+      // Robot.js resolves a job with a JobResult, an object of the process's output arguments. Copying it makes a plain
+      // object (a process without outputs gives {}), never an array or string.
       return { outcome: LocalRunOutcome.Completed, output: { ...output } };
     } catch (error) {
       const started = run.accepted ? await run.accepted : statusSeen;
