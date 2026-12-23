@@ -13,6 +13,7 @@ import type {
   ToolCallOutputValue
 } from '../common.types';
 import { InterruptType } from '../common.types';
+import type { LOCAL_ROBOT_UNAVAILABLE_CODE } from '@/models/conversational-agent/conversations/conversations.constants';
 
 /**
  * Identifies how sensitive the LLM should be when detecting the start or end of speech.
@@ -128,6 +129,16 @@ export interface ExchangeStartEvent {
    * The server validates names against the agent's design-time tool definitions.
    */
   clientSideTools?: ClientSideTool[];
+  /**
+   * Set to `true` when the user's local robot (UiPath Assistant) is running and this client can
+   * run process tools on it. The server then sends eligible process tools to this client as
+   * local robot tool calls, identified by {@link ToolCallStartEvent.localExecution}. Omit it when
+   * Assistant isn't running, so every process tool runs on the server as before.
+   *
+   * Send it only after confirming Assistant answers, for example with `enableLocalRobot` from
+   * `@uipath/uipath-typescript/local-robot`, which sets it for you.
+   */
+  localRobotAvailable?: boolean;
 }
 
 /**
@@ -366,6 +377,46 @@ export interface AsyncInputStreamChunkEvent {
 }
 
 /**
+ * Identifies the process a local robot tool call runs on the user's local robot (UiPath Assistant).
+ * Sent on {@link ToolCallStartEvent.localExecution}.
+ */
+export interface LocalExecution {
+  /** Key of the Orchestrator process (release) to run. Matches the process id the local robot reports. */
+  releaseKey: string;
+  /** Display name of the process */
+  processName: string;
+  /** Key of the Orchestrator folder the process belongs to */
+  folderKey?: string;
+  /** Fully qualified path of the Orchestrator folder the process belongs to */
+  folderPath?: string;
+}
+
+/**
+ * Why a local robot tool call could not start the process on the user's local robot.
+ */
+export enum LocalRobotUnavailableReason {
+  /** UiPath Assistant is not installed or not running, or it refused to start the job (e.g. the robot is busy or not connected). */
+  RobotUnavailable = 'robot-unavailable',
+  /** UiPath Assistant is running, but the user ignored or declined its prompt to allow this site. */
+  ConsentNotGiven = 'consent-not-given',
+  /** The process is not among the processes the local robot can run. */
+  ProcessNotVisible = 'process-not-visible',
+  /** UiPath Assistant disconnected before the process started. */
+  AssistantDisconnected = 'assistant-disconnected'
+}
+
+/**
+ * The `output` of a tool call end that asks the agent to run a local robot tool call on the server
+ * instead. Sent with `isError: true` and `localExecutionUnavailable: true`.
+ */
+export interface LocalRobotUnavailableOutput {
+  /** Always {@link LOCAL_ROBOT_UNAVAILABLE_CODE} */
+  code: typeof LOCAL_ROBOT_UNAVAILABLE_CODE;
+  /** Why the process could not start on the local robot */
+  reason: LocalRobotUnavailableReason;
+}
+
+/**
  * Signals the start of a tool call.
  */
 export interface ToolCallStartEvent {
@@ -408,6 +459,19 @@ export interface ToolCallStartEvent {
    * `onExecutingToolCall`, run the tool, and return the result with `sendToolCallEnd`.
    */
   isClientSideTool?: boolean;
+  /**
+   * Present on a local robot tool call: a client-side tool call (`isClientSideTool: true`) that
+   * runs a process on the user's local robot (UiPath Assistant) instead of on the server.
+   * The server sends these only in exchanges started with
+   * {@link ExchangeStartEvent.localRobotAvailable} set to `true`.
+   *
+   * Run the process when {@link ExecutingToolCallEvent} arrives and end the tool call with the
+   * result. When the process can't be started locally, end it with
+   * {@link ToolCallEndEvent.localExecutionUnavailable} set to `true` so the agent runs it on the server.
+   * Most apps should use `enableLocalRobot` from `@uipath/uipath-typescript/local-robot`, which
+   * does all of this.
+   */
+  localExecution?: LocalExecution;
 }
 
 /**
@@ -447,6 +511,16 @@ export interface ToolCallEndEvent {
    * Metadata pertaining to the tool call's execution or result.
    */
   metaData?: MetaData;
+  /**
+   * Only valid when ending a local robot tool call (one with
+   * {@link ToolCallStartEvent.localExecution}). Set to `true` when the process could not be
+   * started on the user's local robot: it ends this tool call and asks the agent to run the
+   * process on the server instead, which the agent does in a new, ordinary server-side tool call.
+   * Send it with `isError: true` and an `output` of type {@link LocalRobotUnavailableOutput}.
+   *
+   * Do not set it when the process started and then failed; end the tool call with the error instead.
+   */
+  localExecutionUnavailable?: boolean;
 }
 
 /**

@@ -19,3 +19,6 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Local UiPath OAuth config (tenant-specific); only the .example template is committed.
+uipath.json

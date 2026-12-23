@@ -42,3 +42,9 @@ export const ExchangeMap: { [key: string]: string } = {
 export const MessageMap: { [key: string]: string } = {
   ...CommonFieldMap
 };
+
+/**
+ * The `output.code` of a tool call end that asks the agent to run a local robot tool call on the
+ * server instead. Sent together with {@link ToolCallEndEvent.localExecutionUnavailable}.
+ */
+export const LOCAL_ROBOT_UNAVAILABLE_CODE = 'LocalRobotUnavailable';
