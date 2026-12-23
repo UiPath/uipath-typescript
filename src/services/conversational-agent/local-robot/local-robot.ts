@@ -35,8 +35,7 @@ interface OpenToolCall extends LocalRun {
  * {@link LocalRobot} for what it does with each local robot tool call.
  *
  * Returns a helper that does nothing when `hasLocalRobotTools` isn't `true` or when not running in a browser, so it
- * is safe to call for every agent. Robot.js is loaded only when a local robot tool call actually runs. It is an
- * optional peer dependency, so apps that use this helper install `@uipath/robot` themselves.
+ * is safe to call for every agent. Robot.js is loaded only when a local robot tool call actually runs.
  *
  * @param session - The conversation session to run local robot tool calls for
  * @param options - The agent's `hasLocalRobotTools` flag, an optional logger, and an optional `onToolCallEnd` callback
