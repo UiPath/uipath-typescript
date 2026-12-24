@@ -41,6 +41,10 @@ export interface AttachmentServiceModel {
    * Pass `jobKey` to link the attachment to a job as part of the same call;
    * `jobs.linkAttachment()` is only needed to attach it to a further job later.
    *
+   * The SDK token is sent to the upload address only when Orchestrator asks for
+   * it and the address is on the configured base URL. Any other address that
+   * asks for the token throws a `ServerError`, and nothing is sent to it.
+   *
    * @param name - File name to store the attachment under, including its extension
    * @param content - File content to upload
    * @param options - Optional job to link to, its category, and the folder to create the attachment in
@@ -76,6 +80,10 @@ export interface AttachmentServiceModel {
    * The call throws a `PayloadTooLargeError` when the content is larger than
    * `maxBytes`, which defaults to 104857600 bytes (100 MiB). The content is
    * held in memory.
+   *
+   * The SDK token is sent to the storage address only when Orchestrator asks
+   * for it and the address is on the configured base URL. Any other address
+   * that asks for the token throws a `ServerError`, and nothing is sent to it.
    *
    * @param id - The UUID of the attachment to download
    * @param options - Optional size limit and abort signal
