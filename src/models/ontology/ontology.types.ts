@@ -48,6 +48,26 @@ export enum OntologyState {
 }
 
 /**
+ * What an operation does to the ontology's data.
+ */
+export enum OntologyOperationKind {
+  /** Reads records and answers rows; runs with `Ontology.Data.Read`. */
+  Read = 'READ',
+  /** Inserts, updates or deletes records and answers how many it changed; runs with `Ontology.Data.Write`. */
+  Write = 'WRITE',
+}
+
+/**
+ * The language an operation is written in.
+ */
+export enum OntologyOperationLanguage {
+  /** A script, run sandboxed, that reads and writes through the ontology's objects. */
+  JavaScript = 'JAVASCRIPT',
+  /** SQL over the ontology's objects and properties. */
+  Sql = 'SQL',
+}
+
+/**
  * Folder scoping for ontology reads. Provide `folderKey` or `folderPath`; when both are
  * given, `folderKey` wins.
  */
@@ -133,3 +153,125 @@ export interface OntologyValidateArtifactContentResponse {
   /** Problems found; empty when the content is clean. */
   violations: OntologyValidationViolation[];
 }
+
+/**
+ * Options for listing an ontology's operations.
+ */
+export interface OntologyGetOperationsOptions extends OntologyFolderScopedOptions {}
+
+/**
+ * Options for reading one operation.
+ */
+export interface OntologyGetOperationOptions extends OntologyFolderScopedOptions {}
+
+/**
+ * Options for running an operation.
+ */
+export interface OntologyInvokeOperationOptions extends OntologyFolderScopedOptions {}
+
+/**
+ * One property of an operation's input or output schema.
+ */
+export interface OntologyOperationSchemaProperty {
+  /** JSON Schema type, such as `string`, `number`, `integer`, `boolean` or `array`. */
+  type?: string;
+  /** JSON Schema format, such as `date` or `date-time`. */
+  format?: string;
+  /** What the property holds. */
+  description?: string;
+}
+
+/**
+ * The JSON Schema of an operation's parameters or of the row it answers.
+ */
+export interface OntologyOperationSchema {
+  /** Always `object`. */
+  type: string;
+  /** Each parameter or column, by name. */
+  properties: Record<string, OntologyOperationSchemaProperty>;
+  /** The names that must be given (parameters) or are always set (columns). */
+  required?: string[];
+}
+
+/**
+ * An operation deployed with an ontology.
+ */
+export interface OntologyOperationGetResponse {
+  /** Operation name, unique within the ontology. */
+  name: string;
+  /** Name shown to people. */
+  label: string | null;
+  /** What the operation does. */
+  description: string | null;
+  /** Whether it reads or writes records. */
+  kind: OntologyOperationKind;
+  /** The language it is written in. */
+  language: OntologyOperationLanguage;
+  /** Its parameters, as JSON Schema; pass them to `invokeOperation()` as `params`. */
+  inputSchema: OntologyOperationSchema | null;
+  /** The row a read answers, as JSON Schema; null for a write. */
+  outputSchema: OntologyOperationSchema | null;
+  /** What the service runs: the compiled script, or the SQL statement. */
+  statement: string | null;
+  /** The ontology objects a SQL operation writes to. */
+  targets: unknown[];
+  /** The ontology objects a SQL operation reads. */
+  objects: unknown[];
+  /** The relationships a SQL operation follows. */
+  relationships: unknown[];
+}
+
+/**
+ * One column of the rows a read answers.
+ */
+export interface OntologyOperationColumn {
+  /** Column name, as the operation declares it. */
+  name: string;
+  /** Column type, as an XML Schema type such as `xsd:string`, `xsd:decimal` or `xsd:date`. */
+  type: string;
+}
+
+/**
+ * What a read operation answers when it returns rows.
+ */
+export interface OntologyInvokeReadOperationResponse {
+  /** The columns, in order. */
+  columns: OntologyOperationColumn[];
+  /** The rows, each keyed by column name, exactly as the operation answers them; a null value is left out of its row. */
+  rows: Record<string, unknown>[];
+  /** How many rows there are. */
+  rowCount: number;
+  /** Identifier of the run, for support and tracing. */
+  traceId: string;
+}
+
+/**
+ * What a read operation that returns one row answers. No match is a 404, several a 422.
+ */
+export interface OntologyInvokeReadOneOperationResponse {
+  /** The columns, in order. */
+  columns: OntologyOperationColumn[];
+  /** The row, keyed by column name, exactly as the operation answers it; a null value is left out. */
+  row: Record<string, unknown>;
+  /** Identifier of the run, for support and tracing. */
+  traceId: string;
+}
+
+/**
+ * What a write operation answers.
+ */
+export interface OntologyInvokeWriteOperationResponse {
+  /** How many records the write inserted, updated or deleted. */
+  rowsAffected: number;
+  /** Identifier of the run, for support and tracing. */
+  traceId: string;
+}
+
+/**
+ * What running an operation answers: rows for a read, one row for a read that returns one,
+ * the count of changed records for a write.
+ */
+export type OntologyInvokeOperationResponse =
+  | OntologyInvokeReadOperationResponse
+  | OntologyInvokeReadOneOperationResponse
+  | OntologyInvokeWriteOperationResponse;
