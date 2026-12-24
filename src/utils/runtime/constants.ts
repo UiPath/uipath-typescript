@@ -28,6 +28,9 @@ export enum UiPathMetaTags {
 
   // The deployed app's system name; the trace session uses it to tell apart apps sharing one OAuth client
   APP_SYSTEM_NAME = 'uipath:app-system-name',
+
+  // Id of a hosted template; keeps its sign-in apart from other templates on the same origin and OAuth client
+  TEMPLATE_ID = 'uipath:template-id',
 }
 
 /** Query parameter a Studio Web debug page carries with the job key of its debug session. */
