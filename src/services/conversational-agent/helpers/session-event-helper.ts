@@ -82,7 +82,7 @@ export abstract class SessionEventHelper extends ConversationEventHelperBase<
   }
 
   /**
-   * SessionStartEvent used to initialize the SessionEventHelper. Throws an ConversationEventValidationError if some
+   * SessionStartEvent used to initialize the SessionEventHelper. Throws a ConversationEventValidationError if some
    * other sub-event was received before the start event, which shouldn't happen under normal circumstances.
    */
   public get startEvent(): SessionStartEvent {

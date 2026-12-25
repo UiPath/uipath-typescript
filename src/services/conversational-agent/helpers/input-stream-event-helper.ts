@@ -42,7 +42,7 @@ export abstract class AsyncInputStreamEventHelper extends ConversationEventHelpe
   }
 
   /**
-   * AsyncInputStreamStartEvent used to initialize the AsyncInputStreamEventHelper. Throws an
+   * AsyncInputStreamStartEvent used to initialize the AsyncInputStreamEventHelper. Throws a
    * ConversationEventValidationError if some other sub-event was received before the start event, which shouldn't
    * happen under normal circumstances.
    */
