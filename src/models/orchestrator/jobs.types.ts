@@ -88,7 +88,7 @@ export interface RawJobGetResponse extends FolderProperties {
   hostMachineName: string | null;
   /** Input parameters as a JSON string passed to job execution */
   inputArguments: string | null;
-  /** Output parameters as a JSON string resulted from job execution */
+  /** Output parameters as a JSON string resulting from job execution */
   outputArguments: string | null;
   /** Attachment key for file-based output when output is too large for inline arguments */
   outputFile: string | null;

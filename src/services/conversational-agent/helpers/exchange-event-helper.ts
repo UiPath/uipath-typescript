@@ -56,7 +56,7 @@ export abstract class ExchangeEventHelper extends ConversationEventHelperBase<
   }
 
   /**
-   * ExchangeStartEvent used to initialize the ExchangeEventHelper. Throws an ConversationEventValidationError if some
+   * ExchangeStartEvent used to initialize the ExchangeEventHelper. Throws a ConversationEventValidationError if some
    * other sub-event was received before the start event, which shouldn't happen under normal circumstances.
    */
   public get startEvent(): MakeRequired<ExchangeStartEvent, 'timestamp'> {
