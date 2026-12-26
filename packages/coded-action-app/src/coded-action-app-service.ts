@@ -1,12 +1,25 @@
 import {
   Task,
   MessageSeverity,
+  TaskAction,
+  TaskActionResponse,
+  ForwardTaskOptions,
+  ActionCenterOptions,
+  ReassignTaskOptions,
   TaskCompleteResponse,
 } from './types';
 import { CodedActionAppServiceModel } from './coded-action-app.models';
 import {
   ActionCenterEventNames,
   ActionCenterEventResponsePayload,
+  HookInstruction,
+  ForwardTaskHookOptions,
+  ReassignTaskHookOptions,
+  TaskActionHookOptions,
+  TaskActionRequest,
+  TaskActionResponseWithHook,
+  TaskCompleteHookOptions,
+  TaskCompleteResponseWithHook,
   TaskWithCloudUserId,
 } from './types.internal';
 import { telemetryClient, track } from './telemetry';
@@ -20,6 +33,8 @@ const INIT_TIMEOUT = 3000;
 export class CodedActionAppService implements CodedActionAppServiceModel {
   private readonly parentOrigin = new URLSearchParams(window.location.search).get('basedomain');
   private isCompletingTask = false;
+  private isPerformingTaskAction = false;
+  private hasLoadedTask = false;
 
   constructor() {
     const metaConfig = loadFromMetaTags();
@@ -30,52 +45,47 @@ export class CodedActionAppService implements CodedActionAppServiceModel {
     );
   }
 
-  /**
-   * Notifies Action Center that the task data has been changed by the user.
-   * This is needed to enable the save button in Action Center when the task data has changed
-   *
-   * @param data - The updated data payload to send to Action Center.
-   */
   setTaskData(data: unknown): void {
     this.sendMessageToParent(ActionCenterEventNames.DATACHANGED, data);
   }
 
-  /**
-   * Marks the current task as complete in Action Center.
-   * Sends the final action and associated data to Action Center,
-   * signalling that the user has finished interacting with the task.
-   *
-   * @param actionTaken - A string identifying the action the user performed (e.g. `"Approve"`, `"Reject"`).
-   * @param data - The final data payload to submit alongside the completion event.
-   * 
-   * @returns A promise that resolves with a {@link TaskCompleteResponse} object
-   *   containing success and error message if any.
-   * @throws {Error} If the host origin (`basedomain` query parameter) is missing.
-   * @throws {Error} If a completeTask call is already in progress.
-   */
+  completeTask(actionTaken: string, data: unknown): Promise<TaskCompleteResponse>;
   @track('CodedActionApp.CompleteTask')
-  completeTask(actionTaken: string, data: unknown): Promise<TaskCompleteResponse> {
+  completeTask(actionTaken: string, data: unknown, options?: TaskCompleteHookOptions): Promise<TaskCompleteResponseWithHook> {
     if (this.isCompletingTask) {
-      throw new Error('A completeTask call is already in progress');
+      return Promise.reject(new Error('A completeTask call is already in progress'));
     }
     this.isCompletingTask = true;
 
-    const content = { data, action: actionTaken };
+    const postActionHook = options?.postActionHook;
+    const content = { data, action: actionTaken, hasPostActionHook: !!postActionHook };
 
-    return new Promise<TaskCompleteResponse>((resolve, reject) => {
+    return new Promise<TaskCompleteResponseWithHook>((resolve, reject) => {
       if (!this.parentOrigin) {
         this.isCompletingTask = false;
         reject(new Error('Cannot complete task: basedomain query parameter is missing'));
         return;
       }
 
-      const messageListener = (event: MessageEvent<ActionCenterEventResponsePayload>) => {
-        if (event.origin !== this.parentOrigin) return;
+      const messageListener = async (event: MessageEvent<ActionCenterEventResponsePayload>) => {
+        if (!this.isFromActionCenter(event)) return;
         if (event.data?.eventType !== ActionCenterEventNames.COMPLETERESPONSE) return;
 
         this.cleanup(messageListener);
-        this.isCompletingTask = false;
-        resolve(event.data?.content as TaskCompleteResponse);
+
+        try {
+          const { runPostActionHook: shouldRunHook, ...response } = event.data.content as TaskCompleteResponseWithHook & HookInstruction;
+          // An older Action Center does not say, and cannot tell a cancel from a failure: run the hook only on success.
+          const runsHook = shouldRunHook ?? response.success;
+          if (runsHook && postActionHook) {
+            await this.runPostActionHook(response, postActionHook);
+          }
+          resolve(response);
+        } catch (error) {
+          reject(error);
+        } finally {
+          this.isCompletingTask = false;
+        }
       };
 
       window.addEventListener('message', messageListener);
@@ -83,12 +93,6 @@ export class CodedActionAppService implements CodedActionAppServiceModel {
     });
   }
 
-  /**
-   * Displays a toast message inside Action Center.
-   *
-   * @param msg - The message text to display.
-   * @param type - The severity/style of the message (`info`, `success`, `warning`, or `error`).
-   */
   showMessage(msg: string, type: MessageSeverity): void {
     const content = {
       msg,
@@ -97,14 +101,6 @@ export class CodedActionAppService implements CodedActionAppServiceModel {
     this.sendMessageToParent(ActionCenterEventNames.DISPLAYMESSAGE, content);
   }
 
-  /**
-   * Fetches the current opened task's details from Action Center.
-   *
-   * @returns A promise that resolves with a {@link Task} object
-   *   containing task metadata and data.
-   * @throws {Error} If the host origin (`basedomain` query parameter) is missing.
-   * @throws {Error} If Action Center does not respond within the allotted timeout.
-   */
   @track('CodedActionApp.GetTask')
   getTask(): Promise<Task> {
     return new Promise((resolve, reject) => {
@@ -114,7 +110,7 @@ export class CodedActionAppService implements CodedActionAppServiceModel {
       }
 
       const messageListener = (event: MessageEvent<ActionCenterEventResponsePayload>) => {
-        if (event.origin !== this.parentOrigin) return;
+        if (!this.isFromActionCenter(event)) return;
         if (event.data?.eventType !== ActionCenterEventNames.LOADAPP) return;
 
         clearTimeout(timer);
@@ -123,6 +119,7 @@ export class CodedActionAppService implements CodedActionAppServiceModel {
 
         const task = event.data?.content as TaskWithCloudUserId;
         telemetryClient.setUserId(task?.cloudUserId ?? '');
+        this.hasLoadedTask = true;
         resolve(task);
       };
 
@@ -136,7 +133,107 @@ export class CodedActionAppService implements CodedActionAppServiceModel {
     });
   }
 
-  /** 
+  init(options: ActionCenterOptions = {}): void {
+    this.sendMessageToParent(ActionCenterEventNames.SETCONFIG, { hideActions: options.hideActions ?? [] });
+  }
+
+  saveTask(data: unknown): Promise<TaskActionResponse>;
+  @track('CodedActionApp.SaveTask')
+  saveTask(data: unknown, options?: TaskActionHookOptions): Promise<TaskActionResponseWithHook> {
+    return this.performTaskAction(TaskAction.Save, options, data);
+  }
+
+  forwardTask(options?: ForwardTaskOptions): Promise<TaskActionResponse>;
+  @track('CodedActionApp.ForwardTask')
+  forwardTask(options?: ForwardTaskHookOptions): Promise<TaskActionResponseWithHook> {
+    const recipient = options?.recipient?.trim();
+    return this.performTaskAction(TaskAction.Forward, options, undefined, recipient || undefined);
+  }
+
+  reassignTask(options?: ReassignTaskOptions): Promise<TaskActionResponse>;
+  @track('CodedActionApp.ReassignTask')
+  reassignTask(options?: ReassignTaskHookOptions): Promise<TaskActionResponseWithHook> {
+    const recipient = options?.recipient?.trim();
+    return this.performTaskAction(TaskAction.Reassign, options, undefined, recipient || undefined);
+  }
+
+  unassignTask(): Promise<TaskActionResponse>;
+  @track('CodedActionApp.UnassignTask')
+  unassignTask(options?: TaskActionHookOptions): Promise<TaskActionResponseWithHook> {
+    return this.performTaskAction(TaskAction.Unassign, options);
+  }
+
+  // TASKACTIONHOOKCOMPLETE is sent even if the hook throws, so Action Center does not wait for its timeout.
+  private async runPostActionHook<T extends { postActionHookError?: unknown }>(
+    response: T,
+    postActionHook: (response: T) => Promise<void> | void,
+  ): Promise<void> {
+    try {
+      await postActionHook(response);
+    } catch (error) {
+      response.postActionHookError = error;
+      console.warn('postActionHook threw; error captured in response.postActionHookError:', error);
+    } finally {
+      this.sendMessageToParent(ActionCenterEventNames.TASKACTIONHOOKCOMPLETE);
+    }
+  }
+
+  private performTaskAction(
+    action: TaskAction,
+    options?: TaskActionHookOptions,
+    data?: unknown,
+    recipient?: string,
+  ): Promise<TaskActionResponseWithHook> {
+    if (!this.parentOrigin) {
+      return Promise.reject(new Error(`Cannot ${action} task: basedomain query parameter is missing`));
+    }
+    if (!this.hasLoadedTask) {
+      return Promise.reject(new Error(`Cannot ${action} task: call getTask() first`));
+    }
+    if (this.isPerformingTaskAction) {
+      return Promise.reject(new Error('A save, forward, reassign or unassign call is already in progress'));
+    }
+    this.isPerformingTaskAction = true;
+
+    const postActionHook = options?.postActionHook;
+    const request: TaskActionRequest = {
+      action,
+      hasPostActionHook: !!postActionHook,
+      ...(action === TaskAction.Save ? { data } : {}),
+      ...(recipient ? { recipient } : {}),
+    };
+
+    return new Promise<TaskActionResponseWithHook>((resolve, reject) => {
+      const messageListener = async (event: MessageEvent<ActionCenterEventResponsePayload>) => {
+        if (!this.isFromActionCenter(event)) return;
+        if (event.data?.eventType !== ActionCenterEventNames.TASKACTIONRESPONSE) return;
+
+        this.cleanup(messageListener);
+
+        try {
+          const { runPostActionHook: shouldRunHook, ...response } = event.data.content as TaskActionResponseWithHook & HookInstruction;
+          if (shouldRunHook && postActionHook) {
+            await this.runPostActionHook(response, postActionHook);
+          }
+          resolve(response);
+        } catch (error) {
+          reject(error);
+        } finally {
+          this.isPerformingTaskAction = false;
+        }
+      };
+
+      window.addEventListener('message', messageListener);
+      this.sendMessageToParent(ActionCenterEventNames.TASKACTION, request);
+    });
+  }
+
+  // Only Action Center's frame hosting this app may answer: the right origin, and the parent window itself
+  private isFromActionCenter(event: MessageEvent): boolean {
+    return event.origin === this.parentOrigin && event.source === window.parent;
+  }
+
+  /**
    * Removes the message event listener once a response is received or the timeout fires,
    * preventing memory leaks and duplicate handler invocations.
    */
