@@ -528,6 +528,7 @@ describe('AttachmentService Unit Tests', () => {
     });
 
     it('should refuse to send Authorization to a storage address that is not a URL', async () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
       mockApiClient.get.mockResolvedValue(
         createMockDownloadableAttachment({
           Uri: TEST_CONSTANTS.BASE_URL_NOT_A_URL,
@@ -542,6 +543,9 @@ describe('AttachmentService Unit Tests', () => {
         'message',
         `Attachment ${ATTACHMENT_ID} asks for credentials on a storage address outside the configured origin`
       );
+      expect(warn.mock.calls).toEqual([
+        ['Could not compare the attachment storage address with the configured base URL'],
+      ]);
       expect(mockApiClient.getValidToken).not.toHaveBeenCalled();
       expect(fetchMock).not.toHaveBeenCalled();
     });

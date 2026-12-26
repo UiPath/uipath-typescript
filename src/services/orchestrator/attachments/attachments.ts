@@ -231,7 +231,8 @@ export class AttachmentService extends BaseService implements AttachmentServiceM
       // Orchestrator sends an absolute address, so a relative one is refused, not resolved
       return new URL(uri).origin === new URL(this.baseUrl).origin;
     } catch {
-      // The caught error is dropped because its message can contain the URI
+      // The caught error is not logged because its message can contain the URI
+      console.warn('Could not compare the attachment storage address with the configured base URL');
       return false;
     }
   }
