@@ -377,6 +377,64 @@ describe('AttachmentService Unit Tests', () => {
       );
     });
 
+    it('should send Authorization when the upload requires auth on the configured origin', async () => {
+      const sameOriginUri = `${TEST_CONSTANTS.BASE_URL}${ATTACHMENT_TEST_CONSTANTS.SAME_ORIGIN_PATH}`;
+      mockApiClient.post.mockResolvedValue(
+        createMockRawAttachment({
+          BlobFileAccess: { Uri: sameOriginUri, Verb: 'PUT', RequiresAuth: true },
+        })
+      );
+
+      await attachmentService.create(ATTACHMENT_TEST_CONSTANTS.ATTACHMENT_NAME, uploadBody);
+
+      expect(fetchMock).toHaveBeenCalledWith(
+        sameOriginUri,
+        expect.objectContaining({
+          headers: { Authorization: `Bearer ${TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN}` },
+        })
+      );
+    });
+
+    it('should refuse to send Authorization to an upload address outside the configured origin', async () => {
+      mockApiClient.post.mockResolvedValue(
+        createMockRawAttachment({
+          BlobFileAccess: {
+            Uri: ATTACHMENT_TEST_CONSTANTS.BLOB_URI,
+            Verb: 'PUT',
+            RequiresAuth: true,
+          },
+        })
+      );
+
+      const error = await attachmentService
+        .create(ATTACHMENT_TEST_CONSTANTS.ATTACHMENT_NAME, uploadBody)
+        .catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(ServerError);
+      expect(error).toHaveProperty(
+        'message',
+        `Attachment ${ATTACHMENT_TEST_CONSTANTS.ATTACHMENT_ID} asks for credentials on a storage address outside the configured origin`
+      );
+      expect(mockApiClient.getValidToken).not.toHaveBeenCalled();
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it('should map a rejected upload to a NetworkError without the URI', async () => {
+      fetchMock.mockRejectedValue(
+        new TypeError(`Failed to parse URL from ${ATTACHMENT_TEST_CONSTANTS.BLOB_URI}`)
+      );
+
+      const error = await attachmentService
+        .create(ATTACHMENT_TEST_CONSTANTS.ATTACHMENT_NAME, uploadBody)
+        .catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(NetworkError);
+      expect(error).toHaveProperty(
+        'message',
+        `Upload of attachment ${ATTACHMENT_TEST_CONSTANTS.ATTACHMENT_ID} failed`
+      );
+    });
+
     it('should handle API errors from the create call', async () => {
       const error = createMockError(ATTACHMENT_TEST_CONSTANTS.ERROR_ATTACHMENT_NOT_FOUND);
       mockApiClient.post.mockRejectedValue(error);
@@ -392,6 +450,7 @@ describe('AttachmentService Unit Tests', () => {
 
   describe('downloadById', () => {
     const { ATTACHMENT_ID, DOWNLOAD_CONTENT, DOWNLOAD_URI } = ATTACHMENT_TEST_CONSTANTS;
+    const sameOriginUri = `${TEST_CONSTANTS.BASE_URL}${ATTACHMENT_TEST_CONSTANTS.SAME_ORIGIN_PATH}`;
     const contentLength = DOWNLOAD_CONTENT.length;
     let fetchMock: ReturnType<typeof vi.fn<typeof fetch>>;
 
@@ -443,12 +502,52 @@ describe('AttachmentService Unit Tests', () => {
       expect(sentHeaders()).toEqual({ 'x-ms-blob-type': 'BlockBlob' });
     });
 
-    it('should send Authorization when the storage access requires auth', async () => {
-      mockApiClient.get.mockResolvedValue(createMockDownloadableAttachment({ RequiresAuth: true }));
+    it('should send Authorization when the storage access requires auth on the configured origin', async () => {
+      mockApiClient.get.mockResolvedValue(
+        createMockDownloadableAttachment({ Uri: sameOriginUri, RequiresAuth: true })
+      );
 
       await attachmentService.downloadById(ATTACHMENT_ID);
 
+      expect(fetchMock).toHaveBeenCalledWith(sameOriginUri, expect.any(Object));
       expect(sentHeaders()).toEqual({ Authorization: `Bearer ${TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN}` });
+    });
+
+    it('should refuse to send Authorization to a storage address outside the configured origin', async () => {
+      mockApiClient.get.mockResolvedValue(createMockDownloadableAttachment({ RequiresAuth: true }));
+
+      const error = await attachmentService.downloadById(ATTACHMENT_ID).catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(ServerError);
+      expect(error).toHaveProperty(
+        'message',
+        `Attachment ${ATTACHMENT_ID} asks for credentials on a storage address outside the configured origin`
+      );
+      expect(mockApiClient.getValidToken).not.toHaveBeenCalled();
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it('should refuse to send Authorization to a storage address that is not a URL', async () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      mockApiClient.get.mockResolvedValue(
+        createMockDownloadableAttachment({
+          Uri: TEST_CONSTANTS.BASE_URL_NOT_A_URL,
+          RequiresAuth: true,
+        })
+      );
+
+      const error = await attachmentService.downloadById(ATTACHMENT_ID).catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(ServerError);
+      expect(error).toHaveProperty(
+        'message',
+        `Attachment ${ATTACHMENT_ID} asks for credentials on a storage address outside the configured origin`
+      );
+      expect(warn.mock.calls).toEqual([
+        ['Could not compare the attachment storage address with the configured base URL'],
+      ]);
+      expect(mockApiClient.getValidToken).not.toHaveBeenCalled();
+      expect(fetchMock).not.toHaveBeenCalled();
     });
 
     it('should not send Authorization when the storage access does not require auth', async () => {

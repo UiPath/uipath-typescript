@@ -50,4 +50,7 @@ export const ATTACHMENT_TEST_CONSTANTS = {
   ERROR_DOWNLOAD_FORBIDDEN: 'Server failed to authenticate the request.',
   STORAGE_REQUEST_ID: 'storage-request-id',
   DEFAULT_MAX_BYTES: 104857600,
+
+  // Appended to the configured base URL to build an address on the SDK's own origin
+  SAME_ORIGIN_PATH: '/orchestrator_/api/BlobFileAccess/Get?t=tenant&r=request&s=signature',
 } as const;

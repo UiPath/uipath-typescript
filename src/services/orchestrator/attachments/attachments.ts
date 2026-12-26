@@ -30,8 +30,23 @@ import {
 } from '@/models/orchestrator/attachments.constants';
 import { BaseService } from '../../../services/base';
 import { BucketMap } from '../../../models/orchestrator/buckets.constants';
+import type { IUiPath } from '@/core/types';
 
 export class AttachmentService extends BaseService implements AttachmentServiceModel {
+  /** Configured SDK origin, the only host a blob transfer may send the token to. */
+  private readonly baseUrl: string;
+
+  /**
+   * Creates an instance of the Attachments service.
+   *
+   * @param instance - UiPath SDK instance providing authentication and configuration
+   * @param headers - Optional headers sent with every request of this service
+   */
+  constructor(instance: IUiPath, headers?: Record<string, string>) {
+    super(instance, headers);
+    this.baseUrl = instance.config.baseUrl;
+  }
+
   @track('Attachments.GetById')
   async getById(id: string, options: AttachmentGetByIdOptions = {}): Promise<AttachmentResponse> {
     if (!id) {
@@ -60,8 +75,8 @@ export class AttachmentService extends BaseService implements AttachmentServiceM
     }
 
     // No tracing headers: the URI points at blob storage, not a UiPath service
-    const headers = createHeaders(await this.blobRequestHeaders(blobFileAccess));
-    const response = await this.transferBlob(id, () =>
+    const headers = createHeaders(await this.blobRequestHeaders(id, blobFileAccess));
+    const response = await this.transferBlob(id, 'download', () =>
       fetch(blobFileAccess.uri, { method: 'GET', headers, signal: options.signal })
     );
 
@@ -132,13 +147,15 @@ export class AttachmentService extends BaseService implements AttachmentServiceM
       throw new ServerError({ message: 'Attachment upload URI missing from the create response' });
     }
 
-    const requestHeaders = await this.blobRequestHeaders(blobFileAccess);
+    const requestHeaders = await this.blobRequestHeaders(id, blobFileAccess);
 
-    const response = await fetch(blobFileAccess.uri, {
-      method: 'PUT',
-      body: content,
-      headers: createHeaders(requestHeaders),
-    });
+    const response = await this.transferBlob(id, 'upload', () =>
+      fetch(blobFileAccess.uri, {
+        method: 'PUT',
+        body: content,
+        headers: createHeaders(requestHeaders),
+      })
+    );
 
     if (!response.ok) {
       throw await this.blobStatusError(id, 'upload', response);
@@ -185,6 +202,7 @@ export class AttachmentService extends BaseService implements AttachmentServiceM
   }
 
   private async blobRequestHeaders(
+    id: string,
     blobFileAccess: BucketGetUriResponse
   ): Promise<Record<string, string>> {
     // Storage returns its required headers (e.g. x-ms-blob-type) as parallel
@@ -196,24 +214,46 @@ export class AttachmentService extends BaseService implements AttachmentServiceM
         : { ...rawHeaders };
 
     if (blobFileAccess.requiresAuth) {
+      // The URI is server-provided: the token goes only to the configured origin
+      if (!this.onBaseOrigin(blobFileAccess.uri)) {
+        throw new ServerError({
+          message: `Attachment ${id} asks for credentials on a storage address outside the configured origin`,
+        });
+      }
       requestHeaders['Authorization'] = `Bearer ${await this.getValidAuthToken()}`;
     }
 
     return requestHeaders;
   }
 
+  private onBaseOrigin(uri: string): boolean {
+    try {
+      // Orchestrator sends an absolute address, so a relative one is refused, not resolved
+      return new URL(uri).origin === new URL(this.baseUrl).origin;
+    } catch {
+      // The caught error is not logged because its message can contain the URI
+      console.warn('Could not compare the attachment storage address with the configured base URL');
+      return false;
+    }
+  }
+
   /**
-   * Runs one step of a blob download. The URI is a credential and a fetch
+   * Runs one step of a blob transfer. The URI is a credential and a fetch
    * error message can contain it, so only abort and timeout errors pass through.
    */
-  private async transferBlob<T>(id: string, step: () => Promise<T>): Promise<T> {
+  private async transferBlob<T>(
+    id: string,
+    transfer: 'download' | 'upload',
+    step: () => Promise<T>
+  ): Promise<T> {
     try {
       return await step();
     } catch (error) {
       const isCancellation =
         error instanceof Error && (error.name === 'AbortError' || error.name === 'TimeoutError');
+      const label = transfer === 'download' ? 'Download' : 'Upload';
       throw ErrorFactory.createNetworkError(
-        isCancellation ? error : new Error(`Download of attachment ${id} failed`)
+        isCancellation ? error : new Error(`${label} of attachment ${id} failed`)
       );
     }
   }
@@ -248,7 +288,7 @@ export class AttachmentService extends BaseService implements AttachmentServiceM
 
     // Runtimes without response streams must not return silently empty content
     if (!response.body) {
-      const blob = await this.transferBlob(id, () => response.blob());
+      const blob = await this.transferBlob(id, 'download', () => response.blob());
       if (blob.size > maxBytes) {
         throw tooLarge();
       }
@@ -259,7 +299,7 @@ export class AttachmentService extends BaseService implements AttachmentServiceM
     const chunks: BlobPart[] = [];
     let total = 0;
     for (;;) {
-      const { done, value } = await this.transferBlob(id, () => reader.read());
+      const { done, value } = await this.transferBlob(id, 'download', () => reader.read());
       if (done) {
         return chunks;
       }
