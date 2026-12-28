@@ -141,7 +141,7 @@ if (!result.success) {
 ```
 
 !!! note
-    Only one `completeTask` call may be in flight at a time. Calling it again before the previous call resolves will throw an error: `"A completeTask call is already in progress"`.
+    Only one `completeTask` call may be in flight at a time. Calling it again before the previous call resolves rejects with `"A completeTask call is already in progress"`.
 
 ### Display a message in Action Center
 
