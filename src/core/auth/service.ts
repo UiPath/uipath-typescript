@@ -3,6 +3,7 @@ import { ExecutionContext } from '../context/execution';
 import { TokenManager, type SecretSource } from './token-manager';
 import { AuthToken, TokenInfo, OAuthContext, LogoutOptions } from './types';
 import { AUTH_STORAGE_KEYS } from './constants';
+import { getStorageKeyForPage } from './storage-keys';
 import { hasOAuthConfig } from '../config/sdk-config';
 import { isBrowser } from '../../utils/platform';
 import { SessionStore } from '../../utils/storage/session-store';
@@ -12,6 +13,8 @@ import { IDENTITY_ENDPOINTS } from '../../utils/constants/endpoints';
 import { GUID_REGEX } from '../../utils/validation/guid';
 
 const store: KeyValueStore = SessionStore.open() ?? NO_OP_STORE;
+/** Session storage key of the OAuth sign-in state. */
+const oauthContextKey = (): string => getStorageKeyForPage(AUTH_STORAGE_KEYS.OAUTH_CONTEXT);
 const TRAILING_SLASHES_REGEX = /\/+$/;
 
 export class AuthService {
@@ -58,12 +61,12 @@ export class AuthService {
    * Get stored OAuth context
    */
   public static getStoredOAuthContext(): OAuthContext | null {
-    const context = store.read<OAuthContext>(AUTH_STORAGE_KEYS.OAUTH_CONTEXT);
+    const context = store.read<OAuthContext>(oauthContextKey());
     
     // Validate required fields
     if (!context?.codeVerifier || !context.clientId || !context.redirectUri || 
         !context.baseUrl || !context.orgName) {
-      store.remove(AUTH_STORAGE_KEYS.OAUTH_CONTEXT);
+      store.remove(oauthContextKey());
       return null;
     }
     
@@ -76,11 +79,11 @@ export class AuthService {
    * is left over from a failed or abandoned flow.
    */
   private static _clearStoredOAuthContext(): void {
-    store.remove(AUTH_STORAGE_KEYS.OAUTH_CONTEXT);
+    store.remove(oauthContextKey());
   }
 
   private static _readCodeVerifier(): string | undefined {
-    return store.read<OAuthContext>(AUTH_STORAGE_KEYS.OAUTH_CONTEXT)?.codeVerifier;
+    return store.read<OAuthContext>(oauthContextKey())?.codeVerifier;
   }
 
   /**
@@ -182,7 +185,7 @@ export class AuthService {
       // We're expecting a callback - validate parameters
       if (!code) {
         // Clear stored state on error
-        store.remove(AUTH_STORAGE_KEYS.OAUTH_CONTEXT);
+        store.remove(oauthContextKey());
         throw new Error('Authorization code missing in OAuth callback');
       }
       
@@ -191,7 +194,7 @@ export class AuthService {
       const codePattern = /^[A-Za-z0-9\-._~+/]+=*$/;
       if (!codePattern.test(code)) {
         // Clear stored state on error
-        store.remove(AUTH_STORAGE_KEYS.OAUTH_CONTEXT);
+        store.remove(oauthContextKey());
         throw new Error('Invalid authorization code format');
       }
       
@@ -260,7 +263,7 @@ export class AuthService {
 
     // Clear stored OAuth context — it would be left behind if logout() is
     // called mid-OAuth-flow (before the callback completes the cleanup).
-    store.remove(AUTH_STORAGE_KEYS.OAUTH_CONTEXT);
+    store.remove(oauthContextKey());
 
     // Started before the end-session redirect below, which would otherwise leave no page to send it from.
     if (refreshToken) {
@@ -454,7 +457,7 @@ export class AuthService {
     };
     
     // The callback cannot complete without this state, so do not redirect when it was not stored.
-    if (!store.write(AUTH_STORAGE_KEYS.OAUTH_CONTEXT, oauthContext)) {
+    if (!store.write(oauthContextKey(), oauthContext)) {
       throw new Error('Could not store the OAuth sign-in state in session storage');
     }
 
@@ -482,7 +485,7 @@ export class AuthService {
     });
 
     // Clear OAuth context after successful token exchange
-    store.remove(AUTH_STORAGE_KEYS.OAUTH_CONTEXT);
+    store.remove(oauthContextKey());
 
     window.history.replaceState({}, '', AuthService._postSignInUrl(context.returnTo));
   }
