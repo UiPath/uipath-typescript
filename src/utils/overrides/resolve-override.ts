@@ -30,13 +30,17 @@ export interface LookupFolder {
   folderPath?: string;
 }
 
+/** The folder Solutions tooling places a Solution's own resources in before deploy. */
+const SOLUTION_FOLDER = 'solution_folder';
+
 /**
  * The override for a name-addressed lookup, or undefined when none applies.
  *
  * `lookupFolder` is the folder the caller named in any form, by id, key or path; it defaults to
- * `folderPath`. A lookup that names no folder asks for the resource of the app's own solution, so
- * an `unavailable` entry stops it here, before any request, with a {@link ValidationError}. A
- * lookup that names a folder asks for a tenant resource and passes the entry by.
+ * `folderPath`. A lookup that names no folder, or the Solution's own (`solution_folder`), asks for
+ * a resource of the app's Solution, so an `unavailable` entry stops it here, before any request,
+ * with a {@link ValidationError}. A lookup that names another folder asks for a tenant resource
+ * and passes the entry by.
  */
 export function resolveOverride(
   resourceType: string,
@@ -58,7 +62,7 @@ export function resolveOverride(
   const entry = (scopedKey && table[scopedKey]) ?? table[unscopedKey];
   if (!entry) return undefined;
 
-  if (entry.unavailable && !hasFolderOption(lookupFolder)) {
+  if (entry.unavailable && !namesOtherFolder(lookupFolder)) {
     throw new ValidationError({ message: unavailableMessage(resourceType, name, entry.unavailable) });
   }
 
@@ -66,6 +70,10 @@ export function resolveOverride(
     name: entry.name,
     folderPath: entry.folderPath,
   };
+}
+
+function namesOtherFolder({ folderId, folderKey, folderPath }: LookupFolder): boolean {
+  return hasFolderOption({ folderId, folderKey, folderPath: folderPath?.trim() === SOLUTION_FOLDER ? undefined : folderPath });
 }
 
 function unavailableMessage(resourceType: string, name: string, reason: string): string {

@@ -207,6 +207,15 @@ describe('FolderScopedService getByName override resolution', () => {
     expect(requestedHeaders()[FOLDER_KEY]).toBe(ASSET_TEST_CONSTANTS.FOLDER_KEY);
   });
 
+  it("stops a handle declared in the Solution's own folder", async () => {
+    installOverrides({ [UNSCOPED_KEY]: { unavailable: OVERRIDE_TEST_CONSTANTS.UNAVAILABLE_REASON_PREVIEW } });
+
+    await expect(
+      assetService.getByName(resource.asset({ name: ASSET_TEST_CONSTANTS.ASSET_NAME, folderPath: 'solution_folder' })),
+    ).rejects.toBeInstanceOf(ValidationError);
+    expect(mockApiClient.get).not.toHaveBeenCalled();
+  });
+
   it('stops a handle declared without a folder even when the call names one — its declaration places it in the solution', async () => {
     installOverrides({ [UNSCOPED_KEY]: { unavailable: OVERRIDE_TEST_CONSTANTS.UNAVAILABLE_REASON_PREVIEW } });
 

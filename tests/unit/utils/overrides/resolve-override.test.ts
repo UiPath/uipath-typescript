@@ -145,6 +145,11 @@ describe('resolveOverride — unavailable entries', () => {
     expect(() => resolveOverride('Process', 'Invoices', '.')).toThrow(PREVIEW_MESSAGE);
   });
 
+  it("stops a lookup that names the Solution's own folder, as its tooling spells it", () => {
+    install(() => PREVIEW);
+    expect(() => resolveOverride('Process', 'Invoices', 'solution_folder')).toThrow(PREVIEW_MESSAGE);
+  });
+
   it('lets a lookup that names a folder by path through, without redirecting it', () => {
     install(() => PREVIEW);
     expect(resolveOverride('Process', 'Invoices', TEST_CONSTANTS.FOLDER_PATH)).toEqual({ name: undefined, folderPath: undefined });

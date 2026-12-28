@@ -111,7 +111,7 @@ An entry can instead mark a resource as unavailable where the code runs, with an
 <script id="uipath-overrides" type="application/json">{"process.InvoiceApproval": {"unavailable": "preview"}}</script>
 ```
 
-A call that names no folder, or a handle declared without one, then fails before any request with a `ValidationError` that says to deploy the Solution. A call that names a folder by id, key or path is asking for a tenant resource of the same name and goes through.
+A call that names no folder, or a handle declared without one, then fails before any request with a `ValidationError` that says to deploy the Solution. So does one that names the Solution's own folder, `solution_folder`. A call that names another folder by id, key or path is asking for a tenant resource of the same name and goes through.
 
 ## Limits
 
