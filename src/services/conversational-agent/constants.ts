@@ -7,7 +7,9 @@
  */
 export const WEBSOCKET_EVENTS = {
   /** Main event for conversation messages */
-  CONVERSATION_EVENT: 'ConversationEvent'
+  CONVERSATION_EVENT: 'ConversationEvent',
+  /** Sends a refreshed token so the server rebinds a live socket's session */
+  REAUTHORIZE: 'reauthorize'
 } as const;
 
 /**

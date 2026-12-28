@@ -25,7 +25,7 @@ interface MockableTokenManager {
   getToken: () => string | undefined;
   hasValidToken: () => boolean;
   getValidToken: () => Promise<string>;
-  onTokenChange: (listener: (tokenInfo: TokenInfo | undefined) => void) => void;
+  onTokenChange: (listener: (tokenInfo: TokenInfo | undefined) => void) => () => void;
   onDebugJobKey?: (listener: (jobKey: string) => void) => void;
 }
 
@@ -73,7 +73,7 @@ const createMockTokenManager = (overrides?: Partial<MockableTokenManager>): Toke
     getToken: vi.fn().mockReturnValue('mock-access-token'),
     hasValidToken: vi.fn().mockReturnValue(true),
     getValidToken: vi.fn().mockResolvedValue(TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN),
-    onTokenChange: vi.fn(),
+    onTokenChange: vi.fn(() => vi.fn()),
     onDebugJobKey: vi.fn(),
     ...overrides,
   };

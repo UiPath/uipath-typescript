@@ -5,12 +5,12 @@
 import type { Socket } from 'socket.io-client';
 import type { IUiPath } from '@/core/types';
 import { assertTenant } from '@/core/http/request-path';
-import { BaseWebSocket } from '@/core/websocket';
+import { BaseWebSocket, ConnectionStatus } from '@/core/websocket';
 import type { ConversationalAgentOptions } from '@/models/conversational-agent';
 import { SDKInternalsRegistry } from '@/core/internals';
 
 import { WEBSOCKET_QUERY_PARAMS } from '@/utils/constants/headers';
-import { WEBSOCKET_LOGGER_PREFIX } from '../../constants';
+import { WEBSOCKET_EVENTS, WEBSOCKET_LOGGER_PREFIX } from '@/services/conversational-agent/constants';
 
 /**
  * WebSocket session for Conversational Agent
@@ -19,6 +19,7 @@ export class WebSocketSession extends BaseWebSocket {
   private _externalUserId?: string;
   private _surfaceName?: string;
   private _surfaceVersion?: string;
+  private _stopTokenSync: (() => void) | null = null;
 
   /**
    * Creates an instance of the WebSocketSession.
@@ -41,6 +42,17 @@ export class WebSocketSession extends BaseWebSocket {
     this._externalUserId = options?.externalUserId;
     this._surfaceName = options?.surfaceName;
     this._surfaceVersion = options?.surfaceVersion;
+
+    // Follow token changes only while connected, so a dropped session isn't kept alive by the listener.
+    this.onConnectionStatusChanged((status) => {
+      if (status === ConnectionStatus.Connected) {
+        this._stopTokenSync ??= this._tokenManager.onTokenChange(() => this.syncSocketToken());
+        // A token set during a reconnect handshake was skipped while disconnected.
+        this.syncSocketToken();
+      } else if (status === ConnectionStatus.Disconnected) {
+        this.stopTokenSync();
+      }
+    });
   }
 
   /**
@@ -81,9 +93,68 @@ export class WebSocketSession extends BaseWebSocket {
   }
 
   /**
+   * Sends the current token on `socket` when it authenticated with an older one, since the
+   * server keeps a socket's handshake token for the life of that socket.
+   *
+   * @param socket - Socket to refresh
+   */
+  reauthorizeIfStale(socket: Socket): void {
+    // socket.io buffers emits while disconnected and replays them after the next handshake,
+    // which could put an older token back on the socket.
+    if (!socket.connected) {
+      return;
+    }
+    const token = this._tokenManager.getToken();
+    if (!token || token === this._socketTokens.get(socket)) {
+      return;
+    }
+    socket.emit(WEBSOCKET_EVENTS.REAUTHORIZE, { token });
+    this._socketTokens.set(socket, token);
+  }
+
+  /**
+   * Stops following token changes when the current socket drops; a reconnect starts again.
+   * A winding-down socket that drops leaves the current socket's listener alone.
+   */
+  protected override onSocketDisconnected(socket: Socket): void {
+    if (socket === this._socket) {
+      this.stopTokenSync();
+    }
+  }
+
+  /**
+   * Keeps the token in `reauthorize` events out of debug logs.
+   */
+  protected override outgoingLogData(event: string, data: unknown): unknown {
+    return event === WEBSOCKET_EVENTS.REAUTHORIZE ? '[REDACTED]' : data;
+  }
+
+  /**
    * Auto-connects when getConnectedSocket is called while disconnected
    */
   protected override onDisconnectedWhileWaiting(): void {
     this.connect();
+  }
+
+  /**
+   * Removes the token change listener, if any.
+   */
+  private stopTokenSync(): void {
+    this._stopTokenSync?.();
+    this._stopTokenSync = null;
+  }
+
+  /**
+   * Pushes a changed token to the connected socket. Runs inside `updateToken()`, so it never throws.
+   */
+  private syncSocketToken(): void {
+    if (!this._socket) {
+      return;
+    }
+    try {
+      this.reauthorizeIfStale(this._socket);
+    } catch (error) {
+      this._logger.warn('Failed to send the refreshed token:', error);
+    }
   }
 }

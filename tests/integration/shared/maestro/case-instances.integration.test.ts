@@ -11,8 +11,8 @@ import { isValidationError } from '@/core/errors';
 
 const modes: InitMode[] = ['v0', 'v1'];
 
-// A full integration leg finishes well inside an hour, so a Running fixture instance
-// older than this cannot be held by a concurrent run.
+// A full integration leg finishes well inside an hour, so a fixture instance older
+// than this was not started by a run still in flight.
 const ORPHAN_MIN_AGE_MS = 60 * 60 * 1000;
 
 // An instance in one of these states does not run again on its own
@@ -127,10 +127,13 @@ describeIntegration('Maestro Case Instances - Integration Tests', 'both', modes,
         processKey: config.maestroCompletedCaseProcessKey,
         pageSize: 20,
       });
+      // A younger one may be the instance a concurrent leg started for its own reopen test
+      const orphanMinAge = Date.now() - ORPHAN_MIN_AGE_MS;
       const completedOrphan = existing.items.find(
         (inst) =>
           inst.latestRunStatus === InstanceStatus.COMPLETED &&
-          inst.folderKey === config.folderKey
+          inst.folderKey === config.folderKey &&
+          new Date(inst.startedTime).getTime() < orphanMinAge
       );
       if (completedOrphan) {
         seededCompletedJobKey = completedOrphan.instanceId;

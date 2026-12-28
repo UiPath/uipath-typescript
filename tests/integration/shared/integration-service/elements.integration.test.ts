@@ -60,7 +60,21 @@ describeIntegration('Integration Service Elements - Integration Tests', 'user', 
     if (instanceObjects.length === 0) {
       throw new Error(`Connection ${connectionId} exposes no objects — cannot exercise instance tests.`);
     }
-    instanceObjectName = config.integrationServiceTestElementsObjectName ?? instanceObjects[0].name;
+    // The connection can also list tenant data that other suites create and delete while
+    // this one runs, so without an env name take an object the connector itself defines.
+    const envObjectName = config.integrationServiceTestElementsObjectName;
+    const connectorObjectNames = new Set(objects.map((object) => object.name));
+    const instanceObject = instanceObjects.find((object) =>
+      envObjectName ? object.name === envObjectName : connectorObjectNames.has(object.name),
+    );
+    if (!instanceObject) {
+      throw new Error(
+        `Connection ${connectionId} does not list ${
+          envObjectName ?? "any of the connector's objects"
+        } — cannot exercise instance tests.`,
+      );
+    }
+    instanceObjectName = instanceObject.name;
 
     eventObjects = await elements.getEventObjects(elementKey, eventOperation);
     if (eventObjects.length === 0) {
@@ -133,10 +147,12 @@ describeIntegration('Integration Service Elements - Integration Tests', 'user', 
   });
 
   describe('instance methods given a resource.connection() handle', () => {
-    it('getInstanceObjects should list the same objects as for the connection id', async () => {
+    // The connection's lists change while other suites run, so the two list tests look
+    // for one known object instead of comparing whole lists.
+    it('getInstanceObjects should list the object the suite reads by connection id', async () => {
       const result = await elements.getInstanceObjects(connection, elementKey);
 
-      expect(result.map((object) => object.name)).toEqual(instanceObjects.map((object) => object.name));
+      expect(result.map((object) => object.name)).toContain(instanceObjectName);
     });
 
     it('getInstanceObjectMetadata should return the object the handle names', async () => {
@@ -145,10 +161,10 @@ describeIntegration('Integration Service Elements - Integration Tests', 'user', 
       expect(result.name).toBe(instanceObjectName);
     });
 
-    it('getInstanceEventObjects should list the same event objects as for the connection id', async () => {
+    it('getInstanceEventObjects should list the event object the suite reads by connection id', async () => {
       const result = await elements.getInstanceEventObjects(connection, elementKey, eventOperation);
 
-      expect(result.map((object) => object.name)).toEqual(instanceEventObjects.map((object) => object.name));
+      expect(result.map((object) => object.name)).toContain(instanceEventObjectName);
     });
 
     it('getInstanceEventObjectMetadata should return the event object the handle names', async () => {

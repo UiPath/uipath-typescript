@@ -41,7 +41,7 @@ export abstract class AsyncToolCallEventHelper extends ConversationEventHelperBa
   }
 
   /**
-   * ToolCallStartEvent used to initialize the AsyncToolCallEventHelper. Throws an ConversationEventValidationError if
+   * ToolCallStartEvent used to initialize the AsyncToolCallEventHelper. Throws a ConversationEventValidationError if
    * some other sub-event was received before the start event, which shouldn't happen under normal circumstances.
    */
   public get startEvent(): MakeRequired<ToolCallStartEvent, 'timestamp'> {

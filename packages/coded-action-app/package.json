@@ -1,6 +1,6 @@
 {
   "name": "@uipath/coded-action-app",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "UiPath package to be used for viewing coded action apps in Action Center",
   "license": "MIT",
   "type": "module",

@@ -17,6 +17,7 @@ const mockSession = {
   removeEventListeners: vi.fn(),
   clearEventListeners: vi.fn(),
   getConnectedSocket: vi.fn(),
+  reauthorizeIfStale: vi.fn(),
   deprecateSocket: vi.fn(),
   disconnect: vi.fn(),
   setLogLevel: vi.fn(),
@@ -145,6 +146,19 @@ describe('SessionManager Unit Tests', () => {
         WEBSOCKET_EVENTS.CONVERSATION_EVENT,
         event
       );
+    });
+
+    it('should reauthorize the socket before emitting the event', async () => {
+      const mockSocket = createMockSocket();
+      mockSession.getConnectedSocket.mockResolvedValue(mockSocket);
+
+      const manager = new SessionManager(mockInstance);
+      manager.emitEvent({ conversationId: 'conv-1', startSession: { capabilities: {} } });
+      await flushPromises();
+
+      expect(mockSession.reauthorizeIfStale).toHaveBeenCalledWith(mockSocket);
+      expect(mockSession.reauthorizeIfStale.mock.invocationCallOrder[0])
+        .toBeLessThan(mockSocket.emit.mock.invocationCallOrder[0]);
     });
 
     it('should release socket when event has endSession', async () => {

@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import '@tests/utils/document';
 import { memorySessionStorage } from '../../../utils/session-storage';
 import { AuthService } from '../../../../src/core/auth/service';
 import { ExecutionContext } from '../../../../src/core/context/execution';

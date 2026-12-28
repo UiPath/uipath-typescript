@@ -73,7 +73,7 @@ export abstract class MessageEventHelper extends ConversationEventHelperBase<
   }
 
   /**
-   * MessageStartEvent used to initialize the MessageEventHelper. Throws an ConversationEventValidationError if some
+   * MessageStartEvent used to initialize the MessageEventHelper. Throws a ConversationEventValidationError if some
    * other sub-event was received before the start event, which shouldn't happen under normal circumstances.
    */
   public get startEvent(): MakeRequired<MessageStartEvent, 'timestamp'> {
