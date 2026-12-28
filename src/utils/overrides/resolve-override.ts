@@ -80,7 +80,7 @@ function unavailableMessage(resourceType: string, name: string, reason: string):
   // Handles pass their lowercase kind (`process`), services their label (`Process`).
   const label = `${resourceType.charAt(0).toUpperCase()}${resourceType.slice(1)} "${name}"`;
   return reason === 'preview'
-    ? `${label} is part of this solution and is not available in preview. Deploy the solution to use it.`
+    ? `${label} is part of this solution and is not available in preview. Debug or deploy the solution to use it.`
     : `${label} is not available where this app runs.`;
 }
 

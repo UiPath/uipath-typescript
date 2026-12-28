@@ -132,9 +132,9 @@ describe('resolveOverride — unavailable entries', () => {
   const { UNAVAILABLE_REASON_PREVIEW, UNAVAILABLE_REASON_UNKNOWN } = OVERRIDE_TEST_CONSTANTS;
   const PREVIEW: ResourceOverrides = { 'process.Invoices': { unavailable: UNAVAILABLE_REASON_PREVIEW } };
   const PREVIEW_MESSAGE =
-    'Process "Invoices" is part of this solution and is not available in preview. Deploy the solution to use it.';
+    'Process "Invoices" is part of this solution and is not available in preview. Debug or deploy the solution to use it.';
 
-  it('stops a lookup that names no folder with a ValidationError that says to deploy the solution', () => {
+  it('stops a lookup that names no folder with a ValidationError that says to debug or deploy the solution', () => {
     install(() => PREVIEW);
     expect(() => resolveOverride('Process', 'Invoices')).toThrow(ValidationError);
     expect(() => resolveOverride('Process', 'Invoices')).toThrow(PREVIEW_MESSAGE);

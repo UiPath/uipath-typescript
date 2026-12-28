@@ -23,7 +23,7 @@ export const OVERRIDE_TEST_CONSTANTS = {
   UNAVAILABLE_REASON_PREVIEW: 'preview',
 
   /** What the SDK says when it stops a lookup of a resource marked unavailable in preview. */
-  UNAVAILABLE_PREVIEW_MESSAGE: /is part of this solution and is not available in preview\. Deploy the solution to use it\.$/,
+  UNAVAILABLE_PREVIEW_MESSAGE: /is part of this solution and is not available in preview\. Debug or deploy the solution to use it\.$/,
 
   /** A reason the SDK has no wording of its own for. */
   UNAVAILABLE_REASON_UNKNOWN: 'elsewhere',
