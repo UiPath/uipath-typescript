@@ -533,6 +533,20 @@ describe('OntologyService Unit Tests', () => {
       }
     });
 
+    it('should stop a lookup of an ontology marked unavailable before any request when the call names no folder', async () => {
+      const OVERRIDE_KEY = Symbol.for(OVERRIDE_TEST_CONSTANTS.CHANNEL_KEY);
+      (globalThis as Record<symbol, unknown>)[OVERRIDE_KEY] = () => ({
+        [`ontology.${ONTOLOGY_TEST_CONSTANTS.ONTOLOGY_NAME}`]: { unavailable: OVERRIDE_TEST_CONSTANTS.UNAVAILABLE_REASON_PREVIEW },
+      });
+
+      try {
+        await expect(service.getByName(ONTOLOGY_TEST_CONSTANTS.ONTOLOGY_NAME)).rejects.toThrow(OVERRIDE_TEST_CONSTANTS.UNAVAILABLE_PREVIEW_MESSAGE);
+        expect(mockApiClient.get).not.toHaveBeenCalled();
+      } finally {
+        delete (globalThis as Record<symbol, unknown>)[OVERRIDE_KEY];
+      }
+    });
+
     it('should match an override scoped to the folderPath the caller gives', async () => {
       const OVERRIDE_KEY = Symbol.for(OVERRIDE_TEST_CONSTANTS.CHANNEL_KEY);
       (globalThis as Record<symbol, unknown>)[OVERRIDE_KEY] = () => ({

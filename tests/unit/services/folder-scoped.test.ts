@@ -9,7 +9,7 @@ import { ASSET_TEST_CONSTANTS } from '../../utils/constants/assets';
 import { OVERRIDE_TEST_CONSTANTS } from '../../utils/constants/overrides';
 import { TEST_CONSTANTS } from '../../utils/constants/common';
 import { FOLDER_ID, FOLDER_KEY, FOLDER_PATH_ENCODED } from '../../../src/utils/constants/headers';
-import { NotFoundError, ValidationError } from '../../../src/core/errors';
+import { NotFoundError } from '../../../src/core/errors';
 import { resource } from '@/resources';
 import type { AssetGetByNameOptions } from '../../../src/models/orchestrator/assets.types';
 import type { ResourceOverrides } from '../../../src/utils/overrides/overrides.types';
@@ -194,7 +194,7 @@ describe('FolderScopedService getByName override resolution', () => {
   it('stops a lookup of a resource marked unavailable before any request when the call names no folder', async () => {
     installOverrides({ [UNSCOPED_KEY]: { unavailable: OVERRIDE_TEST_CONSTANTS.UNAVAILABLE_REASON_PREVIEW } });
 
-    await expect(assetService.getByName(ASSET_TEST_CONSTANTS.ASSET_NAME)).rejects.toBeInstanceOf(ValidationError);
+    await expect(assetService.getByName(ASSET_TEST_CONSTANTS.ASSET_NAME)).rejects.toThrow(OVERRIDE_TEST_CONSTANTS.UNAVAILABLE_PREVIEW_MESSAGE);
     expect(mockApiClient.get).not.toHaveBeenCalled();
   });
 
@@ -212,7 +212,7 @@ describe('FolderScopedService getByName override resolution', () => {
 
     await expect(
       assetService.getByName(resource.asset({ name: ASSET_TEST_CONSTANTS.ASSET_NAME, folderPath: 'solution_folder' })),
-    ).rejects.toBeInstanceOf(ValidationError);
+    ).rejects.toThrow(OVERRIDE_TEST_CONSTANTS.UNAVAILABLE_PREVIEW_MESSAGE);
     expect(mockApiClient.get).not.toHaveBeenCalled();
   });
 
@@ -223,7 +223,7 @@ describe('FolderScopedService getByName override resolution', () => {
       assetService.getByName(resource.asset({ name: ASSET_TEST_CONSTANTS.ASSET_NAME }), {
         folderKey: ASSET_TEST_CONSTANTS.FOLDER_KEY,
       }),
-    ).rejects.toBeInstanceOf(ValidationError);
+    ).rejects.toThrow(OVERRIDE_TEST_CONSTANTS.UNAVAILABLE_PREVIEW_MESSAGE);
     expect(mockApiClient.get).not.toHaveBeenCalled();
   });
 });

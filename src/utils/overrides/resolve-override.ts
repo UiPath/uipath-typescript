@@ -46,7 +46,7 @@ export function resolveOverride(
   resourceType: string,
   name: string,
   folderPath?: string,
-  lookupFolder: LookupFolder = { folderPath },
+  lookupFolder?: LookupFolder,
 ): ResourceOverride | undefined {
   const table = readOverrides();
   if (!table) return undefined;
@@ -62,7 +62,7 @@ export function resolveOverride(
   const entry = (scopedKey && table[scopedKey]) ?? table[unscopedKey];
   if (!entry) return undefined;
 
-  if (entry.unavailable && !namesOtherFolder(lookupFolder)) {
+  if (entry.unavailable && !namesOtherFolder(lookupFolder ?? { folderPath })) {
     throw new ValidationError({ message: unavailableMessage(resourceType, name, entry.unavailable) });
   }
 

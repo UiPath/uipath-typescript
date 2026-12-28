@@ -908,12 +908,10 @@ describe('ProcessService Unit Tests', () => {
       });
 
       try {
-        await expect(service.start({ name: PROCESS_TEST_CONSTANTS.PROCESS_NAME } as ProcessRef)).rejects.toBeInstanceOf(
-          ValidationError,
-        );
+        await expect(service.start({ name: PROCESS_TEST_CONSTANTS.PROCESS_NAME } as ProcessRef)).rejects.toThrow(OVERRIDE_TEST_CONSTANTS.UNAVAILABLE_PREVIEW_MESSAGE);
         await expect(
           service.start({ processName: PROCESS_TEST_CONSTANTS.PROCESS_NAME } as ProcessStartRequest),
-        ).rejects.toBeInstanceOf(ValidationError);
+        ).rejects.toThrow(OVERRIDE_TEST_CONSTANTS.UNAVAILABLE_PREVIEW_MESSAGE);
         expect(mockApiClient.post).not.toHaveBeenCalled();
       } finally {
         delete (globalThis as Record<symbol, unknown>)[OVERRIDE_KEY];

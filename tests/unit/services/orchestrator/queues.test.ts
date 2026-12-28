@@ -789,7 +789,7 @@ describe('QueueService Unit Tests', () => {
         await expect(queueService.insertItemByName(
           QUEUE_TEST_CONSTANTS.QUEUE_NAME,
           QUEUE_TEST_CONSTANTS.ITEM_SPECIFIC_CONTENT,
-        )).rejects.toBeInstanceOf(ValidationError);
+        )).rejects.toThrow(OVERRIDE_TEST_CONSTANTS.UNAVAILABLE_PREVIEW_MESSAGE);
         expect(mockApiClient.post).not.toHaveBeenCalled();
       } finally {
         delete (globalThis as Record<symbol, unknown>)[OVERRIDE_KEY];
@@ -1126,6 +1126,20 @@ describe('QueueService Unit Tests', () => {
         { name: QUEUE_TEST_CONSTANTS.QUEUE_NAME },
         { folderId: TEST_CONSTANTS.FOLDER_ID }
       )).rejects.toThrow(TEST_CONSTANTS.ERROR_MESSAGE);
+    });
+
+    it('stops a transaction on a queue marked unavailable before any request when the call names no folder', async () => {
+      const OVERRIDE_KEY = Symbol.for(OVERRIDE_TEST_CONSTANTS.CHANNEL_KEY);
+      (globalThis as Record<symbol, unknown>)[OVERRIDE_KEY] = () => ({
+        [`queue.${QUEUE_TEST_CONSTANTS.QUEUE_NAME}`]: { unavailable: OVERRIDE_TEST_CONSTANTS.UNAVAILABLE_REASON_PREVIEW },
+      });
+
+      try {
+        await expect(queueService.startTransaction({ name: QUEUE_TEST_CONSTANTS.QUEUE_NAME })).rejects.toThrow(OVERRIDE_TEST_CONSTANTS.UNAVAILABLE_PREVIEW_MESSAGE);
+        expect(mockApiClient.post).not.toHaveBeenCalled();
+      } finally {
+        delete (globalThis as Record<symbol, unknown>)[OVERRIDE_KEY];
+      }
     });
 
     it('redirects both the wire name and folderPath header when a runtime override matches the {name} ref', async () => {
