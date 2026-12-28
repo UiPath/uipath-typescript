@@ -43,6 +43,12 @@ describe('AttachmentService Unit Tests', () => {
     vi.clearAllMocks();
   });
 
+  // A service whose configured base URL is an Automation Cloud API gateway
+  const createGatewayService = () =>
+    new AttachmentService(
+      createServiceTestDependencies({ baseUrl: ATTACHMENT_TEST_CONSTANTS.GATEWAY_BASE_URL }).instance
+    );
+
   describe('getById', () => {
     it('should get attachment by ID successfully with all fields mapped correctly', async () => {
       const mockAttachment = createMockRawAttachment();
@@ -419,6 +425,27 @@ describe('AttachmentService Unit Tests', () => {
       expect(fetchMock).not.toHaveBeenCalled();
     });
 
+    it('should send Authorization to the platform host of an API gateway base URL', async () => {
+      mockApiClient.post.mockResolvedValue(
+        createMockRawAttachment({
+          BlobFileAccess: {
+            Uri: ATTACHMENT_TEST_CONSTANTS.GATEWAY_PLATFORM_ADDRESS,
+            Verb: 'PUT',
+            RequiresAuth: true,
+          },
+        })
+      );
+
+      await createGatewayService().create(ATTACHMENT_TEST_CONSTANTS.ATTACHMENT_NAME, uploadBody);
+
+      expect(fetchMock).toHaveBeenCalledWith(
+        ATTACHMENT_TEST_CONSTANTS.GATEWAY_PLATFORM_ADDRESS,
+        expect.objectContaining({
+          headers: { Authorization: `Bearer ${TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN}` },
+        })
+      );
+    });
+
     it('should map a rejected upload to a NetworkError without the URI', async () => {
       fetchMock.mockRejectedValue(
         new TypeError(`Failed to parse URL from ${ATTACHMENT_TEST_CONSTANTS.BLOB_URI}`)
@@ -546,6 +573,42 @@ describe('AttachmentService Unit Tests', () => {
       expect(warn.mock.calls).toEqual([
         ['Could not compare the attachment storage address with the configured base URL'],
       ]);
+      expect(mockApiClient.getValidToken).not.toHaveBeenCalled();
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it('should send Authorization to the platform host of an API gateway base URL', async () => {
+      mockApiClient.get.mockResolvedValue(
+        createMockDownloadableAttachment({
+          Uri: ATTACHMENT_TEST_CONSTANTS.GATEWAY_PLATFORM_ADDRESS,
+          RequiresAuth: true,
+        })
+      );
+
+      await createGatewayService().downloadById(ATTACHMENT_ID);
+
+      expect(fetchMock).toHaveBeenCalledWith(
+        ATTACHMENT_TEST_CONSTANTS.GATEWAY_PLATFORM_ADDRESS,
+        expect.any(Object)
+      );
+      expect(sentHeaders()).toEqual({ Authorization: `Bearer ${TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN}` });
+    });
+
+    it('should refuse the platform host of another environment for an API gateway base URL', async () => {
+      mockApiClient.get.mockResolvedValue(
+        createMockDownloadableAttachment({
+          Uri: ATTACHMENT_TEST_CONSTANTS.OTHER_PLATFORM_ADDRESS,
+          RequiresAuth: true,
+        })
+      );
+
+      const error = await createGatewayService().downloadById(ATTACHMENT_ID).catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(ServerError);
+      expect(error).toHaveProperty(
+        'message',
+        `Attachment ${ATTACHMENT_ID} asks for credentials on a storage address outside the configured origin`
+      );
       expect(mockApiClient.getValidToken).not.toHaveBeenCalled();
       expect(fetchMock).not.toHaveBeenCalled();
     });

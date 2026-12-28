@@ -42,7 +42,9 @@ export interface AttachmentServiceModel {
    * `jobs.linkAttachment()` is only needed to attach it to a further job later.
    *
    * The SDK token is sent to the upload address only when Orchestrator asks for
-   * it and the address is on the configured base URL. Any other address that
+   * it and the address is on the configured base URL. When the base URL is an
+   * Automation Cloud API gateway, such as `https://api.uipath.com`, its platform
+   * host (`https://cloud.uipath.com`) is accepted too. Any other address that
    * asks for the token throws a `ServerError`, and nothing is sent to it.
    *
    * @param name - File name to store the attachment under, including its extension
@@ -82,7 +84,9 @@ export interface AttachmentServiceModel {
    * held in memory.
    *
    * The SDK token is sent to the storage address only when Orchestrator asks
-   * for it and the address is on the configured base URL. Any other address
+   * for it and the address is on the configured base URL. When the base URL is
+   * an Automation Cloud API gateway, such as `https://api.uipath.com`, its
+   * platform host (`https://cloud.uipath.com`) is accepted too. Any other address
    * that asks for the token throws a `ServerError`, and nothing is sent to it.
    *
    * @param id - The UUID of the attachment to download

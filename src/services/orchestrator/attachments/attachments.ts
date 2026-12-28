@@ -20,7 +20,7 @@ import {
   arrayDictionaryToRecord,
 } from '../../../utils/transform';
 import { ORCHESTRATOR_ATTACHMENT_ENDPOINTS } from '../../../utils/constants/endpoints';
-import { ODATA_PREFIX } from '../../../utils/constants/common';
+import { API_GATEWAY_PLATFORM_HOSTS, ODATA_PREFIX } from '../../../utils/constants/common';
 import { createHeaders } from '../../../utils/http/headers';
 import { FOLDER_ID } from '../../../utils/constants/headers';
 import { track } from '../../../core/telemetry';
@@ -33,7 +33,10 @@ import { BucketMap } from '../../../models/orchestrator/buckets.constants';
 import type { IUiPath } from '@/core/types';
 
 export class AttachmentService extends BaseService implements AttachmentServiceModel {
-  /** Configured SDK origin, the only host a blob transfer may send the token to. */
+  /**
+   * Configured SDK base URL. A blob transfer sends the token only to its origin,
+   * or to its platform host when it is an API gateway.
+   */
   private readonly baseUrl: string;
 
   /**
@@ -214,8 +217,8 @@ export class AttachmentService extends BaseService implements AttachmentServiceM
         : { ...rawHeaders };
 
     if (blobFileAccess.requiresAuth) {
-      // The URI is server-provided: the token goes only to the configured origin
-      if (!this.onBaseOrigin(blobFileAccess.uri)) {
+      // The URI is server-provided: the token goes only to a trusted origin
+      if (!this.onTrustedOrigin(blobFileAccess.uri)) {
         throw new ServerError({
           message: `Attachment ${id} asks for credentials on a storage address outside the configured origin`,
         });
@@ -226,10 +229,17 @@ export class AttachmentService extends BaseService implements AttachmentServiceM
     return requestHeaders;
   }
 
-  private onBaseOrigin(uri: string): boolean {
+  private onTrustedOrigin(uri: string): boolean {
     try {
       // Orchestrator sends an absolute address, so a relative one is refused, not resolved
-      return new URL(uri).origin === new URL(this.baseUrl).origin;
+      const target = new URL(uri).origin;
+      const base = new URL(this.baseUrl);
+      if (target === base.origin) {
+        return true;
+      }
+      // An API gateway base URL gets its storage addresses on the platform host
+      const platformHost = API_GATEWAY_PLATFORM_HOSTS.get(base.hostname);
+      return platformHost !== undefined && target === `https://${platformHost}`;
     } catch {
       // The caught error is not logged because its message can contain the URI
       console.warn('Could not compare the attachment storage address with the configured base URL');
