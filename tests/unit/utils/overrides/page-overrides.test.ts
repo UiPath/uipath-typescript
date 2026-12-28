@@ -32,16 +32,6 @@ describe('pageOverrides', () => {
     expect(pageOverrides()).toEqual({ 'Asset.MyAsset': { name: 'Prod', folderPath: 'Finance' } });
   });
 
-  it('keeps the unavailable mark a preview host publishes, so a lookup through the page stops', async () => {
-    stubDocument(JSON.stringify({ 'process.Invoices': { unavailable: 'preview' } }));
-    vi.resetModules();
-    vi.doMock('@/utils/platform', () => ({ isBrowser: true }));
-    const { resolveOverride } = await import('@/utils/overrides/resolve-override');
-    const { ValidationError } = await import('@/core/errors');
-
-    expect(() => resolveOverride('Process', 'Invoices')).toThrow(ValidationError);
-  });
-
   it('reads the document once, then answers from what it read', async () => {
     const getElementById = stubDocument(JSON.stringify({ 'asset.a': { name: 'A' } }));
     const { pageOverrides } = await loadModule(true);

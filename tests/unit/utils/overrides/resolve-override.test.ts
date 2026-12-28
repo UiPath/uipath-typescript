@@ -134,42 +134,26 @@ describe('resolveOverride — unavailable entries', () => {
   const PREVIEW_MESSAGE =
     'Process "Invoices" is part of this solution and is not available in preview. Debug or deploy the solution to use it.';
 
-  it('stops a lookup that names no folder with a ValidationError that says to debug or deploy the solution', () => {
+  const NO_REDIRECT = { name: undefined, folderPath: undefined };
+
+  it.each([
+    ['no folder', undefined, undefined],
+    ["'.', the folder the code runs in", '.', undefined],
+    ["the Solution's own folder, as its tooling spells it", 'solution_folder', undefined],
+    ['none in the folder it is given, whatever the key carries', undefined, {}],
+  ])('stops a lookup that names %s with a ValidationError that says to debug or deploy the solution', (_case, folderPath, lookupFolder) => {
     install(() => PREVIEW);
-    expect(() => resolveOverride('Process', 'Invoices')).toThrow(ValidationError);
-    expect(() => resolveOverride('Process', 'Invoices')).toThrow(PREVIEW_MESSAGE);
+    expect(() => resolveOverride('Process', 'Invoices', folderPath, lookupFolder)).toThrow(ValidationError);
+    expect(() => resolveOverride('Process', 'Invoices', folderPath, lookupFolder)).toThrow(PREVIEW_MESSAGE);
   });
 
-  it("stops a lookup that names '.', the folder the code runs in", () => {
+  it.each([
+    ['path', TEST_CONSTANTS.FOLDER_PATH, undefined],
+    ['key', undefined, { folderKey: TEST_CONSTANTS.FOLDER_KEY }],
+    ['id', undefined, { folderId: TEST_CONSTANTS.FOLDER_ID }],
+  ])('lets a lookup that names a folder by %s through, without redirecting it', (_case, folderPath, lookupFolder) => {
     install(() => PREVIEW);
-    expect(() => resolveOverride('Process', 'Invoices', '.')).toThrow(PREVIEW_MESSAGE);
-  });
-
-  it("stops a lookup that names the Solution's own folder, as its tooling spells it", () => {
-    install(() => PREVIEW);
-    expect(() => resolveOverride('Process', 'Invoices', 'solution_folder')).toThrow(PREVIEW_MESSAGE);
-  });
-
-  it('lets a lookup that names a folder by path through, without redirecting it', () => {
-    install(() => PREVIEW);
-    expect(resolveOverride('Process', 'Invoices', TEST_CONSTANTS.FOLDER_PATH)).toEqual({ name: undefined, folderPath: undefined });
-  });
-
-  it('lets a lookup that names a folder by key or id through, though the key carries no folder', () => {
-    install(() => PREVIEW);
-    expect(resolveOverride('Process', 'Invoices', undefined, { folderKey: TEST_CONSTANTS.FOLDER_KEY })).toEqual({
-      name: undefined,
-      folderPath: undefined,
-    });
-    expect(resolveOverride('Process', 'Invoices', undefined, { folderId: TEST_CONSTANTS.FOLDER_ID })).toEqual({
-      name: undefined,
-      folderPath: undefined,
-    });
-  });
-
-  it('judges by the folder it is given, not the one the key carries', () => {
-    install(() => PREVIEW);
-    expect(() => resolveOverride('Process', 'Invoices', undefined, {})).toThrow(PREVIEW_MESSAGE);
+    expect(resolveOverride('Process', 'Invoices', folderPath, lookupFolder)).toEqual(NO_REDIRECT);
   });
 
   it('names a handle kind with a capital, as the services label it', () => {
@@ -184,7 +168,7 @@ describe('resolveOverride — unavailable entries', () => {
 
   it('treats an empty reason as no mark', () => {
     install(() => ({ 'process.Invoices': { unavailable: '' } }));
-    expect(resolveOverride('Process', 'Invoices')).toEqual({ name: undefined, folderPath: undefined });
+    expect(resolveOverride('Process', 'Invoices')).toEqual(NO_REDIRECT);
   });
 });
 

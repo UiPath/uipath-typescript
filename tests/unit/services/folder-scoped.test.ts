@@ -207,23 +207,17 @@ describe('FolderScopedService getByName override resolution', () => {
     expect(requestedHeaders()[FOLDER_KEY]).toBe(ASSET_TEST_CONSTANTS.FOLDER_KEY);
   });
 
-  it("stops a handle declared in the Solution's own folder", async () => {
+  it("stops a handle declared without a folder or in the Solution's own, even when the call names one", async () => {
     installOverrides({ [UNSCOPED_KEY]: { unavailable: OVERRIDE_TEST_CONSTANTS.UNAVAILABLE_REASON_PREVIEW } });
 
-    await expect(
-      assetService.getByName(resource.asset({ name: ASSET_TEST_CONSTANTS.ASSET_NAME, folderPath: 'solution_folder' })),
-    ).rejects.toThrow(OVERRIDE_TEST_CONSTANTS.UNAVAILABLE_PREVIEW_MESSAGE);
-    expect(mockApiClient.get).not.toHaveBeenCalled();
-  });
-
-  it('stops a handle declared without a folder even when the call names one — its declaration places it in the solution', async () => {
-    installOverrides({ [UNSCOPED_KEY]: { unavailable: OVERRIDE_TEST_CONSTANTS.UNAVAILABLE_REASON_PREVIEW } });
-
-    await expect(
-      assetService.getByName(resource.asset({ name: ASSET_TEST_CONSTANTS.ASSET_NAME }), {
-        folderKey: ASSET_TEST_CONSTANTS.FOLDER_KEY,
-      }),
-    ).rejects.toThrow(OVERRIDE_TEST_CONSTANTS.UNAVAILABLE_PREVIEW_MESSAGE);
+    for (const handle of [
+      resource.asset({ name: ASSET_TEST_CONSTANTS.ASSET_NAME }),
+      resource.asset({ name: ASSET_TEST_CONSTANTS.ASSET_NAME, folderPath: 'solution_folder' }),
+    ]) {
+      await expect(assetService.getByName(handle, { folderKey: ASSET_TEST_CONSTANTS.FOLDER_KEY })).rejects.toThrow(
+        OVERRIDE_TEST_CONSTANTS.UNAVAILABLE_PREVIEW_MESSAGE,
+      );
+    }
     expect(mockApiClient.get).not.toHaveBeenCalled();
   });
 });
