@@ -114,47 +114,49 @@ describeIntegration('Ontologies - Integration Tests', 'user', modes, () => {
     });
   });
 
-  // These need a deployed ontology with operations in INTEGRATION_TEST_FOLDER_KEY; without one they skip.
-  describe('getOperations + getOperation + invokeOperation', () => {
-    let ontologyName: string | undefined;
-    let operations: OntologyOperationGetResponse[] = [];
+  // A deployed ontology in INTEGRATION_TEST_FOLDER_KEY with a READ operation that takes no required
+  // parameters, named by ONTOLOGY_TEST_OPERATIONS_ONTOLOGY. Without it these tests skip.
+  const operationsOntology = process.env.ONTOLOGY_TEST_OPERATIONS_ONTOLOGY;
+  describe.skipIf(!operationsOntology)(
+    'getOperations + getOperation + invokeOperation (needs ONTOLOGY_TEST_OPERATIONS_ONTOLOGY)',
+    () => {
+      const ontologyName = operationsOntology ?? '';
+      let operations: OntologyOperationGetResponse[] = [];
+      let read!: OntologyOperationGetResponse;
 
-    beforeAll(async () => {
-      const { items } = await ontologies.getAll({ folderKey, state: OntologyState.Deployed });
-      for (const ontology of items) {
-        const found = await ontologies.getOperations(ontology.name, { folderKey });
-        if (found.length > 0) {
-          ontologyName = ontology.name;
-          operations = found;
-          return;
+      beforeAll(async () => {
+        operations = await ontologies.getOperations(ontologyName, { folderKey });
+        const found = operations.find(
+          (operation) =>
+            operation.kind === OntologyOperationKind.Read && (operation.inputSchema?.required ?? []).length === 0
+        );
+        if (!found) {
+          throw new Error(
+            `Ontology '${ontologyName}' has no READ operation without required parameters; ONTOLOGY_TEST_OPERATIONS_ONTOLOGY must name one that does`
+          );
         }
-      }
-    });
+        read = found;
+      });
 
-    it('should list the operations with SDK field names and read one back by name', async (ctx) => {
-      if (ontologyName === undefined) return ctx.skip();
-      const [first] = operations;
+      it('should list the operations with SDK field names and read one back by name', async () => {
+        const [first] = operations;
 
-      expect(first).not.toHaveProperty('input_schema');
-      expect(first).not.toHaveProperty('output_schema');
-      expect(Object.values(OntologyOperationKind)).toContain(first.kind);
-      const fetched = await ontologies.getOperation(ontologyName, first.name, { folderKey });
-      expect(fetched.name).toBe(first.name);
-      expect(fetched.kind).toBe(first.kind);
-    });
+        expect(first).not.toHaveProperty('input_schema');
+        expect(first).not.toHaveProperty('output_schema');
+        expect(Object.values(OntologyOperationKind)).toContain(first.kind);
+        const fetched = await ontologies.getOperation(ontologyName, first.name, { folderKey });
+        expect(fetched.name).toBe(first.name);
+        expect(fetched.kind).toBe(first.kind);
+      });
 
-    it('should run a read operation that takes no required parameters', async (ctx) => {
-      const read = operations.find(
-        (operation) => operation.kind === OntologyOperationKind.Read && (operation.inputSchema?.required ?? []).length === 0
-      );
-      if (ontologyName === undefined || !read) return ctx.skip();
+      it('should run a read operation that takes no required parameters', async () => {
+        const answer = (await ontologies.invokeOperation(ontologyName, read.name, {}, { folderKey })) as OntologyInvokeReadOperationResponse;
 
-      const answer = (await ontologies.invokeOperation(ontologyName, read.name, {}, { folderKey })) as OntologyInvokeReadOperationResponse;
-
-      expect(Array.isArray(answer.columns)).toBe(true);
-      expect(Array.isArray(answer.rows)).toBe(true);
-      expect(typeof answer.rowCount).toBe('number');
-      expect(typeof answer.traceId).toBe('string');
-    });
-  });
+        expect(Array.isArray(answer.columns)).toBe(true);
+        expect(Array.isArray(answer.rows)).toBe(true);
+        expect(typeof answer.rowCount).toBe('number');
+        expect(typeof answer.traceId).toBe('string');
+      });
+    }
+  );
 });

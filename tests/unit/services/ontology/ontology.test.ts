@@ -936,15 +936,7 @@ describe('OntologyService Unit Tests', () => {
     });
 
     it('should redirect the ontology name and folder when a runtime override matches', async () => {
-      const OVERRIDE_KEY = Symbol.for(OVERRIDE_TEST_CONSTANTS.CHANNEL_KEY);
-      (globalThis as Record<symbol, unknown>)[OVERRIDE_KEY] = () => ({
-        [`ontology.${ONTOLOGY_TEST_CONSTANTS.ONTOLOGY_NAME}`]: {
-          name: OVERRIDE_TEST_CONSTANTS.TARGET_NAME,
-          folderPath: OVERRIDE_TEST_CONSTANTS.TARGET_FOLDER_PATH,
-        },
-      });
-
-      try {
+      await withOntologyOverride(async () => {
         mockApiClient.post.mockResolvedValue(createMockWriteAnswer());
 
         await service.invokeOperation(ONTOLOGY_TEST_CONSTANTS.ONTOLOGY_NAME, ONTOLOGY_TEST_CONSTANTS.OPERATION_NAME, {}, {
@@ -958,9 +950,7 @@ describe('OntologyService Unit Tests', () => {
             headers: { [FOLDER_PATH_ENCODED]: OVERRIDE_TEST_CONSTANTS.TARGET_FOLDER_PATH_ENCODED },
           })
         );
-      } finally {
-        delete (globalThis as Record<symbol, unknown>)[OVERRIDE_KEY];
-      }
+      });
     });
 
     it('should reject with ValidationError when the service refuses the parameters', async () => {

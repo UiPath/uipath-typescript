@@ -105,6 +105,7 @@ tests/integration/
    MAESTRO_TEST_PROCESS_KEY=
    ORCHESTRATOR_TEST_PROCESS_KEY=
    DATA_FABRIC_TEST_ENTITY_ID=
+   ONTOLOGY_TEST_OPERATIONS_ONTOLOGY=
    ```
 
 ### 4. Install Dependencies
@@ -407,6 +408,7 @@ passes `'both'` and runs under both.
 | `DATA_FABRIC_TEST_JOIN_FIELD_NAME` | Join key field on the base entity | (required for the join test) |
 | `DATA_FABRIC_TEST_JOIN_RELATED_ENTITY_NAME` | Related entity name to join in | (required for the join test) |
 | `DATA_FABRIC_TEST_JOIN_RELATED_FIELD_NAME` | Join key field on the related entity | (required for the join test) |
+| `ONTOLOGY_TEST_OPERATIONS_ONTOLOGY` | Name of a deployed ontology in `INTEGRATION_TEST_FOLDER_KEY` with a READ operation that takes no required parameters | (the Ontologies operations tests skip) |
 | `IDENTITY_TEST_USER_ID` | GUID of the user whose platform settings are read and round-tripped; must be in the test PAT's organization | (required for the Platform tests) |
 | `INTEGRATION_SERVICE_TEST_CONNECTOR_KEY` | Connector key (e.g. `uipath-uipath-orchestrator`) used by the Connectors and Execute tests; the connector must support HTTP requests | (required for those suites) |
 | `INTEGRATION_SERVICE_TEST_CONNECTION_ID` | Pre-existing connection id used by the Connections, Connectors and Execute suites; its folder also scopes the connection listings | (required for those suites) |
