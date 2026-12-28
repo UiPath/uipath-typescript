@@ -95,6 +95,7 @@ export class SessionManager {
     const emitAsync = async () => {
       try {
         const socket = await this._getSocket(event.conversationId);
+        this._session.reauthorizeIfStale(socket);
         socket.emit(WEBSOCKET_EVENTS.CONVERSATION_EVENT, event);
 
         // Release socket when user sends endSession

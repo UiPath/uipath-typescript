@@ -268,10 +268,18 @@ export class TokenManager {
   /**
    * Registers a listener called with the current token, then whenever the
    * token is set, loaded or cleared (with `undefined`).
+   *
+   * @returns A function that removes the listener
    */
-  onTokenChange(listener: (tokenInfo: TokenInfo | undefined) => void): void {
+  onTokenChange(listener: (tokenInfo: TokenInfo | undefined) => void): () => void {
     this.tokenChangeListeners.push(listener);
     listener(this.currentToken);
+    return () => {
+      const index = this.tokenChangeListeners.indexOf(listener);
+      if (index !== -1) {
+        this.tokenChangeListeners.splice(index, 1);
+      }
+    };
   }
 
   /** Registers a listener for the debug job key an Action Center host sends with the token of a debug task. */
@@ -299,7 +307,8 @@ export class TokenManager {
   private _updateExecutionContext(tokenInfo: TokenInfo | undefined): void {
     this.executionContext.set('tokenInfo', tokenInfo);
     if (tokenInfo) telemetryClient.setUserId(extractUserIdFromToken(tokenInfo.token));
-    this.tokenChangeListeners.forEach((listener) => listener(tokenInfo));
+    // Copy: a listener may remove itself while being notified.
+    this.tokenChangeListeners.slice().forEach((listener) => listener(tokenInfo));
   }
 
   /**

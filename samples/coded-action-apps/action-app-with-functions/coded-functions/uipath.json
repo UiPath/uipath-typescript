@@ -1,0 +1,14 @@
+{
+  "$schema": "https://cloud.uipath.com/draft/2024-12/uipath",
+  "packOptions": {
+    "fileExtensionsIncluded": [],
+    "filesIncluded": [],
+    "filesExcluded": [],
+    "directoriesExcluded": [],
+    "includeLockFile": true
+  },
+  "functions": {
+    "review-discount": "functions/review-discount.ts:default"
+  },
+  "targetRuntime": "javascript"
+}
