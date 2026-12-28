@@ -46,7 +46,7 @@ describe('AttachmentService Unit Tests', () => {
   // A service whose configured base URL is an Automation Cloud API gateway
   const createGatewayService = () =>
     new AttachmentService(
-      createServiceTestDependencies({ baseUrl: ATTACHMENT_TEST_CONSTANTS.GATEWAY_BASE_URL }).instance
+      createServiceTestDependencies({ baseUrl: TEST_CONSTANTS.GATEWAY_BASE_URL }).instance
     );
 
   describe('getById', () => {

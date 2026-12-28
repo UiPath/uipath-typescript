@@ -449,6 +449,26 @@ describe('ConversationalAgentService Unit Tests', () => {
       expect(fetchMock).not.toHaveBeenCalled();
     });
 
+    it('sends the token to the platform host of an API gateway base URL', async () => {
+      const fetchMock = vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        statusText: 'OK',
+        blob: async () => new Blob(['pdf-bytes'], { type: 'application/pdf' }),
+      });
+      vi.stubGlobal('fetch', fetchMock);
+      const { instance } = createServiceTestDependencies({ baseUrl: TEST_CONSTANTS.GATEWAY_BASE_URL });
+      const platformUrl = DOWNLOAD_URL.replace(TEST_CONSTANTS.BASE_URL, TEST_CONSTANTS.GATEWAY_PLATFORM_ORIGIN);
+
+      await new ConversationalAgentService(instance).downloadCitationSource(
+        mediaSource({ downloadUrl: platformUrl }),
+      );
+
+      expect(fetchMock).toHaveBeenCalledWith(platformUrl, {
+        headers: { Authorization: `Bearer ${TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN}` },
+      });
+    });
+
     it('maps a 401 response to AuthenticationError (not a generic NetworkError)', async () => {
       vi.stubGlobal('fetch', vi.fn().mockResolvedValue(errorResponse(401, 'Unauthorized')));
 

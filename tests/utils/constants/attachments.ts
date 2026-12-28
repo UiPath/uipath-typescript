@@ -54,8 +54,7 @@ export const ATTACHMENT_TEST_CONSTANTS = {
   // Appended to the configured base URL to build an address on the SDK's own origin
   SAME_ORIGIN_PATH: '/orchestrator_/api/BlobFileAccess/Get?t=tenant&r=request&s=signature',
 
-  // An API gateway base URL, the platform host of its environment, and one of another environment
-  GATEWAY_BASE_URL: 'https://api.uipath.com',
+  // Storage addresses on the platform host of the gateway base URL's environment and of another environment
   GATEWAY_PLATFORM_ADDRESS:
     'https://cloud.uipath.com/org/tenant/orchestrator_/api/BlobFileAccess/Get?t=tenant&r=request&s=signature',
   OTHER_PLATFORM_ADDRESS:

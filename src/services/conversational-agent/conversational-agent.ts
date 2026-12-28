@@ -36,6 +36,7 @@ import {
 // Utils
 import { FEATURE_ENDPOINTS, AGENT_ENDPOINTS } from '@/utils/constants/endpoints';
 import { transformData } from '@/utils/transform';
+import { isTrustedOrigin } from '@/utils/http/trusted-origin';
 
 // Local imports
 import { ConversationService } from './conversations';
@@ -115,9 +116,9 @@ export class ConversationalAgentService extends BaseService implements Conversat
         message: 'Invalid citation downloadUrl'
       });
     }
-    // Fail closed: if the target isn't on the configured origin,
+    // Fail closed: if the target isn't on a trusted origin,
     // don't forward the token to an unverifiable host.
-    if (target.origin !== base.origin) {
+    if (!isTrustedOrigin(target, base)) {
       throw new ServerError({
         message: 'Refusing to send credentials to a download URL outside the configured origin'
       });

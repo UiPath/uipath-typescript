@@ -20,7 +20,8 @@ import {
   arrayDictionaryToRecord,
 } from '../../../utils/transform';
 import { ORCHESTRATOR_ATTACHMENT_ENDPOINTS } from '../../../utils/constants/endpoints';
-import { API_GATEWAY_PLATFORM_HOSTS, ODATA_PREFIX } from '../../../utils/constants/common';
+import { ODATA_PREFIX } from '../../../utils/constants/common';
+import { isTrustedOrigin } from '@/utils/http/trusted-origin';
 import { createHeaders } from '../../../utils/http/headers';
 import { FOLDER_ID } from '../../../utils/constants/headers';
 import { track } from '../../../core/telemetry';
@@ -232,14 +233,7 @@ export class AttachmentService extends BaseService implements AttachmentServiceM
   private onTrustedOrigin(uri: string): boolean {
     try {
       // Orchestrator sends an absolute address, so a relative one is refused, not resolved
-      const target = new URL(uri).origin;
-      const base = new URL(this.baseUrl);
-      if (target === base.origin) {
-        return true;
-      }
-      // An API gateway base URL gets its storage addresses on the platform host
-      const platformHost = API_GATEWAY_PLATFORM_HOSTS.get(base.hostname);
-      return platformHost !== undefined && target === `https://${platformHost}`;
+      return isTrustedOrigin(new URL(uri), new URL(this.baseUrl));
     } catch {
       // The caught error is not logged because its message can contain the URI
       console.warn('Could not compare the attachment storage address with the configured base URL');
