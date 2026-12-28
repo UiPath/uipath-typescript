@@ -48,7 +48,7 @@ export abstract class ToolCallEventHelper extends ConversationEventHelperBase<
   }
 
   /**
-   * MessageStartEvent used to initialize the MessageEventHelper. Throws an ConversationEventValidationError if some
+   * ToolCallStartEvent used to initialize the ToolCallEventHelper. Throws a ConversationEventValidationError if some
    * other sub-event was received before the start event, which shouldn't happen under normal circumstances.
    */
   public get startEvent(): MakeRequired<ToolCallStartEvent, 'timestamp'> {
