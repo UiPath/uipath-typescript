@@ -901,6 +901,48 @@ describe('ProcessService Unit Tests', () => {
       }
     });
 
+    it('stops a by-name start of a process marked unavailable before any request when the call names no folder', async () => {
+      const OVERRIDE_KEY = Symbol.for(OVERRIDE_TEST_CONSTANTS.CHANNEL_KEY);
+      (globalThis as Record<symbol, unknown>)[OVERRIDE_KEY] = () => ({
+        [`process.${PROCESS_TEST_CONSTANTS.PROCESS_NAME}`]: { unavailable: OVERRIDE_TEST_CONSTANTS.UNAVAILABLE_REASON_PREVIEW },
+      });
+
+      try {
+        await expect(service.start({ name: PROCESS_TEST_CONSTANTS.PROCESS_NAME } as ProcessRef)).rejects.toBeInstanceOf(
+          ValidationError,
+        );
+        await expect(
+          service.start({ processName: PROCESS_TEST_CONSTANTS.PROCESS_NAME } as ProcessStartRequest),
+        ).rejects.toBeInstanceOf(ValidationError);
+        expect(mockApiClient.post).not.toHaveBeenCalled();
+      } finally {
+        delete (globalThis as Record<symbol, unknown>)[OVERRIDE_KEY];
+      }
+    });
+
+    it('starts a process marked unavailable under its own name when the call names its folder by key', async () => {
+      const OVERRIDE_KEY = Symbol.for(OVERRIDE_TEST_CONSTANTS.CHANNEL_KEY);
+      (globalThis as Record<symbol, unknown>)[OVERRIDE_KEY] = () => ({
+        [`process.${PROCESS_TEST_CONSTANTS.PROCESS_NAME}`]: { unavailable: OVERRIDE_TEST_CONSTANTS.UNAVAILABLE_REASON_PREVIEW },
+      });
+
+      try {
+        mockApiClient.post.mockResolvedValue(
+          createMockProcessStartApiResponse([createMockProcessStartResponse()]),
+        );
+
+        await service.start({ name: PROCESS_TEST_CONSTANTS.PROCESS_NAME } as ProcessRef, {
+          folderKey: TEST_CONSTANTS.FOLDER_KEY,
+        });
+
+        const [, body, opts] = mockApiClient.post.mock.calls[0];
+        expect(body.startInfo.releaseName).toBe(PROCESS_TEST_CONSTANTS.PROCESS_NAME);
+        expect(opts?.headers?.[FOLDER_KEY]).toBe(TEST_CONSTANTS.FOLDER_KEY);
+      } finally {
+        delete (globalThis as Record<symbol, unknown>)[OVERRIDE_KEY];
+      }
+    });
+
     it('drops a caller-supplied processKey when a legacy { processName } override redirects to a different name', async () => {
       // Mixed-identity request `{ processName, processKey }` was previously left with a stale
       // `ReleaseKey` on the wire after a processName redirect — the redirected name pointed

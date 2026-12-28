@@ -143,7 +143,7 @@ export class OntologyService extends BaseService implements OntologyServiceModel
    * a key win.
    */
   private byName(name: string, options: OntologyFolderScopedOptions | undefined, resourceType: string): { name: string; headers: Record<string, string> } {
-    const override = resolveOverride('Ontology', name, options?.folderPath);
+    const override = resolveOverride('Ontology', name, options?.folderPath, options);
     const headers = override?.folderPath
       ? this.getHeaders(undefined, override.folderPath, resourceType)
       : this.getHeaders(options?.folderKey, options?.folderPath, resourceType);

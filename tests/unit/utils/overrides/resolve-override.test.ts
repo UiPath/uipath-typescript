@@ -3,6 +3,8 @@ import { resolveConnectionOverride, resolveOverride } from '@/utils/overrides/re
 import type { ResourceOverrides } from '../../../../src/utils/overrides/overrides.types';
 import { OVERRIDE_TEST_CONSTANTS } from '../../../utils/constants/overrides';
 import { IS_TEST_CONSTANTS } from '@tests/utils/constants/integration-service';
+import { TEST_CONSTANTS } from '@tests/utils/constants/common';
+import { ValidationError } from '@/core/errors';
 
 const KEY = Symbol.for(OVERRIDE_TEST_CONSTANTS.CHANNEL_KEY);
 
@@ -123,6 +125,61 @@ describe('resolveOverride', () => {
       throw new Error('host broke');
     });
     expect(resolveOverride('Asset', 'MyAsset')).toBeUndefined();
+  });
+});
+
+describe('resolveOverride — unavailable entries', () => {
+  const { UNAVAILABLE_REASON_PREVIEW, UNAVAILABLE_REASON_UNKNOWN } = OVERRIDE_TEST_CONSTANTS;
+  const PREVIEW: ResourceOverrides = { 'process.Invoices': { unavailable: UNAVAILABLE_REASON_PREVIEW } };
+  const PREVIEW_MESSAGE =
+    'Process "Invoices" is part of this solution and is not available in preview. Deploy the solution to use it.';
+
+  it('stops a lookup that names no folder with a ValidationError that says to deploy the solution', () => {
+    install(() => PREVIEW);
+    expect(() => resolveOverride('Process', 'Invoices')).toThrow(ValidationError);
+    expect(() => resolveOverride('Process', 'Invoices')).toThrow(PREVIEW_MESSAGE);
+  });
+
+  it("stops a lookup that names '.', the folder the code runs in", () => {
+    install(() => PREVIEW);
+    expect(() => resolveOverride('Process', 'Invoices', '.')).toThrow(PREVIEW_MESSAGE);
+  });
+
+  it('lets a lookup that names a folder by path through, without redirecting it', () => {
+    install(() => PREVIEW);
+    expect(resolveOverride('Process', 'Invoices', TEST_CONSTANTS.FOLDER_PATH)).toEqual({ name: undefined, folderPath: undefined });
+  });
+
+  it('lets a lookup that names a folder by key or id through, though the key carries no folder', () => {
+    install(() => PREVIEW);
+    expect(resolveOverride('Process', 'Invoices', undefined, { folderKey: TEST_CONSTANTS.FOLDER_KEY })).toEqual({
+      name: undefined,
+      folderPath: undefined,
+    });
+    expect(resolveOverride('Process', 'Invoices', undefined, { folderId: TEST_CONSTANTS.FOLDER_ID })).toEqual({
+      name: undefined,
+      folderPath: undefined,
+    });
+  });
+
+  it('judges by the folder it is given, not the one the key carries', () => {
+    install(() => PREVIEW);
+    expect(() => resolveOverride('Process', 'Invoices', undefined, {})).toThrow(PREVIEW_MESSAGE);
+  });
+
+  it('names a handle kind with a capital, as the services label it', () => {
+    install(() => PREVIEW);
+    expect(() => resolveOverride('process', 'Invoices')).toThrow(PREVIEW_MESSAGE);
+  });
+
+  it('words a reason it does not know generically', () => {
+    install(() => ({ 'queue.Orders': { unavailable: UNAVAILABLE_REASON_UNKNOWN } }));
+    expect(() => resolveOverride('Queue', 'Orders')).toThrow('Queue "Orders" is not available where this app runs.');
+  });
+
+  it('treats an empty reason as no mark', () => {
+    install(() => ({ 'process.Invoices': { unavailable: '' } }));
+    expect(resolveOverride('Process', 'Invoices')).toEqual({ name: undefined, folderPath: undefined });
   });
 });
 

@@ -9,7 +9,8 @@ import { ASSET_TEST_CONSTANTS } from '../../utils/constants/assets';
 import { OVERRIDE_TEST_CONSTANTS } from '../../utils/constants/overrides';
 import { TEST_CONSTANTS } from '../../utils/constants/common';
 import { FOLDER_ID, FOLDER_KEY, FOLDER_PATH_ENCODED } from '../../../src/utils/constants/headers';
-import { NotFoundError } from '../../../src/core/errors';
+import { NotFoundError, ValidationError } from '../../../src/core/errors';
+import { resource } from '@/resources';
 import type { AssetGetByNameOptions } from '../../../src/models/orchestrator/assets.types';
 import type { ResourceOverrides } from '../../../src/utils/overrides/overrides.types';
 
@@ -188,6 +189,33 @@ describe('FolderScopedService getByName override resolution', () => {
     });
 
     expect(requestedName()).toBe(`Name eq '${ASSET_TEST_CONSTANTS.ASSET_NAME}'`);
+  });
+
+  it('stops a lookup of a resource marked unavailable before any request when the call names no folder', async () => {
+    installOverrides({ [UNSCOPED_KEY]: { unavailable: OVERRIDE_TEST_CONSTANTS.UNAVAILABLE_REASON_PREVIEW } });
+
+    await expect(assetService.getByName(ASSET_TEST_CONSTANTS.ASSET_NAME)).rejects.toBeInstanceOf(ValidationError);
+    expect(mockApiClient.get).not.toHaveBeenCalled();
+  });
+
+  it('asks for a resource marked unavailable under its own name when the call names its folder by key', async () => {
+    installOverrides({ [UNSCOPED_KEY]: { unavailable: OVERRIDE_TEST_CONSTANTS.UNAVAILABLE_REASON_PREVIEW } });
+
+    await assetService.getByName(ASSET_TEST_CONSTANTS.ASSET_NAME, { folderKey: ASSET_TEST_CONSTANTS.FOLDER_KEY });
+
+    expect(requestedName()).toBe(`Name eq '${ASSET_TEST_CONSTANTS.ASSET_NAME}'`);
+    expect(requestedHeaders()[FOLDER_KEY]).toBe(ASSET_TEST_CONSTANTS.FOLDER_KEY);
+  });
+
+  it('stops a handle declared without a folder even when the call names one — its declaration places it in the solution', async () => {
+    installOverrides({ [UNSCOPED_KEY]: { unavailable: OVERRIDE_TEST_CONSTANTS.UNAVAILABLE_REASON_PREVIEW } });
+
+    await expect(
+      assetService.getByName(resource.asset({ name: ASSET_TEST_CONSTANTS.ASSET_NAME }), {
+        folderKey: ASSET_TEST_CONSTANTS.FOLDER_KEY,
+      }),
+    ).rejects.toBeInstanceOf(ValidationError);
+    expect(mockApiClient.get).not.toHaveBeenCalled();
   });
 });
 

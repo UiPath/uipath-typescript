@@ -1,3 +1,5 @@
+import { ValidationError } from '../../core/errors';
+import { hasFolderOption } from '../folder/folder-headers';
 import { pageOverrides } from './page-overrides';
 import type { ConnectionOverride, ResourceOverride, ResourceOverrides } from './overrides.types';
 
@@ -21,10 +23,26 @@ function readOverrides(): ResourceOverrides | undefined {
   }
 }
 
+/** The folder a lookup names, as its caller gave it. */
+export interface LookupFolder {
+  folderId?: unknown;
+  folderKey?: string;
+  folderPath?: string;
+}
+
+/**
+ * The override for a name-addressed lookup, or undefined when none applies.
+ *
+ * `lookupFolder` is the folder the caller named in any form, by id, key or path; it defaults to
+ * `folderPath`. A lookup that names no folder asks for the resource of the app's own solution, so
+ * an `unavailable` entry stops it here, before any request, with a {@link ValidationError}. A
+ * lookup that names a folder asks for a tenant resource and passes the entry by.
+ */
 export function resolveOverride(
   resourceType: string,
   name: string,
   folderPath?: string,
+  lookupFolder: LookupFolder = { folderPath },
 ): ResourceOverride | undefined {
   const table = readOverrides();
   if (!table) return undefined;
@@ -40,10 +58,22 @@ export function resolveOverride(
   const entry = (scopedKey && table[scopedKey]) ?? table[unscopedKey];
   if (!entry) return undefined;
 
+  if (entry.unavailable && !hasFolderOption(lookupFolder)) {
+    throw new ValidationError({ message: unavailableMessage(resourceType, name, entry.unavailable) });
+  }
+
   return {
     name: entry.name,
     folderPath: entry.folderPath,
   };
+}
+
+function unavailableMessage(resourceType: string, name: string, reason: string): string {
+  // Handles pass their lowercase kind (`process`), services their label (`Process`).
+  const label = `${resourceType.charAt(0).toUpperCase()}${resourceType.slice(1)} "${name}"`;
+  return reason === 'preview'
+    ? `${label} is part of this solution and is not available in preview. Deploy the solution to use it.`
+    : `${label} is not available where this app runs.`;
 }
 
 const CONNECTION_PREFIX = 'connection.';
