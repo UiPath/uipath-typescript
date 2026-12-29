@@ -329,7 +329,7 @@ Preview: This method is experimental and may change or be removed in future rele
 
 `Promise`\<`T` *extends* `HasPaginationOptions`\<`T`> ? `PaginatedResponse`\<`TaskGetResponse`> : `NonPaginatedResponse`\<`TaskGetResponse`>>
 
-Promise resolving to either a NonPaginatedResponse or a PaginatedResponse when pagination options are used. [TaskGetResponse](../../type-aliases/TaskGetResponse/)
+Promise resolving to tasks ([TaskGetResponse](../../type-aliases/TaskGetResponse/)) — a NonPaginatedResponse, or a PaginatedResponse when pagination options are used.
 
 #### Examples
 

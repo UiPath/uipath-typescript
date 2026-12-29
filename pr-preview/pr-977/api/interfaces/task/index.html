@@ -5156,8 +5156,7 @@ created in the same call. Schema keys are unique per tenant.</p>
 </table>
 <h4 id="returns_7">Returns<a class="headerlink" href="#returns_7" title="Permanent link">&para;</a></h4>
 <p><code>Promise</code>&lt;<code>T</code> <em>extends</em> <a href="../../type-aliases/HasPaginationOptions/"><code>HasPaginationOptions</code></a>&lt;<code>T</code>&gt; ? <a href="../PaginatedResponse/"><code>PaginatedResponse</code></a>&lt;<a href="../../type-aliases/TaskGetResponse/"><code>TaskGetResponse</code></a>&gt; : <a href="../NonPaginatedResponse/"><code>NonPaginatedResponse</code></a>&lt;<a href="../../type-aliases/TaskGetResponse/"><code>TaskGetResponse</code></a>&gt;&gt;</p>
-<p>Promise resolving to either a NonPaginatedResponse<TaskGetResponse> or a PaginatedResponse<TaskGetResponse> when pagination options are used.
-<a href="../../type-aliases/TaskGetResponse/">TaskGetResponse</a></p>
+<p>Promise resolving to tasks (<a href="../../type-aliases/TaskGetResponse/">TaskGetResponse</a>) — a NonPaginatedResponse, or a PaginatedResponse when pagination options are used.</p>
 <h4 id="examples_2">Examples<a class="headerlink" href="#examples_2" title="Permanent link">&para;</a></h4>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a><span class="kd">const</span><span class="w"> </span><span class="nx">caseTasks</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">await</span><span class="w"> </span><span class="nx">tasks</span><span class="p">.</span><span class="nx">getAllForCaseApp</span><span class="p">();</span>
 </code></pre></div>
