@@ -114,49 +114,57 @@ describeIntegration('Ontologies - Integration Tests', 'user', modes, () => {
     });
   });
 
-  // A deployed ontology in INTEGRATION_TEST_FOLDER_KEY with a READ operation that takes no required
-  // parameters, named by ONTOLOGY_TEST_OPERATIONS_ONTOLOGY. Without it these tests skip.
-  const operationsOntology = process.env.ONTOLOGY_TEST_OPERATIONS_ONTOLOGY;
-  describe.skipIf(!operationsOntology)(
-    'getOperations + getOperation + invokeOperation (needs ONTOLOGY_TEST_OPERATIONS_ONTOLOGY)',
-    () => {
-      const ontologyName = operationsOntology ?? '';
-      let operations: OntologyOperationGetResponse[] = [];
-      let read!: OntologyOperationGetResponse;
+  // A deployed ontology with a READ operation that takes no required parameters: its name in
+  // ONTOLOGY_TEST_OPERATIONS_ONTOLOGY and its folder's key in ONTOLOGY_TEST_OPERATIONS_FOLDER_KEY.
+  describe('getOperations + getOperation + invokeOperation', () => {
+    let ontologyName!: string;
+    let operationsFolderKey!: string;
+    let operations: OntologyOperationGetResponse[] = [];
+    let read!: OntologyOperationGetResponse;
 
-      beforeAll(async () => {
-        operations = await ontologies.getOperations(ontologyName, { folderKey });
-        const found = operations.find(
-          (operation) =>
-            operation.kind === OntologyOperationKind.Read && (operation.inputSchema?.required ?? []).length === 0
+    beforeAll(async () => {
+      const name = process.env.ONTOLOGY_TEST_OPERATIONS_ONTOLOGY;
+      const key = process.env.ONTOLOGY_TEST_OPERATIONS_FOLDER_KEY;
+      if (!name || !key) {
+        throw new Error(
+          'ONTOLOGY_TEST_OPERATIONS_ONTOLOGY and ONTOLOGY_TEST_OPERATIONS_FOLDER_KEY must name a deployed ontology with a READ operation that takes no required parameters, and its folder'
         );
-        if (!found) {
-          throw new Error(
-            `Ontology '${ontologyName}' has no READ operation without required parameters; ONTOLOGY_TEST_OPERATIONS_ONTOLOGY must name one that does`
-          );
-        }
-        read = found;
-      });
+      }
+      ontologyName = name;
+      operationsFolderKey = key;
+      operations = await ontologies.getOperations(ontologyName, { folderKey: operationsFolderKey });
+      const found = operations.find(
+        (operation) =>
+          operation.kind === OntologyOperationKind.Read && (operation.inputSchema?.required ?? []).length === 0
+      );
+      if (!found) {
+        throw new Error(
+          `Ontology '${ontologyName}' has no READ operation without required parameters; ONTOLOGY_TEST_OPERATIONS_ONTOLOGY must name one that does`
+        );
+      }
+      read = found;
+    });
 
-      it('should list the operations with SDK field names and read one back by name', async () => {
-        const [first] = operations;
+    it('should list the operations with SDK field names and read one back by name', async () => {
+      const [first] = operations;
 
-        expect(first).not.toHaveProperty('input_schema');
-        expect(first).not.toHaveProperty('output_schema');
-        expect(Object.values(OntologyOperationKind)).toContain(first.kind);
-        const fetched = await ontologies.getOperation(ontologyName, first.name, { folderKey });
-        expect(fetched.name).toBe(first.name);
-        expect(fetched.kind).toBe(first.kind);
-      });
+      expect(first).not.toHaveProperty('input_schema');
+      expect(first).not.toHaveProperty('output_schema');
+      expect(Object.values(OntologyOperationKind)).toContain(first.kind);
+      const fetched = await ontologies.getOperation(ontologyName, first.name, { folderKey: operationsFolderKey });
+      expect(fetched.name).toBe(first.name);
+      expect(fetched.kind).toBe(first.kind);
+    });
 
-      it('should run a read operation that takes no required parameters', async () => {
-        const answer = (await ontologies.invokeOperation(ontologyName, read.name, {}, { folderKey })) as OntologyInvokeReadOperationResponse;
+    it('should run a read operation that takes no required parameters', async () => {
+      const answer = (await ontologies.invokeOperation(ontologyName, read.name, {}, {
+        folderKey: operationsFolderKey,
+      })) as OntologyInvokeReadOperationResponse;
 
-        expect(Array.isArray(answer.columns)).toBe(true);
-        expect(Array.isArray(answer.rows)).toBe(true);
-        expect(typeof answer.rowCount).toBe('number');
-        expect(typeof answer.traceId).toBe('string');
-      });
-    }
-  );
+      expect(Array.isArray(answer.columns)).toBe(true);
+      expect(Array.isArray(answer.rows)).toBe(true);
+      expect(typeof answer.rowCount).toBe('number');
+      expect(typeof answer.traceId).toBe('string');
+    });
+  });
 });
