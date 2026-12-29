@@ -1570,9 +1570,10 @@ describeIntegration('Data Fabric Entities Records - Integration Tests', 'both', 
       );
       if (!field) throw new Error(`Entity ${treeEntityName} needs a text field named subject`);
 
-      const { Id: recordId } = await entities.upsert({ name: treeEntityName }, await buildDummyRecord(treeMetadata));
+      const { Id: recordId } = await entities.insertRecordById(treeMetadata.id, await buildDummyRecord(treeMetadata));
       treeRootRecordIds.push(recordId);
       registerResource('entityRecords', { entityId: treeMetadata.id, recordIds: [recordId] });
+      await awaitRecordVisible(entities, treeMetadata.id, recordId);
 
       const value = generateFieldValue(field);
       await entities.updateRecordByKey({ name: treeEntityName }, recordId, { [field.name]: value });
