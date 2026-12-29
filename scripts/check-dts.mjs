@@ -24,6 +24,8 @@ const wiring = [
   `export const core: UiPath = client;`,
   `export const cached: Attachments = client.attachments;`,
   `export const separate = new Attachments(client);`,
+  // A consumer subclass may declare its own baseUrl, so the class must not publish a private one
+  `export class OwnBaseUrl extends Attachments { baseUrl = 'https://example.com'; }`,
 ];
 writeFileSync(join(dir, 'main.ts'), [...imports, ...wiring].join('\n'));
 

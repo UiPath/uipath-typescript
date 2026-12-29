@@ -38,7 +38,7 @@ export class AttachmentService extends BaseService implements AttachmentServiceM
    * Configured SDK base URL. A blob transfer sends the token only to its origin,
    * or to its platform host when it is an API gateway.
    */
-  private readonly baseUrl: string;
+  readonly #baseUrl: string;
 
   /**
    * Creates an instance of the Attachments service.
@@ -48,7 +48,7 @@ export class AttachmentService extends BaseService implements AttachmentServiceM
    */
   constructor(instance: IUiPath, headers?: Record<string, string>) {
     super(instance, headers);
-    this.baseUrl = instance.config.baseUrl;
+    this.#baseUrl = instance.config.baseUrl;
   }
 
   @track('Attachments.GetById')
@@ -79,9 +79,10 @@ export class AttachmentService extends BaseService implements AttachmentServiceM
     }
 
     // No tracing headers: the URI points at blob storage, not a UiPath service
-    const headers = createHeaders(await this.blobRequestHeaders(id, blobFileAccess));
+    const request = await this.#blobRequest(id, blobFileAccess);
+    const headers = createHeaders(request.headers);
     const response = await this.transferBlob(id, 'download', () =>
-      fetch(blobFileAccess.uri, { method: 'GET', headers, signal: options.signal })
+      fetch(request.url, { method: 'GET', headers, signal: options.signal })
     );
 
     if (!response.ok) {
@@ -151,13 +152,13 @@ export class AttachmentService extends BaseService implements AttachmentServiceM
       throw new ServerError({ message: 'Attachment upload URI missing from the create response' });
     }
 
-    const requestHeaders = await this.blobRequestHeaders(id, blobFileAccess);
+    const request = await this.#blobRequest(id, blobFileAccess);
 
     const response = await this.transferBlob(id, 'upload', () =>
-      fetch(blobFileAccess.uri, {
+      fetch(request.url, {
         method: 'PUT',
         body: content,
-        headers: createHeaders(requestHeaders),
+        headers: createHeaders(request.headers),
       })
     );
 
@@ -205,39 +206,43 @@ export class AttachmentService extends BaseService implements AttachmentServiceM
     return transformData(camelCased, AttachmentsMap);
   }
 
-  private async blobRequestHeaders(
+  async #blobRequest(
     id: string,
     blobFileAccess: BucketGetUriResponse
-  ): Promise<Record<string, string>> {
+  ): Promise<{ url: string; headers: Record<string, string> }> {
     // Storage returns its required headers (e.g. x-ms-blob-type) as parallel
     // key/value arrays; sending them unconverted drops them and the PUT is rejected.
     const rawHeaders = blobFileAccess.headers;
-    const requestHeaders: Record<string, string> =
+    const headers: Record<string, string> =
       rawHeaders && 'keys' in rawHeaders && 'values' in rawHeaders
         ? arrayDictionaryToRecord(rawHeaders as unknown as { keys: string[]; values: string[] })
         : { ...rawHeaders };
 
-    if (blobFileAccess.requiresAuth) {
-      // The URI is server-provided: the token goes only to a trusted origin
-      if (!this.onTrustedOrigin(blobFileAccess.uri)) {
-        throw new ServerError({
-          message: `Attachment ${id} asks for credentials on a storage address outside the configured origin`,
-        });
-      }
-      requestHeaders['Authorization'] = `Bearer ${await this.getValidAuthToken()}`;
+    if (!blobFileAccess.requiresAuth) {
+      return { url: blobFileAccess.uri, headers };
     }
 
-    return requestHeaders;
+    // The URI is server-provided: the token goes only to a trusted origin, and
+    // the request uses the parsed address that passed the check
+    const url = this.#trustedUrl(blobFileAccess.uri);
+    if (!url) {
+      throw new ServerError({
+        message: `Attachment ${id} asks for credentials on a storage address outside the configured origin`,
+      });
+    }
+    headers['Authorization'] = `Bearer ${await this.getValidAuthToken()}`;
+    return { url: url.href, headers };
   }
 
-  private onTrustedOrigin(uri: string): boolean {
+  #trustedUrl(uri: string): URL | undefined {
     try {
       // Orchestrator sends an absolute address, so a relative one is refused, not resolved
-      return isTrustedOrigin(new URL(uri), new URL(this.baseUrl));
+      const url = new URL(uri);
+      return isTrustedOrigin(url, new URL(this.#baseUrl)) ? url : undefined;
     } catch {
       // The caught error is not logged because its message can contain the URI
       console.warn('Could not compare the attachment storage address with the configured base URL');
-      return false;
+      return undefined;
     }
   }
 

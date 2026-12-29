@@ -446,6 +446,25 @@ describe('AttachmentService Unit Tests', () => {
       );
     });
 
+    it('should upload to the parsed address that passed the origin check', async () => {
+      mockApiClient.post.mockResolvedValue(
+        createMockRawAttachment({
+          BlobFileAccess: {
+            Uri: ATTACHMENT_TEST_CONSTANTS.SAME_ORIGIN_ADDRESS_UNNORMALIZED,
+            Verb: 'PUT',
+            RequiresAuth: true,
+          },
+        })
+      );
+
+      await attachmentService.create(ATTACHMENT_TEST_CONSTANTS.ATTACHMENT_NAME, uploadBody);
+
+      expect(fetchMock).toHaveBeenCalledWith(
+        `${TEST_CONSTANTS.BASE_URL}${ATTACHMENT_TEST_CONSTANTS.SAME_ORIGIN_PATH}`,
+        expect.objectContaining({ method: 'PUT' })
+      );
+    });
+
     it('should map a rejected upload to a NetworkError without the URI', async () => {
       fetchMock.mockRejectedValue(
         new TypeError(`Failed to parse URL from ${ATTACHMENT_TEST_CONSTANTS.BLOB_URI}`)
@@ -592,6 +611,19 @@ describe('AttachmentService Unit Tests', () => {
         expect.any(Object)
       );
       expect(sentHeaders()).toEqual({ Authorization: `Bearer ${TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN}` });
+    });
+
+    it('should download from the parsed address that passed the origin check', async () => {
+      mockApiClient.get.mockResolvedValue(
+        createMockDownloadableAttachment({
+          Uri: ATTACHMENT_TEST_CONSTANTS.SAME_ORIGIN_ADDRESS_UNNORMALIZED,
+          RequiresAuth: true,
+        })
+      );
+
+      await attachmentService.downloadById(ATTACHMENT_ID);
+
+      expect(fetchMock).toHaveBeenCalledWith(sameOriginUri, expect.any(Object));
     });
 
     it('should refuse the platform host of another environment for an API gateway base URL', async () => {
