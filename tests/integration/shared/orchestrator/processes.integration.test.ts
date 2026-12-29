@@ -82,6 +82,24 @@ describeIntegration('Orchestrator Processes - Integration Tests', 'both', modes,
     });
   });
 
+  describe('getEntryPoints', () => {
+    it('should list the entry points of a process package', async () => {
+      const { processes } = getServices();
+      const { folderId } = getTestConfig();
+      if (!folderId) throw new Error('INTEGRATION_TEST_FOLDER_ID must be configured');
+
+      const { items: [process] } = await processes.getAll({ folderId: Number(folderId), pageSize: 1 });
+      if (!process) throw new Error('No processes available to test getEntryPoints');
+
+      const entryPoints = await processes.getEntryPoints(process.packageKey, process.packageVersion, { feedId: process.feedId });
+
+      expect(entryPoints.length).toBeGreaterThan(0);
+      expect(entryPoints[0].uniqueId).toBeTruthy();
+      expect(typeof entryPoints[0].path).toBe('string');
+      expect(entryPoints[0]).not.toHaveProperty('UniqueId');
+    });
+  });
+
   describe('start', () => {
     it('should start a process and create a job using processKey', async () => {
       const { processes } = getServices();

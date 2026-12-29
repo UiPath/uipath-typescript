@@ -1302,4 +1302,57 @@ describe('ProcessService Unit Tests', () => {
       expect(mockApiClient.get).not.toHaveBeenCalled();
     });
   });
+
+  describe('getEntryPoints', () => {
+    const { PACKAGE_KEY, PACKAGE_VERSION, PACKAGE_KEY_WITH_QUOTE, FEED_ID } = PROCESS_TEST_CONSTANTS;
+    const rawEntryPoint = {
+      UniqueId: PROCESS_TEST_CONSTANTS.ENTRY_POINT_ID,
+      Path: PROCESS_TEST_CONSTANTS.ENTRY_POINT_PATH,
+      DisplayName: null,
+      InputArguments: PROCESS_TEST_CONSTANTS.ENTRY_POINT_INPUT,
+      OutputArguments: null,
+    };
+
+    it('should list the entry points of the package version in the given feed', async () => {
+      mockApiClient.get.mockResolvedValue({ value: [rawEntryPoint] });
+
+      const entryPoints = await service.getEntryPoints(PACKAGE_KEY, PACKAGE_VERSION, { feedId: FEED_ID });
+
+      expect(mockApiClient.get).toHaveBeenCalledWith(
+        PROCESS_ENDPOINTS.GET_PACKAGE_ENTRY_POINTS(PACKAGE_KEY, PACKAGE_VERSION),
+        { params: { feedId: FEED_ID } }
+      );
+      expect(entryPoints).toEqual([{
+        uniqueId: PROCESS_TEST_CONSTANTS.ENTRY_POINT_ID,
+        path: PROCESS_TEST_CONSTANTS.ENTRY_POINT_PATH,
+        displayName: null,
+        inputArguments: PROCESS_TEST_CONSTANTS.ENTRY_POINT_INPUT,
+        outputArguments: null,
+      }]);
+    });
+
+    it('should escape the package key', async () => {
+      mockApiClient.get.mockResolvedValue({ value: [] });
+
+      await service.getEntryPoints(PACKAGE_KEY_WITH_QUOTE, PACKAGE_VERSION);
+
+      const [endpoint, spec] = mockApiClient.get.mock.calls[0];
+      expect(endpoint).toContain(`(key='O''Brien.Invoices%3A${PACKAGE_VERSION}')`);
+      expect(spec).toEqual({ params: {} });
+    });
+
+    it.each([
+      ['packageKey', '', PACKAGE_VERSION],
+      ['packageVersion', PACKAGE_KEY, ''],
+    ])('should throw ValidationError when %s is empty', async (_label, packageKey, packageVersion) => {
+      await expect(service.getEntryPoints(packageKey, packageVersion)).rejects.toBeInstanceOf(ValidationError);
+      expect(mockApiClient.get).not.toHaveBeenCalled();
+    });
+
+    it('should propagate API errors', async () => {
+      mockApiClient.get.mockRejectedValue(createMockError(PROCESS_TEST_CONSTANTS.ERROR_PACKAGE_NOT_FOUND));
+
+      await expect(service.getEntryPoints(PACKAGE_KEY, PACKAGE_VERSION)).rejects.toThrow(PROCESS_TEST_CONSTANTS.ERROR_PACKAGE_NOT_FOUND);
+    });
+  });
 });

@@ -25,6 +25,12 @@ export const PROCESS_ENDPOINTS = {
   GET_ALL: `${ORCHESTRATOR_BASE}/odata/Releases`,
   START_PROCESS: `${ORCHESTRATOR_BASE}/odata/Jobs/UiPath.Server.Configuration.OData.StartJobs`,
   GET_BY_ID: (id: number) => `${ORCHESTRATOR_BASE}/odata/Releases(${id})`,
+  /** Entry points of one package version. Query param: feedId */
+  GET_PACKAGE_ENTRY_POINTS: (packageKey: string, packageVersion: string) => {
+    // A single quote is escaped by doubling it inside an OData string key
+    const key = encodeURIComponent(`${packageKey}:${packageVersion}`.replace(/'/g, "''"));
+    return `${ORCHESTRATOR_BASE}/odata/Processes/UiPath.Server.Configuration.OData.GetPackageEntryPointsV2(key='${key}')`;
+  },
 } as const;
 
 /**

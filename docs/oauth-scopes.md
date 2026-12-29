@@ -407,6 +407,7 @@ Caller's platform roles govern access
 | `getAll()` | `OR.Execution` or `OR.Execution.Read` |
 | `getById()` | `OR.Execution` or `OR.Execution.Read` |
 | `getByName()` | `OR.Execution` or `OR.Execution.Read` |
+| `getEntryPoints()` | `OR.Execution` or `OR.Execution.Read` |
 | `start()` | `OR.Jobs` or `OR.Jobs.Write`, `OR.Execution` or `OR.Execution.Read` |
 
 ## Queues
