@@ -831,7 +831,7 @@ describe('OntologyService Unit Tests', () => {
       await service.getOperation(ONTOLOGY_TEST_CONSTANTS.ONTOLOGY_NAME, ONTOLOGY_TEST_CONSTANTS.OPERATION_NAME_WITH_SPACE);
 
       expect(mockApiClient.get.mock.calls[0][0]).toBe(
-        `ontology_/api/v1/ontology/${ONTOLOGY_TEST_CONSTANTS.ONTOLOGY_NAME}/graph/operations/unpaid%20invoices`
+        `ontology_/api/v1/ontology/${ONTOLOGY_TEST_CONSTANTS.ONTOLOGY_NAME}/graph/operations/${encodeURIComponent(ONTOLOGY_TEST_CONSTANTS.OPERATION_NAME_WITH_SPACE)}`
       );
     });
 
