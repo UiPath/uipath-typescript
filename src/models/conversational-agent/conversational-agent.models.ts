@@ -241,9 +241,8 @@ export interface ConversationalAgentServiceModel {
    * response Content-Type then the title's file extension. HTML is returned as
    * `application/octet-stream` so previewing it inline can't execute citation
    * markup in your app's origin. The token is only sent to the tenant's
-   * configured origin, or to its platform host when the base URL is an
-   * Automation Cloud API gateway such as `https://api.uipath.com`; a missing,
-   * unparseable, or other `downloadUrl` is rejected before any request is made.
+   * configured origin; a missing, unparseable, or off-origin `downloadUrl` is
+   * rejected before any request is made.
    *
    * @param source - A media citation source (`CitationSourceMedia`) with a `downloadUrl`
    * @returns Promise resolving to the document as a `Blob`

@@ -426,14 +426,3 @@ export const DECISIONS_OFFSET_PARAMS = {
   OFFSET_PARAM: 'skip',
   COUNT_PARAM: undefined
 };
-
-/**
- * Automation Cloud API gateway hosts and the platform host of the same environment.
- * Orchestrator returns its storage addresses on the platform host, which the gateway
- * does not forward.
- */
-export const API_GATEWAY_PLATFORM_HOSTS: ReadonlyMap<string, string> = new Map([
-  ['api.uipath.com', 'cloud.uipath.com'],
-  ['alpha.api.uipath.com', 'alpha.uipath.com'],
-  ['staging.api.uipath.com', 'staging.uipath.com'],
-]);

@@ -51,15 +51,11 @@ export const ATTACHMENT_TEST_CONSTANTS = {
   STORAGE_REQUEST_ID: 'storage-request-id',
   DEFAULT_MAX_BYTES: 104857600,
 
-  // Appended to the configured base URL to build an address on the SDK's own origin
-  SAME_ORIGIN_PATH: '/orchestrator_/api/BlobFileAccess/Get?t=tenant&r=request&s=signature',
-  // That address with an upper-case host and the default port, which the URL parser removes
-  SAME_ORIGIN_ADDRESS_UNNORMALIZED:
-    'https://TEST.UIPATH.COM:443/orchestrator_/api/BlobFileAccess/Get?t=tenant&r=request&s=signature',
-
-  // Storage addresses on the platform host of the gateway base URL's environment and of another environment
-  GATEWAY_PLATFORM_ADDRESS:
-    'https://cloud.uipath.com/org/tenant/orchestrator_/api/BlobFileAccess/Get?t=tenant&r=request&s=signature',
-  OTHER_PLATFORM_ADDRESS:
-    'https://alpha.uipath.com/org/tenant/orchestrator_/api/BlobFileAccess/Get?t=tenant&r=request&s=signature',
+  // Path and query of a storage address that Orchestrator serves itself, appended to a host
+  ORCHESTRATOR_ADDRESS_PATH: '/org/tenant/orchestrator_/api/BlobFileAccess/Get?t=tenant&r=request&s=signature',
+  // A path that starts with two slashes, which a URL parser can read as another host
+  DOUBLE_SLASH_ADDRESS_PATH: '//storage.blob.core.windows.net/org/tenant/orchestrator_/api/BlobFileAccess/Get',
+  // A non-HTTP address keeps these backslashes; on an HTTPS URL they become separators and climb out
+  BACKSLASH_ADDRESS: 'custom://example.test/org/tenant/orchestrator_/..\\..\\..\\outside',
+  STORAGE_ORIGIN: 'https://storage.blob.core.windows.net',
 } as const;

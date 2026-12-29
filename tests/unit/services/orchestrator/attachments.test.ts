@@ -383,25 +383,25 @@ describe('AttachmentService Unit Tests', () => {
       );
     });
 
-    it('should send Authorization when the upload requires auth on the configured origin', async () => {
-      const sameOriginUri = `${TEST_CONSTANTS.BASE_URL}${ATTACHMENT_TEST_CONSTANTS.SAME_ORIGIN_PATH}`;
+    it('should send Authorization when the upload requires auth on an Orchestrator address', async () => {
+      const orchestratorUri = `${TEST_CONSTANTS.BASE_URL}${ATTACHMENT_TEST_CONSTANTS.ORCHESTRATOR_ADDRESS_PATH}`;
       mockApiClient.post.mockResolvedValue(
         createMockRawAttachment({
-          BlobFileAccess: { Uri: sameOriginUri, Verb: 'PUT', RequiresAuth: true },
+          BlobFileAccess: { Uri: orchestratorUri, Verb: 'PUT', RequiresAuth: true },
         })
       );
 
       await attachmentService.create(ATTACHMENT_TEST_CONSTANTS.ATTACHMENT_NAME, uploadBody);
 
       expect(fetchMock).toHaveBeenCalledWith(
-        sameOriginUri,
+        orchestratorUri,
         expect.objectContaining({
           headers: { Authorization: `Bearer ${TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN}` },
         })
       );
     });
 
-    it('should refuse to send Authorization to an upload address outside the configured origin', async () => {
+    it('should refuse to send Authorization to an upload address that is not an Orchestrator address', async () => {
       mockApiClient.post.mockResolvedValue(
         createMockRawAttachment({
           BlobFileAccess: {
@@ -419,17 +419,17 @@ describe('AttachmentService Unit Tests', () => {
       expect(error).toBeInstanceOf(ServerError);
       expect(error).toHaveProperty(
         'message',
-        `Attachment ${ATTACHMENT_TEST_CONSTANTS.ATTACHMENT_ID} asks for credentials on a storage address outside the configured origin`
+        `Attachment ${ATTACHMENT_TEST_CONSTANTS.ATTACHMENT_ID} asks for credentials on a storage address that is not an Orchestrator address`
       );
       expect(mockApiClient.getValidToken).not.toHaveBeenCalled();
       expect(fetchMock).not.toHaveBeenCalled();
     });
 
-    it('should send Authorization to the platform host of an API gateway base URL', async () => {
+    it('should upload to the base URL when Orchestrator names its platform host', async () => {
       mockApiClient.post.mockResolvedValue(
         createMockRawAttachment({
           BlobFileAccess: {
-            Uri: ATTACHMENT_TEST_CONSTANTS.GATEWAY_PLATFORM_ADDRESS,
+            Uri: `${TEST_CONSTANTS.GATEWAY_PLATFORM_ORIGIN}${ATTACHMENT_TEST_CONSTANTS.ORCHESTRATOR_ADDRESS_PATH}`,
             Verb: 'PUT',
             RequiresAuth: true,
           },
@@ -439,18 +439,19 @@ describe('AttachmentService Unit Tests', () => {
       await createGatewayService().create(ATTACHMENT_TEST_CONSTANTS.ATTACHMENT_NAME, uploadBody);
 
       expect(fetchMock).toHaveBeenCalledWith(
-        ATTACHMENT_TEST_CONSTANTS.GATEWAY_PLATFORM_ADDRESS,
+        `${TEST_CONSTANTS.GATEWAY_BASE_URL}${ATTACHMENT_TEST_CONSTANTS.ORCHESTRATOR_ADDRESS_PATH}`,
         expect.objectContaining({
+          method: 'PUT',
           headers: { Authorization: `Bearer ${TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN}` },
         })
       );
     });
 
-    it('should upload to the parsed address that passed the origin check', async () => {
+    it('should upload to the base URL whatever host the address names', async () => {
       mockApiClient.post.mockResolvedValue(
         createMockRawAttachment({
           BlobFileAccess: {
-            Uri: ATTACHMENT_TEST_CONSTANTS.SAME_ORIGIN_ADDRESS_UNNORMALIZED,
+            Uri: `${ATTACHMENT_TEST_CONSTANTS.STORAGE_ORIGIN}${ATTACHMENT_TEST_CONSTANTS.ORCHESTRATOR_ADDRESS_PATH}`,
             Verb: 'PUT',
             RequiresAuth: true,
           },
@@ -460,7 +461,7 @@ describe('AttachmentService Unit Tests', () => {
       await attachmentService.create(ATTACHMENT_TEST_CONSTANTS.ATTACHMENT_NAME, uploadBody);
 
       expect(fetchMock).toHaveBeenCalledWith(
-        `${TEST_CONSTANTS.BASE_URL}${ATTACHMENT_TEST_CONSTANTS.SAME_ORIGIN_PATH}`,
+        `${TEST_CONSTANTS.BASE_URL}${ATTACHMENT_TEST_CONSTANTS.ORCHESTRATOR_ADDRESS_PATH}`,
         expect.objectContaining({ method: 'PUT' })
       );
     });
@@ -496,7 +497,7 @@ describe('AttachmentService Unit Tests', () => {
 
   describe('downloadById', () => {
     const { ATTACHMENT_ID, DOWNLOAD_CONTENT, DOWNLOAD_URI } = ATTACHMENT_TEST_CONSTANTS;
-    const sameOriginUri = `${TEST_CONSTANTS.BASE_URL}${ATTACHMENT_TEST_CONSTANTS.SAME_ORIGIN_PATH}`;
+    const orchestratorUri = `${TEST_CONSTANTS.BASE_URL}${ATTACHMENT_TEST_CONSTANTS.ORCHESTRATOR_ADDRESS_PATH}`;
     const contentLength = DOWNLOAD_CONTENT.length;
     let fetchMock: ReturnType<typeof vi.fn<typeof fetch>>;
 
@@ -548,18 +549,18 @@ describe('AttachmentService Unit Tests', () => {
       expect(sentHeaders()).toEqual({ 'x-ms-blob-type': 'BlockBlob' });
     });
 
-    it('should send Authorization when the storage access requires auth on the configured origin', async () => {
+    it('should send Authorization when the storage access requires auth on an Orchestrator address', async () => {
       mockApiClient.get.mockResolvedValue(
-        createMockDownloadableAttachment({ Uri: sameOriginUri, RequiresAuth: true })
+        createMockDownloadableAttachment({ Uri: orchestratorUri, RequiresAuth: true })
       );
 
       await attachmentService.downloadById(ATTACHMENT_ID);
 
-      expect(fetchMock).toHaveBeenCalledWith(sameOriginUri, expect.any(Object));
+      expect(fetchMock).toHaveBeenCalledWith(orchestratorUri, expect.any(Object));
       expect(sentHeaders()).toEqual({ Authorization: `Bearer ${TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN}` });
     });
 
-    it('should refuse to send Authorization to a storage address outside the configured origin', async () => {
+    it('should refuse to send Authorization to a storage address that is not an Orchestrator address', async () => {
       mockApiClient.get.mockResolvedValue(createMockDownloadableAttachment({ RequiresAuth: true }));
 
       const error = await attachmentService.downloadById(ATTACHMENT_ID).catch((e: unknown) => e);
@@ -567,7 +568,7 @@ describe('AttachmentService Unit Tests', () => {
       expect(error).toBeInstanceOf(ServerError);
       expect(error).toHaveProperty(
         'message',
-        `Attachment ${ATTACHMENT_ID} asks for credentials on a storage address outside the configured origin`
+        `Attachment ${ATTACHMENT_ID} asks for credentials on a storage address that is not an Orchestrator address`
       );
       expect(mockApiClient.getValidToken).not.toHaveBeenCalled();
       expect(fetchMock).not.toHaveBeenCalled();
@@ -587,19 +588,19 @@ describe('AttachmentService Unit Tests', () => {
       expect(error).toBeInstanceOf(ServerError);
       expect(error).toHaveProperty(
         'message',
-        `Attachment ${ATTACHMENT_ID} asks for credentials on a storage address outside the configured origin`
+        `Attachment ${ATTACHMENT_ID} asks for credentials on a storage address that is not an Orchestrator address`
       );
       expect(warn.mock.calls).toEqual([
-        ['Could not compare the attachment storage address with the configured base URL'],
+        ['Could not parse the attachment storage address or the configured base URL'],
       ]);
       expect(mockApiClient.getValidToken).not.toHaveBeenCalled();
       expect(fetchMock).not.toHaveBeenCalled();
     });
 
-    it('should send Authorization to the platform host of an API gateway base URL', async () => {
+    it('should download from the base URL when Orchestrator names its platform host', async () => {
       mockApiClient.get.mockResolvedValue(
         createMockDownloadableAttachment({
-          Uri: ATTACHMENT_TEST_CONSTANTS.GATEWAY_PLATFORM_ADDRESS,
+          Uri: `${TEST_CONSTANTS.GATEWAY_PLATFORM_ORIGIN}${ATTACHMENT_TEST_CONSTANTS.ORCHESTRATOR_ADDRESS_PATH}`,
           RequiresAuth: true,
         })
       );
@@ -607,29 +608,29 @@ describe('AttachmentService Unit Tests', () => {
       await createGatewayService().downloadById(ATTACHMENT_ID);
 
       expect(fetchMock).toHaveBeenCalledWith(
-        ATTACHMENT_TEST_CONSTANTS.GATEWAY_PLATFORM_ADDRESS,
+        `${TEST_CONSTANTS.GATEWAY_BASE_URL}${ATTACHMENT_TEST_CONSTANTS.ORCHESTRATOR_ADDRESS_PATH}`,
         expect.any(Object)
       );
       expect(sentHeaders()).toEqual({ Authorization: `Bearer ${TEST_CONSTANTS.DEFAULT_ACCESS_TOKEN}` });
     });
 
-    it('should download from the parsed address that passed the origin check', async () => {
+    it('should download from the base URL whatever host the address names', async () => {
       mockApiClient.get.mockResolvedValue(
         createMockDownloadableAttachment({
-          Uri: ATTACHMENT_TEST_CONSTANTS.SAME_ORIGIN_ADDRESS_UNNORMALIZED,
+          Uri: `${ATTACHMENT_TEST_CONSTANTS.STORAGE_ORIGIN}${ATTACHMENT_TEST_CONSTANTS.ORCHESTRATOR_ADDRESS_PATH}`,
           RequiresAuth: true,
         })
       );
 
       await attachmentService.downloadById(ATTACHMENT_ID);
 
-      expect(fetchMock).toHaveBeenCalledWith(sameOriginUri, expect.any(Object));
+      expect(fetchMock).toHaveBeenCalledWith(orchestratorUri, expect.any(Object));
     });
 
-    it('should refuse the platform host of another environment for an API gateway base URL', async () => {
+    it('should refuse to send Authorization to a storage address whose path starts with two slashes', async () => {
       mockApiClient.get.mockResolvedValue(
         createMockDownloadableAttachment({
-          Uri: ATTACHMENT_TEST_CONSTANTS.OTHER_PLATFORM_ADDRESS,
+          Uri: `${TEST_CONSTANTS.GATEWAY_PLATFORM_ORIGIN}${ATTACHMENT_TEST_CONSTANTS.DOUBLE_SLASH_ADDRESS_PATH}`,
           RequiresAuth: true,
         })
       );
@@ -639,7 +640,26 @@ describe('AttachmentService Unit Tests', () => {
       expect(error).toBeInstanceOf(ServerError);
       expect(error).toHaveProperty(
         'message',
-        `Attachment ${ATTACHMENT_ID} asks for credentials on a storage address outside the configured origin`
+        `Attachment ${ATTACHMENT_ID} asks for credentials on a storage address that is not an Orchestrator address`
+      );
+      expect(mockApiClient.getValidToken).not.toHaveBeenCalled();
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it('should refuse to send Authorization when the path leaves Orchestrator on the base URL', async () => {
+      mockApiClient.get.mockResolvedValue(
+        createMockDownloadableAttachment({
+          Uri: ATTACHMENT_TEST_CONSTANTS.BACKSLASH_ADDRESS,
+          RequiresAuth: true,
+        })
+      );
+
+      const error = await attachmentService.downloadById(ATTACHMENT_ID).catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(ServerError);
+      expect(error).toHaveProperty(
+        'message',
+        `Attachment ${ATTACHMENT_ID} asks for credentials on a storage address that is not an Orchestrator address`
       );
       expect(mockApiClient.getValidToken).not.toHaveBeenCalled();
       expect(fetchMock).not.toHaveBeenCalled();

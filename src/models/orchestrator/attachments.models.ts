@@ -41,11 +41,11 @@ export interface AttachmentServiceModel {
    * Pass `jobKey` to link the attachment to a job as part of the same call;
    * `jobs.linkAttachment()` is only needed to attach it to a further job later.
    *
-   * The SDK token is sent to the upload address only when Orchestrator asks for
-   * it and the address is on the configured base URL. When the base URL is an
-   * Automation Cloud API gateway, such as `https://api.uipath.com`, its platform
-   * host (`https://cloud.uipath.com`) is accepted too. Any other address that
-   * asks for the token throws a `ServerError`, and nothing is sent to it.
+   * When Orchestrator asks for the SDK token on the upload, the upload goes to
+   * the configured base URL with the path and query of the address Orchestrator
+   * returned, so the token never leaves that origin. An address that asks for
+   * the token but is not on the Orchestrator service throws a `ServerError`,
+   * and nothing is sent.
    *
    * @param name - File name to store the attachment under, including its extension
    * @param content - File content to upload
@@ -83,11 +83,11 @@ export interface AttachmentServiceModel {
    * `maxBytes`, which defaults to 104857600 bytes (100 MiB). The content is
    * held in memory.
    *
-   * The SDK token is sent to the storage address only when Orchestrator asks
-   * for it and the address is on the configured base URL. When the base URL is
-   * an Automation Cloud API gateway, such as `https://api.uipath.com`, its
-   * platform host (`https://cloud.uipath.com`) is accepted too. Any other address
-   * that asks for the token throws a `ServerError`, and nothing is sent to it.
+   * When Orchestrator asks for the SDK token on the download, the download goes
+   * to the configured base URL with the path and query of the address
+   * Orchestrator returned, so the token never leaves that origin. An address
+   * that asks for the token but is not on the Orchestrator service throws a
+   * `ServerError`, and nothing is sent.
    *
    * @param id - The UUID of the attachment to download
    * @param options - Optional size limit and abort signal

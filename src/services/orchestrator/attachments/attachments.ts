@@ -19,9 +19,11 @@ import {
   transformOptions,
   arrayDictionaryToRecord,
 } from '../../../utils/transform';
-import { ORCHESTRATOR_ATTACHMENT_ENDPOINTS } from '../../../utils/constants/endpoints';
+import {
+  ORCHESTRATOR_ADDRESS_PATH,
+  ORCHESTRATOR_ATTACHMENT_ENDPOINTS,
+} from '../../../utils/constants/endpoints';
 import { ODATA_PREFIX } from '../../../utils/constants/common';
-import { isTrustedOrigin } from '@/utils/http/trusted-origin';
 import { createHeaders } from '../../../utils/http/headers';
 import { FOLDER_ID } from '../../../utils/constants/headers';
 import { track } from '../../../core/telemetry';
@@ -35,8 +37,7 @@ import type { IUiPath } from '@/core/types';
 
 export class AttachmentService extends BaseService implements AttachmentServiceModel {
   /**
-   * Configured SDK base URL. A blob transfer sends the token only to its origin,
-   * or to its platform host when it is an API gateway.
+   * Configured SDK base URL. A blob transfer that needs the token goes to its origin.
    */
   readonly #baseUrl: string;
 
@@ -222,26 +223,30 @@ export class AttachmentService extends BaseService implements AttachmentServiceM
       return { url: blobFileAccess.uri, headers };
     }
 
-    // The URI is server-provided: the token goes only to a trusted origin, and
-    // the request uses the parsed address that passed the check
-    const url = this.#trustedUrl(blobFileAccess.uri);
+    // The URI is server-provided: the token goes only to the configured base URL
+    const url = this.#orchestratorUrl(blobFileAccess.uri);
     if (!url) {
       throw new ServerError({
-        message: `Attachment ${id} asks for credentials on a storage address outside the configured origin`,
+        message: `Attachment ${id} asks for credentials on a storage address that is not an Orchestrator address`,
       });
     }
     headers['Authorization'] = `Bearer ${await this.getValidAuthToken()}`;
-    return { url: url.href, headers };
+    return { url, headers };
   }
 
-  #trustedUrl(uri: string): URL | undefined {
+  #orchestratorUrl(uri: string): string | undefined {
     try {
       // Orchestrator sends an absolute address, so a relative one is refused, not resolved
-      const url = new URL(uri);
-      return isTrustedOrigin(url, new URL(this.#baseUrl)) ? url : undefined;
+      const { pathname, search } = new URL(uri);
+      // Orchestrator names its own host, which is not the base URL behind an API gateway
+      const url = new URL(new URL(this.#baseUrl).origin);
+      url.pathname = pathname;
+      url.search = search;
+      // Checked after the assignment, which can rewrite the path
+      return ORCHESTRATOR_ADDRESS_PATH.test(url.pathname) ? url.href : undefined;
     } catch {
       // The caught error is not logged because its message can contain the URI
-      console.warn('Could not compare the attachment storage address with the configured base URL');
+      console.warn('Could not parse the attachment storage address or the configured base URL');
       return undefined;
     }
   }

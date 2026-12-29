@@ -80,6 +80,12 @@ export const ORCHESTRATOR_ATTACHMENT_ENDPOINTS = {
 } as const;
 
 /**
+ * Path of an address on the Orchestrator service, `/{org}/{tenant}/orchestrator_/...`.
+ * A storage address that Orchestrator serves itself has this path.
+ */
+export const ORCHESTRATOR_ADDRESS_PATH = new RegExp(`^/[^/]+/[^/]+/${ORCHESTRATOR_BASE}/`);
+
+/**
  * Orchestrator DU Module Endpoints (validation flows)
  */
 export const ORCHESTRATOR_DU_MODULE_ENDPOINTS = {
