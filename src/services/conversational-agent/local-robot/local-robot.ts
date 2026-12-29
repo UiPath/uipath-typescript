@@ -13,6 +13,7 @@ import type {
 } from '@/models/conversational-agent';
 import { LOCAL_ROBOT_UNAVAILABLE_CODE } from '@/models/conversational-agent/conversations/conversations.constants';
 import { LOCAL_ROBOT_LOG_PREFIX } from '@/utils/constants/local-robot';
+import { isBrowser } from '@/utils/platform';
 import { AssistantStatus } from './assistant';
 import type { LocalRun } from './robot-runner';
 import { errorMessage, LocalRunOutcome, RobotRunner } from './robot-runner';
@@ -53,8 +54,7 @@ interface OpenToolCall extends LocalRun {
  * ```
  */
 export function enableLocalRobot(session: SessionStream, options: LocalRobotOptions = {}): LocalRobot {
-  const inBrowser = typeof window !== 'undefined' && typeof fetch === 'function';
-  if (options.hasLocalRobotTools !== true || !inBrowser) return new DisabledLocalRobot(session);
+  if (options.hasLocalRobotTools !== true || !isBrowser) return new DisabledLocalRobot(session);
   return new LocalRobotSession(session, safeLogger(options.logger ?? DEFAULT_LOGGER), options.onToolCallEnd);
 }
 

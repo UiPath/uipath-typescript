@@ -31,6 +31,14 @@ vi.mock('@uipath/robot', () => ({
   UiPathRobot: { settings: robotMocks.sdk.settings, init: robotMocks.init }
 }));
 
+const platform = vi.hoisted(() => ({ isBrowser: true }));
+vi.mock('@/utils/platform', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/utils/platform')>()),
+  get isBrowser() {
+    return platform.isBrowser;
+  }
+}));
+
 // ===== HELPERS =====
 const LOCAL_EXECUTION = { releaseKey: C.RELEASE_KEY, processName: C.PROCESS_NAME, folderPath: C.FOLDER_PATH };
 
@@ -170,6 +178,7 @@ describe('enableLocalRobot', () => {
     robotMocks.sdk.on.mockReset();
     storage = new Map([[ ASSISTANT_TOKEN_KEY, C.ASSISTANT_TOKEN ]]);
     fetchMock = vi.fn();
+    platform.isBrowser = true;
     vi.stubGlobal('window', {});
     vi.stubGlobal('fetch', fetchMock);
     vi.stubGlobal('localStorage', {
@@ -216,7 +225,7 @@ describe('enableLocalRobot', () => {
     });
 
     it('should do nothing outside a browser', () => {
-      vi.stubGlobal('window', undefined);
+      platform.isBrowser = false;
 
       const robot = enableLocalRobot(createSession().session, { hasLocalRobotTools: true });
 
