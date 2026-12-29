@@ -2,12 +2,16 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import {
   CaseAppSlaStatus,
+  CaseAppStageState,
   CaseAppState,
+  CaseAppTaskExitReason,
   CaseInstances,
   CaseInstanceElementType,
   CaseInstanceSortBy,
   CaseInstanceSortOrder,
   CaseInstanceMessageName,
+  CaseInstanceReopenEventType,
+  CasePriority,
   InstanceStatus,
 } from '../../../../src/services/maestro/cases';
 import { ApiClient } from '../../../../src/core/http/api-client';
@@ -20,6 +24,8 @@ import {
   createRawCaseAppInstance,
   createRawCaseAppGetElementExecutionsResponse,
   createRawCaseAppIncident,
+  createRawCaseAppStatusResponse,
+  createRawCaseAppVariablesResponse,
 } from '../../../utils/mocks';
 import { createServiceTestDependencies, createMockApiClient } from '../../../utils/setup';
 import { MAESTRO_ENDPOINTS } from '../../../../src/utils/constants/endpoints';
@@ -362,6 +368,32 @@ describe('CaseInstances with Case App routes Unit Tests', () => {
       expect(result).toEqual({ success: true, data: response });
     });
 
+    it('should post the event without a start element', async () => {
+      mockApiClient.post.mockResolvedValue({ instanceId: C.INSTANCE_ID, status: InstanceStatus.RUNNING });
+      const event = {
+        type: CaseInstanceReopenEventType.StageEntered,
+        parameters: { stageNames: [C.STAGE_NAME] },
+        eventIdentifier: C.EVENT_IDENTIFIER,
+      };
+
+      await caseInstances.reopen(C.INSTANCE_ID, C.FOLDER_KEY, { event });
+
+      expect(mockApiClient.post).toHaveBeenCalledWith(E.REOPEN(C.INSTANCE_ID), { Event: event }, FOLDER_HEADERS);
+    });
+
+    it('should reject an empty stageId without calling the API', async () => {
+      await expect(caseInstances.reopen(C.INSTANCE_ID, C.FOLDER_KEY, { stageId: '' })).rejects.toBeInstanceOf(ValidationError);
+      expect(mockApiClient.post).not.toHaveBeenCalled();
+    });
+
+    it('should post an empty body when no options are given', async () => {
+      mockApiClient.post.mockResolvedValue({ instanceId: C.INSTANCE_ID, status: InstanceStatus.RUNNING });
+
+      await caseInstances.reopen(C.INSTANCE_ID, C.FOLDER_KEY);
+
+      expect(mockApiClient.post).toHaveBeenCalledWith(E.REOPEN(C.INSTANCE_ID), {}, FOLDER_HEADERS);
+    });
+
     it('should propagate API errors', async () => {
       mockApiClient.post.mockRejectedValue(createMockError(C.ERROR_CASE_NOT_FOUND));
 
@@ -409,6 +441,78 @@ describe('CaseInstances with Case App routes Unit Tests', () => {
     });
   });
 
+  describe('getById', () => {
+    it('should read the case and its case plan from the Case App routes with the wire fields renamed', async () => {
+      mockApiClient.get.mockImplementation(async (url: string) =>
+        url === E.GET_BY_ID(C.INSTANCE_ID)
+          ? createRawCaseAppInstance({ priority: CasePriority.High, priorityReason: C.PRIORITY_REASON })
+          : CASE_JSON
+      );
+
+      const instance = await caseInstances.getById(C.INSTANCE_ID, C.FOLDER_KEY);
+
+      expect(mockApiClient.get).toHaveBeenCalledWith(E.GET_BY_ID(C.INSTANCE_ID), FOLDER_HEADERS);
+      expect(mockApiClient.get).toHaveBeenCalledWith(E.GET_CASE_JSON(C.INSTANCE_ID), FOLDER_HEADERS);
+      expect(instance.caseType).toBe(C.STAGE_NAME_ALT);
+      expect(instance.caseId).toBe(C.CASE_ID);
+      expect(instance.startedTime).toBe(C.STARTED_TIME);
+      expect(instance.priority).toBe(CasePriority.High);
+      expect(instance.priorityReason).toBe(C.PRIORITY_REASON);
+      expect(instance).not.toHaveProperty('externalId');
+      expect(instance).not.toHaveProperty('startedTimeUtc');
+    });
+
+    it('should propagate API errors', async () => {
+      mockApiClient.get.mockRejectedValue(createMockError(C.ERROR_CASE_NOT_FOUND));
+
+      await expect(caseInstances.getById(C.INSTANCE_ID, C.FOLDER_KEY)).rejects.toThrow(C.ERROR_CASE_NOT_FOUND);
+    });
+  });
+
+  describe('updatePriority', () => {
+    const response = {
+      instanceId: C.INSTANCE_ID,
+      priority: CasePriority.High,
+      previousPriority: null,
+      changed: true,
+    };
+
+    it('should put the priority and reason to the Case App route', async () => {
+      mockApiClient.put.mockResolvedValue(response);
+
+      const result = await caseInstances.updatePriority(C.INSTANCE_ID, C.FOLDER_KEY, CasePriority.High, {
+        reason: C.PRIORITY_REASON,
+      });
+
+      expect(mockApiClient.put).toHaveBeenCalledWith(
+        E.UPDATE_PRIORITY(C.INSTANCE_ID),
+        { priority: CasePriority.High, reason: C.PRIORITY_REASON },
+        FOLDER_HEADERS
+      );
+      expect(result).toEqual(response);
+    });
+
+    it('should put only the priority to the folder-permission route without a reason', async () => {
+      mockApiClient.put.mockResolvedValue(response);
+
+      await v1CaseInstances.updatePriority(C.INSTANCE_ID, C.FOLDER_KEY, CasePriority.High);
+
+      expect(mockApiClient.put).toHaveBeenCalledWith(
+        MAESTRO_ENDPOINTS.INSTANCES.UPDATE_PRIORITY(C.INSTANCE_ID),
+        { priority: CasePriority.High },
+        FOLDER_HEADERS
+      );
+    });
+
+    it('should propagate API errors', async () => {
+      mockApiClient.put.mockRejectedValue(createMockError(C.ERROR_PRIORITY_CONFLICT));
+
+      await expect(
+        caseInstances.updatePriority(C.INSTANCE_ID, C.FOLDER_KEY, CasePriority.Low)
+      ).rejects.toThrow(C.ERROR_PRIORITY_CONFLICT);
+    });
+  });
+
   describe('getById (v1)', () => {
     it('should rename instance run times', async () => {
       mockApiClient.get.mockImplementation(async (url: string) =>
@@ -427,11 +531,6 @@ describe('CaseInstances with Case App routes Unit Tests', () => {
   });
 
   describe('methods without a Case App route', () => {
-    it('should reject getById', async () => {
-      await expect(caseInstances.getById(C.INSTANCE_ID, C.FOLDER_KEY)).rejects.toBeInstanceOf(ValidationError);
-      expect(mockApiClient.get).not.toHaveBeenCalled();
-    });
-
     it('should reject pause', async () => {
       await expect(caseInstances.pause(C.INSTANCE_ID, C.FOLDER_KEY)).rejects.toBeInstanceOf(ValidationError);
       expect(mockApiClient.post).not.toHaveBeenCalled();
@@ -629,6 +728,85 @@ describe('CaseInstances with Case App routes Unit Tests', () => {
       await expect(caseInstances.selectStageForCaseApp(C.INSTANCE_ID, C.FOLDER_KEY, C.STAGE_NAME)).rejects.toThrow(
         C.ERROR_STAGE_NOT_FOUND
       );
+    });
+  });
+
+  describe('getStatusForCaseApp', () => {
+    it('should convert lastUpdated to an ISO lastUpdatedTime and keep it absent when not recorded', async () => {
+      mockApiClient.get.mockResolvedValue(createRawCaseAppStatusResponse());
+
+      const result = await caseInstances.getStatusForCaseApp(C.INSTANCE_ID, C.FOLDER_KEY);
+
+      expect(mockApiClient.get).toHaveBeenCalledWith(E.GET_CASE_STATUS(C.INSTANCE_ID), FOLDER_HEADERS);
+      const [entered, completed] = result.stages;
+      expect(entered).toEqual({
+        name: C.STAGE_NAME,
+        status: CaseAppStageState.Entered,
+        lastUpdatedTime: C.LAST_UPDATED_TIME,
+      });
+      expect(completed).toEqual({ name: C.STAGE_NAME_ALT, status: CaseAppStageState.Completed });
+      expect(completed).not.toHaveProperty('lastUpdatedTime');
+      for (const [entry] of [result.stages, result.tasks, result.milestones]) {
+        expect(entry.lastUpdatedTime).toBe(C.LAST_UPDATED_TIME);
+        expect(entry).not.toHaveProperty('lastUpdated');
+      }
+      expect(result.tasks[0].reason).toBe(CaseAppTaskExitReason.Failed);
+      expect(result.tasks[0].error?.code).toBe(C.TASK_ERROR_CODE);
+    });
+
+    it('should return empty lists when the API returns none', async () => {
+      mockApiClient.get.mockResolvedValue({});
+
+      const result = await caseInstances.getStatusForCaseApp(C.INSTANCE_ID, C.FOLDER_KEY);
+
+      expect(result).toEqual({ stages: [], tasks: [], milestones: [] });
+    });
+
+    it('should propagate API errors', async () => {
+      mockApiClient.get.mockRejectedValue(createMockError(C.ERROR_CASE_NOT_FOUND));
+
+      await expect(caseInstances.getStatusForCaseApp(C.INSTANCE_ID, C.FOLDER_KEY)).rejects.toThrow(C.ERROR_CASE_NOT_FOUND);
+    });
+  });
+
+  describe('getVariablesForCaseApp', () => {
+    it('should name and type the globals, keeping one the case design does not define', async () => {
+      mockApiClient.get.mockResolvedValue(createRawCaseAppVariablesResponse());
+
+      const result = await caseInstances.getVariablesForCaseApp(C.INSTANCE_ID, C.FOLDER_KEY);
+
+      expect(mockApiClient.get).toHaveBeenCalledTimes(1);
+      expect(mockApiClient.get).toHaveBeenCalledWith(E.GET_VARIABLES(C.INSTANCE_ID), { ...FOLDER_HEADERS, params: {} });
+      expect(result).toEqual({
+        instanceId: C.INSTANCE_ID,
+        parentElementId: null,
+        globalVariables: [
+          { id: C.VARIABLE_ID, name: C.VARIABLE_NAME, type: C.VARIABLE_TYPE, value: C.VARIABLE_VALUE },
+          { id: C.VARIABLE_ID_UNDEFINED, name: C.VARIABLE_ID_UNDEFINED, type: 'any', value: null },
+        ],
+        elements: [],
+      });
+    });
+
+    it('should send parentElementId and tolerate missing definitions', async () => {
+      mockApiClient.get.mockResolvedValue(
+        createRawCaseAppVariablesResponse({ parentElementId: C.STAGE_ID, globalDefinitions: null })
+      );
+
+      const result = await caseInstances.getVariablesForCaseApp(C.INSTANCE_ID, C.FOLDER_KEY, { parentElementId: C.STAGE_ID });
+
+      expect(mockApiClient.get).toHaveBeenCalledWith(E.GET_VARIABLES(C.INSTANCE_ID), {
+        ...FOLDER_HEADERS,
+        params: { parentElementId: C.STAGE_ID },
+      });
+      expect(result.parentElementId).toBe(C.STAGE_ID);
+      expect(result.globalVariables[0].name).toBe(C.VARIABLE_ID);
+    });
+
+    it('should propagate API errors', async () => {
+      mockApiClient.get.mockRejectedValue(createMockError(C.ERROR_CASE_NOT_FOUND));
+
+      await expect(caseInstances.getVariablesForCaseApp(C.INSTANCE_ID, C.FOLDER_KEY)).rejects.toThrow(C.ERROR_CASE_NOT_FOUND);
     });
   });
 });

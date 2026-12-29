@@ -6,7 +6,7 @@ import {
   InitMode,
 } from '../../config/unified-setup';
 import { hasValidPagination, generateRandomString } from '../../utils/helpers';
-import { CaseInstanceMessageName, InstanceStatus } from '../../../../src/models/maestro';
+import { CaseInstanceMessageName, CasePriority, InstanceStatus } from '../../../../src/models/maestro';
 import { isValidationError } from '@/core/errors';
 
 const modes: InitMode[] = ['v0', 'v1'];
@@ -482,6 +482,31 @@ describeIntegration('Maestro Case Instances - Integration Tests', 'both', modes,
       }
       expect(resumedStatus).toBe(InstanceStatus.RUNNING);
       // pause poll (~20 s) + up to 120 s for the resume to settle, plus a possible re-seed
+    }, 240_000);
+  });
+
+  describe('updatePriority', () => {
+    it('should update the priority of a case instance and read it back', async () => {
+      const { caseInstances } = getServices();
+
+      const target = await resolveRunningInstance();
+      if (!target) {
+        throw new Error('No running case instance available — cannot test updatePriority');
+      }
+
+      const result = await caseInstances.updatePriority(
+        target.instanceId,
+        target.folderKey,
+        CasePriority.High,
+        { reason: `sdk-integration-${generateRandomString(8)}` }
+      );
+      expect(result.instanceId).toBe(target.instanceId);
+      expect(result.priority).toBe(CasePriority.High);
+      expect(typeof result.changed).toBe('boolean');
+
+      const updated = await caseInstances.getById(target.instanceId, target.folderKey);
+      expect(updated.priority).toBe(CasePriority.High);
+      // 240s: resolveRunningInstance may re-seed a dead fixture (up to ~180s)
     }, 240_000);
   });
 

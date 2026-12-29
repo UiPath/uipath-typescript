@@ -5,6 +5,7 @@
 
 import { EscalationTriggerType } from './case-instances.types';
 import { InstanceStatus } from './common.types';
+import { ElementMetaData } from './instance-variables.types';
 import { ProcessIncidentStatus, ProcessIncidentType, ProcessIncidentSeverity, DebugMode } from './incidents.types';
 
 /**
@@ -175,4 +176,165 @@ export interface CaseAppTriggerAdhocTaskOptions {
 export interface CaseAppSelectStageOptions {
   /** Which waiting stage receives the selection; required when several stages are waiting at once */
   waitingStageId?: string;
+}
+
+/**
+ * State of a stage in the case status.
+ *
+ * @experimental
+ */
+export enum CaseAppStageState {
+  Entered = 'entered',
+  /** The stage finished its work */
+  Completed = 'completed',
+  /** The stage was left before it finished */
+  Exited = 'exited',
+}
+
+/**
+ * State of a task in the case status.
+ *
+ * @experimental
+ */
+export enum CaseAppTaskState {
+  Running = 'running',
+  Completed = 'completed',
+  /** The task ended without completing; `reason` says why */
+  Exited = 'exited',
+}
+
+/**
+ * Why a task exited without completing.
+ *
+ * @experimental
+ */
+export enum CaseAppTaskExitReason {
+  Failed = 'failed',
+  /** A user ended the task */
+  UserExited = 'userExited',
+  Cancelled = 'cancelled',
+}
+
+/**
+ * Category of a task error.
+ *
+ * @experimental
+ */
+export enum CaseAppTaskErrorCategory {
+  User = 'User',
+  System = 'System',
+  Deployment = 'Deployment',
+}
+
+/**
+ * What a milestone belongs to.
+ *
+ * @experimental
+ */
+export enum CaseAppMilestoneType {
+  Case = 'case',
+  Stage = 'stage',
+}
+
+/**
+ * A stage the case has entered.
+ *
+ * @experimental
+ */
+export interface CaseAppStageStatus {
+  name: string;
+  status: CaseAppStageState;
+  /** When the stage last changed, in UTC (ISO 8601). Absent when not recorded. */
+  lastUpdatedTime?: string;
+}
+
+/**
+ * Error of a failed task.
+ *
+ * @experimental
+ */
+export interface CaseAppTaskError {
+  code?: string;
+  category?: CaseAppTaskErrorCategory;
+  /** HTTP status of the failure, when there was one */
+  status?: number;
+}
+
+/**
+ * One run of a case task.
+ *
+ * @experimental
+ */
+export interface CaseAppTaskStatus {
+  /** Identifies this run of the task */
+  identifier: string;
+  name: string;
+  status: CaseAppTaskState;
+  /** When the task last changed, in UTC (ISO 8601). Absent when not recorded. */
+  lastUpdatedTime?: string;
+  /** Present on an exited task */
+  reason?: CaseAppTaskExitReason;
+  /** Present on a failed task when the error is known */
+  error?: CaseAppTaskError;
+}
+
+/**
+ * A milestone the case has reached.
+ *
+ * @experimental
+ */
+export interface CaseAppMilestoneStatus {
+  name: string;
+  type: CaseAppMilestoneType;
+  /** Name of the stage the milestone belongs to. Absent on a case milestone. */
+  stage?: string;
+  /** When the milestone was reached, in UTC (ISO 8601). Absent when not recorded. */
+  lastUpdatedTime?: string;
+}
+
+/**
+ * What has happened in a case instance so far.
+ *
+ * @experimental
+ */
+export interface CaseAppGetStatusResponse {
+  stages: CaseAppStageStatus[];
+  tasks: CaseAppTaskStatus[];
+  milestones: CaseAppMilestoneStatus[];
+}
+
+/**
+ * A case variable with its current value.
+ *
+ * @experimental
+ */
+export interface CaseAppVariable {
+  id: string;
+  /** Name given in the case design, or the id when it has none */
+  name: string;
+  /** Type name such as "string" or "integer", or "any" when it is not known */
+  type: string;
+  value: unknown;
+}
+
+/**
+ * Variables of a case instance.
+ *
+ * @experimental
+ */
+export interface CaseAppGetVariablesResponse {
+  instanceId: string;
+  parentElementId: string | null;
+  globalVariables: CaseAppVariable[];
+  elements: ElementMetaData[];
+}
+
+/**
+ * Options for getting the variables of a case instance.
+ *
+ * @experimental
+ */
+export interface CaseAppGetVariablesOptions {
+  /** Scope the variables to one parent element, such as a stage. Root-level variables are returned when omitted. */
+  parentElementId?: string;
 }

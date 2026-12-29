@@ -24,6 +24,7 @@ export const MAESTRO_ENDPOINTS = {
     RESUME: (instanceId: string) => `${PIMS_BASE}/api/v1/instances/${instanceId}/resume`,
     RETRY: (instanceId: string) => `${PIMS_BASE}/api/v1/instances/${instanceId}/retry`,
     SEND_MESSAGE: `${PIMS_BASE}/api/v1/instances/messages/send`,
+    UPDATE_PRIORITY: (instanceId: string) => `${PIMS_BASE}/api/v1/instances/${instanceId}/priority`,
   },
   INCIDENTS: {
     GET_ALL: `${PIMS_BASE}/api/v1/incidents/summary`,
@@ -44,9 +45,10 @@ export const MAESTRO_ENDPOINTS = {
     GET_ELEMENT_EXECUTIONS: (instanceId: string) => `${PIMS_BASE}/api/v1/element-executions/case-instances/${instanceId}`,
     REOPEN: (instanceId: string) => `${PIMS_BASE}/api/v1/cases/${instanceId}/reopen`,
   },
-  /** Case App (v3) routes, authorized by Case persona grants rather than folder permissions. */
+  /** Case App routes, authorized by Case persona grants rather than folder permissions unless noted. */
   CASE_APP: {
     GET_ALL: `${PIMS_BASE}/api/v3/caseapp/instances`,
+    GET_BY_ID: (instanceId: string) => `${PIMS_BASE}/api/v3/caseapp/instances/${instanceId}`,
     SEND_MESSAGE: `${PIMS_BASE}/api/v3/caseapp/instances/messages/send`,
     GET_STAGES: (instanceId: string) => `${PIMS_BASE}/api/v3/caseapp/instances/${instanceId}/stages`,
     GET_SLA_SUMMARY: (instanceId: string) => `${PIMS_BASE}/api/v3/caseapp/instances/${instanceId}/sla-summary`,
@@ -58,6 +60,10 @@ export const MAESTRO_ENDPOINTS = {
     SELECT_STAGE: (instanceId: string) => `${PIMS_BASE}/api/v3/caseapp/instances/${instanceId}/stages/select`,
     CLOSE: (instanceId: string) => `${PIMS_BASE}/api/v3/caseapp/instances/${instanceId}/close`,
     REOPEN: (instanceId: string) => `${PIMS_BASE}/api/v3/caseapp/instances/${instanceId}/reopen`,
+    UPDATE_PRIORITY: (instanceId: string) => `${PIMS_BASE}/api/v3/caseapp/instances/${instanceId}/priority`,
+    GET_CASE_STATUS: (instanceId: string) => `${PIMS_BASE}/api/v3/caseapp/instances/${instanceId}/case-status`,
+    /** Exists on v1 only, authorized by the folder's app permissions */
+    GET_VARIABLES: (instanceId: string) => `${PIMS_BASE}/api/v1/caseapp/instances/${instanceId}/variables`,
   },
   INSIGHTS: {
     /** SLA summary for case instances */
@@ -82,5 +88,7 @@ export const MAESTRO_ENDPOINTS = {
     INCIDENTS_BY_TIME_WINDOW: `${INSIGHTS_RTM_BASE}/agenticInstanceStatus/IncidentsByTimeWindow`,
     /** Case management explore query over case and element runs */
     CASE_EXPLORE: `${INSIGHTS_RTM_BASE}/api/v1/standalone-query/CaseManagementExplore`,
+    /** Variables tracked for a process, per published version */
+    CUSTOM_VARIABLE_LIST: `${INSIGHTS_RTM_BASE}/agenticCustomVariables/AgenticCustomVariableList`,
   },
 } as const;

@@ -43,6 +43,20 @@ export const CASE_APP_TEST_CONSTANTS = {
   SECTION_TITLE: 'Claimant',
   SECTION_DETAIL_KEY: 'PolicyNumber',
   SECTION_DETAIL_VALUE: 'PN-9912',
+  MILESTONE_NAME: 'Identity confirmed',
+  PRIORITY_REASON: 'Customer escalation',
+  EVENT_IDENTIFIER: 'reopen-2026-07',
+
+  // Variables
+  VARIABLE_ID: 'Var_claimAmount',
+  VARIABLE_ID_UNDEFINED: 'Var_orphan',
+  VARIABLE_NAME: 'claimAmount',
+  VARIABLE_TYPE: 'double',
+  VARIABLE_VALUE: 1250.5,
+
+  // Task errors
+  TASK_ERROR_CODE: '502',
+  TASK_ERROR_STATUS: 502,
 
   // Timestamps
   STARTED_TIME: '2026-07-01T08:15:00Z',
@@ -50,10 +64,13 @@ export const CASE_APP_TEST_CONSTANTS = {
   ERROR_TIME: '2026-07-01T09:30:00Z',
   INCIDENT_UPDATE_TIME: '2026-07-01T10:00:00Z',
   SLA_DUE_TIME: '2026-07-05T00:00:00Z',
+  LAST_UPDATED_MS: 1782981000000,
+  LAST_UPDATED_TIME: '2026-07-02T08:30:00.000Z',
 
   // Errors
   ERROR_CASE_NOT_FOUND: 'Case instance was not found',
   ERROR_TASK_NOT_FOUND: 'Ad-hoc task was not found',
+  ERROR_PRIORITY_CONFLICT: 'The priority of a completed case cannot change',
   ERROR_STAGE_NOT_FOUND: 'Stage was not found',
   ERROR_CASE_ALREADY_COMPLETED: 'Case has already completed',
 } as const;

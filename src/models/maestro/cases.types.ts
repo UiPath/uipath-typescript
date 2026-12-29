@@ -83,3 +83,33 @@ export interface CaseGetTopDurationResponse extends GetTopDurationResponse {
   /** Human-readable case name */
   name: string;
 }
+
+/**
+ * Options for getting the variable definitions of a case process.
+ */
+export interface CaseGetVariableDefinitionsOptions {
+  /** Published version to read. Every version is returned when omitted. */
+  packageVersion?: string;
+}
+
+/**
+ * Definition of one tracked variable.
+ */
+export interface CaseVariableDefinition {
+  /** Type name in lower case, such as "string" or "number" */
+  variableType: string;
+  /** Element that sets the variable */
+  elementId: string;
+}
+
+/**
+ * Variables tracked for one published version of a case process.
+ */
+export interface CaseGetVariableDefinitionsResponse {
+  processKey: string;
+  packageVersion: string;
+  /** When the definitions were last saved, in UTC */
+  eventTime: string;
+  /** Definitions keyed by variable name */
+  variables: Record<string, CaseVariableDefinition>;
+}

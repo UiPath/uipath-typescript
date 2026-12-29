@@ -236,6 +236,30 @@ describeIntegration('Maestro Cases - Integration Tests', 'both', modes, (_mode, 
   });
 
   // insightsrtm_ rejects PAT — user-token cell only.
+  describe.skipIf(authMode !== 'user')('getVariableDefinitions', () => {
+    it('should retrieve the tracked variables of a case process', async () => {
+      const { cases } = getServices();
+      const [caseItem] = await cases.getAll();
+      if (!caseItem) {
+        throw new Error('No case processes available to test getVariableDefinitions');
+      }
+
+      const definitions = await caseItem.getVariableDefinitions();
+
+      expect(Array.isArray(definitions)).toBe(true);
+      for (const definition of definitions) {
+        expect(definition.processKey).toBe(caseItem.processKey);
+        expect(definition.eventTime).toBeDefined();
+        expect(definition).not.toHaveProperty('eventTimeUtc');
+        Object.values(definition.variables).forEach(variable => {
+          expect(typeof variable.variableType).toBe('string');
+          expect(typeof variable.elementId).toBe('string');
+        });
+      }
+    });
+  });
+
+  // insightsrtm_ rejects PAT — user-token cell only.
   // TODO: unskip once the CI integration user holds Case view grants in the test tenant. Without them
   // the explore query answers no rows, so every test here fails its own data guard.
   describe.skip('explore', () => {

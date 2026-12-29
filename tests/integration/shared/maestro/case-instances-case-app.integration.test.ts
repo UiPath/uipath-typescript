@@ -6,6 +6,7 @@ import {
   CaseInstances,
   CaseInstanceElementType,
   CaseInstanceMessageName,
+  CasePriority,
   InstanceStatus,
 } from '../../../../src/services/maestro/cases';
 import type { CaseInstanceGetResponse } from '../../../../src/models/maestro';
@@ -18,6 +19,7 @@ const POLL_ATTEMPTS = 36;
 /** Prefix for task, stage and message names the case plan does not define */
 const UNKNOWN_NAME_PREFIX = 'sdk-it-';
 const CLOSE_COMMENT = 'Closed by the SDK integration suite';
+const PRIORITY_REASON = 'Raised by the SDK integration suite';
 const REOPEN_COMMENT = 'Reopened by the SDK integration suite';
 
 const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
@@ -105,6 +107,59 @@ describeIntegration('Maestro Case Instances (Case App routes) - Integration Test
       const result = await caseApp.getAll({ folderKey, statuses: [InstanceStatus.RUNNING], pageSize: 10 });
 
       result.items.forEach(item => expect(item.latestRunStatus).toBe(InstanceStatus.RUNNING));
+    });
+  });
+
+  describe('getById', () => {
+    it('should return the case instance with SDK field names', async () => {
+      const result = await caseApp.getById(instance.instanceId, folderKey);
+
+      expect(result.instanceId).toBe(instance.instanceId);
+      expect(result.startedTime).toBeDefined();
+      expect(result).not.toHaveProperty('startedTimeUtc');
+      expect(result).not.toHaveProperty('externalId');
+    });
+  });
+
+  describe('updatePriority', () => {
+    it('should update the priority and read it back', async () => {
+      const result = await caseApp.updatePriority(instance.instanceId, folderKey, CasePriority.High, {
+        reason: PRIORITY_REASON,
+      });
+
+      expect(result.instanceId).toBe(instance.instanceId);
+      expect(result.priority).toBe(CasePriority.High);
+      expect(typeof result.changed).toBe('boolean');
+
+      const updated = await caseApp.getById(instance.instanceId, folderKey);
+      expect(updated.priority).toBe(CasePriority.High);
+    });
+  });
+
+  describe('getStatusForCaseApp', () => {
+    it('should return the stage, task and milestone statuses', async () => {
+      const result = await caseApp.getStatusForCaseApp(instance.instanceId, folderKey);
+
+      for (const entries of [result.stages, result.tasks, result.milestones]) {
+        expect(Array.isArray(entries)).toBe(true);
+        entries.forEach(entry => {
+          expect(entry.name).toBeDefined();
+          expect(entry).not.toHaveProperty('lastUpdated');
+        });
+      }
+    });
+  });
+
+  describe('getVariablesForCaseApp', () => {
+    it('should return the variables with a name and type', async () => {
+      const result = await caseApp.getVariablesForCaseApp(instance.instanceId, folderKey);
+
+      expect(result.instanceId).toBe(instance.instanceId);
+      expect(result).not.toHaveProperty('globals');
+      result.globalVariables.forEach(variable => {
+        expect(variable.name).toBeTruthy();
+        expect(variable.type).toBeTruthy();
+      });
     });
   });
 

@@ -16,8 +16,8 @@ export interface CaseInstancesOptions {
   /**
    * Route requests through the Case App routes, which authorize with Case persona grants instead
    * of folder permissions. Requires a user token for a user holding Case persona grants on the
-   * processes involved; PAT and client-credentials tokens are rejected. `getById`, `pause`,
-   * `resume` and `getVariables` have no Case App route and throw while this is on.
+   * processes involved; PAT and client-credentials tokens are rejected. `pause`, `resume` and
+   * `getVariables` have no equivalent Case App route and throw while this is on.
    * Defaults to `false`.
    */
   useCaseAppRoutes?: boolean;
@@ -48,10 +48,45 @@ export interface RawCaseInstanceGetResponse {
   organizationId?: string;
   tenantId?: string;
   createdTime?: string | null;
+  /** Absent when the case has no priority */
+  priority?: CasePriority;
+  /** Why the case has its current priority. Absent when none was given. */
+  priorityReason?: string;
   // Properties from case JSON
   caseAppConfig?: CaseAppConfig;
   caseType?: string;
   caseTitle?: string;
+}
+
+/**
+ * Priority of a case instance. Higher values are more urgent.
+ */
+export enum CasePriority {
+  Low = 25,
+  Medium = 45,
+  High = 65,
+  Critical = 95,
+}
+
+/**
+ * Options for updating the priority of a case instance.
+ */
+export interface CaseInstanceUpdatePriorityOptions {
+  /** Why the priority changes (up to 1000 characters). Ignored when the priority stays the same. */
+  reason?: string;
+}
+
+/**
+ * Response for updating the priority of a case instance.
+ */
+export interface CaseInstanceUpdatePriorityResponse {
+  instanceId: string;
+  /** Priority the case has now */
+  priority: CasePriority;
+  /** Priority before the update, or `null` when the case had none */
+  previousPriority: CasePriority | null;
+  /** `false` when the case already had this priority */
+  changed: boolean;
 }
 
 /**
@@ -135,9 +170,37 @@ export interface CaseInstanceOperationResponse {
  */
 export interface CaseInstanceReopenOptions extends CaseInstanceOperationOptions {
   /**
-   * The stage ID from which the case instance should be reopened.
+   * The stage ID from which the case instance should be reopened. Cannot be combined with `event`.
+   * When both are omitted, the case reopens with its state unchanged and waits for its next event.
+   * Cases published before the current case model require it.
    */
-  stageId: string;
+  stageId?: string;
+  /**
+   * Event delivered to the case once it is reopened. Cannot be combined with `stageId`, and is
+   * rejected for cases published before the current case model.
+   */
+  event?: CaseInstanceReopenEvent;
+}
+
+/**
+ * Types of event a reopened case instance can receive.
+ */
+export enum CaseInstanceReopenEventType {
+  /** Enters the stages named in `parameters.stageNames` without evaluating their entry rules */
+  StageEntered = 'StageEntered',
+}
+
+/**
+ * Event delivered to a case instance once it is reopened.
+ */
+export interface CaseInstanceReopenEvent {
+  type: CaseInstanceReopenEventType;
+  parameters: {
+    /** Names of the stages to enter; at least one */
+    stageNames: string[];
+  };
+  /** Identifier the case keeps for the event and the tasks it starts. Generated when omitted. */
+  eventIdentifier?: string;
 }
 
 /**
