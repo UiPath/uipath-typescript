@@ -19,6 +19,7 @@ import {
 } from './conversation-event-helper-common';
 import type { ToolCallStream } from '@/models/conversational-agent';
 import type { MessageEventHelper, MessageEventHelperImpl } from './message-event-helper';
+import { getLocalRobotHooks } from './local-robot-hooks';
 
 /**
  * Helper for managing tool call events within a message.
@@ -82,16 +83,15 @@ export abstract class ToolCallEventHelper extends ConversationEventHelperBase<
     this.assertNotEnded();
     this.setEnded();
     this.emit({ endToolCall });
-    this.delete();
-  }
-
-  /**
-   * Runs this tool call's end handlers for an end the SDK sent for the app, as the local robot does. Without
-   * `echo: true` the app's handlers would otherwise never see that end.
-   * @internal
-   */
-  public notifyEndHandlers(endToolCall: ToolCallEndEvent) {
-    this._endHandlers.forEach(cb => cb(endToolCall));
+    const session = this.getSession();
+    try {
+      // The local robot sends this end for the app, so the app's handlers get it too; an echo session already did.
+      if (!session.echo && getLocalRobotHooks(session)?.isLocalRobotEnd(this)) {
+        this._endHandlers.forEach(cb => cb(endToolCall));
+      }
+    } finally {
+      this.delete();
+    }
   }
 
   /**

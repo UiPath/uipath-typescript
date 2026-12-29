@@ -26,7 +26,8 @@ describe('@uipath/robot isolation', () => {
 
     enableLocalRobot(session);
 
-    expect(session.localRobotHooks).toBeUndefined();
+    const { getLocalRobotHooks } = await import('@/services/conversational-agent/helpers/local-robot-hooks');
+    expect(getLocalRobotHooks(session)).toBeUndefined();
     expect(robotLoad.loaded).toBe(false);
   });
 });

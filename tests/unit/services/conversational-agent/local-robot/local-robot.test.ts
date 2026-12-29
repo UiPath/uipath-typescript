@@ -4,6 +4,7 @@ import { ConversationEventHelperManagerImpl } from '@/services/conversational-ag
 import type { SessionEventHelperImpl } from '@/services/conversational-agent/helpers/session-event-helper';
 import { ExchangeEventHelperImpl } from '@/services/conversational-agent/helpers/exchange-event-helper';
 import { enableLocalRobot } from '@/services/conversational-agent/local-robot/local-robot';
+import { getLocalRobotHooks } from '@/services/conversational-agent/helpers/local-robot-hooks';
 import { ASSISTANT_CHECK_TIMEOUT_MS, ASSISTANT_TOKEN_KEY, CONSENT_TIMEOUT_MS, DEFAULT_ASSISTANT_PORT } from '@/utils/constants/local-robot';
 import { LocalRobotUnavailableReason } from '@/models/conversational-agent/conversations/types/events/protocol.types';
 import type { ConversationEvent, ToolCallEndEvent, ToolCallEvent, ToolCallStartEvent } from '@/models/conversational-agent/conversations/types/events/protocol.types';
@@ -156,12 +157,13 @@ const startTrackedExchange = (setup: ReturnType<typeof createSession>) => {
   const unsubscribes: Array<ReturnType<typeof vi.fn>> = [];
   // On the prototype: the local robot registers its handlers while startExchange runs.
   for (const method of [ 'onMessageStart', 'onExchangeEnd' ] as const) {
-    const register = ExchangeEventHelperImpl.prototype[method];
-    vi.spyOn(ExchangeEventHelperImpl.prototype, method).mockImplementation(function (this: ExchangeEventHelperImpl, handler: never) {
+    const register = ExchangeEventHelperImpl.prototype[method] as (this: ExchangeEventHelperImpl, handler: never) => () => void;
+    const track = function (this: ExchangeEventHelperImpl, handler: never) {
       const unsubscribe = vi.fn(register.call(this, handler));
       unsubscribes.push(unsubscribe);
       return unsubscribe;
-    });
+    };
+    vi.spyOn(ExchangeEventHelperImpl.prototype, method).mockImplementation(track as never);
   }
   const exchange = setup.session.startExchange({ exchangeId: C.EXCHANGE_ID });
   return { exchange, unsubscribes };
@@ -201,7 +203,7 @@ describe('local robot sessions', () => {
       const exchange = setup.session.startExchange({ exchangeId: C.EXCHANGE_ID });
       exchange.sendExchangeEnd({ metaData: { reason: C.EXCHANGE_END_REASON } });
 
-      expect(setup.session.localRobotHooks).toBeUndefined();
+      expect(getLocalRobotHooks(setup.session)).toBeUndefined();
       expect(setup.emitted()[0].exchange?.startExchange).toEqual({});
       expect(setup.emitted()[1].exchange?.endExchange).toEqual({ metaData: { reason: C.EXCHANGE_END_REASON } });
       expect(fetchMock).not.toHaveBeenCalled();
@@ -213,7 +215,7 @@ describe('local robot sessions', () => {
 
       enableLocalRobot(setup.session);
 
-      expect(setup.session.localRobotHooks).toBeUndefined();
+      expect(getLocalRobotHooks(setup.session)).toBeUndefined();
       expect(fetchMock).not.toHaveBeenCalled();
     });
   });
@@ -369,11 +371,11 @@ describe('local robot sessions', () => {
       fetchMock.mockResolvedValue(assistantResponse(200));
       const setup = createSession();
       await enable(setup);
-      const hooks = setup.session.localRobotHooks;
+      const hooks = getLocalRobotHooks(setup.session);
 
       enableLocalRobot(setup.session);
 
-      expect(setup.session.localRobotHooks).toBe(hooks);
+      expect(getLocalRobotHooks(setup.session)).toBe(hooks);
       expect(fetchMock).toHaveBeenCalledTimes(1);
     });
   });
@@ -583,7 +585,7 @@ describe('local robot sessions', () => {
     it('should run tool calls in exchanges the agent starts', async () => {
       fetchMock.mockRejectedValue(new TypeError(C.FETCH_FAILED));
       const setup = createSession();
-      enableLocalRobot(setup.session, { hasLocalRobotTools: true });
+      enableLocalRobot(setup.session);
 
       setup.manager.dispatch({ conversationId: C.CONVERSATION_ID, exchange: { exchangeId: C.EXCHANGE_ID, startExchange: {} } });
       setup.dispatchToolCall({ startToolCall: LOCAL_TOOL_CALL_START });
@@ -963,7 +965,7 @@ describe('local robot sessions', () => {
 
       expect(() => exchange.sendExchangeEnd()).not.toThrow();
       expect(setup.toolCallEnds()).toEqual([{ cancelled: true }]);
-      expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining('onToolCallEnd handler threw'), expect.anything());
+      expect(logger.warn).toHaveBeenCalledWith(`Ending tool call ${C.TOOL_CALL_ID} threw`, { error: expect.objectContaining({ message: C.APP_CALLBACK_ERROR }) });
     });
   });
 
@@ -1017,7 +1019,7 @@ describe('local robot sessions', () => {
       const toolCallEndIndex = setup.emitted().findIndex(event => event.exchange?.message?.toolCall?.endToolCall);
       const sessionEndIndex = setup.emitted().findIndex(event => event.endSession);
       expect(toolCallEndIndex).toBeLessThan(sessionEndIndex);
-      expect(setup.session.localRobotHooks?.exchangeStartOptions()).toEqual({});
+      expect(getLocalRobotHooks(setup.session)?.exchangeStartOptions()).toEqual({});
     });
 
     it('should remove the handlers it registered on an exchange', async () => {
@@ -1108,7 +1110,7 @@ describe('local robot sessions', () => {
       expect(setup.toolCallEnds()).toEqual([]);
       // The app's own session end handler, registered after the local robot's, still runs
       expect(sessionEnded).toHaveBeenCalledTimes(1);
-      expect(setup.session.localRobotHooks?.exchangeStartOptions()).toEqual({});
+      expect(getLocalRobotHooks(setup.session)?.exchangeStartOptions()).toEqual({});
     });
   });
 

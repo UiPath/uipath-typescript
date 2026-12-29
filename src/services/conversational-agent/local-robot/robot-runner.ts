@@ -22,7 +22,6 @@ interface RobotModule {
   default?: { UiPathRobot?: RobotApi };
 }
 
-/** How a local run ended. `Fallback` means the process never started, so the server may run it instead. */
 /** Receives the local robot's diagnostic messages. */
 export interface LocalRobotLogger {
   /** Routine progress: Assistant checks, process starts, results */
@@ -31,6 +30,7 @@ export interface LocalRobotLogger {
   warn(message: string, details?: Record<string, unknown>): void;
 }
 
+/** How a local run ended. `Fallback` means the process never started, so the server may run it instead. */
 export enum LocalRunOutcome {
   Completed = 'completed',
   Failed = 'failed',

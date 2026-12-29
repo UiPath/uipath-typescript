@@ -6,7 +6,9 @@ import type {
 } from '@/models/conversational-agent';
 import { LOCAL_ROBOT_UNAVAILABLE_CODE } from '@/models/conversational-agent/conversations/conversations.constants';
 import type { ExchangeEventHelper } from '@/services/conversational-agent/helpers/exchange-event-helper';
-import type { SessionEventHelper, SessionLocalRobotHooks } from '@/services/conversational-agent/helpers/session-event-helper';
+import type { SessionLocalRobotHooks } from '@/services/conversational-agent/helpers/local-robot-hooks';
+import { getLocalRobotHooks, setLocalRobotHooks } from '@/services/conversational-agent/helpers/local-robot-hooks';
+import type { SessionEventHelper } from '@/services/conversational-agent/helpers/session-event-helper';
 import type { ToolCallEventHelper } from '@/services/conversational-agent/helpers/tool-call-event-helper';
 import { LOCAL_ROBOT_LOG_PREFIX } from '@/utils/constants/local-robot';
 import { isBrowser } from '@/utils/platform';
@@ -37,8 +39,8 @@ interface OpenToolCall extends LocalRun {
  * @internal
  */
 export function enableLocalRobot(session: SessionEventHelper, logger: LocalRobotLogger = DEFAULT_LOGGER): void {
-  if (!isBrowser || session.localRobotHooks) return;
-  session.localRobotHooks = new LocalRobotSession(session, safeLogger(logger));
+  if (!isBrowser || getLocalRobotHooks(session)) return;
+  setLocalRobotHooks(session, new LocalRobotSession(session, safeLogger(logger)));
 }
 
 /** Wraps the logger so a logger that throws can't break a run or cause an unhandled rejection. */
@@ -62,6 +64,8 @@ class LocalRobotSession implements SessionLocalRobotHooks {
   private readonly runner: RobotRunner;
   private readonly watchedExchanges = new WeakSet<ExchangeStream>();
   private readonly handledToolCalls = new WeakSet<ToolCallStream>();
+  /** Tool calls whose end this object is sending, so the app's end handlers receive it too. */
+  private readonly sendingEnds = new WeakSet<ToolCallStream>();
   // Keyed by stream, not toolCallId: the protocol only makes a toolCallId unique within its message.
   private readonly openToolCalls = new Map<ToolCallStream, OpenToolCall>();
   private readonly unsubscribers: Array<() => void>;
@@ -74,7 +78,7 @@ class LocalRobotSession implements SessionLocalRobotHooks {
   private disposed = false;
 
   constructor(
-    private readonly session: SessionEventHelper,
+    session: SessionEventHelper,
     private readonly logger: LocalRobotLogger
   ) {
     this.runner = new RobotRunner(logger);
@@ -110,6 +114,10 @@ class LocalRobotSession implements SessionLocalRobotHooks {
     this.cancel([ ...this.openToolCalls.values() ].filter(call => call.exchange === exchange));
     // Deferred, in case this runs inside one of the exchange's handlers.
     queueMicrotask(() => this.release(exchange));
+  }
+
+  isLocalRobotEnd(toolCall: ToolCallEventHelper): boolean {
+    return this.sendingEnds.has(toolCall);
   }
 
   sessionEnding(): void {
@@ -255,18 +263,13 @@ class LocalRobotSession implements SessionLocalRobotHooks {
       this.logger.warn(`Exchange or tool call ${call.toolCall.toolCallId} already ended; not sending its end`);
       return;
     }
+    // Also runs the app's onToolCallEnd handlers, which would otherwise miss this end without echo.
+    this.sendingEnds.add(call.toolCall);
     try {
       call.toolCall.sendToolCallEnd(endEvent);
     } catch (error) {
-      this.logger.warn(`Couldn't end tool call ${call.toolCall.toolCallId}`, { error });
-      return;
-    }
-    // An echo session already dispatched the end to the app's handlers.
-    if (this.session.echo) return;
-    try {
-      (call.toolCall as ToolCallEventHelper).notifyEndHandlers(endEvent);
-    } catch (error) {
-      this.logger.warn(`An onToolCallEnd handler threw for tool call ${call.toolCall.toolCallId}`, { error });
+      // Sending failed, or an app onToolCallEnd handler threw after the end went out.
+      this.logger.warn(`Ending tool call ${call.toolCall.toolCallId} threw`, { error });
     }
   }
 }
