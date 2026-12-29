@@ -603,8 +603,9 @@ export interface EntityServiceModel {
   /**
    * Updates a root record found by its business key, along with its child records.
    *
-   * Only case and templated entities have a business key. Fails with a not-found error when no record
-   * has the key; use `upsert` to create one. Child records are nested under their entity name.
+   * Only case and templated entities have a business key; for any other entity, pass the record's UUID.
+   * Fails with a not-found error when no record has the key; use `upsert` to create one. Child records
+   * are nested under their entity name.
    *
    * @experimental
    *
@@ -613,7 +614,7 @@ export interface EntityServiceModel {
    * ///
    *
    * @param entityRef - Entity ref (`{ id }` (GUID) or `{ name }`)
-   * @param key - Business key of the root record
+   * @param key - Business key of the root record, or its UUID when the entity has no business key
    * @param data - Fields to update, with child records nested under their entity name
    * @param options - Update options
    * @returns Promise resolving to the write result, with the written child records under `children` ({@link EntityUpdateRecordByKeyResponse})
@@ -1507,11 +1508,12 @@ export interface EntityMethods {
   /**
    * Updates a record of this entity found by its business key, along with its child records.
    *
-   * Only case and templated entities have a business key. Fails with a not-found error when no record has the key.
+   * Only case and templated entities have a business key; for any other entity, pass the record's UUID.
+   * Fails with a not-found error when no record has the key.
    *
    * @experimental
    *
-   * @param key - Business key of the record
+   * @param key - Business key of the record, or its UUID when the entity has no business key
    * @param data - Fields to update, with child records nested under their entity name
    * @param options - Update options
    * @returns Promise resolving to the write result

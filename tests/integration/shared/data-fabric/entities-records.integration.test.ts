@@ -1578,14 +1578,24 @@ describeIntegration('Data Fabric Entities Records - Integration Tests', 'both', 
       await expect.poll(queriedIds, INDEX_WAIT).toEqual([]);
     }, 120_000);
 
-    // Only case and templated entities have a business key, and a test cannot create one.
-    it('should report a business key that no record has', async () => {
+    // A test cannot create an entity with a business key. Without one, the key is the record's own ID.
+    it('should update the record a key names', async () => {
       const { entities } = getServices();
+      const field = treeMetadata.fields.find(
+        ({ name, fieldDataType }) => name === 'subject' && fieldDataType?.name === EntityFieldDataType.STRING,
+      );
+      if (!field) throw new Error(`Entity ${treeEntityName} needs a text field named subject`);
 
-      await expect(
-        entities.updateRecordByKey({ name: treeEntityName }, generateRandomString(16), { subject: 'Integration test' }),
-      ).rejects.toSatisfy(isNotFoundError);
-    });
+      const { Id: recordId } = await entities.upsert({ name: treeEntityName }, await buildDummyRecord(treeMetadata));
+      treeRootRecordIds.push(recordId);
+      registerResource('entityRecords', { entityId: treeMetadata.id, recordIds: [recordId] });
+
+      const value = generateFieldValue(field);
+      await entities.updateRecordByKey({ name: treeEntityName }, recordId, { [field.name]: value });
+
+      const storedValue = async () => (await entities.getRecordById(treeMetadata.id, recordId))[field.name];
+      await expect.poll(storedValue, INDEX_WAIT).toBe(value);
+    }, 90_000);
 
     it('should write a tree through the bound method on the entity', async () => {
       const rootData = await buildDummyRecord(treeMetadata);
