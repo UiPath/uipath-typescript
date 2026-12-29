@@ -3,7 +3,6 @@ import { getServices, getTestConfig, describeIntegration, InitMode } from '@test
 import { Ontologies } from '@/services/ontology';
 import {
   OntologyArtifactType,
-  OntologyInvokeReadOperationResponse,
   OntologyOperationGetResponse,
   OntologyOperationKind,
   OntologyState,
@@ -157,9 +156,12 @@ describeIntegration('Ontologies - Integration Tests', 'user', modes, () => {
     });
 
     it('should run a read operation that takes no required parameters', async () => {
-      const answer = (await ontologies.invokeOperation(ontologyName, read.name, {}, {
+      const answer = await ontologies.invokeOperation(ontologyName, read.name, {}, {
         folderKey: operationsFolderKey,
-      })) as OntologyInvokeReadOperationResponse;
+      });
+      if (!('rows' in answer)) {
+        throw new Error(`Operation '${read.name}' answered without rows: ${JSON.stringify(answer)}`);
+      }
 
       expect(Array.isArray(answer.columns)).toBe(true);
       expect(Array.isArray(answer.rows)).toBe(true);
