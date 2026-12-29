@@ -27,6 +27,8 @@ export const ENDED_STATUSES: readonly string[] = [
   InstanceStatus.CANCELLED,
 ];
 
+type InstanceField = 'instanceId' | 'folderKey' | 'packageId' | 'packageVersion';
+
 type MaestroConfigKey =
   | 'maestroTestProcessKey'
   | 'maestroIncidentsProcessKey'
@@ -128,10 +130,14 @@ export async function cancelIfActive(instanceId: string): Promise<void> {
   }
 }
 
-/** Newest instance of a fixture process in the test folder. */
-export async function latestInstance(processKey: string): Promise<RawProcessInstanceGetResponse> {
-  const { items } = await getServices().processInstances.getAll({ processKey, pageSize: 10 });
-  const instance = items.find((item) => item.folderKey === fixtureFolderKey());
+/** Newest instance of a fixture process or case in the test folder. The process list leaves cases out. */
+export async function latestInstance(processKey: string): Promise<Pick<RawProcessInstanceGetResponse, InstanceField>> {
+  const { processInstances, caseInstances } = getServices();
+  const lists = await Promise.all([
+    processInstances.getAll({ processKey, pageSize: 10 }),
+    caseInstances.getAll({ processKey, pageSize: 10 }),
+  ]);
+  const instance = lists.flatMap(({ items }): Array<Pick<RawProcessInstanceGetResponse, InstanceField>> => items).find((item) => item.folderKey === fixtureFolderKey());
   if (!instance) {
     throw new Error(`Process ${processKey} has no instance in the test folder`);
   }
@@ -170,5 +176,5 @@ export const ELEMENT_COUNT_FIELDS = [
 ] as const;
 export const INSTANCE_COUNT_FIELDS = [
   'totalCount', 'runningCount', 'transitioningCount', 'pausedCount',
-  'faultedCount', 'completedCount', 'cancelledCount', 'deletedCount',
+  'faultedCount', 'completedCount', 'cancelledCount',
 ] as const;

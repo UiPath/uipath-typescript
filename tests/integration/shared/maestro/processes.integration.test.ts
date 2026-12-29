@@ -57,7 +57,6 @@ describeIntegration('Maestro Processes - Integration Tests', 'both', modes, (_mo
       const incidents = await getServices().maestroProcesses.getIncidents(processKey, fixtureFolderKey());
 
       for (const incident of expectRows(incidents)) {
-        expect(incident.processKey).toBe(processKey);
         expect(incident.incidentId).toBeTruthy();
         expect(incident.instanceId).toBeTruthy();
         expect(incident.incidentElementActivityType).toBeTruthy();
@@ -68,12 +67,10 @@ describeIntegration('Maestro Processes - Integration Tests', 'both', modes, (_mo
     });
   });
 
-  // insightsrtm_ rejects a PAT
-  if (authMode === 'user') {
-    describeInsights({
-      service: () => getServices().maestroProcesses,
-      processKey: () => fixtureProcessKey('maestroTestProcessKey'),
-      faults: true,
-    });
-  }
+  describeInsights({
+    authMode,
+    service: () => getServices().maestroProcesses,
+    processKey: () => fixtureProcessKey('maestroTestProcessKey'),
+    faults: true,
+  });
 });

@@ -18,7 +18,7 @@ import {
 
 const modes: InitMode[] = ['v0', 'v1'];
 
-describeIntegration('Maestro Process Instances - Integration Tests', 'both', modes, () => {
+describeIntegration('Maestro Process Instances - Integration Tests', 'both', modes, (_mode, authMode) => {
   // Every test works on instances this suite started, so a concurrent run cannot change them.
   const startedIds: string[] = [];
   const start = async (processKey: string): Promise<string> => {
@@ -52,8 +52,8 @@ describeIntegration('Maestro Process Instances - Integration Tests', 'both', mod
       const processKey = fixtureProcessKey('maestroTestProcessKey');
 
       const first = await processInstances.getAll({ processKey, pageSize: 2 });
+      if (!first.hasNextPage) throw new Error('Paging needs at least three instances of the fixture process');
       expect(first.items).toHaveLength(2);
-      expect(first.hasNextPage).toBe(true);
 
       const second = await processInstances.getAll({ processKey, pageSize: 2, cursor: first.nextCursor });
       const firstIds = first.items.map((item) => item.instanceId);
@@ -116,7 +116,8 @@ describeIntegration('Maestro Process Instances - Integration Tests', 'both', mod
       }
     }, ONE_TRANSITION_TIMEOUT_MS);
 
-    it('getExecutionHistory should return the executed elements in camelCase', async () => {
+    // A PAT gets 503 TracePiiMaskingUnavailable from the trace store when there are spans to return
+    it.skipIf(authMode !== 'user')('getExecutionHistory should return the executed elements in camelCase', async () => {
       const history = await pollUntil(
         'The trace of the faulted instance being recorded',
         () => instance.getExecutionHistory(),

@@ -17,7 +17,8 @@ const newProcessKey = () => crypto.randomUUID();
 /** Names are unique per tenant, so every created app gets a fresh one. */
 const newAppName = () => `sdk-it-${generateRandomString(10)}`;
 
-// 'user': create, update and delete need a tenant-scoped Apps permission, which a PAT cannot hold.
+// skip: create, update and delete need the Apps create, edit and delete permissions, which neither
+// the CI user nor the PAT holds, so each answers 403. Re-enable once the CI user has them.
 describeIntegration('Business Apps - Integration Tests', 'user', modes, () => {
 
   let businessApps!: BusinessApps;
@@ -236,4 +237,4 @@ describeIntegration('Business Apps - Integration Tests', 'user', modes, () => {
       await expect(businessApps.getById(app.id)).rejects.toThrow();
     });
   });
-});
+}, { skip: true });

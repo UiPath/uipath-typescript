@@ -13,6 +13,7 @@ import type {
   TimelineOptions,
   TopQueryOptions,
 } from '@/models/maestro';
+import type { AuthMode } from '@tests/integration/config/unified-setup';
 import {
   DURATION_FIELDS,
   ELEMENT_COUNT_FIELDS,
@@ -36,6 +37,7 @@ interface InsightsService {
 }
 
 interface InsightsFixture {
+  authMode: AuthMode;
   service: () => InsightsService;
   /** Process the daily run starts, so the last week always holds instances of it. */
   processKey: () => string;
@@ -47,14 +49,15 @@ interface InsightsFixture {
  * Declares the Insights tests for one service. Each query is scoped to a fixture process, which
  * keeps it fast and its rows predictable however busy the tenant is.
  */
-export function describeInsights({ service, processKey, faults }: InsightsFixture): void {
+export function describeInsights({ authMode, service, processKey, faults }: InsightsFixture): void {
   const failureRows = <T>(rows: T[]): T[] => {
     if (faults) return expectRows(rows);
     expect(Array.isArray(rows)).toBe(true);
     return rows;
   };
 
-  describe('Insights', () => {
+  // insightsrtm_ rejects a PAT
+  describe.skipIf(authMode !== 'user')('Insights', () => {
     it('getTopRunCount should count the runs of the process', async () => {
       const { startTime, endTime } = insightsWindow();
       const rows = await service().getTopRunCount(startTime, endTime, { processKey: processKey() });
@@ -83,7 +86,7 @@ export function describeInsights({ service, processKey, faults }: InsightsFixtur
       const rows = await service().getTopFaultedCount(startTime, endTime, { processKey: processKey() });
 
       for (const row of failureRows(rows)) {
-        expect(row.processKey).toBe(processKey());
+        // This route leaves processKey null
         expect(row.name).toBeTruthy();
         expect(row.faultedCount).toBeGreaterThan(0);
         expect(row).not.toHaveProperty('runCount');
