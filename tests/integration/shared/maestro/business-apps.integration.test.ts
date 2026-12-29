@@ -135,9 +135,9 @@ describeIntegration('Business Apps - Integration Tests', 'user', modes, () => {
     });
 
     it('should honour pageSize and expose a cursor for the following page', async () => {
-      // Two apps guarantee more than one page at pageSize 1
-      trackApp(await businessApps.create(newAppName(), [processKey], { description: 'Paging fixture one' }));
-      trackApp(await businessApps.create(newAppName(), [processKey], { description: 'Paging fixture two' }));
+      // Apps are listed by name. These sort first, so apps other runs add or remove do not shift them.
+      trackApp(await businessApps.create(`0-${newAppName()}`, [processKey], { description: 'Paging fixture one' }));
+      trackApp(await businessApps.create(`0-${newAppName()}`, [processKey], { description: 'Paging fixture two' }));
 
       const firstPage = await businessApps.getAll({ pageSize: 1 });
 

@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { isNotFoundError } from '@/core/errors';
-import { CaseInstanceElementType, CaseInstanceMessageName, CaseInstances, InstanceStatus } from '@/services/maestro/cases';
+import { CaseInstanceElementType, CaseInstanceMessageName, CaseInstanceSortBy, CaseInstanceSortOrder, CaseInstances, InstanceStatus } from '@/services/maestro/cases';
 import { describeIntegration, getServices, InitMode } from '@tests/integration/config/unified-setup';
 import { generateRandomString } from '@tests/integration/utils/helpers';
 import {
@@ -10,6 +10,8 @@ import {
   expectRows,
   findRoleCase,
   startInstance,
+  startRunning,
+  waitForRerun,
   waitForStatus,
 } from './maestro-fixtures';
 import type { RoleCase } from './maestro-fixtures';
@@ -52,6 +54,8 @@ describeIntegration('Maestro Case Instances (Case App routes) - Integration Test
         folderKey: roleCase.folderKey,
         processKey: roleCase.processKey,
         statuses: [InstanceStatus.COMPLETED],
+        sortBy: CaseInstanceSortBy.StartedTime,
+        order: CaseInstanceSortOrder.Desc,
         pageSize: 20,
       });
 
@@ -123,6 +127,7 @@ describeIntegration('Maestro Case Instances (Case App routes) - Integration Test
 
     // Last: it sets the instance running again
     it('reopen should run it again from a stage', async () => {
+      const completed = await getServices().caseInstances.getById(completedId, roleCase.folderKey);
       const stages = await caseApp.getStages(completedId, roleCase.folderKey);
       const stage = stages.find(({ tasks }) => tasks.flat().length > 0);
       if (!stage) throw new Error('The timer case has no stage with tasks to reopen from');
@@ -133,15 +138,14 @@ describeIntegration('Maestro Case Instances (Case App routes) - Integration Test
       });
 
       expect(result.data.instanceId).toBe(completedId);
-      await waitForStatus(completedId, InstanceStatus.RUNNING, roleCase.folderKey);
+      await waitForRerun(completed);
     }, ONE_TRANSITION_TIMEOUT_MS);
   });
 
   describe('running instance', () => {
     it('should accept a message, reject unknown names, and close', async () => {
-      const instanceId = await startTimerCase();
       const { folderKey } = roleCase;
-      await waitForStatus(instanceId, InstanceStatus.RUNNING, folderKey);
+      const instanceId = await startRunning(startTimerCase, folderKey);
 
       // Unknown names go through routing, authorization and body parsing without starting work on the case
       await expect(

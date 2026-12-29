@@ -14,6 +14,7 @@ import {
   pollUntil,
   runOperation,
   startInstance,
+  startRunning,
   waitForStatus,
 } from './maestro-fixtures';
 
@@ -152,8 +153,7 @@ describeIntegration('Maestro Process Instances - Integration Tests', 'both', mod
   describe('running instance', () => {
     it('pause and resume should stop it and set it going again', async () => {
       const { processInstances } = getServices();
-      const instanceId = await start(fixtureProcessKey('maestroCompletedCaseProcessKey'));
-      await waitForStatus(instanceId, InstanceStatus.RUNNING);
+      const instanceId = await startRunning(() => start(fixtureProcessKey('maestroCompletedCaseProcessKey')));
 
       const paused = await runOperation(() => processInstances.pause(instanceId, fixtureFolderKey()));
       expect(paused.success).toBe(true);
@@ -167,8 +167,7 @@ describeIntegration('Maestro Process Instances - Integration Tests', 'both', mod
 
     it('cancel should end it', async () => {
       const { processInstances } = getServices();
-      const instanceId = await start(fixtureProcessKey('maestroCompletedCaseProcessKey'));
-      await waitForStatus(instanceId, InstanceStatus.RUNNING);
+      const instanceId = await startRunning(() => start(fixtureProcessKey('maestroCompletedCaseProcessKey')));
 
       const result = await runOperation(() => processInstances.cancel(instanceId, fixtureFolderKey(), { comment: 'Integration test cancel' }));
 
