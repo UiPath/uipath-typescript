@@ -388,6 +388,16 @@ export type EntityQueryRecordsOptions = {
 } & PaginationOptions & EntityFolderScopedOptions;
 
 /**
+ * Options for querying the records of a child entity through its root entity.
+ */
+export type EntityQueryMemberRecordsOptions = PaginationOptions & EntityFolderScopedOptions & {
+  /** Filter conditions to apply */
+  filterGroup?: EntityQueryFilterGroup;
+  /** Sort options for the results */
+  sortOptions?: EntityQuerySortOption[];
+};
+
+/**
  * Response from querying entity records
  */
 export interface EntityQueryRecordsResponse {
@@ -839,6 +849,34 @@ export interface EntityUpsertResponse extends EntityRecord {
 export interface EntityUpsertOptions extends EntityFolderScopedOptions {
   expansionLevel?: number;
 }
+
+/**
+ * Options for updating a record by its business key
+ */
+export interface EntityUpdateRecordByKeyOptions extends EntityFolderScopedOptions {}
+
+/**
+ * Child records a write touched in one child entity.
+ */
+export interface EntityMemberWriteResult {
+  /** The records written. An id is not always returned, so query the child entity to get it. */
+  records?: EntityRecord[] | null;
+}
+
+/**
+ * Response from updating a record by its business key.
+ */
+export interface EntityUpdateRecordByKeyResponse extends Omit<EntityRecord, 'Id'> {
+  /** ID of the root record. */
+  Id?: string;
+  /** Results for the child records, keyed by child entity name. */
+  children?: Record<string, EntityMemberWriteResult | null> | null;
+}
+
+/**
+ * Options for deleting a record of a child entity
+ */
+export interface EntityDeleteMemberRecordOptions extends EntityFolderScopedOptions {}
 
 /**
  * Entity type enum

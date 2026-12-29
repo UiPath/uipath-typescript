@@ -1549,6 +1549,31 @@ describeIntegration('Data Fabric Entities Records - Integration Tests', 'both', 
       treeChildRecordIds.push(...collectDescendantIds(tx));
     }, 90_000);
 
+    it('should query and delete a child record through its root entity', async () => {
+      const { entities } = getServices();
+      const written = await entities.upsert(
+        { name: treeEntityName },
+        { ...(await buildDummyRecord(treeMetadata)), [treeChildEntityName]: [await buildDummyRecord(treeChildMetadata)] },
+      );
+      const childId = written.transaction!.members[0].id;
+      treeRootRecordIds.push(written.Id);
+      treeChildRecordIds.push(childId);
+      registerResource('entityRecords', { entityId: treeMetadata.id, recordIds: [written.Id] });
+      registerResource('entityRecords', { entityId: treeChildMetadata.id, recordIds: [childId] });
+
+      const query = {
+        filterGroup: { queryFilters: [{ fieldName: 'Id', operator: QueryFilterOperator.Equals, value: childId }] },
+        pageSize: 5,
+      };
+      const found = await entities.queryMemberRecords({ name: treeEntityName }, treeChildEntityName, query);
+      expect(found.items.map((record) => record.Id)).toEqual([childId]);
+
+      await entities.deleteMemberRecord({ name: treeEntityName }, treeChildEntityName, childId);
+      treeChildRecordIds.splice(treeChildRecordIds.indexOf(childId), 1);
+      const afterDelete = await entities.queryMemberRecords({ name: treeEntityName }, treeChildEntityName, query);
+      expect(afterDelete.items).toEqual([]);
+    }, 90_000);
+
     it('should write a tree through the bound method on the entity', async () => {
       const rootData = await buildDummyRecord(treeMetadata);
       const childData = await buildDummyRecord(treeChildMetadata);

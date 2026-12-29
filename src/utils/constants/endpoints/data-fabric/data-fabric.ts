@@ -65,6 +65,16 @@ export const DATA_FABRIC_ENDPOINTS = {
     BULK_UPLOAD_BY_NAME: (entityName: string) => `${DATAFABRIC_BASE}/api/EntityService/${entityName}/bulk-upload`,
     // v3 record upsert. There is no by-id route; nested child records are written as one transaction.
     UPSERT_RECORD_BY_NAME: (entityName: string) => `${DATAFABRIC_BASE}/api/v3/entities/${entityName}/upsert`,
+    // Write addressed by the root entity's business key; the record must already exist.
+    UPDATE_BY_KEY: (entityName: string, key: string) =>
+      `${DATAFABRIC_BASE}/api/v3/entities/${encodeURIComponent(entityName)}/updateByKey/${encodeURIComponent(key)}`,
+    // Child entities are addressed through the root entity they belong to.
+    MEMBER: {
+      QUERY: (entityName: string, memberName: string) =>
+        `${DATAFABRIC_BASE}/api/v3/entities/${encodeURIComponent(entityName)}/members/${encodeURIComponent(memberName)}/query`,
+      DELETE_RECORD: (entityName: string, memberName: string, recordId: string) =>
+        `${DATAFABRIC_BASE}/api/v3/entities/${encodeURIComponent(entityName)}/members/${encodeURIComponent(memberName)}/delete/${encodeURIComponent(recordId)}`,
+    },
     // Download (GET), upload (POST), and delete (DELETE) all share this URL; the HTTP method is chosen at the call site.
     ATTACHMENT_BY_NAME: (entityName: string, recordId: string, fieldName: string) =>
       `${DATAFABRIC_BASE}/api/Attachment/${entityName}/${recordId}/${fieldName}`,

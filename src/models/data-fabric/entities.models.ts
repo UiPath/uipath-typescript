@@ -37,6 +37,10 @@ import {
   EntityGetByNameOptions,
   EntityUpsertOptions,
   EntityUpsertResponse,
+  EntityQueryMemberRecordsOptions,
+  EntityUpdateRecordByKeyOptions,
+  EntityUpdateRecordByKeyResponse,
+  EntityDeleteMemberRecordOptions,
   EntityRef,
   EntityCloneRequest,
   EntityCloneJob,
@@ -595,6 +599,115 @@ export interface EntityServiceModel {
     data: Record<string, any>,
     options?: EntityUpsertOptions
   ): Promise<EntityUpsertResponse>;
+
+  /**
+   * Updates a root record found by its business key, along with its child records.
+   *
+   * Only case and templated entities have a business key. Fails with a not-found error when no record
+   * has the key; use `upsert` to create one. Child records are nested under their entity name.
+   *
+   * @experimental
+   *
+   * /// warning
+   * Preview: This method is experimental and may change or be removed in future releases.
+   * ///
+   *
+   * @param entityRef - Entity ref (`{ id }` (GUID) or `{ name }`)
+   * @param key - Business key of the root record
+   * @param data - Fields to update, with child records nested under their entity name
+   * @param options - Update options
+   * @returns Promise resolving to the write result, with the written child records under `children` ({@link EntityUpdateRecordByKeyResponse})
+   *
+   * @example
+   * ```typescript
+   * await entities.updateRecordByKey({ name: "Case" }, "CASE-001", { caseStatus: "Closed" });
+   * ```
+   *
+   * @example Add a child record
+   * ```typescript
+   * const result = await entities.updateRecordByKey({ name: "Case" }, "CASE-001", {
+   *   CaseComment: [{ commentId: "COMMENT-1", comment: "Called the customer" }]
+   * }, { folderKey: "<folderKey>" });
+   *
+   * console.log(result.children?.["CaseComment"]?.records);
+   * ```
+   */
+  updateRecordByKey(
+    entityRef: EntityRef,
+    key: string,
+    data: Record<string, any>,
+    options?: EntityUpdateRecordByKeyOptions
+  ): Promise<EntityUpdateRecordByKeyResponse>;
+
+  /**
+   * Queries the records of a child entity through the root entity it belongs to.
+   *
+   * @experimental
+   *
+   * /// warning
+   * Preview: This method is experimental and may change or be removed in future releases.
+   * ///
+   *
+   * @param entityRef - Root entity ref (`{ id }` (GUID) or `{ name }`)
+   * @param memberName - Name of the child entity
+   * @param options - Filter, sort and pagination options
+   * @returns Promise resolving to the matching records, as a NonPaginatedResponse<EntityRecord> or a PaginatedResponse<EntityRecord> when pagination options are used.
+   * {@link EntityRecord}
+   *
+   * @example
+   * ```typescript
+   * const comments = await entities.queryMemberRecords({ name: "Case" }, "CaseComment");
+   * ```
+   *
+   * @example Newest comments of one case
+   * ```typescript
+   * import { QueryFilterOperator } from '@uipath/uipath-typescript/entities';
+   *
+   * const page = await entities.queryMemberRecords({ name: "Case" }, "CaseComment", {
+   *   filterGroup: { queryFilters: [{ fieldName: "CaseId", operator: QueryFilterOperator.Equals, value: "CASE-001" }] },
+   *   sortOptions: [{ fieldName: "CreateTime", isDescending: true }],
+   *   pageSize: 25,
+   *   folderKey: "<folderKey>"
+   * });
+   * ```
+   */
+  queryMemberRecords<T extends EntityQueryMemberRecordsOptions = EntityQueryMemberRecordsOptions>(
+    entityRef: EntityRef,
+    memberName: string,
+    options?: T
+  ): Promise<
+    T extends HasPaginationOptions<T>
+      ? PaginatedResponse<EntityRecord>
+      : NonPaginatedResponse<EntityRecord>
+  >;
+
+  /**
+   * Deletes a record of a child entity through the root entity it belongs to.
+   *
+   * @experimental
+   *
+   * /// warning
+   * Preview: This method is experimental and may change or be removed in future releases.
+   * ///
+   *
+   * @param entityRef - Root entity ref (`{ id }` (GUID) or `{ name }`)
+   * @param memberName - Name of the child entity
+   * @param recordId - UUID of the child record
+   * @param options - Delete options
+   * @returns Promise resolving when the record is deleted
+   *
+   * @example
+   * ```typescript
+   * // First, get the record id with entities.queryMemberRecords()
+   * await entities.deleteMemberRecord({ name: "Case" }, "CaseComment", "<recordId>");
+   * ```
+   */
+  deleteMemberRecord(
+    entityRef: EntityRef,
+    memberName: string,
+    recordId: string,
+    options?: EntityDeleteMemberRecordOptions
+  ): Promise<void>;
 
   /**
    * Deletes data from an entity, identified by ref (`{ id }` or `{ name }`)
@@ -1393,6 +1506,49 @@ export interface EntityMethods {
   upsert(data: Record<string, any>, options?: EntityUpsertOptions): Promise<EntityUpsertResponse>;
 
   /**
+   * Updates a record of this entity found by its business key, along with its child records.
+   *
+   * Only case and templated entities have a business key. Fails with a not-found error when no record has the key.
+   *
+   * @experimental
+   *
+   * @param key - Business key of the record
+   * @param data - Fields to update, with child records nested under their entity name
+   * @param options - Update options
+   * @returns Promise resolving to the write result
+   */
+  updateRecordByKey(key: string, data: Record<string, any>, options?: EntityUpdateRecordByKeyOptions): Promise<EntityUpdateRecordByKeyResponse>;
+
+  /**
+   * Queries the records of one of this entity's child entities.
+   *
+   * @experimental
+   *
+   * @param memberName - Name of the child entity
+   * @param options - Filter, sort and pagination options
+   * @returns Promise resolving to the matching records
+   */
+  queryMemberRecords<T extends EntityQueryMemberRecordsOptions = EntityQueryMemberRecordsOptions>(
+    memberName: string,
+    options?: T
+  ): Promise<
+    T extends HasPaginationOptions<T>
+      ? PaginatedResponse<EntityRecord>
+      : NonPaginatedResponse<EntityRecord>
+  >;
+
+  /**
+   * Deletes a record of one of this entity's child entities.
+   *
+   * @experimental
+   *
+   * @param memberName - Name of the child entity
+   * @param recordId - UUID of the child record
+   * @param options - Delete options
+   */
+  deleteMemberRecord(memberName: string, recordId: string, options?: EntityDeleteMemberRecordOptions): Promise<void>;
+
+  /**
    * Delete data from this entity
    *
    * Note: Records deleted using deleteRecords will not trigger Data Fabric trigger events. Use {@link deleteRecord} if you need trigger events to fire for the deleted record.
@@ -1683,6 +1839,25 @@ function createEntityMethods(entityData: RawEntityGetResponse, service: EntitySe
     async upsert(data: Record<string, any>, options?: EntityUpsertOptions): Promise<EntityUpsertResponse> {
       if (!entityData.name) throw new Error('Entity name is undefined');
       return service.upsert({ name: entityData.name }, data, options);
+    },
+
+    async updateRecordByKey(key: string, data: Record<string, any>, options?: EntityUpdateRecordByKeyOptions): Promise<EntityUpdateRecordByKeyResponse> {
+      if (!entityData.name) throw new Error('Entity name is undefined');
+      return service.updateRecordByKey({ name: entityData.name }, key, data, options);
+    },
+
+    async queryMemberRecords<T extends EntityQueryMemberRecordsOptions = EntityQueryMemberRecordsOptions>(memberName: string, options?: T): Promise<
+      T extends HasPaginationOptions<T>
+        ? PaginatedResponse<EntityRecord>
+        : NonPaginatedResponse<EntityRecord>
+    > {
+      if (!entityData.name) throw new Error('Entity name is undefined');
+      return service.queryMemberRecords({ name: entityData.name }, memberName, options);
+    },
+
+    async deleteMemberRecord(memberName: string, recordId: string, options?: EntityDeleteMemberRecordOptions): Promise<void> {
+      if (!entityData.name) throw new Error('Entity name is undefined');
+      return service.deleteMemberRecord({ name: entityData.name }, memberName, recordId, options);
     },
 
     async deleteRecords(recordIds: string[], options?: EntityDeleteRecordsOptions): Promise<EntityDeleteResponse> {

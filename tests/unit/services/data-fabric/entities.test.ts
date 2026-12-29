@@ -2683,6 +2683,124 @@ describe("EntityService Unit Tests", () => {
     });
   });
 
+  describe("records addressed through a root entity", () => {
+    const rootName = ENTITY_TEST_CONSTANTS.TREE_ROOT_ENTITY_NAME;
+    const memberName = ENTITY_TEST_CONSTANTS.TREE_CHILD_ENTITY_NAME;
+    const key = ENTITY_TEST_CONSTANTS.RECORD_BUSINESS_KEY;
+    const recordId = ENTITY_TEST_CONSTANTS.TREE_CHILD_RECORD_ID;
+    const data = ENTITY_TEST_CONSTANTS.TEST_TREE_RECORD_DATA;
+    const folderKey = TEST_CONSTANTS.FOLDER_KEY;
+    const folderHeader = { "X-UIPATH-FolderKey": folderKey };
+
+    describe("updateRecordByKey", () => {
+      it("should post the data to the encoded key and return the children as sent", async () => {
+        const response = { children: { [memberName]: { records: [{ Id: recordId, UserColumn: 1 }] } } };
+        mockApiClient.post.mockResolvedValue(response);
+
+        const result = await entityService.updateRecordByKey({ name: rootName }, key, data, { folderKey });
+
+        expect(DATA_FABRIC_ENDPOINTS.ENTITY.UPDATE_BY_KEY(rootName, key)).toMatch(/\/updateByKey\/CASE%2F001$/);
+        expect(mockApiClient.post).toHaveBeenCalledWith(
+          DATA_FABRIC_ENDPOINTS.ENTITY.UPDATE_BY_KEY(rootName, key),
+          data,
+          { headers: folderHeader },
+        );
+        expect(result).toEqual(response);
+      });
+
+      it("should look the name up for an id ref, in the same folder", async () => {
+        mockApiClient.get.mockResolvedValue({ name: rootName });
+        mockApiClient.post.mockResolvedValue({});
+
+        await entityService.updateRecordByKey({ id: ENTITY_TEST_CONSTANTS.ENTITY_ID }, key, data, { folderKey });
+
+        expect(mockApiClient.get).toHaveBeenCalledWith(
+          DATA_FABRIC_ENDPOINTS.ENTITY.GET_BY_ID(ENTITY_TEST_CONSTANTS.ENTITY_ID),
+          expect.objectContaining({ headers: folderHeader }),
+        );
+        expect(mockApiClient.post).toHaveBeenCalledWith(
+          DATA_FABRIC_ENDPOINTS.ENTITY.UPDATE_BY_KEY(rootName, key), data, expect.any(Object),
+        );
+      });
+
+      it("should propagate API errors", async () => {
+        mockApiClient.post.mockRejectedValue(createMockError(TEST_CONSTANTS.ERROR_MESSAGE));
+
+        await expect(entityService.updateRecordByKey({ name: rootName }, key, data)).rejects.toThrow(TEST_CONSTANTS.ERROR_MESSAGE);
+      });
+    });
+
+    describe("queryMemberRecords", () => {
+      it("should post the query to the member route with the folder in the header only", async () => {
+        const page = { items: createMockEntityRecords(1), totalCount: 1 };
+        vi.mocked(PaginationHelpers.getAll).mockResolvedValue(page);
+        const query = {
+          filterGroup: { queryFilters: [{ fieldName: "CaseId", operator: QueryFilterOperator.Equals, value: key }] },
+          sortOptions: [{ fieldName: "CreateTime", isDescending: true }],
+          pageSize: TEST_CONSTANTS.PAGE_SIZE,
+        };
+
+        const result = await entityService.queryMemberRecords({ name: rootName }, memberName, { ...query, folderKey });
+
+        const [config, options] = vi.mocked(PaginationHelpers.getAll).mock.calls[0];
+        expect(config.getEndpoint()).toBe(DATA_FABRIC_ENDPOINTS.ENTITY.MEMBER.QUERY(rootName, memberName));
+        expect(config).toMatchObject({
+          method: "POST",
+          headers: folderHeader,
+          excludeFromPrefix: ["filterGroup", "sortOptions"],
+          pagination: { itemsField: "value", totalCountField: "totalRecordCount" },
+        });
+        expect(options).toEqual(query);
+        expect(result).toEqual(page);
+      });
+
+      it("should pass no options through when none are given", async () => {
+        vi.mocked(PaginationHelpers.getAll).mockResolvedValue({ items: [], totalCount: 0 });
+
+        await entityService.queryMemberRecords({ name: rootName }, memberName);
+
+        expect(PaginationHelpers.getAll).toHaveBeenCalledWith(expect.any(Object), undefined);
+      });
+
+      it("should propagate API errors", async () => {
+        vi.mocked(PaginationHelpers.getAll).mockRejectedValue(createMockError(TEST_CONSTANTS.ERROR_MESSAGE));
+
+        await expect(entityService.queryMemberRecords({ name: rootName }, memberName)).rejects.toThrow(TEST_CONSTANTS.ERROR_MESSAGE);
+      });
+    });
+
+    describe("deleteMemberRecord", () => {
+      it("should delete the record through the member route", async () => {
+        mockApiClient.delete.mockResolvedValue(undefined);
+
+        await entityService.deleteMemberRecord({ name: rootName }, memberName, recordId, { folderKey });
+
+        expect(mockApiClient.delete).toHaveBeenCalledWith(
+          DATA_FABRIC_ENDPOINTS.ENTITY.MEMBER.DELETE_RECORD(rootName, memberName, recordId),
+          { headers: folderHeader },
+        );
+      });
+
+      it("should propagate API errors", async () => {
+        mockApiClient.delete.mockRejectedValue(createMockError(TEST_CONSTANTS.ERROR_MESSAGE));
+
+        await expect(entityService.deleteMemberRecord({ name: rootName }, memberName, recordId)).rejects.toThrow(TEST_CONSTANTS.ERROR_MESSAGE);
+      });
+    });
+
+    it.each<[string, () => Promise<unknown>]>([
+      ["updateRecordByKey without a key", () => entityService.updateRecordByKey({ id: ENTITY_TEST_CONSTANTS.ENTITY_ID }, "", data)],
+      ["queryMemberRecords without a member", () => entityService.queryMemberRecords({ id: ENTITY_TEST_CONSTANTS.ENTITY_ID }, "")],
+      ["deleteMemberRecord without a member", () => entityService.deleteMemberRecord({ id: ENTITY_TEST_CONSTANTS.ENTITY_ID }, "", recordId)],
+      ["deleteMemberRecord without a record id", () => entityService.deleteMemberRecord({ id: ENTITY_TEST_CONSTANTS.ENTITY_ID }, memberName, "")],
+      ["an entity ref with neither id nor name", () => entityService.queryMemberRecords({} as EntityRef, memberName)],
+    ])("should reject %s before any request", async (_name, call) => {
+      await expect(call()).rejects.toBeInstanceOf(ValidationError);
+      expect(mockApiClient.get).not.toHaveBeenCalled();
+      expect(PaginationHelpers.getAll).not.toHaveBeenCalled();
+    });
+  });
+
   describe("upsert", () => {
 
     const mockEntityNameLookup = (name: string) =>

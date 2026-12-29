@@ -217,6 +217,9 @@ Creating a validation action and polling its result both go through the [Documen
 | `updateRecordById()` / `updateRecord()` | `DataFabric.Data.Write` |
 | `updateRecordsById()` / `updateRecords()` | `DataFabric.Data.Write` |
 | `upsert()` | `DataFabric.Data.Write`, `DataFabric.Schema.Read` |
+| `updateRecordByKey()` | `DataFabric.Data.Write`, `DataFabric.Schema.Read` |
+| `queryMemberRecords()` | `DataFabric.Data.Read`, `DataFabric.Schema.Read` |
+| `deleteMemberRecord()` | `DataFabric.Data.Write`, `DataFabric.Schema.Read` |
 | `downloadAttachment()` | `DataFabric.Data.Read` |
 | `uploadAttachment()` | `DataFabric.Data.Write` |
 | `deleteAttachment()` | `DataFabric.Data.Write` |
