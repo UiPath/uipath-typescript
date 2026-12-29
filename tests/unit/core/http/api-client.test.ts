@@ -703,8 +703,12 @@ describe('ApiClient response headers', () => {
   const HEADER = 'X-Test-Token';
   const VALUE = 'next';
 
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
   it('hands the headers of a successful response to the caller that asks for them', async () => {
-    global.fetch = vi.fn().mockResolvedValue(new Response('{}', { status: 200, headers: { [HEADER]: VALUE } }));
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('{}', { status: 200, headers: { [HEADER]: VALUE } })));
     let received: string | null = null;
 
     await createClient().get('/test', { onResponseHeaders: headers => { received = headers.get(HEADER); } });
@@ -713,7 +717,7 @@ describe('ApiClient response headers', () => {
   });
 
   it('does not hand over the headers of a failed response', async () => {
-    global.fetch = vi.fn().mockResolvedValue(new Response('{}', { status: 404, headers: { [HEADER]: VALUE } }));
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('{}', { status: 404, headers: { [HEADER]: VALUE } })));
     const onResponseHeaders = vi.fn();
 
     await expect(createClient().get('/test', { onResponseHeaders })).rejects.toBeInstanceOf(NotFoundError);
