@@ -13,7 +13,7 @@ import {
   CaseInstanceReopenEventType,
   CasePriority,
   InstanceStatus,
-} from '../../../../src/services/maestro/cases';
+} from '@/services/maestro/cases';
 import { ApiClient } from '../../../../src/core/http/api-client';
 import { ValidationError } from '../../../../src/core/errors';
 import {
@@ -26,7 +26,7 @@ import {
   createRawCaseAppIncident,
   createRawCaseAppStatusResponse,
   createRawCaseAppVariablesResponse,
-} from '../../../utils/mocks';
+} from '@tests/utils/mocks';
 import { createServiceTestDependencies, createMockApiClient } from '../../../utils/setup';
 import { MAESTRO_ENDPOINTS } from '../../../../src/utils/constants/endpoints';
 import { FOLDER_KEY } from '../../../../src/utils/constants/headers';

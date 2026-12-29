@@ -62,14 +62,14 @@ describeIntegration('Maestro Cases - Integration Tests', 'both', modes, (_mode, 
 
   // insightsrtm_ rejects a PAT
   describe.skipIf(authMode !== 'user')('getVariableDefinitions', () => {
-    it('should return the tracked variables of a case process with SDK field names', async () => {
+    it('should answer for a case process, with SDK field names on any variables it tracks', async () => {
       const { cases } = getServices();
       const { processKey } = await findRoleCase();
       const [caseProcess] = expectRows(await cases.getAll({ processKey }));
 
       const definitions = await caseProcess.getVariableDefinitions();
 
-      // A case with no tracked variables has no definitions
+      // The fixture case need not track any variable; the unit tests cover the mapping
       expect(Array.isArray(definitions)).toBe(true);
       for (const definition of definitions) {
         expect(definition.processKey).toBe(processKey);

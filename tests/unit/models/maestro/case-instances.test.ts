@@ -249,6 +249,18 @@ describe('Case Instance Models', () => {
         );
       });
 
+      it('should call caseInstance.reopen without options', async () => {
+        const instance = createCaseInstanceWithMethods(createMockCaseInstance(), mockService);
+
+        await instance.reopen();
+
+        expect(mockService.reopen).toHaveBeenCalledWith(
+          MAESTRO_TEST_CONSTANTS.CASE_INSTANCE_ID,
+          MAESTRO_TEST_CONSTANTS.FOLDER_KEY,
+          undefined
+        );
+      });
+
       it('should call caseInstance.reopen with only stageId', async () => {
         const mockInstanceData = createMockCaseInstance();
         const instance = createCaseInstanceWithMethods(mockInstanceData, mockService);

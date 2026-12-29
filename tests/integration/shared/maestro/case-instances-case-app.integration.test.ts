@@ -184,10 +184,10 @@ describeIntegration('Maestro Case Instances (Case App routes) - Integration Test
     await waitForStatus(instanceId, InstanceStatus.COMPLETED, folderKey);
     const completed = await getServices().caseInstances.getById(instanceId, folderKey);
 
-    const result = await caseApp.reopen(instanceId, folderKey, {
+    const result = await runOperation(() => caseApp.reopen(instanceId, folderKey, {
       event: { type: CaseInstanceReopenEventType.StageEntered, parameters: { stageNames: [ROLE_CASE_STAGE_NAME] } },
       comment: 'Integration test reopen',
-    });
+    }));
 
     expect(result.data.instanceId).toBe(instanceId);
     await waitForRerun(completed);
@@ -198,11 +198,10 @@ describeIntegration('Maestro Case Instances (Case App routes) - Integration Test
       const { folderKey } = roleCase;
       const instanceId = await startRunning(startTimerCase, folderKey);
 
-      const updated = await caseApp.updatePriority(instanceId, folderKey, CasePriority.High, {
-        reason: 'Integration test priority',
-      });
-      expect(updated).toMatchObject({ instanceId, priority: CasePriority.High, changed: true });
-      expect((await caseApp.getById(instanceId, folderKey)).priority).toBe(CasePriority.High);
+      const priorityReason = 'Integration test priority';
+      const updated = await runOperation(() => caseApp.updatePriority(instanceId, folderKey, CasePriority.High, { reason: priorityReason }));
+      expect(updated).toMatchObject({ instanceId, priority: CasePriority.High });
+      expect(await caseApp.getById(instanceId, folderKey)).toMatchObject({ priority: CasePriority.High, priorityReason });
 
       // Unknown names go through routing, authorization and body parsing without starting work on the case
       await expect(

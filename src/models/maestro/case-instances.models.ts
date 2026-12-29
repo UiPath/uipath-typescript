@@ -268,7 +268,7 @@ export interface CaseInstancesServiceModel {
   /**
    * Update the priority of a case instance
    *
-   * A case that has completed or been cancelled cannot be updated, and a priority cannot be cleared
+   * A case that has completed, or is cancelled or being cancelled, cannot be updated, and a priority cannot be cleared
    * once set.
    *
    * @param instanceId - The ID of the case instance
@@ -889,7 +889,7 @@ export interface CaseInstanceMethods {
   /**
    * Updates the priority of this case instance
    *
-   * A case that has completed or been cancelled cannot be updated, and a priority cannot be cleared
+   * A case that has completed, or is cancelled or being cancelled, cannot be updated, and a priority cannot be cleared
    * once set.
    *
    * @param priority - The new priority

@@ -28,7 +28,7 @@ import {
   CaseInstanceUpdatePriorityOptions,
   CaseInstanceUpdatePriorityResponse,
   CasePriority
-} from '../../../models/maestro';
+} from '@/models/maestro';
 import { fetchInstanceVariables } from '../instance-variables';
 import { RequestSpec } from '../../../models/common/request-spec';
 import { TaskGetResponse } from '../../../models/action-center';
@@ -70,14 +70,14 @@ import type {
   CaseAppGetVariablesOptions,
   CaseAppGetVariablesResponse,
   CaseAppTriggerAdhocTaskOptions,
-} from '../../../models/maestro/case-app.types';
+} from '@/models/maestro/case-app.types';
 import type {
   RawCaseAppGetSlaSummaryResponse,
   RawCaseAppAdhocTasksResponse,
   RawCaseAppGetStatusResponse,
   RawCaseAppGetVariablesResponse,
-} from '../../../models/maestro/case-app.internal-types';
-import { CaseAppIncidentMap, CASE_APP_UNKNOWN_VARIABLE_TYPE } from '../../../models/maestro/case-app.constants';
+} from '@/models/maestro/case-app.internal-types';
+import { CaseAppIncidentMap, CASE_APP_UNKNOWN_VARIABLE_TYPE } from '@/models/maestro/case-app.constants';
 import { ValidationError } from '../../../core/errors';
 import { createParams } from '@/utils/http/params';
 
