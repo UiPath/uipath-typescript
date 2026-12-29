@@ -37,7 +37,7 @@ describe('TracesService Unit Tests', () => {
   });
 
   afterEach(() => {
-    vi.clearAllMocks();
+    vi.restoreAllMocks();
   });
 
   describe('getById', () => {
@@ -397,7 +397,6 @@ describe('TracesService Unit Tests', () => {
       const { items } = await tracesService.getProcessSpans(TRACE_ID);
 
       expect(items[0].attributes).toEqual(expected);
-      vi.mocked(console.warn).mockRestore();
     });
 
     it('should throw ValidationError when traceId is empty', async () => {
