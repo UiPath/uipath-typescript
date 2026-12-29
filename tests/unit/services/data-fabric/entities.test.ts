@@ -2798,7 +2798,11 @@ describe("EntityService Unit Tests", () => {
       ["queryMemberRecords with a dot-segment member", () => entityService.queryMemberRecords({ name: rootName }, "..")],
       ["deleteMemberRecord with a dot-segment member", () => entityService.deleteMemberRecord({ name: rootName }, "..", recordId)],
       ["queryMemberRecords with a dot-segment entity name", () => entityService.queryMemberRecords({ name: "." }, memberName)],
-      ["an entity ref with neither id nor name", () => entityService.queryMemberRecords({} as EntityRef, memberName)],
+      ["updateRecordByKey with a dot-segment entity name", () => entityService.updateRecordByKey({ name: "." }, "key", data)],
+      ["deleteMemberRecord with a dot-segment entity name", () => entityService.deleteMemberRecord({ name: "." }, memberName, recordId)],
+      ["queryMemberRecords with an empty entity ref", () => entityService.queryMemberRecords({} as EntityRef, memberName)],
+      ["updateRecordByKey with an empty entity ref", () => entityService.updateRecordByKey({} as EntityRef, "key", data)],
+      ["deleteMemberRecord with an empty entity ref", () => entityService.deleteMemberRecord({} as EntityRef, memberName, recordId)],
     ])("should reject %s before any request", async (_name, call) => {
       await expect(call()).rejects.toBeInstanceOf(ValidationError);
       expect(mockApiClient.get).not.toHaveBeenCalled();
