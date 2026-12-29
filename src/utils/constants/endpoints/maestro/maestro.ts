@@ -24,7 +24,7 @@ export const MAESTRO_ENDPOINTS = {
     RESUME: (instanceId: string) => `${PIMS_BASE}/api/v1/instances/${instanceId}/resume`,
     RETRY: (instanceId: string) => `${PIMS_BASE}/api/v1/instances/${instanceId}/retry`,
     SEND_MESSAGE: `${PIMS_BASE}/api/v1/instances/messages/send`,
-    UPDATE_PRIORITY: (instanceId: string) => `${PIMS_BASE}/api/v1/instances/${instanceId}/priority`,
+    UPDATE_PRIORITY: (instanceId: string) => `${PIMS_BASE}/api/v1/instances/${encodeURIComponent(instanceId)}/priority`,
   },
   INCIDENTS: {
     GET_ALL: `${PIMS_BASE}/api/v1/incidents/summary`,
@@ -48,7 +48,7 @@ export const MAESTRO_ENDPOINTS = {
   /** Case App routes, authorized by Case persona grants rather than folder permissions unless noted. */
   CASE_APP: {
     GET_ALL: `${PIMS_BASE}/api/v3/caseapp/instances`,
-    GET_BY_ID: (instanceId: string) => `${PIMS_BASE}/api/v3/caseapp/instances/${instanceId}`,
+    GET_BY_ID: (instanceId: string) => `${PIMS_BASE}/api/v3/caseapp/instances/${encodeURIComponent(instanceId)}`,
     SEND_MESSAGE: `${PIMS_BASE}/api/v3/caseapp/instances/messages/send`,
     GET_STAGES: (instanceId: string) => `${PIMS_BASE}/api/v3/caseapp/instances/${instanceId}/stages`,
     GET_SLA_SUMMARY: (instanceId: string) => `${PIMS_BASE}/api/v3/caseapp/instances/${instanceId}/sla-summary`,
@@ -60,10 +60,10 @@ export const MAESTRO_ENDPOINTS = {
     SELECT_STAGE: (instanceId: string) => `${PIMS_BASE}/api/v3/caseapp/instances/${instanceId}/stages/select`,
     CLOSE: (instanceId: string) => `${PIMS_BASE}/api/v3/caseapp/instances/${instanceId}/close`,
     REOPEN: (instanceId: string) => `${PIMS_BASE}/api/v3/caseapp/instances/${instanceId}/reopen`,
-    UPDATE_PRIORITY: (instanceId: string) => `${PIMS_BASE}/api/v3/caseapp/instances/${instanceId}/priority`,
-    GET_CASE_STATUS: (instanceId: string) => `${PIMS_BASE}/api/v3/caseapp/instances/${instanceId}/case-status`,
+    UPDATE_PRIORITY: (instanceId: string) => `${PIMS_BASE}/api/v3/caseapp/instances/${encodeURIComponent(instanceId)}/priority`,
+    GET_CASE_STATUS: (instanceId: string) => `${PIMS_BASE}/api/v3/caseapp/instances/${encodeURIComponent(instanceId)}/case-status`,
     /** Exists on v1 only, authorized by the folder's app permissions */
-    GET_VARIABLES: (instanceId: string) => `${PIMS_BASE}/api/v1/caseapp/instances/${instanceId}/variables`,
+    GET_VARIABLES: (instanceId: string) => `${PIMS_BASE}/api/v1/caseapp/instances/${encodeURIComponent(instanceId)}/variables`,
   },
   INSIGHTS: {
     /** SLA summary for case instances */
