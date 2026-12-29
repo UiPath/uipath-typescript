@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, beforeAll } from 'vitest';
 import { InstanceFinalStatus } from '@/models/maestro';
 import type {
   ElementGetTopFailedCountResponse,
@@ -58,6 +58,12 @@ export function describeInsights({ authMode, service, processKey, faults }: Insi
 
   // insightsrtm_ rejects a PAT
   describe.skipIf(authMode !== 'user')('Insights', () => {
+    let request!: MaestroProcessStatsRequest;
+
+    beforeAll(async () => {
+      request = await statsRequest(processKey());
+    });
+
     it('getTopRunCount should count the runs of the process', async () => {
       const { startTime, endTime } = insightsWindow();
       const rows = await service().getTopRunCount(startTime, endTime, { processKey: processKey() });
@@ -130,7 +136,7 @@ export function describeInsights({ authMode, service, processKey, faults }: Insi
     });
 
     it('getElementStats should report counts and durations per element', async () => {
-      const rows = await service().getElementStats(await statsRequest(processKey()));
+      const rows = await service().getElementStats(request);
 
       for (const row of expectRows(rows)) {
         expect(row.elementId).toBeTruthy();
@@ -139,7 +145,7 @@ export function describeInsights({ authMode, service, processKey, faults }: Insi
     });
 
     it('getInstanceStats should report counts and durations under the SDK field names', async () => {
-      const stats = await service().getInstanceStats(await statsRequest(processKey()));
+      const stats = await service().getInstanceStats(request);
 
       expectNumbers(stats, [...INSTANCE_COUNT_FIELDS, ...DURATION_FIELDS]);
       expect(stats.totalCount).toBeGreaterThan(0);
