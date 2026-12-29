@@ -82,7 +82,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#enablelocalrobot" class="md-skip">
+        <a href="#what-it-does" class="md-skip">
           Skip to content
         </a>
       
@@ -992,17 +992,6 @@
       On this page
     </label>
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
-      
-        <li class="md-nav__item">
-  <a href="#enablelocalrobot" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        enableLocalRobot()
-      
-    </span>
-  </a>
-  
-</li>
       
         <li class="md-nav__item">
   <a href="#what-it-does" class="md-nav__link">
@@ -4666,17 +4655,6 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#enablelocalrobot" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        enableLocalRobot()
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
   <a href="#what-it-does" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -4803,17 +4781,12 @@
 
   <h1>Local Robot</h1>
 
-<p>Runs an agent's process tools on the user's local robot (UiPath Assistant), returned by
-<code>enableLocalRobot</code> from <code>@uipath/uipath-typescript/local-robot</code>. Browser only.</p>
-<h2 id="enablelocalrobot">enableLocalRobot()<a class="headerlink" href="#enablelocalrobot" title="Permanent link">&para;</a></h2>
-<p><code>enableLocalRobot(session, options?)</code> takes the <a href="../SessionStream/">SessionStream</a> to run local robot tool calls
-for and optional <a href="../LocalRobotOptions/">LocalRobotOptions</a>, and returns a <code>LocalRobot</code>. When <code>hasLocalRobotTools</code>
-isn't <code>true</code>, or when not running in a browser, the returned helper does nothing
-(<a href="#enabled">LocalRobot.enabled</a> is <code>false</code>) and its methods behave like the plain session and
-exchange methods, so it is safe to call for every agent. Robot.js is loaded only when a local
-robot tool call actually runs.</p>
-<p>It is exported only from the <code>@uipath/uipath-typescript/local-robot</code> subpath, so apps that don't
-use it, and Node.js, never load Robot.js.</p>
+<p>Runs an agent's process tools on the user's local robot (UiPath Assistant). Browser only.</p>
+<p>Create it with <code>enableLocalRobot(session, options?)</code> from the <code>@uipath/uipath-typescript/local-robot</code>
+subpath, which apps that don't use it, and Node.js, never load. When <code>hasLocalRobotTools</code> isn't
+<code>true</code>, or outside a browser, the helper does nothing (<a href="#enabled">LocalRobot.enabled</a> is <code>false</code>) and
+its methods behave like the plain session and exchange methods, so it is safe to call for every
+agent. Robot.js is loaded only when a local robot tool call actually runs.</p>
 <h2 id="what-it-does">What it does<a class="headerlink" href="#what-it-does" title="Permanent link">&para;</a></h2>
 <p>Local robot tool calls are client-side tool calls the server marks with
 <a href="../ToolCallStartEvent/#localexecution">ToolCallStartEvent.localExecution</a>. The server sends them only in exchanges started with
@@ -4822,9 +4795,10 @@ use it, and Node.js, never load Robot.js.</p>
 <li>runs the process on the local robot and ends the tool call with its output, or with the error
   when the process started and failed;</li>
 <li>ends it with <a href="../ToolCallEndEvent/#localexecutionunavailable">ToolCallEndEvent.localExecutionUnavailable</a> set to <code>true</code> when the process couldn't be
-  started locally (Assistant not running, the user didn't allow this site, or the process isn't
-  on the robot), so the agent runs it on the server in a new, ordinary server-side tool call;</li>
-<li>ends it with <code>cancelled: true</code> when you stop the response with <a href="#endexchange">LocalRobot.endExchange</a>.</li>
+  started locally (for example, Assistant isn't running, the user didn't allow this site, or the
+  process isn't on the robot), so the agent runs it on the server in a new, ordinary server-side tool call;</li>
+<li>ends it with <code>cancelled: true</code> when you stop it with <a href="#endexchange">LocalRobot.endExchange</a>,
+  <a href="#cancelall">LocalRobot.cancelAll</a> or <a href="#dispose">LocalRobot.dispose</a>.</li>
 </ul>
 <p>When the agent ends the tool call or its exchange, or the session ends, the helper stops the
 local job and sends nothing, as the server would drop the end. Robot.js stops jobs by process, so
