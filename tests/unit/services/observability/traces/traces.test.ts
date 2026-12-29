@@ -18,6 +18,10 @@ import {
   SpanAttachmentDirection,
 } from '../../../../../src/models/observability/traces/traces.types';
 
+import type { HeaderAwareRequestSpec } from '@/core/http/response-headers';
+import { ValidationError } from '@/core/errors';
+import { FOLDER_KEY as FOLDER_KEY_HEADER, UIPATH_TRACE_TOKENS } from '@/utils/constants/headers';
+import { pascalToCamelCaseKeys } from '@/utils/transform';
 
 vi.mock('../../../../../src/core/http/api-client');
 
@@ -299,4 +303,112 @@ describe('TracesService Unit Tests', () => {
     });
   });
 
+
+  describe('getProcessSpans', () => {
+    const { TRACE_ID, TRACE_ID_OTEL, FOLDER_KEY, PAGE_TOKEN, LAST_PAGE_TOKEN, PROCESS_SPANS_PAGE_SIZE } = TRACES_TEST_CONSTANTS;
+
+    /** Answers a page the way the API client does: headers to the callback, then the body. */
+    const mockPage = (body: object, token?: string) => {
+      mockApiClient.get.mockImplementationOnce(async (_path: string, spec: HeaderAwareRequestSpec) => {
+        spec.onResponseHeaders?.(new Headers(token ? { [UIPATH_TRACE_TOKENS]: token } : {}));
+        return body;
+      });
+    };
+
+    it('should request the first page and transform its spans', async () => {
+      mockPage(createMockOtelPageResponse(), LAST_PAGE_TOKEN);
+
+      const page = await tracesService.getProcessSpans(TRACE_ID, { folderKey: FOLDER_KEY });
+
+      expect(mockApiClient.get).toHaveBeenCalledWith(TRACES_ENDPOINTS.GET_PROCESS_SPANS, expect.objectContaining({
+        params: { traceId: TRACE_ID_OTEL, pageSize: PROCESS_SPANS_PAGE_SIZE },
+        headers: { [FOLDER_KEY_HEADER]: FOLDER_KEY },
+      }));
+      expect(page.items[0].id).toBe(TRACES_TEST_CONSTANTS.SPAN_ID_1);
+      expect(page.items[0].status).toBe(SpanStatus.Ok);
+      expect(page.items[0].attributes).toEqual(TRACES_TEST_CONSTANTS.ATTRIBUTES);
+      expect(page.items[0]).not.toHaveProperty('TraceId');
+      expect(page.hasNextPage).toBe(false);
+      expect(page.nextCursor).toBeUndefined();
+      expect(page.supportsPageJump).toBe(false);
+    });
+
+    it('should send the token of the previous page back for the next one', async () => {
+      mockPage(createMockOtelPageResponse(), PAGE_TOKEN);
+      const first = await tracesService.getProcessSpans(TRACE_ID, { pageSize: 10 });
+      mockPage(createMockOtelPageResponse(), LAST_PAGE_TOKEN);
+
+      const second = await tracesService.getProcessSpans(TRACE_ID, { cursor: first.nextCursor });
+
+      expect(first.hasNextPage).toBe(true);
+      expect(mockApiClient.get.mock.calls[1][1]).toMatchObject({
+        params: { traceId: TRACE_ID_OTEL, pageSize: 10 },
+        headers: { [UIPATH_TRACE_TOKENS]: PAGE_TOKEN },
+      });
+      expect(second.hasNextPage).toBe(false);
+    });
+
+    it('should stop when the token does not advance', async () => {
+      mockPage(createMockOtelPageResponse(), PAGE_TOKEN);
+      const first = await tracesService.getProcessSpans(TRACE_ID);
+      mockPage(createMockOtelPageResponse(), PAGE_TOKEN);
+
+      const second = await tracesService.getProcessSpans(TRACE_ID, { cursor: first.nextCursor });
+
+      expect(second.hasNextPage).toBe(false);
+    });
+
+    it('should fall back to the token in the body when the header is not readable', async () => {
+      mockPage({ ...createMockOtelPageResponse(), Tokens: PAGE_TOKEN });
+
+      const page = await tracesService.getProcessSpans(TRACE_ID);
+
+      expect(page.hasNextPage).toBe(true);
+    });
+
+    it('should cap the page size at what the API returns', async () => {
+      mockPage({});
+
+      const page = await tracesService.getProcessSpans(TRACE_ID, { pageSize: PROCESS_SPANS_PAGE_SIZE + 1 });
+
+      expect(mockApiClient.get.mock.calls[0][1].params.pageSize).toBe(PROCESS_SPANS_PAGE_SIZE);
+      expect(page.items).toEqual([]);
+    });
+
+    it('should read camelCase spans', async () => {
+      mockPage({ spans: [pascalToCamelCaseKeys(createMockRawOtelSpan({ Status: 2 }))] });
+
+      const { items } = await tracesService.getProcessSpans(TRACE_ID);
+
+      expect(items[0].id).toBe(TRACES_TEST_CONSTANTS.SPAN_ID_1);
+      expect(items[0].status).toBe(SpanStatus.Error);
+      expect(items[0].attributes).toEqual(TRACES_TEST_CONSTANTS.ATTRIBUTES);
+    });
+
+    it.each([
+      ['encoded once', JSON.stringify(TRACES_TEST_CONSTANTS.ATTRIBUTES), TRACES_TEST_CONSTANTS.ATTRIBUTES],
+      ['encoded twice', JSON.stringify(JSON.stringify(TRACES_TEST_CONSTANTS.ATTRIBUTES)), TRACES_TEST_CONSTANTS.ATTRIBUTES],
+      ['missing', null, {}],
+      ['not JSON', '{broken', {}],
+    ])('should decode attributes that are %s', async (_label, Attributes, expected) => {
+      vi.spyOn(console, 'warn').mockImplementation(() => {});
+      mockPage({ Spans: [{ ...createMockRawOtelSpan(), Attributes }] });
+
+      const { items } = await tracesService.getProcessSpans(TRACE_ID);
+
+      expect(items[0].attributes).toEqual(expected);
+      vi.mocked(console.warn).mockRestore();
+    });
+
+    it('should throw ValidationError when traceId is empty', async () => {
+      await expect(tracesService.getProcessSpans('')).rejects.toBeInstanceOf(ValidationError);
+      expect(mockApiClient.get).not.toHaveBeenCalled();
+    });
+
+    it('should propagate API errors', async () => {
+      mockApiClient.get.mockRejectedValue(new Error(TRACES_TEST_CONSTANTS.ERROR_TRACE_NOT_FOUND));
+
+      await expect(tracesService.getProcessSpans(TRACE_ID)).rejects.toThrow(TRACES_TEST_CONSTANTS.ERROR_TRACE_NOT_FOUND);
+    });
+  });
 });

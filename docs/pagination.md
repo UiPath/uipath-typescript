@@ -127,6 +127,7 @@ console.log(`Total count: ${allAssets.totalCount}`);
 | Jobs | `getAll()` | ✅ Yes |
 | Ontologies | `getAll()` | ✅ Yes |
 | Orchestrator Users | `getAll()` | ✅ Yes |
+| Traces | `getProcessSpans()` | ❌ No |
 | Users | `getAll()` | ✅ Yes |
 | Roles | `getAll()` | ✅ Yes |
 | Roles | `getAssignments()` | ✅ Yes |

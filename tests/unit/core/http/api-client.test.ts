@@ -698,3 +698,25 @@ describe('ApiClient getValidToken', () => {
     await expect(client.getValidToken()).rejects.toBeInstanceOf(ValidationError);
   });
 });
+
+describe('ApiClient response headers', () => {
+  const HEADER = 'X-Test-Token';
+  const VALUE = 'next';
+
+  it('hands the headers of a successful response to the caller that asks for them', async () => {
+    global.fetch = vi.fn().mockResolvedValue(new Response('{}', { status: 200, headers: { [HEADER]: VALUE } }));
+    let received: string | null = null;
+
+    await createClient().get('/test', { onResponseHeaders: headers => { received = headers.get(HEADER); } });
+
+    expect(received).toBe(VALUE);
+  });
+
+  it('does not hand over the headers of a failed response', async () => {
+    global.fetch = vi.fn().mockResolvedValue(new Response('{}', { status: 404, headers: { [HEADER]: VALUE } }));
+    const onResponseHeaders = vi.fn();
+
+    await expect(createClient().get('/test', { onResponseHeaders })).rejects.toBeInstanceOf(NotFoundError);
+    expect(onResponseHeaders).not.toHaveBeenCalled();
+  });
+});

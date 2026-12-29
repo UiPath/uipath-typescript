@@ -74,3 +74,12 @@ export const SpanAttachmentDirectionMap: Record<number, SpanAttachmentDirection>
   1: SpanAttachmentDirection.In,
   2: SpanAttachmentDirection.Out,
 };
+
+/** Spans per page of a process trace, and the most the API returns in one. */
+export const PROCESS_SPANS_PAGE_SIZE = 500;
+
+/** The continuation token the API sends with a trace's last page: base64 of `{}`. */
+export const LAST_TRACE_PAGE_TOKEN = 'e30=';
+
+/** Times span attributes may be JSON-encoded over: some sources encode them twice. */
+export const MAX_ATTRIBUTE_ENCODINGS = 2;

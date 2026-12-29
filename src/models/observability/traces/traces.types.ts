@@ -1,3 +1,4 @@
+import type { PaginationOptions } from '@/utils/pagination';
 
 /** Status of a span: whether it completed successfully, with an error, or was not set. */
 export enum SpanStatus {
@@ -166,4 +167,8 @@ export interface TracesGetByIdOptions {
   includeExpiredSpans?: boolean;
 }
 
-
+/** Options for listing the spans of a process trace. */
+export type TracesGetProcessSpansOptions = PaginationOptions & {
+  /** Key (GUID) of the folder the process runs in. */
+  folderKey?: string;
+};

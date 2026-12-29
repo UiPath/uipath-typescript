@@ -12,6 +12,8 @@ export const  UIPATH_TRACEPARENT_ID = 'x-uipath-traceparent-id';
 export const  UIPATH_TRACEBAGGAGE = 'x-uipath-tracebaggage';
 /** Carries the signed trace session on every span write. A header, so it stays out of access logs. */
 export const  UIPATH_TRACE_SESSION = 'X-UiPath-Trace-Session';
+/** Continuation token of a span listing: the response carries it, and sending it back asks for the next page. */
+export const  UIPATH_TRACE_TOKENS = 'X-UiPath-Trace-Tokens';
 export const  LICENSING_CONTEXT = 'X-UiPath-Licensing-Context';
 
 /**

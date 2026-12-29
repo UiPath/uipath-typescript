@@ -53,3 +53,15 @@ export interface RawSpanOtelPageResponse {
   Spans: RawSpanOtelResponse[];
 }
 
+/** A span whose keys may come in either case, and whose attributes may be JSON text. */
+export type RawProcessSpan = Record<string, unknown>;
+
+/**
+ * A page of a process trace. The continuation token is in a response header; `Tokens` is an older
+ * copy of it.
+ */
+export interface RawProcessSpanPageResponse {
+  Spans?: RawProcessSpan[] | null;
+  spans?: RawProcessSpan[] | null;
+  Tokens?: string | null;
+}
