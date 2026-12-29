@@ -6330,8 +6330,7 @@ trigger events to fire for each inserted record.</p>
 </table>
 <h4 id="returns_25">Returns<a class="headerlink" href="#returns_25" title="Permanent link">&para;</a></h4>
 <p><code>Promise</code>&lt;<code>T</code> <em>extends</em> <a href="../../type-aliases/HasPaginationOptions/"><code>HasPaginationOptions</code></a>&lt;<code>T</code>&gt; ? <a href="../PaginatedResponse/"><code>PaginatedResponse</code></a>&lt;<a href="../EntityRecord/"><code>EntityRecord</code></a>&gt; : <a href="../NonPaginatedResponse/"><code>NonPaginatedResponse</code></a>&lt;<a href="../EntityRecord/"><code>EntityRecord</code></a>&gt;&gt;</p>
-<p>Promise resolving to the matching records, as a NonPaginatedResponse<EntityRecord> or a PaginatedResponse<EntityRecord> when pagination options are used.
-<a href="../EntityRecord/">EntityRecord</a></p>
+<p>Promise resolving to entity records (<a href="../EntityRecord/">EntityRecord</a>) — a NonPaginatedResponse, or a PaginatedResponse when pagination options are used.</p>
 <h4 id="examples">Examples<a class="headerlink" href="#examples" title="Permanent link">&para;</a></h4>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-26-1" name="__codelineno-26-1" href="#__codelineno-26-1"></a><span class="kd">const</span><span class="w"> </span><span class="nx">comments</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">await</span><span class="w"> </span><span class="nx">entities</span><span class="p">.</span><span class="nx">queryMemberRecords</span><span class="p">({</span><span class="w"> </span><span class="nx">name</span><span class="o">:</span><span class="w"> </span><span class="s2">&quot;Case&quot;</span><span class="w"> </span><span class="p">},</span><span class="w"> </span><span class="s2">&quot;CaseComment&quot;</span><span class="p">);</span>
 </code></pre></div>
