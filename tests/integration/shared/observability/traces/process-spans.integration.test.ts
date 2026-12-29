@@ -1,42 +1,71 @@
-import { it, expect, beforeAll } from 'vitest';
-import { describeIntegration, getServices, InitMode } from '@tests/integration/config/unified-setup';
+import { it, expect, beforeAll, afterAll } from 'vitest';
+import { InstanceStatus } from '@/models/maestro';
+import { describeIntegration, getServices, getTestConfig, InitMode } from '@tests/integration/config/unified-setup';
 import { Traces } from '@/services/observability/traces';
 
 const modes: InitMode[] = ['v1'];
-const INSTANCES_TO_SCAN = 10;
+/** A job can wait over 100 s to start, and its spans reach the trace store after they end. */
+const WAIT = { timeout: 180_000, interval: 2000 };
 
 // A PAT cannot read the trace store, so this runs with a user token.
 describeIntegration('Process spans - Integration Tests', 'user', modes, () => {
   let traces!: Traces;
+  let instanceId!: string;
   let traceId!: string;
   let folderKey!: string;
 
+  // Reads the trace of a case this suite runs to its end, so no other run can change the spans.
   beforeAll(async () => {
     const services = getServices();
+    const { maestroCompletedCaseProcessKey: processKey, folderId, folderKey: configuredFolderKey } = getTestConfig();
     if (!services.traces) throw new Error('Traces service not available');
+    if (!processKey) throw new Error('MAESTRO_TEST_COMPLETED_CASE_PROCESS_KEY is not configured');
+    if (!folderId || !configuredFolderKey) throw new Error('INTEGRATION_TEST_FOLDER_ID and INTEGRATION_TEST_FOLDER_KEY must be configured');
     traces = services.traces;
+    folderKey = configuredFolderKey;
 
-    const { items } = await services.processInstances.getAll({ pageSize: INSTANCES_TO_SCAN });
-    for (const instance of items) {
-      const [span] = await services.processInstances.getExecutionHistory(instance.instanceId, instance.folderKey);
-      if (span) {
-        traceId = span.traceId;
-        folderKey = instance.folderKey;
-        return;
-      }
-    }
-    throw new Error('No recent process instance with a trace to read');
-  }, 120_000);
+    const [job] = await services.processes.start({ processKey }, { folderId: Number(folderId) });
+    instanceId = job.key;
+    await expect.poll(
+      async () => (await services.caseInstances.getById(instanceId, folderKey)).latestRunStatus, WAIT,
+    ).toBe(InstanceStatus.COMPLETED);
 
-  it('should list the spans of a process trace', async () => {
+    const history = await services.caseInstances.getExecutionHistory(instanceId, folderKey);
+    if (!history.traceId) throw new Error(`Instance ${instanceId} has no trace`);
+    traceId = history.traceId;
+    await expect.poll(
+      async () => (await traces.getProcessSpans(traceId, { folderKey })).items.length, WAIT,
+    ).toBeGreaterThan(1);
+  }, 2 * WAIT.timeout + 60_000);
+
+  afterAll(async () => {
+    if (!instanceId) return;
+    const { caseInstances } = getServices();
+    const { latestRunStatus } = await caseInstances.getById(instanceId, folderKey);
+    if (latestRunStatus === InstanceStatus.RUNNING) await caseInstances.close(instanceId, folderKey);
+  });
+
+  it('should list the spans of the trace with SDK field names', async () => {
     const page = await traces.getProcessSpans(traceId, { folderKey });
 
-    expect(page.items.length).toBeGreaterThan(0);
-    const [span] = page.items;
-    expect(span.id).toBeTruthy();
-    expect(span.startTime).toBeTruthy();
-    expect(typeof span.attributes).toBe('object');
-    expect(span).not.toHaveProperty('TraceId');
-    expect(span).not.toHaveProperty('ExpiryTimeUtc');
+    for (const span of page.items) {
+      expect(span.id).toBeTruthy();
+      expect(span.traceId).toBe(traceId);
+      expect(span.startTime).toBeTruthy();
+      expect(typeof span.attributes).toBe('object');
+      expect(span).not.toHaveProperty('TraceId');
+      expect(span).not.toHaveProperty('ExpiryTimeUtc');
+    }
+  });
+
+  it('should continue from the cursor with spans the first page did not have', async () => {
+    const first = await traces.getProcessSpans(traceId, { folderKey, pageSize: 1 });
+    expect(first.items).toHaveLength(1);
+    if (!first.nextCursor) throw new Error('A trace with several spans gave no second page');
+
+    const second = await traces.getProcessSpans(traceId, { folderKey, pageSize: 1, cursor: first.nextCursor });
+
+    expect(second.items).toHaveLength(1);
+    expect(second.items[0].id).not.toBe(first.items[0].id);
   });
 });
