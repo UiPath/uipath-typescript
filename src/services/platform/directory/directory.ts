@@ -13,14 +13,18 @@ import { BaseService } from '../../base';
 import type {
   PlatformDirectoryEntry,
   PlatformDirectorySearchOptions,
+  PlatformDirectoryGetByIdsOptions,
   PlatformDirectoryGroup,
 } from '../../../models/platform/directory.types';
+import { PlatformDirectoryEntityType } from '@/models/platform/directory.types';
 import type {
+  RawPlatformDirectoryBulkResolveResponse,
   RawPlatformDirectoryEntry,
   RawPlatformDirectoryGroup,
 } from '../../../models/platform/directory.internal-types';
 import type { PlatformDirectoryServiceModel } from '../../../models/platform/directory.models';
 import {
+  DIRECTORY_RESOLVE_BATCH_SIZE,
   PlatformDirectoryEntryMap,
   PlatformDirectoryGroupMap,
   PlatformDirectoryEntityTypeMap,
@@ -66,6 +70,34 @@ export class PlatformDirectoryService extends BaseService implements PlatformDir
       { params }
     );
     return response.data.map(entry => this.toEntry(entry));
+  }
+
+  @track('PlatformDirectory.GetByIds')
+  async getByIds(ids: string[], options?: PlatformDirectoryGetByIdsOptions): Promise<PlatformDirectoryEntry[]> {
+    if (!ids?.length || ids.some(id => !id)) {
+      throw new ValidationError({ message: 'ids must contain at least one ID and no empty values' });
+    }
+    const organizationId = await this.#organizationIdResolver.resolve();
+    const entityTypes = options?.entityTypes ?? [PlatformDirectoryEntityType.User];
+    // Lower-cased so one principal passed in two cases is looked up once
+    const uniqueIds = [...new Set(ids.map(id => id.toLowerCase()))];
+
+    const batches: string[][] = [];
+    for (let index = 0; index < uniqueIds.length; index += DIRECTORY_RESOLVE_BATCH_SIZE) {
+      batches.push(uniqueIds.slice(index, index + DIRECTORY_RESOLVE_BATCH_SIZE));
+    }
+    const responses = await Promise.all(
+      batches.map(entityIds =>
+        this.post<RawPlatformDirectoryBulkResolveResponse>(
+          IDENTITY_DIRECTORY_ENDPOINTS.BULK_RESOLVE(organizationId),
+          { entityIds, entityTypes }
+        )
+      )
+    );
+    return responses
+      .flatMap(response => Object.values(response.data ?? {}))
+      .filter(entry => entry !== null)
+      .map(entry => this.toEntry(entry));
   }
 
   @track('PlatformDirectory.GetGroupMembership')

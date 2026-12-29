@@ -124,7 +124,21 @@ export const PLATFORM_DIRECTORY_TEST_CONSTANTS = {
   ENTRY_NAME: 'sarah.c@example.com',
   ENTRY_DISPLAY_NAME: 'Sarah C',
   SOURCE_LOCAL: 'local',
+  UNRESOLVED_ID: '0b9d6c1e-7a52-4c1f-8f0e-3d5a9b7c2e41',
+  RESOLVE_BATCH_SIZE: 50,
 
   // Error messages
   ERROR_DIRECTORY_FORBIDDEN: 'Caller is not authorized to search the organization directory',
+} as const;
+
+export const PLATFORM_TENANT_TEST_CONSTANTS = {
+  TENANT_ID: '5e2f7a90-1c3b-4d86-9a4e-6b8c0d2f1a37',
+  TENANT_NAME: 'DefaultTenant',
+  STATUS_ENABLED: 'Enabled',
+  REGION: 'Europe',
+  SERVICE_ID: '9c4b1d7e-2f60-4a85-b3c9-7e1d5f8a0b26',
+  SERVICE_TYPE: 'maestro',
+
+  // Error messages
+  ERROR_TENANTS_FORBIDDEN: 'Caller is not authorized to list the organization tenants',
 } as const;

@@ -80,3 +80,11 @@ export interface PlatformDirectoryGroup {
   /** Identifier in the external directory; `null` for local groups. */
   externalId: string | null;
 }
+
+/**
+ * Options for `directory.getByIds()`.
+ */
+export interface PlatformDirectoryGetByIdsOptions {
+  /** Kinds of principal the IDs may belong to. Defaults to users only. */
+  entityTypes?: PlatformDirectoryEntityType[];
+}

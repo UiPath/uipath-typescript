@@ -31,3 +31,9 @@ export interface RawPlatformDirectoryGroup {
   email: string | null;
   displayName: string;
 }
+
+/**
+ * The bulk-resolve answer exactly as the API returns it: keyed by the requested
+ * ID in lower case, with `null` for an ID that does not resolve.
+ */
+export type RawPlatformDirectoryBulkResolveResponse = Record<string, RawPlatformDirectoryEntry | null>;

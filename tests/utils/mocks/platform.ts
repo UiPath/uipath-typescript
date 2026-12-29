@@ -28,12 +28,14 @@ import type {
   RawPlatformDirectoryEntry,
   RawPlatformDirectoryGroup,
 } from '../../../src/models/platform/directory.internal-types';
+import type { RawPlatformTenant } from '@/models/platform/tenants.internal-types';
 import {
   PLATFORM_TEST_CONSTANTS,
   PLATFORM_USER_TEST_CONSTANTS,
   PLATFORM_GROUP_TEST_CONSTANTS,
   PLATFORM_ROLE_TEST_CONSTANTS,
   PLATFORM_DIRECTORY_TEST_CONSTANTS,
+  PLATFORM_TENANT_TEST_CONSTANTS,
 } from '../constants/platform';
 
 /**
@@ -326,5 +328,22 @@ export const createBasicRawPlatformDirectoryGroup = (
   name: PLATFORM_GROUP_TEST_CONSTANTS.GROUP_NAME,
   email: null,
   displayName: PLATFORM_GROUP_TEST_CONSTANTS.GROUP_NAME,
+  ...overrides,
+});
+
+/**
+ * Builds a tenant in the raw wire shape.
+ */
+export const createBasicRawPlatformTenant = (overrides?: Partial<RawPlatformTenant>): RawPlatformTenant => ({
+  id: PLATFORM_TENANT_TEST_CONSTANTS.TENANT_ID,
+  name: PLATFORM_TENANT_TEST_CONSTANTS.TENANT_NAME,
+  status: PLATFORM_TENANT_TEST_CONSTANTS.STATUS_ENABLED,
+  region: PLATFORM_TENANT_TEST_CONSTANTS.REGION,
+  tenantServiceInstances: [{
+    id: PLATFORM_TENANT_TEST_CONSTANTS.SERVICE_ID,
+    serviceType: PLATFORM_TENANT_TEST_CONSTANTS.SERVICE_TYPE,
+    status: PLATFORM_TENANT_TEST_CONSTANTS.STATUS_ENABLED,
+    region: PLATFORM_TENANT_TEST_CONSTANTS.REGION,
+  }],
   ...overrides,
 });

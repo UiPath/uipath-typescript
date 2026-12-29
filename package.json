@@ -366,6 +366,16 @@
                 "default": "./dist/directory/index.cjs"
             }
         },
+        "./tenants": {
+            "import": {
+                "types": "./dist/tenants/index.d.ts",
+                "default": "./dist/tenants/index.mjs"
+            },
+            "require": {
+                "types": "./dist/tenants/index.d.ts",
+                "default": "./dist/tenants/index.cjs"
+            }
+        },
         "./ontologies": {
             "import": {
                 "types": "./dist/ontologies/index.d.ts",

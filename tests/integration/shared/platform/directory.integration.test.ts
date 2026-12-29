@@ -86,6 +86,24 @@ describeIntegration('Directory - Integration Tests', 'both', modes, () => {
     });
   });
 
+  describe('getByIds', () => {
+    it('should resolve a known user and leave out an unknown id', async () => {
+      const entries = await directory.getByIds([readOnlyUserId, '00000000-0000-4000-8000-000000000000']);
+
+      expect(entries).toHaveLength(1);
+      expect(entries[0].id.toLowerCase()).toBe(readOnlyUserId.toLowerCase());
+      expect(typeof entries[0].displayName).toBe('string');
+      expect(entries[0].type).toBe(PlatformDirectoryEntityType.User);
+      expect(entries[0]).not.toHaveProperty('identifier');
+    });
+
+    it('should resolve a group when groups are asked for', async () => {
+      const entries = await directory.getByIds([probeGroup.id], { entityTypes: [PlatformDirectoryEntityType.Group] });
+
+      expect(entries.map((entry) => entry.type)).toEqual([PlatformDirectoryEntityType.Group]);
+    });
+  });
+
   describe('getGroupMembership', () => {
     it('should return the probe group for its member', async () => {
       const memberships = await directory.getGroupMembership(mutableUserId, [probeGroup.id]);

@@ -34,6 +34,7 @@ import { FormTriggers } from '../../../src/services/orchestrator/triggers';
 import { OrchestratorUsers } from '../../../src/services/orchestrator/users';
 import { Settings } from '../../../src/services/platform/settings';
 import { Directory } from '../../../src/services/platform/directory';
+import { Tenants } from '@/services/platform/tenants';
 import { Groups } from '../../../src/services/platform/groups';
 import { Roles } from '../../../src/services/platform/roles';
 import { Users } from '../../../src/services/platform/users';
@@ -104,6 +105,7 @@ export interface TestServices {
   platformRoles?: Roles;
   platformGroups?: Groups;
   platformDirectory?: Directory;
+  platformTenants?: Tenants;
   ontologies?: OntologyService;
 }
 
@@ -236,6 +238,7 @@ function createV1Services(config: IntegrationConfig, token: string, baseUrl: str
     platformRoles: new Roles(sdk),
     platformGroups: new Groups(sdk),
     platformDirectory: new Directory(sdk),
+    platformTenants: new Tenants(sdk),
     ontologies: new OntologyService(sdk),
   };
 }

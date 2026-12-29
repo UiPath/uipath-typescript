@@ -29,3 +29,6 @@ export const PlatformDirectoryEntityTypeMap: { [key: number]: PlatformDirectoryE
   1: PlatformDirectoryEntityType.Group,
   2: PlatformDirectoryEntityType.Application,
 };
+
+/** The most IDs the bulk-resolve endpoint accepts in one request. */
+export const DIRECTORY_RESOLVE_BATCH_SIZE = 50;
