@@ -1,273 +1,160 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { getServices, getTestConfig, describeIntegration, InitMode } from '../../config/unified-setup';
-import { generateRandomString } from '../../utils/helpers';
-import { isNotFoundError } from '../../../../src/core/errors';
+import { isNotFoundError } from '@/core/errors';
+import { CaseInstanceElementType, CaseInstanceMessageName, CaseInstances, InstanceStatus } from '@/services/maestro/cases';
+import { describeIntegration, getServices, InitMode } from '@tests/integration/config/unified-setup';
+import { generateRandomString } from '@tests/integration/utils/helpers';
 import {
-  CaseInstances,
-  CaseInstanceElementType,
-  CaseInstanceMessageName,
-  InstanceStatus,
-} from '../../../../src/services/maestro/cases';
-import type { CaseInstanceGetResponse } from '../../../../src/models/maestro';
+  ONE_TRANSITION_TIMEOUT_MS,
+  TWO_TRANSITIONS_TIMEOUT_MS,
+  cancelIfActive,
+  expectRows,
+  fixtureFolderKey,
+  fixtureProcessKey,
+  startInstance,
+  waitForStatus,
+} from './maestro-fixtures';
 
 const modes: InitMode[] = ['v1'];
 
-const POLL_INTERVAL_MS = 5000;
-const POLL_ATTEMPTS = 36;
-
-/** Prefix for task, stage and message names the case plan does not define */
-const UNKNOWN_NAME_PREFIX = 'sdk-it-';
-const CLOSE_COMMENT = 'Closed by the SDK integration suite';
-const REOPEN_COMMENT = 'Reopened by the SDK integration suite';
-
-const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
+/** A task or stage name the case plan does not define. */
+const unknownName = () => `sdk-it-${generateRandomString(8)}`;
 
 // 'user': the Case App routes authorize through the caller's Case persona grants, and the grant lookup
-// fails closed with 403 for a PAT, so this suite runs under the user token only.
-//
-// skip: the CI integration user holds no Case persona grants in the test tenant, so getAll returns
-// no instances and every write is rejected with 403. Re-enable once that user is assigned a Case
-// persona (Cases.View, ViewSummary, RunAdhocTasks, SelectStage, Close, Reopen) on the
-// MAESTRO_TEST_CASE_PROCESS_KEY and MAESTRO_TEST_COMPLETED_CASE_PROCESS_KEY processes.
+// fails closed with 403 for a PAT.
 describeIntegration('Maestro Case Instances (Case App routes) - Integration Tests', 'user', modes, () => {
-  // Folder-permission service for status polling and cleanup, which have no Case App route.
-  let caseInstances!: CaseInstances;
   let caseApp!: CaseInstances;
-  let folderKey!: string;
-  let instance!: CaseInstanceGetResponse;
+  // Completes without a person about 45 s after its start
+  let completedId!: string;
+  const startedIds: string[] = [];
 
-  // Running instance started for this run; consumed by the close test or closed in afterAll.
-  let seededInstanceId: string | null = null;
-  // Auto-completing instance started in beforeAll so it completes while the earlier tests run.
-  let completedInstanceId: string | null = null;
-  // Set once reopen succeeds, so afterAll closes it if the test fails before its own close.
-  let reopenedInstanceId: string | null = null;
-
-  const waitForStatus = async (instanceId: string, status: InstanceStatus): Promise<void> => {
-    for (let attempt = 0; attempt < POLL_ATTEMPTS; attempt++) {
-      try {
-        const current = await caseInstances.getById(instanceId, folderKey);
-        if (current.latestRunStatus === status) return;
-      } catch {
-        // not yet visible in PIMS
-      }
-      await sleep(POLL_INTERVAL_MS);
-    }
-    throw new Error(`Case instance ${instanceId} did not reach ${status} within 180s`);
+  const startTimerCase = async (): Promise<string> => {
+    const instanceId = await startInstance(fixtureProcessKey('maestroCompletedCaseProcessKey'));
+    startedIds.push(instanceId);
+    return instanceId;
   };
 
   beforeAll(async () => {
-    const services = getServices();
-    caseInstances = services.caseInstances;
-    caseApp = new CaseInstances(services.sdk, { useCaseAppRoutes: true });
+    caseApp = new CaseInstances(getServices().sdk, { useCaseAppRoutes: true });
+    completedId = await startTimerCase();
+    await waitForStatus(completedId, InstanceStatus.COMPLETED);
+  }, ONE_TRANSITION_TIMEOUT_MS);
 
-    const config = getTestConfig();
-    if (!config.folderKey || !config.folderId || !config.maestroCaseProcessKey || !config.maestroCompletedCaseProcessKey) {
-      throw new Error(
-        'INTEGRATION_TEST_FOLDER_KEY, folder id, MAESTRO_TEST_CASE_PROCESS_KEY and ' +
-          'MAESTRO_TEST_COMPLETED_CASE_PROCESS_KEY are required for Case App integration tests'
-      );
-    }
-    folderKey = config.folderKey;
-
-    const { processes } = getServices();
-    const [completedJob] = await processes.start(
-      { processKey: config.maestroCompletedCaseProcessKey },
-      { folderId: Number(config.folderId) }
-    );
-    completedInstanceId = completedJob.key;
-
-    const [runningJob] = await processes.start(
-      { processKey: config.maestroCaseProcessKey },
-      { folderId: Number(config.folderId) }
-    );
-    seededInstanceId = runningJob.key;
-    await waitForStatus(seededInstanceId, InstanceStatus.RUNNING);
-
-    const result = await caseApp.getAll({ folderKey, processKey: config.maestroCaseProcessKey, pageSize: 50 });
-    const seeded = result.items.find(item => item.instanceId === seededInstanceId);
-    if (!seeded) {
-      throw new Error('Seeded case instance is not visible to this credential through getAll');
-    }
-    instance = seeded;
-  }, 240_000);
-
-  describe('getAll', () => {
-    it('should return case instances with SDK field names', async () => {
-      expect(instance.instanceId).toBe(seededInstanceId);
-      expect(instance.folderKey).toBe(folderKey);
-      expect(instance.startedTime).toBeDefined();
-      expect((instance as unknown as Record<string, unknown>).startedTimeUtc).toBeUndefined();
-      expect((instance as unknown as Record<string, unknown>).externalId).toBeUndefined();
-    });
-
-    it('should accept the status filter', async () => {
-      const result = await caseApp.getAll({ folderKey, statuses: [InstanceStatus.RUNNING], pageSize: 10 });
-
-      result.items.forEach(item => expect(item.latestRunStatus).toBe(InstanceStatus.RUNNING));
-    });
+  // Cleanup and status polling use the folder-permission routes, so a missing grant leaves nothing running.
+  afterAll(async () => {
+    await Promise.all(startedIds.map(cancelIfActive));
   });
 
-  describe('getStagesForCaseApp', () => {
-    it('should return the stages of the case instance', async () => {
-      const result = await caseApp.getStagesForCaseApp(instance.instanceId, folderKey);
-
-      expect(result.caseInstanceId).toBe(instance.instanceId);
-      expect(Array.isArray(result.stages)).toBe(true);
-    });
-  });
-
-  describe('getSlaSummaryForCaseApp', () => {
-    it('should return the case-level SLA summary', async () => {
-      const result = await caseApp.getSlaSummaryForCaseApp(instance.instanceId, folderKey);
-
-      expect(result.caseInstanceId).toBe(instance.instanceId);
-      expect(result.instanceStatus).toBeDefined();
-      expect((result as unknown as Record<string, unknown>).externalId).toBeUndefined();
-    });
-  });
-
-  describe('getCaseJsonForCaseApp', () => {
-    it('should return the case plan as an object', async () => {
-      const result = await caseApp.getCaseJsonForCaseApp(instance.instanceId, folderKey);
-
-      expect(typeof result).toBe('object');
-      expect(result).not.toBeNull();
-    });
-  });
-
-  describe('getExecutionHistory', () => {
-    it('should return the timeline with SDK time field names', async () => {
-      const result = await caseApp.getExecutionHistory(instance.instanceId, folderKey);
-
-      expect(result.instanceId).toBe(instance.instanceId);
-      expect(result.startedTime).toBeDefined();
-      expect((result as unknown as Record<string, unknown>).startedTimeUtc).toBeUndefined();
-      result.elementExecutions.forEach(execution => {
-        expect((execution as unknown as Record<string, unknown>).startedTimeUtc).toBeUndefined();
+  describe('completed instance', () => {
+    it('getAll should list it with SDK field names', async () => {
+      const { items } = await caseApp.getAll({
+        folderKey: fixtureFolderKey(),
+        processKey: fixtureProcessKey('maestroCompletedCaseProcessKey'),
+        statuses: [InstanceStatus.COMPLETED],
+        pageSize: 20,
       });
+
+      const instance = items.find((item) => item.instanceId === completedId);
+      expect(instance).toMatchObject({ folderKey: fixtureFolderKey(), startedTime: expect.any(String) });
+      expect(instance).not.toHaveProperty('startedTimeUtc');
+      expect(instance).not.toHaveProperty('externalId');
+      expect(new Set(items.map((item) => item.latestRunStatus))).toEqual(new Set([InstanceStatus.COMPLETED]));
     });
 
-    it('should accept an element-type filter', async () => {
-      const result = await caseApp.getExecutionHistory(instance.instanceId, folderKey, {
+    it('getStagesForCaseApp should return its stages', async () => {
+      const result = await caseApp.getStagesForCaseApp(completedId, fixtureFolderKey());
+
+      expect(result.caseInstanceId).toBe(completedId);
+      expectRows(result.stages);
+    });
+
+    it('getSlaSummaryForCaseApp should return its SLA summary', async () => {
+      const result = await caseApp.getSlaSummaryForCaseApp(completedId, fixtureFolderKey());
+
+      expect(result.caseInstanceId).toBe(completedId);
+      expect(result.instanceStatus).toBe(InstanceStatus.COMPLETED);
+      expect(result).not.toHaveProperty('externalId');
+    });
+
+    it('getCaseJsonForCaseApp should return its plan', async () => {
+      const result = await caseApp.getCaseJsonForCaseApp(completedId, fixtureFolderKey());
+
+      expect(result).toHaveProperty('root');
+      expect(result).toHaveProperty('nodes');
+    });
+
+    it('getExecutionHistory should return the timeline with SDK time names', async () => {
+      const result = await caseApp.getExecutionHistory(completedId, fixtureFolderKey());
+
+      expect(result.instanceId).toBe(completedId);
+      expect(result.startedTime).toBeTruthy();
+      expect(result).not.toHaveProperty('startedTimeUtc');
+      for (const execution of expectRows(result.elementExecutions)) {
+        expect(execution).not.toHaveProperty('startedTimeUtc');
+      }
+    });
+
+    it('getExecutionHistory should filter by element type', async () => {
+      const result = await caseApp.getExecutionHistory(completedId, fixtureFolderKey(), {
         elementTypes: [CaseInstanceElementType.Hitl],
       });
 
-      expect(Array.isArray(result.elementExecutions)).toBe(true);
+      // A timer case has no human task
+      expect(result.elementExecutions).toEqual([]);
     });
-  });
 
-  describe('getIncidentsForCaseApp', () => {
-    it('should return an array of incidents', async () => {
-      const result = await caseApp.getIncidentsForCaseApp(instance.instanceId, folderKey);
+    it('getIncidentsForCaseApp should return no incidents for a clean run', async () => {
+      await expect(caseApp.getIncidentsForCaseApp(completedId, fixtureFolderKey())).resolves.toEqual([]);
+    });
 
-      expect(Array.isArray(result)).toBe(true);
-      result.forEach(incident => {
-        expect(incident.errorTime).toBeDefined();
-        expect((incident as unknown as Record<string, unknown>).errorTimeUtc).toBeUndefined();
+    it('getAdhocTasksForCaseApp should return the triggerable tasks by stage', async () => {
+      const result = await caseApp.getAdhocTasksForCaseApp(completedId, fixtureFolderKey());
+
+      expect(result.every((stage) => Array.isArray(stage.tasks))).toBe(true);
+    });
+
+    it('getStages should build the stages from the Case App routes', async () => {
+      const stages = await caseApp.getStages(completedId, fixtureFolderKey());
+
+      for (const stage of expectRows(stages)) {
+        expect(stage.id).toBeTruthy();
+      }
+    });
+
+    // Last: it sets the instance running again
+    it('reopen should run it again from a stage', async () => {
+      const stages = await caseApp.getStages(completedId, fixtureFolderKey());
+      const stage = stages.find(({ tasks }) => tasks.flat().length > 0);
+      if (!stage) throw new Error('The timer case has no stage with tasks to reopen from');
+
+      const result = await caseApp.reopen(completedId, fixtureFolderKey(), {
+        stageId: stage.id,
+        comment: 'Integration test reopen',
       });
-    });
+
+      expect(result.data.instanceId).toBe(completedId);
+      await waitForStatus(completedId, InstanceStatus.RUNNING);
+    }, ONE_TRANSITION_TIMEOUT_MS);
   });
 
-  describe('getAdhocTasksForCaseApp', () => {
-    it('should return the triggerable ad-hoc tasks grouped by stage', async () => {
-      const result = await caseApp.getAdhocTasksForCaseApp(instance.instanceId, folderKey);
+  describe('running instance', () => {
+    it('should accept a message, reject unknown names, and close', async () => {
+      const instanceId = await startTimerCase();
+      const folderKey = fixtureFolderKey();
+      await waitForStatus(instanceId, InstanceStatus.RUNNING);
 
-      expect(Array.isArray(result)).toBe(true);
-      result.forEach(stage => expect(Array.isArray(stage.tasks)).toBe(true));
-    });
-  });
-
-  // An unmatched name reaches the route, auth, folder header and body parsing without starting
-  // any work on the case, which keeps the instance usable by the close test below.
-  describe('triggerAdhocTaskForCaseApp', () => {
-    it('should reject a task name the case plan does not define', async () => {
+      // Unknown names go through routing, authorization and body parsing without starting work on the case
       await expect(
-        caseApp.triggerAdhocTaskForCaseApp(instance.instanceId, folderKey, `${UNKNOWN_NAME_PREFIX}${generateRandomString(8)}`)
-      ).rejects.toSatisfy(isNotFoundError);
-    });
-  });
-
-  describe('selectStageForCaseApp', () => {
-    it('should reject a stage name the case plan does not define', async () => {
-      await expect(
-        caseApp.selectStageForCaseApp(instance.instanceId, folderKey, `${UNKNOWN_NAME_PREFIX}${generateRandomString(8)}`)
-      ).rejects.toSatisfy(isNotFoundError);
-    });
-  });
-
-  describe('getStages', () => {
-    it('should build the stages from the Case App routes', async () => {
-      const stages = await caseApp.getStages(instance.instanceId, folderKey);
-
-      expect(stages.length).toBeGreaterThan(0);
-      stages.forEach(stage => expect(stage.id).toBeDefined());
-    });
-  });
-
-  describe('sendMessage', () => {
-    it('should deliver an ad-hoc trigger message to a running case instance', async () => {
-      await expect(
-        caseApp.sendMessage(instance.instanceId, folderKey, CaseInstanceMessageName.UserAdhocTrigger, {
-          itemData: { taskNames: [`${UNKNOWN_NAME_PREFIX}${generateRandomString(8)}`] },
-        })
+        caseApp.sendMessage(instanceId, folderKey, CaseInstanceMessageName.UserAdhocTrigger, {
+          itemData: { taskNames: [unknownName()] },
+        }),
       ).resolves.toBeUndefined();
-    });
+      await expect(caseApp.triggerAdhocTaskForCaseApp(instanceId, folderKey, unknownName())).rejects.toSatisfy(isNotFoundError);
+      await expect(caseApp.selectStageForCaseApp(instanceId, folderKey, unknownName())).rejects.toSatisfy(isNotFoundError);
+
+      const closed = await caseApp.close(instanceId, folderKey, { comment: 'Integration test close' });
+      expect(closed.data.instanceId).toBe(instanceId);
+      expect(closed.data.isCompleted).toEqual(expect.any(Boolean));
+      await waitForStatus(instanceId, InstanceStatus.CANCELLED);
+    }, TWO_TRANSITIONS_TIMEOUT_MS);
   });
-
-  describe('close', () => {
-    it('should close a running case instance', async () => {
-      if (!seededInstanceId) {
-        throw new Error('No seeded running case instance to close');
-      }
-
-      const result = await caseApp.close(seededInstanceId, folderKey, { comment: CLOSE_COMMENT });
-
-      expect(result.data.instanceId).toBe(seededInstanceId);
-      expect([InstanceStatus.CANCELING, InstanceStatus.CANCELLED]).toContain(result.data.status);
-      expect(typeof result.data.isCompleted).toBe('boolean');
-      seededInstanceId = null;
-    });
-  });
-
-  // Reopen accepts only Completed cases (close produces Cancelled), so it uses the
-  // auto-completing instance started in beforeAll, and closes it afterwards.
-  describe('reopen', () => {
-    it('should reopen a completed case instance from a stage', async () => {
-      if (!completedInstanceId) {
-        throw new Error('No auto-completing case instance was started');
-      }
-      await waitForStatus(completedInstanceId, InstanceStatus.COMPLETED);
-
-      const { stages } = await caseApp.getStagesForCaseApp(completedInstanceId, folderKey);
-      if (stages.length === 0) {
-        throw new Error('Completed case instance has no stages to reopen from');
-      }
-
-      const result = await caseApp.reopen(completedInstanceId, folderKey, {
-        stageId: stages[0].elementId,
-        comment: REOPEN_COMMENT,
-      });
-
-      reopenedInstanceId = completedInstanceId;
-      completedInstanceId = null;
-      expect(result.data.instanceId).toBe(reopenedInstanceId);
-      expect(result.data.status).toBeDefined();
-
-      // Reopened instances do not re-complete on their own; close it so they don't accumulate.
-      await caseApp.close(reopenedInstanceId, folderKey);
-      reopenedInstanceId = null;
-    }, 240_000);
-  });
-
-  // Cleanup goes through the v1 close, which folder permissions authorize, so a run that fails
-  // for lack of Case grants still does not leave an instance running. A still-Completed instance
-  // needs no cleanup.
-  afterAll(async () => {
-    for (const instanceId of [seededInstanceId, reopenedInstanceId]) {
-      if (instanceId) await caseInstances.close(instanceId, folderKey);
-    }
-    seededInstanceId = null;
-    reopenedInstanceId = null;
-  });
-}, { skip: true });
+});

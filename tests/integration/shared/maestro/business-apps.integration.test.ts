@@ -17,11 +17,8 @@ const newProcessKey = () => crypto.randomUUID();
 /** Names are unique per tenant, so every created app gets a fresh one. */
 const newAppName = () => `sdk-it-${generateRandomString(10)}`;
 
-// skip: mutations on v1/business-apps are not yet supported for the app-token credential this
-// suite authenticates with — PIMS accepts the token but the tenant-scoped ORCHESTRATOR.APPS.*
-// permission check (TenantPermissionHandler) rejects create/update/delete with a 403. Re-enable
-// once the credential this suite uses can hold that permission (see PR #671 discussion).
-describeIntegration('Business Apps - Integration Tests', 'both', modes, () => {
+// 'user': create, update and delete need a tenant-scoped Apps permission, which a PAT cannot hold.
+describeIntegration('Business Apps - Integration Tests', 'user', modes, () => {
 
   let businessApps!: BusinessApps;
   const createdAppIds: string[] = [];
@@ -239,4 +236,4 @@ describeIntegration('Business Apps - Integration Tests', 'both', modes, () => {
       await expect(businessApps.getById(app.id)).rejects.toThrow();
     });
   });
-}, { skip: true });
+});
