@@ -779,6 +779,29 @@ describe('OntologyService Unit Tests', () => {
       expect(await service.getOperations(ONTOLOGY_TEST_CONSTANTS.ONTOLOGY_NAME)).toEqual([]);
     });
 
+    it('should send only the folder key when both folderKey and folderPath are given', async () => {
+      mockApiClient.get.mockResolvedValue([]);
+
+      await service.getOperations(ONTOLOGY_TEST_CONSTANTS.ONTOLOGY_NAME, {
+        folderKey: ONTOLOGY_TEST_CONSTANTS.FOLDER_KEY,
+        folderPath: ONTOLOGY_TEST_CONSTANTS.FOLDER_PATH,
+      });
+
+      const headers = mockApiClient.get.mock.calls[0][1]?.headers;
+      expect(headers?.[FOLDER_KEY]).toBe(ONTOLOGY_TEST_CONSTANTS.FOLDER_KEY);
+      expect(headers).not.toHaveProperty(FOLDER_PATH_ENCODED);
+    });
+
+    it('should fall back to the configured folder key for the header', async () => {
+      const { instance } = createServiceTestDependencies({ folderKey: ONTOLOGY_TEST_CONSTANTS.OTHER_FOLDER_KEY });
+      const configured = new OntologyService(instance);
+      mockApiClient.get.mockResolvedValue([]);
+
+      await configured.getOperations(ONTOLOGY_TEST_CONSTANTS.ONTOLOGY_NAME);
+
+      expect(mockApiClient.get.mock.calls[0][1]?.headers?.[FOLDER_KEY]).toBe(ONTOLOGY_TEST_CONSTANTS.OTHER_FOLDER_KEY);
+    });
+
     it('should reject with NotFoundError on 404', async () => {
       mockApiClient.get.mockRejectedValue(new NotFoundError({ message: ONTOLOGY_TEST_CONSTANTS.ERROR_NOT_FOUND }));
 
@@ -951,6 +974,29 @@ describe('OntologyService Unit Tests', () => {
           })
         );
       });
+    });
+
+    it('should send only the folder key when both folderKey and folderPath are given', async () => {
+      mockApiClient.post.mockResolvedValue(createMockWriteAnswer());
+
+      await service.invokeOperation(ONTOLOGY_TEST_CONSTANTS.ONTOLOGY_NAME, ONTOLOGY_TEST_CONSTANTS.OPERATION_NAME, {}, {
+        folderKey: ONTOLOGY_TEST_CONSTANTS.FOLDER_KEY,
+        folderPath: ONTOLOGY_TEST_CONSTANTS.FOLDER_PATH,
+      });
+
+      const headers = mockApiClient.post.mock.calls[0][2]?.headers;
+      expect(headers?.[FOLDER_KEY]).toBe(ONTOLOGY_TEST_CONSTANTS.FOLDER_KEY);
+      expect(headers).not.toHaveProperty(FOLDER_PATH_ENCODED);
+    });
+
+    it('should fall back to the configured folder key for the header', async () => {
+      const { instance } = createServiceTestDependencies({ folderKey: ONTOLOGY_TEST_CONSTANTS.OTHER_FOLDER_KEY });
+      const configured = new OntologyService(instance);
+      mockApiClient.post.mockResolvedValue(createMockWriteAnswer());
+
+      await configured.invokeOperation(ONTOLOGY_TEST_CONSTANTS.ONTOLOGY_NAME, ONTOLOGY_TEST_CONSTANTS.OPERATION_NAME);
+
+      expect(mockApiClient.post.mock.calls[0][2]?.headers?.[FOLDER_KEY]).toBe(ONTOLOGY_TEST_CONSTANTS.OTHER_FOLDER_KEY);
     });
 
     it('should reject with ValidationError when the service refuses the parameters', async () => {
