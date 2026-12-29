@@ -61,7 +61,7 @@ import {
   EntityCloneJobState,
   EntityCloneMode,
   EntityCloneScopeType,
-} from '../../models/data-fabric/entities.types';
+} from '@/models/data-fabric/entities.types';
 import { PaginatedResponse, NonPaginatedResponse, HasPaginationOptions } from '../../utils/pagination/types';
 import { PaginationType } from '../../utils/pagination/internal-types';
 import { PaginationHelpers } from '../../utils/pagination/helpers';
