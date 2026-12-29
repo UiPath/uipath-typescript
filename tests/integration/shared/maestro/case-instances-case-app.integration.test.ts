@@ -7,13 +7,14 @@ import {
   ONE_TRANSITION_TIMEOUT_MS,
   TWO_TRANSITIONS_TIMEOUT_MS,
   cancelIfActive,
+  deliverMessage,
   expectRows,
   findRoleCase,
   runOperation,
   startInstance,
-  startRunning,
   waitForRerun,
   waitForStatus,
+  withRunning,
 } from './maestro-fixtures';
 import type { RoleCase } from './maestro-fixtures';
 
@@ -146,21 +147,21 @@ describeIntegration('Maestro Case Instances (Case App routes) - Integration Test
   describe('running instance', () => {
     it('should accept a message, reject unknown names, and close', async () => {
       const { folderKey } = roleCase;
-      const instanceId = await startRunning(startTimerCase, folderKey);
+      await withRunning(startTimerCase, async (instanceId) => {
+        // Unknown names go through routing, authorization and body parsing without starting work on the case
+        await deliverMessage(() =>
+          caseApp.sendMessage(instanceId, folderKey, CaseInstanceMessageName.UserAdhocTrigger, {
+            itemData: { taskNames: [unknownName()] },
+          }),
+        );
+        await expect(caseApp.triggerAdhocTaskForCaseApp(instanceId, folderKey, unknownName())).rejects.toSatisfy(isNotFoundError);
+        await expect(caseApp.selectStageForCaseApp(instanceId, folderKey, unknownName())).rejects.toSatisfy(isNotFoundError);
 
-      // Unknown names go through routing, authorization and body parsing without starting work on the case
-      await expect(
-        caseApp.sendMessage(instanceId, folderKey, CaseInstanceMessageName.UserAdhocTrigger, {
-          itemData: { taskNames: [unknownName()] },
-        }),
-      ).resolves.toBeUndefined();
-      await expect(caseApp.triggerAdhocTaskForCaseApp(instanceId, folderKey, unknownName())).rejects.toSatisfy(isNotFoundError);
-      await expect(caseApp.selectStageForCaseApp(instanceId, folderKey, unknownName())).rejects.toSatisfy(isNotFoundError);
-
-      const closed = await runOperation(() => caseApp.close(instanceId, folderKey, { comment: 'Integration test close' }));
-      expect(closed.data.instanceId).toBe(instanceId);
-      expect(closed.data.isCompleted).toEqual(expect.any(Boolean));
-      await waitForStatus(instanceId, InstanceStatus.CANCELLED, folderKey);
+        const closed = await runOperation(() => caseApp.close(instanceId, folderKey, { comment: 'Integration test close' }));
+        expect(closed.data.instanceId).toBe(instanceId);
+        expect(closed.data.isCompleted).toEqual(expect.any(Boolean));
+        await waitForStatus(instanceId, InstanceStatus.CANCELLED, folderKey);
+      }, folderKey);
     }, TWO_TRANSITIONS_TIMEOUT_MS);
   });
 });

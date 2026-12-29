@@ -8,6 +8,7 @@ import {
   ROLE_CASE_STAGE_NAME,
   TWO_TRANSITIONS_TIMEOUT_MS,
   cancelIfActive,
+  deliverMessage,
   expectRows,
   findRoleCase,
   fixtureFolderKey,
@@ -17,9 +18,9 @@ import {
   runOperation,
   settledRoleCaseIds,
   startInstance,
-  startRunning,
   waitForRerun,
   waitForStatus,
+  withRunning,
 } from './maestro-fixtures';
 
 const modes: InitMode[] = ['v0', 'v1'];
@@ -113,33 +114,33 @@ describeIntegration('Maestro Case Instances - Integration Tests', 'both', modes,
   describe('running instance', () => {
     it('pause and resume should stop it and set it going again', async () => {
       const { caseInstances } = getServices();
-      const instanceId = await startRunning(startTimerCase);
+      await withRunning(startTimerCase, async (instanceId) => {
+        const paused = await runOperation(() => caseInstances.pause(instanceId, fixtureFolderKey()));
+        expect(paused.success).toBe(true);
+        await waitForStatus(instanceId, InstanceStatus.PAUSED);
 
-      const paused = await runOperation(() => caseInstances.pause(instanceId, fixtureFolderKey()));
-      expect(paused.success).toBe(true);
-      await waitForStatus(instanceId, InstanceStatus.PAUSED);
-
-      const resumed = await runOperation(() => caseInstances.resume(instanceId, fixtureFolderKey()));
-      expect(resumed.success).toBe(true);
-      // Its timer can run out while it is paused, and then it completes as soon as it resumes
-      await waitForStatus(instanceId, [InstanceStatus.RUNNING, InstanceStatus.COMPLETED]);
+        const resumed = await runOperation(() => caseInstances.resume(instanceId, fixtureFolderKey()));
+        expect(resumed.success).toBe(true);
+        // Its timer can run out while it is paused, and then it completes as soon as it resumes
+        await waitForStatus(instanceId, [InstanceStatus.RUNNING, InstanceStatus.COMPLETED]);
+      });
     }, TWO_TRANSITIONS_TIMEOUT_MS);
 
     it('sendMessage should be accepted, and close should end the case', async () => {
       const { caseInstances } = getServices();
-      const instanceId = await startRunning(startTimerCase);
+      await withRunning(startTimerCase, async (instanceId) => {
+        // A task name the case does not define reaches the engine without starting any work
+        await deliverMessage(() =>
+          caseInstances.sendMessage(instanceId, fixtureFolderKey(), CaseInstanceMessageName.UserAdhocTrigger, {
+            itemData: { taskNames: [`sdk-integration-${generateRandomString(8)}`] },
+          }),
+        );
 
-      // A task name the case does not define reaches the engine without starting any work
-      await expect(
-        caseInstances.sendMessage(instanceId, fixtureFolderKey(), CaseInstanceMessageName.UserAdhocTrigger, {
-          itemData: { taskNames: [`sdk-integration-${generateRandomString(8)}`] },
-        }),
-      ).resolves.toBeUndefined();
-
-      const closed = await runOperation(() => caseInstances.close(instanceId, fixtureFolderKey(), { comment: 'Integration test close' }));
-      expect(closed.success).toBe(true);
-      expect(closed.data.instanceId).toBe(instanceId);
-      await waitForStatus(instanceId, InstanceStatus.CANCELLED);
+        const closed = await runOperation(() => caseInstances.close(instanceId, fixtureFolderKey(), { comment: 'Integration test close' }));
+        expect(closed.success).toBe(true);
+        expect(closed.data.instanceId).toBe(instanceId);
+        await waitForStatus(instanceId, InstanceStatus.CANCELLED);
+      });
     }, TWO_TRANSITIONS_TIMEOUT_MS);
   });
 

@@ -20,6 +20,8 @@ export const TWO_TRANSITIONS_TIMEOUT_MS = 2 * STATUS_TIMEOUT_MS + 60_000;
 const POLL_INTERVAL_MS = 1000;
 const OPERATION_ATTEMPTS = 3;
 const START_ATTEMPTS = 3;
+/** No use waiting longer: the timer case has completed by then. */
+const MESSAGE_TIMEOUT_MS = 45_000;
 const OPERATION_RETRY_MS = 2000;
 const INSIGHTS_WINDOW_DAYS = 7;
 
@@ -181,16 +183,34 @@ export async function waitForStatus(
 }
 
 /**
- * Starts instances until one is seen Running. A call the platform holds up can outlast the 45 s
- * the timer case runs for, and that instance is then already Completed when it is first read.
+ * Runs `steps` on an instance of the timer case that is Running. The case completes by itself after
+ * about 45 s, and calls the platform holds up can outlast that, so when the case has completed under
+ * the steps they start over on a new instance. Any other failure is thrown at once.
  */
-export async function startRunning(start: () => Promise<string>, folderKey: string = fixtureFolderKey()): Promise<string> {
-  for (let attempt = 1; attempt <= START_ATTEMPTS; attempt++) {
+export async function withRunning(
+  start: () => Promise<string>,
+  steps: (instanceId: string) => Promise<void>,
+  folderKey: string = fixtureFolderKey(),
+): Promise<void> {
+  for (let attempt = 1; ; attempt++) {
     const instanceId = await start();
-    const status = await waitForStatus(instanceId, [InstanceStatus.RUNNING, InstanceStatus.COMPLETED], folderKey);
-    if (status === InstanceStatus.RUNNING) return instanceId;
+    try {
+      await waitForStatus(instanceId, InstanceStatus.RUNNING, folderKey);
+      return await steps(instanceId);
+    } catch (error) {
+      const { latestRunStatus } = await runOperation(() => getServices().processInstances.getById(instanceId, folderKey));
+      if (latestRunStatus !== InstanceStatus.COMPLETED || attempt === START_ATTEMPTS) throw error;
+      console.warn(`Instance ${instanceId} completed before attempt ${attempt} was through:`, error);
+    }
   }
-  throw new Error(`No instance was seen Running in ${START_ATTEMPTS} starts`);
+}
+
+/**
+ * Sends a message to a running case. The case starts listening a moment after it is Running, and
+ * answers 404 until then.
+ */
+export async function deliverMessage(send: () => Promise<void>): Promise<void> {
+  await pollUntil('The case accepting a message', send, () => true, MESSAGE_TIMEOUT_MS);
 }
 
 /**
