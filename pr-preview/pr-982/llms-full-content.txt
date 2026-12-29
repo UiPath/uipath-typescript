@@ -2792,7 +2792,7 @@ Use it to ask a user for the right inputs before starting a process. First, get 
 
 - `packageKey`: `string` — Package the process runs
 - `packageVersion`: `string` — Version of the package
-- `options?`: `ProcessGetEntryPointsOptions` — Feed that holds the package
+- `options?`: `ProcessGetEntryPointsOptions` — Optional lookup parameters. Set `feedId` when the package is in a folder feed; the tenant feed is used otherwise
 
 #### Returns
 
