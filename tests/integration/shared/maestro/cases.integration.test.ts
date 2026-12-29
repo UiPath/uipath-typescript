@@ -101,11 +101,23 @@ describeIntegration('Maestro Cases - Integration Tests', 'both', modes, (_mode, 
         groupBy: [STATUS_FIELD],
         aggregates: [{ id: COUNT_ID, measureRef: EXPLORE.MEASURE_CASE_COUNT }],
         filters: latestCasesQuery().filters,
-        sort: [{ field: COUNT_ID, direction: CaseExploreSortDirection.Descending }],
       });
 
       const counts = expectRows(items).map((row) => Number(row[COUNT_ID]));
-      expect(Math.min(...counts)).toBeGreaterThan(0);
+      expect(Math.min(...counts), JSON.stringify(items)).toBeGreaterThan(0);
+    });
+
+    it('should sort by an aggregate', async () => {
+      const { items } = await getServices().cases.explore({
+        groupBy: [CASE_ID_FIELD],
+        aggregates: [{ id: COUNT_ID, measureRef: EXPLORE.MEASURE_CASE_COUNT }],
+        filters: latestCasesQuery().filters,
+        sort: [{ field: COUNT_ID, direction: CaseExploreSortDirection.Descending }],
+        limit: 5,
+      });
+
+      const counts = expectRows(items).map((row) => Number(row[COUNT_ID]));
+      expect(Math.min(...counts), JSON.stringify(items)).toBeGreaterThan(0);
       expect(counts).toEqual([...counts].sort((a, b) => b - a));
     });
 

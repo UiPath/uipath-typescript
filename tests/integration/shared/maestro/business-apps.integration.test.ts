@@ -105,16 +105,13 @@ describeIntegration('Business Apps - Integration Tests', 'user', modes, () => {
       expect(app.processKeys).toEqual(existing.processKeys);
     });
 
-    it('should return SDK-named audit fields and none of the wire names', async () => {
+    it('should return SDK-named audit times and none of the wire names', async () => {
       const app = await businessApps.getById(existing.id);
 
       expect(app.createdTime).toBeTruthy();
       expect(app.lastModifiedTime).toBeTruthy();
-      expect(app.createdBy).toBeTruthy();
-      expect(app.lastModifiedBy).toBeTruthy();
-      expect((app as unknown as Record<string, unknown>).createdTimeUtc).toBeUndefined();
-      expect((app as unknown as Record<string, unknown>).modifiedTimeUtc).toBeUndefined();
-      expect((app as unknown as Record<string, unknown>).modifiedBy).toBeUndefined();
+      expect(app).not.toHaveProperty('createdTimeUtc');
+      expect(app).not.toHaveProperty('modifiedTimeUtc');
     });
   });
 

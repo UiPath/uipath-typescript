@@ -284,9 +284,11 @@ describeIntegration('Maestro Case Instances - Integration Tests', 'both', modes,
       const rows = await getServices().caseInstances.getStagesSlaSummary({ caseInstanceId: summary.caseInstanceId });
 
       expect(rows.map((row) => row.caseInstanceId)).toEqual([summary.caseInstanceId]);
-      for (const stage of expectRows(rows[0].stages)) {
+      const stages = expectRows(rows[0].stages);
+      // The event subprocesses of a case are listed too, with an empty name
+      expect(stages.filter(({ name }) => name), JSON.stringify(stages)).not.toEqual([]);
+      for (const stage of stages) {
         expect(stage.elementId).toBeTruthy();
-        expect(stage.name).toBeTruthy();
         expect(Object.values(SlaSummaryStatus)).toContain(stage.slaStatus);
       }
     }, SLA_TIMEOUT_MS);

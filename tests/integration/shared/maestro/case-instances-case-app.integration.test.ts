@@ -80,8 +80,7 @@ describeIntegration('Maestro Case Instances (Case App routes) - Integration Test
     it('getCaseJsonForCaseApp should return its plan', async () => {
       const result = await caseApp.getCaseJsonForCaseApp(completedId, roleCase.folderKey);
 
-      expect(result).toHaveProperty('root');
-      expect(result).toHaveProperty('nodes');
+      expect(result).toMatchObject({ id: expect.any(String), version: expect.any(String), nodes: expect.any(Array) });
     });
 
     it('getExecutionHistory should return the timeline with SDK time names', async () => {
