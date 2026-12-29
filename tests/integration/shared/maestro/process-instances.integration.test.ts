@@ -14,8 +14,8 @@ import {
   pollUntil,
   runOperation,
   startInstance,
-  startRunning,
   waitForStatus,
+  withRunning,
 } from './maestro-fixtures';
 
 const modes: InitMode[] = ['v0', 'v1'];
@@ -153,27 +153,27 @@ describeIntegration('Maestro Process Instances - Integration Tests', 'both', mod
   describe('running instance', () => {
     it('pause and resume should stop it and set it going again', async () => {
       const { processInstances } = getServices();
-      const instanceId = await startRunning(() => start(fixtureProcessKey('maestroCompletedCaseProcessKey')));
+      await withRunning(() => start(fixtureProcessKey('maestroCompletedCaseProcessKey')), async (instanceId) => {
+        const paused = await runOperation(() => processInstances.pause(instanceId, fixtureFolderKey()));
+        expect(paused.success).toBe(true);
+        await waitForStatus(instanceId, InstanceStatus.PAUSED);
 
-      const paused = await runOperation(() => processInstances.pause(instanceId, fixtureFolderKey()));
-      expect(paused.success).toBe(true);
-      await waitForStatus(instanceId, InstanceStatus.PAUSED);
-
-      const resumed = await runOperation(() => processInstances.resume(instanceId, fixtureFolderKey()));
-      expect(resumed.success).toBe(true);
-      // Its timer can run out while it is paused, and then it completes as soon as it resumes
-      await waitForStatus(instanceId, [InstanceStatus.RUNNING, InstanceStatus.COMPLETED]);
+        const resumed = await runOperation(() => processInstances.resume(instanceId, fixtureFolderKey()));
+        expect(resumed.success).toBe(true);
+        // Its timer can run out while it is paused, and then it completes as soon as it resumes
+        await waitForStatus(instanceId, [InstanceStatus.RUNNING, InstanceStatus.COMPLETED]);
+      });
     }, TWO_TRANSITIONS_TIMEOUT_MS);
 
     it('cancel should end it', async () => {
       const { processInstances } = getServices();
-      const instanceId = await startRunning(() => start(fixtureProcessKey('maestroCompletedCaseProcessKey')));
+      await withRunning(() => start(fixtureProcessKey('maestroCompletedCaseProcessKey')), async (instanceId) => {
+        const result = await runOperation(() => processInstances.cancel(instanceId, fixtureFolderKey(), { comment: 'Integration test cancel' }));
 
-      const result = await runOperation(() => processInstances.cancel(instanceId, fixtureFolderKey(), { comment: 'Integration test cancel' }));
-
-      expect(result.success).toBe(true);
-      expect(result.data.instanceId).toBe(instanceId);
-      await waitForStatus(instanceId, InstanceStatus.CANCELLED);
+        expect(result.success).toBe(true);
+        expect(result.data.instanceId).toBe(instanceId);
+        await waitForStatus(instanceId, InstanceStatus.CANCELLED);
+      });
     }, TWO_TRANSITIONS_TIMEOUT_MS);
   });
 });
