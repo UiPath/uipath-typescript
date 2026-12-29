@@ -769,8 +769,6 @@
       
         
       
-        
-      
     
     
     
@@ -904,34 +902,6 @@
     
   
     Session
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../LocalRobot/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Local Robot
   
 
     
@@ -4546,6 +4516,11 @@ Unlike SessionStartEventOptions, conversationId is not needed since it's implici
 <td><a id="echo"></a> <code>echo?</code></td>
 <td><code>boolean</code></td>
 <td>When set, causes events emitted to also be dispatched to event handlers. This option is useful when the event helper objects are bound to UI components as it allows a single code path for rendering both user and assistant messages.</td>
+</tr>
+<tr>
+<td><a id="localrobot"></a> <code>localRobot?</code></td>
+<td><code>boolean</code></td>
+<td>Runs the agent's process tools on the user's local robot (UiPath Assistant) in this browser. Pass the agent's <code>hasLocalRobotTools</code> flag from <code>conversationalAgent.getById()</code>. When it isn't <code>true</code>, or outside a browser, it does nothing. The session checks whether Assistant is running when it starts, and again after each exchange and when the window regains focus. Exchanges started while Assistant runs carry <code>localRobotAvailable: true</code>, and the session runs their local robot tool calls through Robot.js, ending each with the result. When a process can't start locally, the agent runs it on the server instead. Ending an exchange with <code>sendExchangeEnd()</code>, or the session, cancels its open local robot tool calls first. <code>onToolCallEnd</code> handlers receive the ends the session sends, even without <code>echo: true</code>. Your own client-side tool handlers should skip tool calls that have <code>localExecution</code>. <strong>Example</strong> <code>const agent = await conversationalAgent.getById(&lt;agentId&gt;, &lt;folderId&gt;); const conversation = await agent.conversations.create(); const session = conversation.startSession({ localRobot: agent.hasLocalRobotTools });</code></td>
 </tr>
 <tr>
 <td><a id="loglevel"></a> <code>logLevel?</code></td>
