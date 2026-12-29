@@ -136,7 +136,7 @@ export interface ProcessServiceModel {
    *
    * @param packageKey - Package the process runs
    * @param packageVersion - Version of the package
-   * @param options - Feed that holds the package
+   * @param options - Optional lookup parameters. Set `feedId` when the package is in a folder feed; the tenant feed is used otherwise
    * @returns Promise resolving to an array of {@link ProcessEntryPointGetResponse}
    *
    * @experimental

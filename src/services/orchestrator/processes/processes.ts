@@ -281,7 +281,7 @@ export class ProcessService extends FolderScopedService implements ProcessServic
     if (!packageKey) throw new ValidationError({ message: 'packageKey is required for getEntryPoints' });
     if (!packageVersion) throw new ValidationError({ message: 'packageVersion is required for getEntryPoints' });
 
-    const response = await this.get<CollectionResponse<object>>(
+    const response = await this.get<CollectionResponse<Record<string, unknown>>>(
       PROCESS_ENDPOINTS.GET_PACKAGE_ENTRY_POINTS(packageKey, packageVersion),
       { params: createParams({ feedId: options?.feedId }) }
     );
