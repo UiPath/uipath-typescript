@@ -125,7 +125,6 @@ export const PLATFORM_DIRECTORY_TEST_CONSTANTS = {
   ENTRY_DISPLAY_NAME: 'Sarah C',
   SOURCE_LOCAL: 'local',
   UNRESOLVED_ID: '0b9d6c1e-7a52-4c1f-8f0e-3d5a9b7c2e41',
-  RESOLVE_BATCH_SIZE: 50,
 
   // Error messages
   ERROR_DIRECTORY_FORBIDDEN: 'Caller is not authorized to search the organization directory',

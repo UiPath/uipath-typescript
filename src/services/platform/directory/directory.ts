@@ -10,13 +10,13 @@ import { SDKInternalsRegistry } from '../../../core/internals';
 import type { OrganizationIdResolver } from '../../../core/organization/organization-id-resolver';
 import { BaseService } from '../../base';
 
-import type {
-  PlatformDirectoryEntry,
-  PlatformDirectorySearchOptions,
-  PlatformDirectoryGetByIdsOptions,
-  PlatformDirectoryGroup,
-} from '../../../models/platform/directory.types';
-import { PlatformDirectoryEntityType } from '@/models/platform/directory.types';
+import {
+  PlatformDirectoryEntityType,
+  type PlatformDirectoryEntry,
+  type PlatformDirectorySearchOptions,
+  type PlatformDirectoryGetByIdsOptions,
+  type PlatformDirectoryGroup,
+} from '@/models/platform/directory.types';
 import type {
   RawPlatformDirectoryBulkResolveResponse,
   RawPlatformDirectoryResolvedEntry,

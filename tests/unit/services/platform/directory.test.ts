@@ -20,6 +20,7 @@ import {
 } from '../../../utils/mocks';
 import { createServiceTestDependencies, createMockApiClient, getPrivateSDK } from '../../../utils/setup';
 import { IDENTITY_DIRECTORY_ENDPOINTS } from '../../../../src/utils/constants/endpoints';
+import { DIRECTORY_RESOLVE_BATCH_SIZE } from '@/models/platform/directory.constants';
 
 // ===== MOCKING =====
 vi.mock('../../../../src/core/http/api-client');
@@ -151,7 +152,7 @@ describe('Directory Service Unit Tests', () => {
   });
 
   describe('getByIds', () => {
-    const { UNRESOLVED_ID, RESOLVE_BATCH_SIZE, ERROR_DIRECTORY_FORBIDDEN } = PLATFORM_DIRECTORY_TEST_CONSTANTS;
+    const { UNRESOLVED_ID, ERROR_DIRECTORY_FORBIDDEN } = PLATFORM_DIRECTORY_TEST_CONSTANTS;
 
     it('should POST the ids and return the entries that resolved', async () => {
       mockApiClient.post.mockResolvedValue({ [userId]: createBasicRawPlatformDirectoryEntry(), [UNRESOLVED_ID]: null });
@@ -193,7 +194,7 @@ describe('Directory Service Unit Tests', () => {
     });
 
     it('should split more ids than one request takes and combine the results', async () => {
-      const ids = Array.from({ length: RESOLVE_BATCH_SIZE + 1 }, (_, index) => `id-${index}`);
+      const ids = Array.from({ length: DIRECTORY_RESOLVE_BATCH_SIZE + 1 }, (_, index) => `id-${index}`);
       mockApiClient.post.mockImplementation((_endpoint: string, { entityIds }: { entityIds: string[] }) =>
         Promise.resolve(Object.fromEntries(
           entityIds.map(id => [id, createBasicRawPlatformDirectoryEntry({ identifier: id })])
