@@ -105,8 +105,7 @@ export interface TaskServiceModel {
    * ///
    *
    * @param options - Query options including the asTaskAdmin flag and pagination options
-   * @returns Promise resolving to either a NonPaginatedResponse<TaskGetResponse> or a PaginatedResponse<TaskGetResponse> when pagination options are used.
-   * {@link TaskGetResponse}
+   * @returns Promise resolving to tasks ({@link TaskGetResponse}) — a NonPaginatedResponse, or a PaginatedResponse when pagination options are used.
    *
    * @example
    * ```typescript

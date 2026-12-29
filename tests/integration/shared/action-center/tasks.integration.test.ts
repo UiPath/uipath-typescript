@@ -6,6 +6,8 @@ import {
   cleanupTestTask,
   InitMode,
 } from '../../config/unified-setup';
+import { randomUUID } from 'node:crypto';
+import { isNotFoundError } from '@/core/errors';
 import { registerResource } from '../../utils/cleanup';
 import { generateTestResourceName, generateRandomString } from '../../utils/helpers';
 import { TaskPriority, TaskStatus, TaskType, TaskUserType, TaskAssignmentCriteria, type TaskSchemaGetResponse } from '@/models/action-center/tasks.types';
@@ -788,6 +790,9 @@ describeIntegration('Action Center Task Comments - Integration Tests', 'both', [
   });
 });
 
+/** The highest id a task can have, so no task has it. */
+const MISSING_TASK_ID = 2 ** 31 - 1;
+
 // Case tasks are authorized on the caller's case role, which only a user can hold.
 describeIntegration('Action Center Case Tasks - Integration Tests', 'user', modes, () => {
   describe('getAllForCaseApp', () => {
@@ -817,6 +822,27 @@ describeIntegration('Action Center Case Tasks - Integration Tests', 'user', mode
         expect(task).not.toHaveProperty('CreationTime');
         expect(task).not.toHaveProperty('TaskLinks');
       });
+    });
+
+    it('should return no tasks for a case instance that has none', async () => {
+      const { items } = await getServices().tasks.getAllForCaseApp({
+        filter: `taskLinks/any(l: l/instanceId eq ${randomUUID()})`,
+        expand: 'taskLinks',
+        pageSize: 5,
+      });
+
+      expect(items).toEqual([]);
+    });
+  });
+
+  describe('assignForCaseApp', () => {
+    // Assigning a real case task needs a case with a human task that the test user holds a role on.
+    it('should report a task that does not exist', async () => {
+      const { tasks } = getServices();
+
+      await expect(
+        tasks.assignForCaseApp({ taskId: MISSING_TASK_ID, userNameOrEmail: 'nobody@example.com' }),
+      ).rejects.toSatisfy(isNotFoundError);
     });
   });
 });
