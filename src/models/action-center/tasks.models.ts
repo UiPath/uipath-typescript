@@ -789,7 +789,7 @@ function createTaskMethods(taskData: RawTaskGetResponse | RawTaskCreateResponse,
     async assignForCaseApp(options: TaskAssignOptions): Promise<OperationResponse<TaskAssignmentOptions[] | TaskAssignmentResponse[]>> {
       if (!taskData.id) throw new Error('Task ID is undefined');
 
-      return service.assignForCaseApp({ taskId: taskData.id, ...options });
+      return service.assignForCaseApp({ ...options, taskId: taskData.id });
     },
 
     async unassign(): Promise<OperationResponse<{ taskId: number }[] | TaskAssignmentResponse[]>> {

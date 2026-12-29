@@ -151,6 +151,15 @@ describe('Task Models', () => {
         expect(result).toEqual(response);
       });
 
+      it('should always assign this task, even when the options carry another task id', async () => {
+        const task = createTaskWithMethods(createBasicTask(), mockService);
+        const options = { taskId: TASK_TEST_CONSTANTS.TASK_ID_2, userId: TASK_TEST_CONSTANTS.USER_ID };
+
+        await task.assignForCaseApp(options);
+
+        expect(mockService.assignForCaseApp).toHaveBeenCalledWith({ ...options, taskId: TASK_TEST_CONSTANTS.TASK_ID });
+      });
+
       it('should throw when the task has no id', async () => {
         const task = createTaskWithMethods({ ...createBasicTask(), id: 0 }, mockService);
 
