@@ -14,7 +14,7 @@ import {
   ProcessStartOptions,
   ProcessGetEntryPointsOptions,
   ProcessEntryPointGetResponse,
-} from '../../../models/orchestrator/processes.types';
+} from '@/models/orchestrator/processes.types';
 import { ProcessServiceModel } from '../../../models/orchestrator/processes.models';
 import { addPrefixToKeys, pascalToCamelCaseKeys, transformData, transformRequest, transformOptions } from '../../../utils/transform';
 import { createHeaders } from '../../../utils/http/headers';
