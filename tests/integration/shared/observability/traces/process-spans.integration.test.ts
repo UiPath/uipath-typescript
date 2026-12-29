@@ -45,12 +45,19 @@ describeIntegration('Process spans - Integration Tests', 'user', modes, () => {
     if (latestRunStatus === InstanceStatus.RUNNING) await caseInstances.close(instanceId, folderKey);
   });
 
-  it('should list the spans of the trace with SDK field names', async () => {
-    const page = await traces.getProcessSpans(traceId, { folderKey });
+  it('should list the spans of the trace', async () => {
+    const { items } = await traces.getProcessSpans(traceId, { folderKey });
 
-    for (const span of page.items) {
+    expect(items.length).toBeGreaterThan(1);
+    expect(items.every(span => span.traceId === traceId)).toBe(true);
+  });
+
+  it('should return spans with SDK field names', async () => {
+    const { items } = await traces.getProcessSpans(traceId, { folderKey });
+
+    expect(items.length).toBeGreaterThan(0);
+    for (const span of items) {
       expect(span.id).toBeTruthy();
-      expect(span.traceId).toBe(traceId);
       expect(span.startTime).toBeTruthy();
       expect(typeof span.attributes).toBe('object');
       expect(span).not.toHaveProperty('TraceId');
