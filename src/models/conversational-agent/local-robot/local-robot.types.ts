@@ -75,20 +75,13 @@ export interface LocalRobotStartExchangeOptions extends Omit<ExchangeStartEvent,
 }
 
 /**
- * Runs an agent's process tools on the user's local robot (UiPath Assistant), returned by
- * `enableLocalRobot` from `@uipath/uipath-typescript/local-robot`. Browser only.
+ * Runs an agent's process tools on the user's local robot (UiPath Assistant). Browser only.
  *
- * ## enableLocalRobot()
- *
- * `enableLocalRobot(session, options?)` takes the {@link SessionStream} to run local robot tool calls
- * for and optional {@link LocalRobotOptions}, and returns a `LocalRobot`. When `hasLocalRobotTools`
- * isn't `true`, or when not running in a browser, the returned helper does nothing
- * ({@link LocalRobot.enabled} is `false`) and its methods behave like the plain session and
- * exchange methods, so it is safe to call for every agent. Robot.js is loaded only when a local
- * robot tool call actually runs.
- *
- * It is exported only from the `@uipath/uipath-typescript/local-robot` subpath, so apps that don't
- * use it, and Node.js, never load Robot.js.
+ * Create it with `enableLocalRobot(session, options?)` from the `@uipath/uipath-typescript/local-robot`
+ * subpath, which apps that don't use it, and Node.js, never load. When `hasLocalRobotTools` isn't
+ * `true`, or outside a browser, the helper does nothing ({@link LocalRobot.enabled} is `false`) and
+ * its methods behave like the plain session and exchange methods, so it is safe to call for every
+ * agent. Robot.js is loaded only when a local robot tool call actually runs.
  *
  * ## What it does
  *
@@ -99,9 +92,10 @@ export interface LocalRobotStartExchangeOptions extends Omit<ExchangeStartEvent,
  * - runs the process on the local robot and ends the tool call with its output, or with the error
  *   when the process started and failed;
  * - ends it with {@link ToolCallEndEvent.localExecutionUnavailable} set to `true` when the process couldn't be
- *   started locally (Assistant not running, the user didn't allow this site, or the process isn't
- *   on the robot), so the agent runs it on the server in a new, ordinary server-side tool call;
- * - ends it with `cancelled: true` when you stop the response with {@link LocalRobot.endExchange}.
+ *   started locally (for example, Assistant isn't running, the user didn't allow this site, or the
+ *   process isn't on the robot), so the agent runs it on the server in a new, ordinary server-side tool call;
+ * - ends it with `cancelled: true` when you stop it with {@link LocalRobot.endExchange},
+ *   {@link LocalRobot.cancelAll} or {@link LocalRobot.dispose}.
  *
  * When the agent ends the tool call or its exchange, or the session ends, the helper stops the
  * local job and sends nothing, as the server would drop the end. Robot.js stops jobs by process, so

@@ -33,10 +33,7 @@ interface OpenToolCall extends LocalRun {
 
 /**
  * Runs the agent's process tools on the user's local robot (UiPath Assistant) in this browser. See
- * {@link LocalRobot} for what it does with each local robot tool call.
- *
- * Returns a helper that does nothing when `hasLocalRobotTools` isn't `true` or when not running in a browser, so it
- * is safe to call for every agent. Robot.js is loaded only when a local robot tool call actually runs.
+ * {@link LocalRobot} for what it does, and when it does nothing.
  *
  * @param session - The conversation session to run local robot tool calls for
  * @param options - The agent's `hasLocalRobotTools` flag, an optional logger, and an optional `onToolCallEnd` callback
