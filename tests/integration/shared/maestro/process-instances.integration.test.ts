@@ -29,7 +29,7 @@ describeIntegration('Maestro Process Instances - Integration Tests', 'both', mod
   };
 
   afterAll(async () => {
-    await Promise.all(startedIds.map(cancelIfActive));
+    await Promise.all(startedIds.map((id) => cancelIfActive(id)));
   });
 
   describe('getAll', () => {
@@ -162,7 +162,7 @@ describeIntegration('Maestro Process Instances - Integration Tests', 'both', mod
       const resumed = await runOperation(() => processInstances.resume(instanceId, fixtureFolderKey()));
       expect(resumed.success).toBe(true);
       // Its timer can run out while it is paused, and then it completes as soon as it resumes
-      await waitForStatus(instanceId, InstanceStatus.RUNNING, InstanceStatus.COMPLETED);
+      await waitForStatus(instanceId, [InstanceStatus.RUNNING, InstanceStatus.COMPLETED]);
     }, TWO_TRANSITIONS_TIMEOUT_MS);
 
     it('cancel should end it', async () => {

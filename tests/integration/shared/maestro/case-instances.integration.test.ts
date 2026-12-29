@@ -9,6 +9,7 @@ import {
   cancelIfActive,
   expectRows,
   fixtureFolderKey,
+  findRoleCase,
   fixtureProcessKey,
   insightsWindow,
   pollUntil,
@@ -43,7 +44,7 @@ describeIntegration('Maestro Case Instances - Integration Tests', 'both', modes,
   });
 
   afterAll(async () => {
-    await Promise.all(startedIds.map(cancelIfActive));
+    await Promise.all(startedIds.map((id) => cancelIfActive(id)));
   });
 
   describe('getAll', () => {
@@ -112,7 +113,7 @@ describeIntegration('Maestro Case Instances - Integration Tests', 'both', modes,
       const resumed = await runOperation(() => caseInstances.resume(instanceId, fixtureFolderKey()));
       expect(resumed.success).toBe(true);
       // Its timer can run out while it is paused, and then it completes as soon as it resumes
-      await waitForStatus(instanceId, InstanceStatus.RUNNING, InstanceStatus.COMPLETED);
+      await waitForStatus(instanceId, [InstanceStatus.RUNNING, InstanceStatus.COMPLETED]);
     }, TWO_TRANSITIONS_TIMEOUT_MS);
 
     it('sendMessage should be accepted, and close should end the case', async () => {
@@ -246,30 +247,23 @@ describeIntegration('Maestro Case Instances - Integration Tests', 'both', modes,
     }
   }, ONE_TRANSITION_TIMEOUT_MS);
 
-  // insightsrtm_ rejects a PAT
-  it.skipIf(authMode !== 'user')('getSlaSummary should accept a page request', async () => {
-    // Holds with no rows too, which is all the CI user can see until it has a case role
-    const { items } = await getServices().caseInstances.getSlaSummary({ pageSize: 5 });
-
-    expect(items.length).toBeLessThanOrEqual(5);
-  }, SLA_TIMEOUT_MS);
-
-  // skip: the SLA routes return only the cases the caller holds Cases.View on, and the fixture
-  // cases define no roles, so they answer with no rows. Re-enable with the Explore tests.
-  // An instance reaches Insights minutes after it runs, so these read whichever case has a
-  // summary instead of one this suite started.
-  describe.skip('SLA summaries', () => {
+  // insightsrtm_ rejects a PAT. The SLA routes return only the cases the caller holds Cases.View on,
+  // which is the role case. An instance reaches Insights minutes after it runs, so these read
+  // whichever of its instances has a summary instead of one this suite started.
+  describe.skipIf(authMode !== 'user')('SLA summaries', () => {
     let summary!: SlaSummaryResponse;
 
     beforeAll(async () => {
       const { startTime, endTime } = insightsWindow();
+      const { folderKey } = await findRoleCase();
       const { items } = await getServices().caseInstances.getSlaSummary({
         startTimeUtc: startTime,
         endTimeUtc: endTime,
-        pageSize: 1,
+        pageSize: 100,
       });
-      if (items.length === 0) throw new Error('No case has an SLA summary in the last week');
-      [summary] = items;
+      const found = items.find((item) => item.folderKey === folderKey);
+      if (!found) throw new Error('The role case has no SLA summary in the last week');
+      summary = found;
     }, SLA_TIMEOUT_MS);
 
     it('getSlaSummary should return the summary of one case', async () => {

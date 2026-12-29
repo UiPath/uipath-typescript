@@ -61,12 +61,32 @@ export function fixtureFolderKey(): string {
   return requireConfig('folderKey', 'INTEGRATION_TEST_FOLDER_KEY');
 }
 
+/** The timer case that defines a case role. It is deployed in its own folder, so it is found by name. */
+const ROLE_CASE_NAME = 'SDK.Timer.Case';
+
+export type RoleCase = { processKey: string; folderId: number; folderKey: string };
+
+/**
+ * A case that completes on its own after about 45 s, has an SLA on the case and on its stage, and
+ * on which the CI user holds a role with every case permission. Explore, the SLA summaries, the
+ * Case App routes and Business Apps answer only for cases like this one.
+ */
+export async function findRoleCase(): Promise<RoleCase> {
+  const { items } = await getServices().processes.getAll({ filter: `name eq '${ROLE_CASE_NAME}'` });
+  if (items.length !== 1) {
+    throw new Error(`Expected one process named ${ROLE_CASE_NAME}, found ${items.length}`);
+  }
+  const [{ key, folderId, folderKey }] = items;
+  return { processKey: key, folderId, folderKey };
+}
+
+const defaultFolderId = () => Number(requireConfig('folderId', 'INTEGRATION_TEST_FOLDER_ID'));
+
 /**
  * Starts an instance of a fixture process. The Orchestrator release key is the Maestro process
  * key, and the started job's key is the instance id.
  */
-export async function startInstance(processKey: string): Promise<string> {
-  const folderId = Number(requireConfig('folderId', 'INTEGRATION_TEST_FOLDER_ID'));
+export async function startInstance(processKey: string, folderId: number = defaultFolderId()): Promise<string> {
   const [job] = await getServices().processes.start({ processKey }, { folderId });
   return job.key;
 }
@@ -121,12 +141,16 @@ export async function runOperation<T>(operation: () => Promise<T>): Promise<T> {
  * Waits for an instance to reach one of `expected`. Fails at once when it ends in another state,
  * since no more waiting would help.
  */
-export async function waitForStatus(instanceId: string, ...expected: InstanceStatus[]): Promise<string> {
+export async function waitForStatus(
+  instanceId: string,
+  expected: InstanceStatus | InstanceStatus[],
+  folderKey: string = fixtureFolderKey(),
+): Promise<string> {
   const { processInstances } = getServices();
-  const wanted: readonly string[] = expected;
+  const wanted: readonly string[] = [expected].flat();
   const status = await pollUntil(
     `Instance ${instanceId} reaching ${wanted.join(' or ')}`,
-    async () => (await processInstances.getById(instanceId, fixtureFolderKey())).latestRunStatus,
+    async () => (await processInstances.getById(instanceId, folderKey)).latestRunStatus,
     (current) => wanted.includes(current) || ENDED_STATUSES.includes(current),
   );
   if (!wanted.includes(status)) {
@@ -136,12 +160,12 @@ export async function waitForStatus(instanceId: string, ...expected: InstanceSta
 }
 
 /** Cancels an instance unless it has ended. For cleanup, so a failure is reported, not thrown. */
-export async function cancelIfActive(instanceId: string): Promise<void> {
+export async function cancelIfActive(instanceId: string, folderKey: string = fixtureFolderKey()): Promise<void> {
   const { processInstances } = getServices();
   try {
-    const { latestRunStatus } = await processInstances.getById(instanceId, fixtureFolderKey());
+    const { latestRunStatus } = await processInstances.getById(instanceId, folderKey);
     if (!ENDED_STATUSES.includes(latestRunStatus) && latestRunStatus !== InstanceStatus.CANCELING) {
-      await processInstances.cancel(instanceId, fixtureFolderKey());
+      await processInstances.cancel(instanceId, folderKey);
     }
   } catch (error) {
     console.warn(`Could not clean up instance ${instanceId}:`, error);

@@ -223,7 +223,7 @@ These services do not support create/update/delete via SDK:
 - **Processes** and **Cases**: List with filters, get incidents, Insights aggregations
 - **Process Instances**: List, control (pause/resume/cancel/retry), get variables/history/BPMN/incidents
 - **Case Instances**: List, control (pause/resume/close/reopen), get stages/history/variables
-- **Access**: Skipped tests for Explore, SLA summaries, the Case App routes and Business Apps until the CI user has a case role and the Apps permissions
+- **Access**: Explore, SLA summaries, the Case App routes and Business Apps run under the user token on `SDK.Timer.Case`, a case found by name. The user needs a role with every case permission on it, and Apps view/create/edit/delete in its folder
 - Each suite starts the instances it needs from the `MAESTRO_TEST_*` processes and cancels them; the shared helpers are in `shared/maestro/maestro-fixtures.ts`
 
 ### Graceful Skipping

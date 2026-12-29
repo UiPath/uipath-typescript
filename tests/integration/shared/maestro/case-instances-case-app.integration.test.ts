@@ -8,11 +8,11 @@ import {
   TWO_TRANSITIONS_TIMEOUT_MS,
   cancelIfActive,
   expectRows,
-  fixtureFolderKey,
-  fixtureProcessKey,
+  findRoleCase,
   startInstance,
   waitForStatus,
 } from './maestro-fixtures';
+import type { RoleCase } from './maestro-fixtures';
 
 const modes: InitMode[] = ['v1'];
 
@@ -21,56 +21,56 @@ const unknownName = () => `sdk-it-${generateRandomString(8)}`;
 
 // 'user': the Case App routes authorize through the caller's Case persona grants, and the grant lookup
 // fails closed with 403 for a PAT.
-// skip: the timer case defines no roles, so the CI user cannot hold one and every route answers 403.
-// Re-enable once the case has a role with every permission and the CI user holds it.
 describeIntegration('Maestro Case Instances (Case App routes) - Integration Tests', 'user', modes, () => {
   let caseApp!: CaseInstances;
+  let roleCase!: RoleCase;
   // Completes without a person about 45 s after its start
   let completedId!: string;
   const startedIds: string[] = [];
 
   const startTimerCase = async (): Promise<string> => {
-    const instanceId = await startInstance(fixtureProcessKey('maestroCompletedCaseProcessKey'));
+    const instanceId = await startInstance(roleCase.processKey, roleCase.folderId);
     startedIds.push(instanceId);
     return instanceId;
   };
 
   beforeAll(async () => {
     caseApp = new CaseInstances(getServices().sdk, { useCaseAppRoutes: true });
+    roleCase = await findRoleCase();
     completedId = await startTimerCase();
-    await waitForStatus(completedId, InstanceStatus.COMPLETED);
+    await waitForStatus(completedId, InstanceStatus.COMPLETED, roleCase.folderKey);
   }, ONE_TRANSITION_TIMEOUT_MS);
 
   // Cleanup and status polling use the folder-permission routes, so a missing grant leaves nothing running.
   afterAll(async () => {
-    await Promise.all(startedIds.map(cancelIfActive));
+    await Promise.all(startedIds.map((id) => cancelIfActive(id, roleCase.folderKey)));
   });
 
   describe('completed instance', () => {
     it('getAll should list it with SDK field names', async () => {
       const { items } = await caseApp.getAll({
-        folderKey: fixtureFolderKey(),
-        processKey: fixtureProcessKey('maestroCompletedCaseProcessKey'),
+        folderKey: roleCase.folderKey,
+        processKey: roleCase.processKey,
         statuses: [InstanceStatus.COMPLETED],
         pageSize: 20,
       });
 
       const instance = items.find((item) => item.instanceId === completedId);
-      expect(instance).toMatchObject({ folderKey: fixtureFolderKey(), startedTime: expect.any(String) });
+      expect(instance).toMatchObject({ folderKey: roleCase.folderKey, startedTime: expect.any(String) });
       expect(instance).not.toHaveProperty('startedTimeUtc');
       expect(instance).not.toHaveProperty('externalId');
       expect(new Set(items.map((item) => item.latestRunStatus))).toEqual(new Set([InstanceStatus.COMPLETED]));
     });
 
     it('getStagesForCaseApp should return its stages', async () => {
-      const result = await caseApp.getStagesForCaseApp(completedId, fixtureFolderKey());
+      const result = await caseApp.getStagesForCaseApp(completedId, roleCase.folderKey);
 
       expect(result.caseInstanceId).toBe(completedId);
       expectRows(result.stages);
     });
 
     it('getSlaSummaryForCaseApp should return its SLA summary', async () => {
-      const result = await caseApp.getSlaSummaryForCaseApp(completedId, fixtureFolderKey());
+      const result = await caseApp.getSlaSummaryForCaseApp(completedId, roleCase.folderKey);
 
       expect(result.caseInstanceId).toBe(completedId);
       expect(result.instanceStatus).toBe(InstanceStatus.COMPLETED);
@@ -78,14 +78,14 @@ describeIntegration('Maestro Case Instances (Case App routes) - Integration Test
     });
 
     it('getCaseJsonForCaseApp should return its plan', async () => {
-      const result = await caseApp.getCaseJsonForCaseApp(completedId, fixtureFolderKey());
+      const result = await caseApp.getCaseJsonForCaseApp(completedId, roleCase.folderKey);
 
       expect(result).toHaveProperty('root');
       expect(result).toHaveProperty('nodes');
     });
 
     it('getExecutionHistory should return the timeline with SDK time names', async () => {
-      const result = await caseApp.getExecutionHistory(completedId, fixtureFolderKey());
+      const result = await caseApp.getExecutionHistory(completedId, roleCase.folderKey);
 
       expect(result.instanceId).toBe(completedId);
       expect(result.startedTime).toBeTruthy();
@@ -96,7 +96,7 @@ describeIntegration('Maestro Case Instances (Case App routes) - Integration Test
     });
 
     it('getExecutionHistory should filter by element type', async () => {
-      const result = await caseApp.getExecutionHistory(completedId, fixtureFolderKey(), {
+      const result = await caseApp.getExecutionHistory(completedId, roleCase.folderKey, {
         elementTypes: [CaseInstanceElementType.Hitl],
       });
 
@@ -105,17 +105,17 @@ describeIntegration('Maestro Case Instances (Case App routes) - Integration Test
     });
 
     it('getIncidentsForCaseApp should return no incidents for a clean run', async () => {
-      await expect(caseApp.getIncidentsForCaseApp(completedId, fixtureFolderKey())).resolves.toEqual([]);
+      await expect(caseApp.getIncidentsForCaseApp(completedId, roleCase.folderKey)).resolves.toEqual([]);
     });
 
     it('getAdhocTasksForCaseApp should return the triggerable tasks by stage', async () => {
-      const result = await caseApp.getAdhocTasksForCaseApp(completedId, fixtureFolderKey());
+      const result = await caseApp.getAdhocTasksForCaseApp(completedId, roleCase.folderKey);
 
       expect(result.every((stage) => Array.isArray(stage.tasks))).toBe(true);
     });
 
     it('getStages should build the stages from the Case App routes', async () => {
-      const stages = await caseApp.getStages(completedId, fixtureFolderKey());
+      const stages = await caseApp.getStages(completedId, roleCase.folderKey);
 
       for (const stage of expectRows(stages)) {
         expect(stage.id).toBeTruthy();
@@ -124,25 +124,25 @@ describeIntegration('Maestro Case Instances (Case App routes) - Integration Test
 
     // Last: it sets the instance running again
     it('reopen should run it again from a stage', async () => {
-      const stages = await caseApp.getStages(completedId, fixtureFolderKey());
+      const stages = await caseApp.getStages(completedId, roleCase.folderKey);
       const stage = stages.find(({ tasks }) => tasks.flat().length > 0);
       if (!stage) throw new Error('The timer case has no stage with tasks to reopen from');
 
-      const result = await caseApp.reopen(completedId, fixtureFolderKey(), {
+      const result = await caseApp.reopen(completedId, roleCase.folderKey, {
         stageId: stage.id,
         comment: 'Integration test reopen',
       });
 
       expect(result.data.instanceId).toBe(completedId);
-      await waitForStatus(completedId, InstanceStatus.RUNNING);
+      await waitForStatus(completedId, InstanceStatus.RUNNING, roleCase.folderKey);
     }, ONE_TRANSITION_TIMEOUT_MS);
   });
 
   describe('running instance', () => {
     it('should accept a message, reject unknown names, and close', async () => {
       const instanceId = await startTimerCase();
-      const folderKey = fixtureFolderKey();
-      await waitForStatus(instanceId, InstanceStatus.RUNNING);
+      const { folderKey } = roleCase;
+      await waitForStatus(instanceId, InstanceStatus.RUNNING, folderKey);
 
       // Unknown names go through routing, authorization and body parsing without starting work on the case
       await expect(
@@ -156,7 +156,7 @@ describeIntegration('Maestro Case Instances (Case App routes) - Integration Test
       const closed = await caseApp.close(instanceId, folderKey, { comment: 'Integration test close' });
       expect(closed.data.instanceId).toBe(instanceId);
       expect(closed.data.isCompleted).toEqual(expect.any(Boolean));
-      await waitForStatus(instanceId, InstanceStatus.CANCELLED);
+      await waitForStatus(instanceId, InstanceStatus.CANCELLED, folderKey);
     }, TWO_TRANSITIONS_TIMEOUT_MS);
   });
-}, { skip: true });
+});

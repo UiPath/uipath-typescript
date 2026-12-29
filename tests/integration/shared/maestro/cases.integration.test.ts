@@ -1,10 +1,10 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, beforeAll } from 'vitest';
 import { CaseExploreFilterKind, CaseExploreSortDirection } from '@/models/maestro/case-explore.types';
 import type { CaseExploreQuery } from '@/models/maestro/case-explore.types';
 import { CASE_EXPLORE_TEST_CONSTANTS as EXPLORE } from '@tests/utils/constants/case-explore';
 import { describeIntegration, getServices, InitMode } from '@tests/integration/config/unified-setup';
 import { describeInsights } from './insights-tests';
-import { expectNumbers, expectRows, fixtureFolderKey, fixtureProcessKey, insightsWindow } from './maestro-fixtures';
+import { expectNumbers, expectRows, findRoleCase, fixtureFolderKey, fixtureProcessKey, insightsWindow } from './maestro-fixtures';
 
 const modes: InitMode[] = ['v0', 'v1'];
 
@@ -60,13 +60,18 @@ describeIntegration('Maestro Cases - Integration Tests', 'both', modes, (_mode, 
     faults: false,
   });
 
-  // skip: Explore returns only the cases the caller holds a case role on, and the fixture cases
-  // define no roles, so it answers with no rows. Re-enable once the CI user holds one.
-  describe.skip('explore', () => {
+  // insightsrtm_ rejects a PAT, and Explore returns only the cases the caller holds a case role on
+  describe.skipIf(authMode !== 'user')('explore', () => {
+    let roleCaseKey!: string;
+
+    beforeAll(async () => {
+      roleCaseKey = (await findRoleCase()).processKey;
+    });
+
     const CASE_ID_FIELD = EXPLORE.FIELD_CASE_ID;
     const STATUS_FIELD = EXPLORE.FIELD_STATUS;
     const COUNT_ID = EXPLORE.AGGREGATE_ID;
-    /** The current run of every timer-case instance, so rows never depend on other cases in the tenant. */
+    /** The current run of every role-case instance, so rows never depend on other cases in the tenant. */
     const latestCasesQuery = (): CaseExploreQuery => ({
       groupBy: [CASE_ID_FIELD, STATUS_FIELD],
       filters: [[
@@ -74,7 +79,7 @@ describeIntegration('Maestro Cases - Integration Tests', 'both', modes, (_mode, 
         {
           kind: CaseExploreFilterKind.Value,
           field: EXPLORE.FIELD_PROCESS_KEY,
-          values: [fixtureProcessKey('maestroCompletedCaseProcessKey')],
+          values: [roleCaseKey],
         },
       ]],
       sort: [{ field: CASE_ID_FIELD, direction: CaseExploreSortDirection.Ascending }],
