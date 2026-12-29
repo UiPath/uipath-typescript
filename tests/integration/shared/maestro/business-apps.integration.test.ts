@@ -4,26 +4,19 @@ import { BusinessApps } from '../../../../src/services/maestro/business-apps';
 import type { BusinessAppGetResponse } from '../../../../src/models/maestro';
 import { generateRandomString } from '../../utils/helpers';
 import { registerResource } from '../../utils/cleanup';
+import { findRoleCase } from './maestro-fixtures';
 
 const modes: InitMode[] = ['v1'];
-
-/**
- * PIMS stores process keys verbatim — it does not resolve them against Orchestrator — so a
- * generated GUID is a valid key here and keeps the suite from depending on which processes
- * happen to be published in the test tenant.
- */
-const newProcessKey = () => crypto.randomUUID();
 
 /** Names are unique per tenant, so every created app gets a fresh one. */
 const newAppName = () => `sdk-it-${generateRandomString(10)}`;
 
-// skip: mutations on v1/business-apps are not yet supported for the app-token credential this
-// suite authenticates with — PIMS accepts the token but the tenant-scoped ORCHESTRATOR.APPS.*
-// permission check (TenantPermissionHandler) rejects create/update/delete with a 403. Re-enable
-// once the credential this suite uses can hold that permission (see PR #671 discussion).
-describeIntegration('Business Apps - Integration Tests', 'both', modes, () => {
+// 'user': a write needs Cases.View on every process key the app names, and a PAT holds no case role.
+describeIntegration('Business Apps - Integration Tests', 'user', modes, () => {
 
   let businessApps!: BusinessApps;
+  // Several apps can share a process, so every app here names the one case the CI user has a role on
+  let processKey!: string;
   const createdAppIds: string[] = [];
 
   const trackApp = (app: BusinessAppGetResponse) => {
@@ -38,6 +31,7 @@ describeIntegration('Business Apps - Integration Tests', 'both', modes, () => {
       throw new Error('BusinessApps service is not registered for this init mode');
     }
     businessApps = service;
+    ({ processKey } = await findRoleCase());
   });
 
   afterAll(async () => {
@@ -53,7 +47,6 @@ describeIntegration('Business Apps - Integration Tests', 'both', modes, () => {
   describe('create', () => {
     it('should create an app with only the required fields', async () => {
       const name = newAppName();
-      const processKey = newProcessKey();
 
       const app = trackApp(await businessApps.create(name, [processKey]));
 
@@ -68,7 +61,7 @@ describeIntegration('Business Apps - Integration Tests', 'both', modes, () => {
 
     it('should create an app with an icon and color', async () => {
       const app = trackApp(
-        await businessApps.create(newAppName(), [newProcessKey()], {
+        await businessApps.create(newAppName(), [processKey], {
           description: 'Has display metadata',
           icon: 'claims-icon',
           color: '#1F6FEB',
@@ -82,11 +75,11 @@ describeIntegration('Business Apps - Integration Tests', 'both', modes, () => {
 
     it('should reject a duplicate name within the tenant', async () => {
       const name = newAppName();
-      trackApp(await businessApps.create(name, [newProcessKey()], { description: 'The original' }));
+      trackApp(await businessApps.create(name, [processKey], { description: 'The original' }));
 
       // Uniqueness is case-insensitive, so this differs only in case and must still conflict
       await expect(
-        businessApps.create(name.toUpperCase(), [newProcessKey()], { description: 'The duplicate' })
+        businessApps.create(name.toUpperCase(), [processKey], { description: 'The duplicate' })
       ).rejects.toThrow();
     });
   });
@@ -96,7 +89,7 @@ describeIntegration('Business Apps - Integration Tests', 'both', modes, () => {
 
     beforeAll(async () => {
       existing = trackApp(
-        await businessApps.create(newAppName(), [newProcessKey()], {
+        await businessApps.create(newAppName(), [processKey], {
           description: 'Read back by getById',
           icon: 'read-icon',
           color: '#ABCDEF',
@@ -128,7 +121,7 @@ describeIntegration('Business Apps - Integration Tests', 'both', modes, () => {
   describe('getAll', () => {
     it('should list the tenant apps including one just created', async () => {
       const created = trackApp(
-        await businessApps.create(newAppName(), [newProcessKey()], { description: 'Listed by getAll' })
+        await businessApps.create(newAppName(), [processKey], { description: 'Listed by getAll' })
       );
 
       // getAll() returns a single page, and apps are ordered by name, so a tenant with more
@@ -146,8 +139,8 @@ describeIntegration('Business Apps - Integration Tests', 'both', modes, () => {
 
     it('should honour pageSize and expose a cursor for the following page', async () => {
       // Two apps guarantee more than one page at pageSize 1
-      trackApp(await businessApps.create(newAppName(), [newProcessKey()], { description: 'Paging fixture one' }));
-      trackApp(await businessApps.create(newAppName(), [newProcessKey()], { description: 'Paging fixture two' }));
+      trackApp(await businessApps.create(newAppName(), [processKey], { description: 'Paging fixture one' }));
+      trackApp(await businessApps.create(newAppName(), [processKey], { description: 'Paging fixture two' }));
 
       const firstPage = await businessApps.getAll({ pageSize: 1 });
 
@@ -165,12 +158,11 @@ describeIntegration('Business Apps - Integration Tests', 'both', modes, () => {
   describe('updateById', () => {
     it('should replace the editable fields', async () => {
       const app = trackApp(
-        await businessApps.create(newAppName(), [newProcessKey()], { description: 'Before the update' })
+        await businessApps.create(newAppName(), [processKey], { description: 'Before the update' })
       );
       const newName = newAppName();
-      const replacementKeys = [newProcessKey(), newProcessKey()];
 
-      const updated = await businessApps.updateById(app.id, newName, replacementKeys, {
+      const updated = await businessApps.updateById(app.id, newName, [processKey], {
         description: 'After the update',
         icon: 'updated-icon',
         color: '#123456',
@@ -179,13 +171,13 @@ describeIntegration('Business Apps - Integration Tests', 'both', modes, () => {
       expect(updated.id).toBe(app.id);
       expect(updated.name).toBe(newName);
       expect(updated.description).toBe('After the update');
-      expect(updated.processKeys).toEqual(replacementKeys);
+      expect(updated.processKeys).toEqual([processKey]);
       expect(updated.icon).toBe('updated-icon');
     });
 
     it('should clear an omitted optional field, since the update is a full replace', async () => {
       const app = trackApp(
-        await businessApps.create(newAppName(), [newProcessKey()], {
+        await businessApps.create(newAppName(), [processKey], {
           description: 'Starts with an icon',
           icon: 'will-be-cleared',
           color: '#FFFFFF',
@@ -204,7 +196,7 @@ describeIntegration('Business Apps - Integration Tests', 'both', modes, () => {
   describe('bound entity methods', () => {
     it('should update the app through the method attached to it', async () => {
       const app = trackApp(
-        await businessApps.create(newAppName(), [newProcessKey()], { description: 'Updated via bound method' })
+        await businessApps.create(newAppName(), [processKey], { description: 'Updated via bound method' })
       );
 
       const updated = await app.update(app.name, app.processKeys, {
@@ -217,7 +209,7 @@ describeIntegration('Business Apps - Integration Tests', 'both', modes, () => {
 
     it('should delete the app through the method attached to it', async () => {
       const app = trackApp(
-        await businessApps.create(newAppName(), [newProcessKey()], { description: 'Deleted via bound method' })
+        await businessApps.create(newAppName(), [processKey], { description: 'Deleted via bound method' })
       );
 
       await app.delete();
@@ -230,7 +222,7 @@ describeIntegration('Business Apps - Integration Tests', 'both', modes, () => {
   describe('deleteById', () => {
     it('should delete the app and make it unreadable afterwards', async () => {
       const app = trackApp(
-        await businessApps.create(newAppName(), [newProcessKey()], { description: 'Deleted by deleteById' })
+        await businessApps.create(newAppName(), [processKey], { description: 'Deleted by deleteById' })
       );
 
       await businessApps.deleteById(app.id);
@@ -239,4 +231,4 @@ describeIntegration('Business Apps - Integration Tests', 'both', modes, () => {
       await expect(businessApps.getById(app.id)).rejects.toThrow();
     });
   });
-}, { skip: true });
+});
