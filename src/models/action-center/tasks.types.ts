@@ -142,6 +142,31 @@ export interface TaskAssignment {
 }
 
 /**
+ * Kind of instance a task is linked to.
+ */
+export enum TaskLinkInstanceType {
+  /** A case instance. */
+  CaseManagement = 'CaseManagement',
+  /** A process instance, which may run under a case. */
+  ProcessOrchestration = 'ProcessOrchestration',
+}
+
+/**
+ * A Maestro instance a task belongs to. A task raised by a process that runs under a
+ * case is linked to both the process instance and the case instance.
+ */
+export interface TaskLink {
+  /** Id of the linked instance. */
+  instanceId?: string | null;
+  /** Kind of the linked instance. */
+  instanceType?: TaskLinkInstanceType | null;
+  /** Id of the case instance a linked process instance runs under. */
+  hierarchyKey?: string | null;
+  /** Key of the linked instance's process. */
+  processKey?: string | null;
+}
+
+/**
  * Base interface containing common fields shared across all task response types
  */
 export interface TaskBaseResponse {
@@ -229,6 +254,8 @@ export interface RawTaskGetResponse extends TaskBaseResponse {
   lastModifierUser?: UserLoginInfo;
   taskAssignments?: TaskAssignment[];
   activities?: TaskActivity[];
+  /** Maestro instances the task belongs to. Returned when `taskLinks` is expanded. */
+  taskLinks?: TaskLink[] | null;
   tags?: Tag[];
 
   //additional fields for form tasks
@@ -332,6 +359,17 @@ export type TaskGetAllOptions = RequestOptions & PaginationOptions & {
    * where the user has at least Task.View, Task.Edit and TaskAssignment.Create permissions
    * When false or omitted, fetches tasks across folders
    * where the user has at least Task.View and Task.Edit permissions
+   */
+  asTaskAdmin?: boolean;
+}
+
+/**
+ * Options for getting tasks across cases
+ */
+export type TaskGetAllForCaseAppOptions = RequestOptions & PaginationOptions & {
+  /**
+   * When true, gets the tasks the caller can administer, including unassigned ones.
+   * When false or omitted, gets the tasks the caller can work on.
    */
   asTaskAdmin?: boolean;
 }

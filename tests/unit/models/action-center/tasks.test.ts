@@ -18,10 +18,12 @@ describe('Task Models', () => {
     mockService = {
       assign: vi.fn(),
       reassign: vi.fn(),
+      assignForCaseApp: vi.fn(),
       unassign: vi.fn(),
       complete: vi.fn(),
       create: vi.fn(),
       getAll: vi.fn(),
+      getAllForCaseApp: vi.fn(),
       getById: vi.fn(),
       getUsers: vi.fn(),
       getSchema: vi.fn(),
@@ -131,6 +133,29 @@ describe('Task Models', () => {
 
 
         await expect(task.assign({ userId: TASK_TEST_CONSTANTS.USER_ID })).rejects.toThrow('Task ID is undefined');
+      });
+    });
+
+    describe('task.assignForCaseApp()', () => {
+      it.each([
+        [{ userId: TASK_TEST_CONSTANTS.USER_ID }],
+        [{ userNameOrEmail: TASK_TEST_CONSTANTS.USER_EMAIL }],
+      ])('should delegate to assignForCaseApp with the task id and %o', async (assignee) => {
+        const task = createTaskWithMethods(createBasicTask(), mockService);
+        const response = createMockOperationResponse([{ taskId: TASK_TEST_CONSTANTS.TASK_ID, ...assignee }]);
+        vi.mocked(mockService.assignForCaseApp).mockResolvedValue(response);
+
+        const result = await task.assignForCaseApp(assignee);
+
+        expect(mockService.assignForCaseApp).toHaveBeenCalledWith({ taskId: TASK_TEST_CONSTANTS.TASK_ID, ...assignee });
+        expect(result).toEqual(response);
+      });
+
+      it('should throw when the task has no id', async () => {
+        const task = createTaskWithMethods({ ...createBasicTask(), id: 0 }, mockService);
+
+        await expect(task.assignForCaseApp({ userId: TASK_TEST_CONSTANTS.USER_ID })).rejects.toThrow('Task ID is undefined');
+        expect(mockService.assignForCaseApp).not.toHaveBeenCalled();
       });
     });
 

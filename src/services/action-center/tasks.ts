@@ -18,6 +18,7 @@ import {
   TaskCreateOptions,
   TaskEditMetadataOptions,
   TaskGetAllOptions,
+  TaskGetAllForCaseAppOptions,
   TaskGetByIdOptions,
   TaskGetSchemaResponse,
   TaskGetUsersOptions,
@@ -122,38 +123,24 @@ export class TaskService extends FolderScopedService implements TaskServiceModel
       ? TASK_ENDPOINTS.GET_TASKS_ACROSS_FOLDERS_ADMIN
       : TASK_ENDPOINTS.GET_TASKS_ACROSS_FOLDERS;
 
-    // Transformation function for tasks
-    const transformTaskResponse = (task: any) => {
-      const transformedTask = transformData(pascalToCamelCaseKeys(task) as TaskGetResponse, TaskMap);
-      return createTaskWithMethods(
-        applyDataTransforms(transformedTask, { field: 'status', valueMap: TaskStatusMap }),
-        this,
-        this.boundOperations
-      ) as TaskGetResponse;
-    };
+    return this.fetchTaskList(endpoint, options) as any;
+  }
 
-    // Rewrite renamed SDK field names → API names inside OData strings
-    // before delegating, mirroring the transformRequest pattern used for
-    // request bodies.
-    const apiOptions = options ? transformOptions(options, TaskMap) : options;
+  @track('Tasks.GetAllForCaseApp')
+  async getAllForCaseApp<T extends TaskGetAllForCaseAppOptions = TaskGetAllForCaseAppOptions>(
+    options?: T
+  ): Promise<
+    T extends HasPaginationOptions<T>
+      ? PaginatedResponse<TaskGetResponse>
+      : NonPaginatedResponse<TaskGetResponse>
+  > {
+    // asTaskAdmin only picks the endpoint; it is not a query parameter.
+    const { asTaskAdmin, ...queryOptions }: TaskGetAllForCaseAppOptions = options ?? {};
+    const endpoint = asTaskAdmin
+      ? TASK_ENDPOINTS.CASE_APP.GET_ALL_ADMIN
+      : TASK_ENDPOINTS.CASE_APP.GET_ALL;
 
-    return PaginationHelpers.getAll({
-      serviceAccess: this.createPaginationServiceAccess(),
-      getEndpoint: () => endpoint,
-      transformFn: transformTaskResponse,
-      processParametersFn: this.processTaskParameters,
-      excludeFromPrefix: ['event'], // Exclude 'event' key from ODATA prefix transformation
-      pagination: {
-        paginationType: PaginationType.OFFSET,
-        itemsField: ODATA_PAGINATION.ITEMS_FIELD,
-        totalCountField: ODATA_PAGINATION.TOTAL_COUNT_FIELD,
-        paginationParams: {
-          pageSizeParam: ODATA_OFFSET_PARAMS.PAGE_SIZE_PARAM,      // OData OFFSET parameter
-          offsetParam: ODATA_OFFSET_PARAMS.OFFSET_PARAM,           // OData OFFSET parameter
-          countParam: ODATA_OFFSET_PARAMS.COUNT_PARAM              // OData OFFSET parameter
-        }
-      }
-    }, apiOptions) as any;
+    return this.fetchTaskList(endpoint, queryOptions) as any;
   }
 
   @track('Tasks.GetById')
@@ -247,6 +234,21 @@ export class TaskService extends FolderScopedService implements TaskServiceModel
     
     // Process OData array response - empty array = success, non-empty = error
     return processODataArrayResponse(transformedResponse, assignmentArray);
+  }
+
+  @track('Tasks.AssignForCaseApp')
+  async assignForCaseApp(taskAssignments: TaskAssignmentOptions | TaskAssignmentOptions[]): Promise<OperationResponse<TaskAssignmentOptions[] | TaskAssignmentResponse[]>> {
+    const assignmentArray = Array.isArray(taskAssignments) ? taskAssignments : [taskAssignments];
+    if (assignmentArray.length === 0) {
+      throw new ValidationError({ message: 'At least one task assignment is required for assignForCaseApp' });
+    }
+
+    const options: TasksAssignOptions = { taskAssignments: assignmentArray };
+    const response = await this.post<Partial<TaskAssignmentResponseCollection> | undefined>(TASK_ENDPOINTS.CASE_APP.ASSIGN, options);
+
+    // An accepted assignment can come back with no body.
+    const { value = [] } = pascalToCamelCaseKeys(response.data ?? {}) as Partial<TaskAssignmentResponseCollection>;
+    return processODataArrayResponse({ value }, assignmentArray);
   }
 
   @track('Tasks.Unassign')
@@ -494,6 +496,44 @@ export class TaskService extends FolderScopedService implements TaskServiceModel
       { headers }
     );
     return transformData(pascalToCamelCaseKeys(response.data) as TaskCommentGetResponse, TaskMap);
+  }
+
+  /**
+   * Lists tasks from one of the OData task list endpoints.
+   */
+  private fetchTaskList<T extends TaskGetAllOptions | TaskGetAllForCaseAppOptions>(endpoint: string, options?: T) {
+    // Transformation function for tasks
+    const transformTaskResponse = (task: any) => {
+      const transformedTask = transformData(pascalToCamelCaseKeys(task) as TaskGetResponse, TaskMap);
+      return createTaskWithMethods(
+        applyDataTransforms(transformedTask, { field: 'status', valueMap: TaskStatusMap }),
+        this,
+        this.boundOperations
+      ) as TaskGetResponse;
+    };
+
+    // Rewrite renamed SDK field names → API names inside OData strings
+    // before delegating, mirroring the transformRequest pattern used for
+    // request bodies.
+    const apiOptions = options ? transformOptions(options, TaskMap) : options;
+
+    return PaginationHelpers.getAll({
+      serviceAccess: this.createPaginationServiceAccess(),
+      getEndpoint: () => endpoint,
+      transformFn: transformTaskResponse,
+      processParametersFn: this.processTaskParameters,
+      excludeFromPrefix: ['event'], // Exclude 'event' key from ODATA prefix transformation
+      pagination: {
+        paginationType: PaginationType.OFFSET,
+        itemsField: ODATA_PAGINATION.ITEMS_FIELD,
+        totalCountField: ODATA_PAGINATION.TOTAL_COUNT_FIELD,
+        paginationParams: {
+          pageSizeParam: ODATA_OFFSET_PARAMS.PAGE_SIZE_PARAM,      // OData OFFSET parameter
+          offsetParam: ODATA_OFFSET_PARAMS.OFFSET_PARAM,           // OData OFFSET parameter
+          countParam: ODATA_OFFSET_PARAMS.COUNT_PARAM              // OData OFFSET parameter
+        }
+      }
+    }, apiOptions);
   }
 
   /**

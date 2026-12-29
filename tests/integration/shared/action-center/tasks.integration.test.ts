@@ -8,7 +8,7 @@ import {
 } from '../../config/unified-setup';
 import { registerResource } from '../../utils/cleanup';
 import { generateTestResourceName, generateRandomString } from '../../utils/helpers';
-import { TaskPriority, TaskType, TaskUserType, TaskAssignmentCriteria, type TaskSchemaGetResponse } from '@/models/action-center/tasks.types';
+import { TaskPriority, TaskStatus, TaskType, TaskUserType, TaskAssignmentCriteria, type TaskSchemaGetResponse } from '@/models/action-center/tasks.types';
 import type { TaskCreateResponse } from '@/models/action-center/tasks.models';
 
 const modes: InitMode[] = ['v0', 'v1'];
@@ -784,6 +784,39 @@ describeIntegration('Action Center Task Comments - Integration Tests', 'both', [
 
       const comments = await tasks.getComments(taskId, { folderId, pageSize: 100 });
       expect(comments.items.some((n) => n.text === text)).toBe(true);
+    });
+  });
+});
+
+// Case tasks are authorized on the caller's case role, which only a user can hold.
+describeIntegration('Action Center Case Tasks - Integration Tests', 'user', modes, () => {
+  describe('getAllForCaseApp', () => {
+    it('should retrieve a page of tasks across cases', async () => {
+      const { tasks } = getServices();
+
+      const result = await tasks.getAllForCaseApp({ pageSize: 5 });
+
+      expect(Array.isArray(result.items)).toBe(true);
+      expect(result.items.length).toBeLessThanOrEqual(5);
+    });
+
+    it('should accept filtering, ordering and expanding by SDK field names', async () => {
+      const { tasks } = getServices();
+
+      const result = await tasks.getAllForCaseApp({
+        filter: "status ne 'Completed' and isDeleted eq false",
+        orderby: 'priority desc,createdTime desc,id desc',
+        expand: 'taskLinks',
+        pageSize: 5,
+      });
+
+      expect(Array.isArray(result.items)).toBe(true);
+      result.items.forEach((task) => {
+        expect(task.status).not.toBe(TaskStatus.Completed);
+        expect(task.createdTime).toBeDefined();
+        expect(task).not.toHaveProperty('CreationTime');
+        expect(task).not.toHaveProperty('TaskLinks');
+      });
     });
   });
 });

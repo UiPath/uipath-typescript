@@ -11,6 +11,7 @@ import type {
   TaskAssignOptions,
   TaskEditMetadataOptions,
   TaskGetAllOptions,
+  TaskGetAllForCaseAppOptions,
   TaskGetByIdOptions,
   TaskGetSchemaResponse,
   TaskCreateOptions,
@@ -85,6 +86,51 @@ export interface TaskServiceModel {
    * ```
    */
   getAll<T extends TaskGetAllOptions = TaskGetAllOptions>(
+    options?: T
+  ): Promise<
+    T extends HasPaginationOptions<T>
+      ? PaginatedResponse<TaskGetResponse>
+      : NonPaginatedResponse<TaskGetResponse>
+  >;
+
+  /**
+   * Gets tasks across every case the caller has a case role on, with optional filtering.
+   *
+   * Unlike `getAll`, access comes from the caller's case role, so no folder permissions on tasks are needed.
+   *
+   * @experimental
+   *
+   * /// warning
+   * Preview: This method is experimental and may change or be removed in future releases.
+   * ///
+   *
+   * @param options - Query options including the asTaskAdmin flag and pagination options
+   * @returns Promise resolving to either a NonPaginatedResponse<TaskGetResponse> or a PaginatedResponse<TaskGetResponse> when pagination options are used.
+   * {@link TaskGetResponse}
+   *
+   * @example
+   * ```typescript
+   * const caseTasks = await tasks.getAllForCaseApp();
+   * ```
+   *
+   * @example Tasks of one case
+   * ```typescript
+   * // First, get the case instance with caseInstances.getAll()
+   * const openTasks = await tasks.getAllForCaseApp({
+   *   filter: "taskLinks/any(l: l/instanceId eq <caseInstanceId>) and status ne 'Completed'",
+   *   expand: 'taskLinks',
+   *   orderby: 'priority desc,createdTime desc,id desc',
+   *   pageSize: 50
+   * });
+   * ```
+   *
+   * @example Tasks the caller can administer
+   * ```typescript
+   * // Includes unassigned tasks. Fails with an authorization error when the caller is not a task admin
+   * const adminTasks = await tasks.getAllForCaseApp({ asTaskAdmin: true });
+   * ```
+   */
+  getAllForCaseApp<T extends TaskGetAllForCaseAppOptions = TaskGetAllForCaseAppOptions>(
     options?: T
   ): Promise<
     T extends HasPaginationOptions<T>
@@ -262,6 +308,40 @@ export interface TaskServiceModel {
    * ```
    */
   reassign(options: TaskAssignmentOptions | TaskAssignmentOptions[]): Promise<OperationResponse<TaskAssignmentOptions[] | TaskAssignmentResponse[]>>;
+
+  /**
+   * Assigns tasks that belong to a case. Also reassigns tasks that already have an assignee.
+   *
+   * Unlike `assign` and `reassign`, access comes from the caller's case role, so no folder permissions on tasks are needed.
+   *
+   * @experimental
+   *
+   * /// warning
+   * Preview: This method is experimental and may change or be removed in future releases.
+   * ///
+   *
+   * @param options - Single task assignment or array of task assignments
+   * @returns Promise resolving to the requested assignments on success, or an array of {@link TaskAssignmentResponse} describing the ones that failed
+   *
+   * @example
+   * ```typescript
+   * // First, get the case's tasks with tasks.getAllForCaseApp()
+   * await tasks.assignForCaseApp({ taskId: <taskId>, userId: <userId> });
+   *
+   * // Or using instance method
+   * const { items } = await tasks.getAllForCaseApp();
+   * await items[0].assignForCaseApp({ userNameOrEmail: 'user@example.com' });
+   * ```
+   *
+   * @example Several tasks at once
+   * ```typescript
+   * await tasks.assignForCaseApp([
+   *   { taskId: <taskId1>, userId: <userId> },
+   *   { taskId: <taskId2>, userNameOrEmail: 'user@example.com' }
+   * ]);
+   * ```
+   */
+  assignForCaseApp(options: TaskAssignmentOptions | TaskAssignmentOptions[]): Promise<OperationResponse<TaskAssignmentOptions[] | TaskAssignmentResponse[]>>;
   
   /**
    * Unassigns tasks (removes current assignees)
@@ -573,6 +653,17 @@ export interface TaskMethods {
   reassign(options: TaskAssignOptions): Promise<OperationResponse<TaskAssignmentOptions[] | TaskAssignmentResponse[]>>;
 
   /**
+   * Assigns this task, which must belong to a case, using the caller's case role.
+   * Also reassigns the task when it already has an assignee.
+   *
+   * @experimental
+   *
+   * @param options - Assignment options (requires one of: userId, userNameOrEmail)
+   * @returns Promise resolving to task assignment results
+   */
+  assignForCaseApp(options: TaskAssignOptions): Promise<OperationResponse<TaskAssignmentOptions[] | TaskAssignmentResponse[]>>;
+
+  /**
    * Unassigns this task (removes current assignee)
    * 
    * @returns Promise resolving to task assignment results
@@ -693,6 +784,12 @@ function createTaskMethods(taskData: RawTaskGetResponse | RawTaskCreateResponse,
         : { taskId: taskData.id, userNameOrEmail: options.userNameOrEmail!, ...criteria };
 
       return service.reassign(assignmentOptions);
+    },
+
+    async assignForCaseApp(options: TaskAssignOptions): Promise<OperationResponse<TaskAssignmentOptions[] | TaskAssignmentResponse[]>> {
+      if (!taskData.id) throw new Error('Task ID is undefined');
+
+      return service.assignForCaseApp({ taskId: taskData.id, ...options });
     },
 
     async unassign(): Promise<OperationResponse<{ taskId: number }[] | TaskAssignmentResponse[]>> {
