@@ -5,12 +5,12 @@ import { describeIntegration, getServices, InitMode } from '@tests/integration/c
 import { generateRandomString } from '@tests/integration/utils/helpers';
 import {
   ONE_TRANSITION_TIMEOUT_MS,
+  ROLE_CASE_STAGE_NAME,
   TWO_TRANSITIONS_TIMEOUT_MS,
   cancelIfActive,
   expectRows,
-  fixtureFolderKey,
-  ROLE_CASE_STAGE_NAME,
   findRoleCase,
+  fixtureFolderKey,
   fixtureProcessKey,
   insightsWindow,
   pollUntil,
@@ -226,7 +226,7 @@ describeIntegration('Maestro Case Instances - Integration Tests', 'both', modes,
       const stage = stages.find(({ tasks }) => tasks.flat().length > 0);
       if (!stage) throw new Error('The timer case has no stage with tasks to reopen from');
 
-      const result = await instance.reopen({ stageId: stage.id, comment: 'Integration test reopen' });
+      const result = await runOperation(() => instance.reopen({ stageId: stage.id, comment: 'Integration test reopen' }));
 
       expect(result.success).toBe(true);
       expect(result.data.instanceId).toBe(completingId);
@@ -280,7 +280,7 @@ describeIntegration('Maestro Case Instances - Integration Tests', 'both', modes,
       const rows = await getServices().caseInstances.getStagesSlaSummary({ caseInstanceId });
 
       expect(rows.map((row) => row.caseInstanceId)).toEqual([caseInstanceId]);
-      // The subprocesses of the case are listed beside its stage, with an empty name
+      // The route can also list entries with an empty name, so only the stage itself is checked by name
       const { stages } = rows[0];
       expect(stages.map(({ name }) => name), JSON.stringify(stages)).toContain(ROLE_CASE_STAGE_NAME);
       for (const stage of stages) {

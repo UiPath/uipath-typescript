@@ -141,7 +141,7 @@ describeIntegration('Maestro Process Instances - Integration Tests', 'both', mod
 
     // Last: it sets the instance running again
     it('retry should run it again', async () => {
-      const result = await instance.retry({ comment: 'Integration test retry' });
+      const result = await runOperation(() => instance.retry({ comment: 'Integration test retry' }));
 
       expect(result.success).toBe(true);
       expect(result.data.instanceId).toBe(instance.instanceId);

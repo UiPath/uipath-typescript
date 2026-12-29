@@ -9,6 +9,7 @@ import {
   cancelIfActive,
   expectRows,
   findRoleCase,
+  runOperation,
   startInstance,
   startRunning,
   waitForRerun,
@@ -132,10 +133,10 @@ describeIntegration('Maestro Case Instances (Case App routes) - Integration Test
       const stage = stages.find(({ tasks }) => tasks.flat().length > 0);
       if (!stage) throw new Error('The timer case has no stage with tasks to reopen from');
 
-      const result = await caseApp.reopen(completedId, roleCase.folderKey, {
+      const result = await runOperation(() => caseApp.reopen(completedId, roleCase.folderKey, {
         stageId: stage.id,
         comment: 'Integration test reopen',
-      });
+      }));
 
       expect(result.data.instanceId).toBe(completedId);
       await waitForRerun(completed);
@@ -156,7 +157,7 @@ describeIntegration('Maestro Case Instances (Case App routes) - Integration Test
       await expect(caseApp.triggerAdhocTaskForCaseApp(instanceId, folderKey, unknownName())).rejects.toSatisfy(isNotFoundError);
       await expect(caseApp.selectStageForCaseApp(instanceId, folderKey, unknownName())).rejects.toSatisfy(isNotFoundError);
 
-      const closed = await caseApp.close(instanceId, folderKey, { comment: 'Integration test close' });
+      const closed = await runOperation(() => caseApp.close(instanceId, folderKey, { comment: 'Integration test close' }));
       expect(closed.data.instanceId).toBe(instanceId);
       expect(closed.data.isCompleted).toEqual(expect.any(Boolean));
       await waitForStatus(instanceId, InstanceStatus.CANCELLED, folderKey);

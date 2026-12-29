@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { isNotFoundError } from '@/core/errors';
 import { getServices, describeIntegration, InitMode } from '../../config/unified-setup';
 import { BusinessApps } from '../../../../src/services/maestro/business-apps';
 import type { BusinessAppGetResponse } from '../../../../src/models/maestro';
@@ -80,7 +81,7 @@ describeIntegration('Business Apps - Integration Tests', 'user', modes, () => {
       // Uniqueness is case-insensitive, so this differs only in case and must still conflict
       await expect(
         businessApps.create(name.toUpperCase(), [processKey], { description: 'The duplicate' })
-      ).rejects.toThrow();
+      ).rejects.toMatchObject({ statusCode: 409 });
     });
   });
 
@@ -212,7 +213,7 @@ describeIntegration('Business Apps - Integration Tests', 'user', modes, () => {
       await app.delete();
       createdAppIds.splice(createdAppIds.indexOf(app.id), 1);
 
-      await expect(businessApps.getById(app.id)).rejects.toThrow();
+      await expect(businessApps.getById(app.id)).rejects.toSatisfy(isNotFoundError);
     });
   });
 
@@ -225,7 +226,7 @@ describeIntegration('Business Apps - Integration Tests', 'user', modes, () => {
       await businessApps.deleteById(app.id);
       createdAppIds.splice(createdAppIds.indexOf(app.id), 1);
 
-      await expect(businessApps.getById(app.id)).rejects.toThrow();
+      await expect(businessApps.getById(app.id)).rejects.toSatisfy(isNotFoundError);
     });
   });
 });
