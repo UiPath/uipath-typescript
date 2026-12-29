@@ -83,20 +83,32 @@ describeIntegration('Orchestrator Processes - Integration Tests', 'both', modes,
   });
 
   describe('getEntryPoints', () => {
-    it('should list the entry points of a process package', async () => {
-      const { processes } = getServices();
-      const { folderId } = getTestConfig();
+    let process!: ProcessGetResponse;
+
+    beforeAll(async () => {
+      const { folderId, orchestratorTestProcessKey } = getTestConfig();
       if (!folderId) throw new Error('INTEGRATION_TEST_FOLDER_ID must be configured');
+      if (!orchestratorTestProcessKey) throw new Error('ORCHESTRATOR_TEST_PROCESS_KEY must be configured');
 
-      const { items: [process] } = await processes.getAll({ folderId: Number(folderId), pageSize: 1 });
-      if (!process) throw new Error('No processes available to test getEntryPoints');
+      const { items } = await getServices().processes.getAll({
+        folderId: Number(folderId),
+        filter: `key eq '${orchestratorTestProcessKey}'`,
+      });
+      if (items.length !== 1) throw new Error('The configured test process is not in the test folder');
+      process = items[0];
+    });
 
-      const entryPoints = await processes.getEntryPoints(process.packageKey, process.packageVersion, { feedId: process.feedId });
+    it('should list the entry points of the package the process runs', async () => {
+      const entryPoints = await getServices().processes.getEntryPoints(
+        process.packageKey, process.packageVersion, { feedId: process.feedId },
+      );
 
       expect(entryPoints.length).toBeGreaterThan(0);
-      expect(entryPoints[0].uniqueId).toBeTruthy();
-      expect(typeof entryPoints[0].path).toBe('string');
-      expect(entryPoints[0]).not.toHaveProperty('UniqueId');
+      for (const entryPoint of entryPoints) {
+        expect(entryPoint).toMatchObject({ uniqueId: expect.any(String), path: expect.any(String) });
+        expect(entryPoint).not.toHaveProperty('UniqueId');
+        expect(entryPoint).not.toHaveProperty('InputArguments');
+      }
     });
   });
 
