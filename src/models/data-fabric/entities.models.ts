@@ -641,7 +641,10 @@ export interface EntityServiceModel {
   ): Promise<EntityUpdateRecordByKeyResponse>;
 
   /**
-   * Queries the records of a child entity through the root entity it belongs to.
+   * Queries the records of a child entity through the composite entity it belongs to.
+   *
+   * Works only on composite entities, such as the one a case keeps its comments in. Other entities are
+   * refused with a validation error; query their related entities directly with `queryRecords`.
    *
    * @experimental
    *
@@ -649,7 +652,7 @@ export interface EntityServiceModel {
    * Preview: This method is experimental and may change or be removed in future releases.
    * ///
    *
-   * @param entityRef - Root entity ref (`{ id }` (GUID) or `{ name }`)
+   * @param entityRef - Composite entity ref (`{ id }` (GUID) or `{ name }`)
    * @param memberName - Name of the child entity
    * @param options - Filter, sort and pagination options
    * @returns Promise resolving to entity records ({@link EntityRecord}) — a NonPaginatedResponse, or a PaginatedResponse when pagination options are used.
@@ -682,7 +685,9 @@ export interface EntityServiceModel {
   >;
 
   /**
-   * Deletes a record of a child entity through the root entity it belongs to.
+   * Deletes a record of a child entity through the composite entity it belongs to.
+   *
+   * Works only on composite entities. Other entities are refused with a validation error.
    *
    * @experimental
    *
@@ -690,7 +695,7 @@ export interface EntityServiceModel {
    * Preview: This method is experimental and may change or be removed in future releases.
    * ///
    *
-   * @param entityRef - Root entity ref (`{ id }` (GUID) or `{ name }`)
+   * @param entityRef - Composite entity ref (`{ id }` (GUID) or `{ name }`)
    * @param memberName - Name of the child entity
    * @param recordId - UUID of the child record
    * @param options - Delete options
@@ -1521,7 +1526,7 @@ export interface EntityMethods {
   updateRecordByKey(key: string, data: Record<string, any>, options?: EntityUpdateRecordByKeyOptions): Promise<EntityUpdateRecordByKeyResponse>;
 
   /**
-   * Queries the records of one of this entity's child entities.
+   * Queries the records of one of this entity's child entities. Works only on composite entities.
    *
    * @experimental
    *
@@ -1539,7 +1544,7 @@ export interface EntityMethods {
   >;
 
   /**
-   * Deletes a record of one of this entity's child entities.
+   * Deletes a record of one of this entity's child entities. Works only on composite entities.
    *
    * @experimental
    *

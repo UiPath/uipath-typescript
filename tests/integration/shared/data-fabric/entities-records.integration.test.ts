@@ -21,7 +21,7 @@ import {
 } from '../../../../src/models/data-fabric/entities.types';
 import { EntityGetResponse } from '../../../../src/models/data-fabric/entities.models';
 import { DATA_FABRIC_TENANT_FOLDER_ID } from '../../../../src/utils/constants/endpoints';
-import { isNotFoundError } from '../../../../src/core/errors/guards';
+import { isNotFoundError, isValidationError } from '@/core/errors/guards';
 import { resource } from '@/resources';
 
 /** How long a write gets to show in, or leave, a query. */
@@ -239,7 +239,7 @@ async function resolveImportedRecordIds(
   return ids;
 }
 
-describeIntegration('Data Fabric Entities Records - Integration Tests', 'both', modes, (mode) => {
+describeIntegration('Data Fabric Entities Records - Integration Tests', 'both', modes, (mode, authMode) => {
 
   let testEntityId: string | null = null;
   let entityMetadata: RawEntityGetResponse | null = null;
@@ -1552,31 +1552,15 @@ describeIntegration('Data Fabric Entities Records - Integration Tests', 'both', 
       treeChildRecordIds.push(...collectDescendantIds(tx));
     }, 90_000);
 
-    it('should query and delete a child record through its root entity', async () => {
+    // Only composite entities take the child-record routes, and a test cannot create one. This checks that
+    // both calls reach the service and that its refusal is typed. A PAT is refused earlier, with a 403.
+    it.skipIf(authMode !== 'user')('should refuse child record calls on an entity that is not a composite', async () => {
       const { entities } = getServices();
-      const written = await entities.upsert(
-        { name: treeEntityName },
-        { ...(await buildDummyRecord(treeMetadata)), [treeChildEntityName]: [await buildDummyRecord(treeChildMetadata)] },
-      );
-      const childId = written.transaction!.members[0].id;
-      treeRootRecordIds.push(written.Id);
-      treeChildRecordIds.push(childId);
-      registerResource('entityRecords', { entityId: treeMetadata.id, recordIds: [written.Id] });
-      registerResource('entityRecords', { entityId: treeChildMetadata.id, recordIds: [childId] });
+      const root = { name: treeEntityName };
 
-      const query = {
-        filterGroup: { queryFilters: [{ fieldName: 'Id', operator: QueryFilterOperator.Equals, value: childId }] },
-        pageSize: 5,
-      };
-      // A write reaches the query index a moment after it returns
-      const queriedIds = async () =>
-        (await entities.queryMemberRecords({ name: treeEntityName }, treeChildEntityName, query)).items.map((record) => record.Id);
-      await expect.poll(queriedIds, INDEX_WAIT).toEqual([childId]);
-
-      await entities.deleteMemberRecord({ name: treeEntityName }, treeChildEntityName, childId);
-      treeChildRecordIds.splice(treeChildRecordIds.indexOf(childId), 1);
-      await expect.poll(queriedIds, INDEX_WAIT).toEqual([]);
-    }, 120_000);
+      await expect(entities.queryMemberRecords(root, treeChildEntityName, { pageSize: 1 })).rejects.toSatisfy(isValidationError);
+      await expect(entities.deleteMemberRecord(root, treeChildEntityName, crypto.randomUUID())).rejects.toSatisfy(isValidationError);
+    });
 
     // A test cannot create an entity with a business key. Without one, the key is the record's own ID.
     it('should update the record a key names', async () => {
