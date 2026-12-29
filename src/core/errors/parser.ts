@@ -73,7 +73,8 @@ class PimsErrorParser implements ErrorParsingStrategy {
 
   parse(errorBody: unknown, response: Response): ParsedErrorInfo {
     const error = errorBody as PimsErrorResponse;
-    let message = error.title;
+    // The detail explains this occurrence; the title only names its kind.
+    let message = typeof error.detail === 'string' && error.detail ? error.detail : error.title;
     
     // If there are validation errors, append them to the message for better visibility
     if (error.errors && Object.keys(error.errors).length > 0) {
@@ -90,6 +91,8 @@ class PimsErrorParser implements ErrorParsingStrategy {
         type: error.type,
         title: error.title,
         status: error.status,
+        detail: error.detail,
+        code: error.code,
         errors: error.errors,
         traceId: error.traceId,
         originalResponse: error

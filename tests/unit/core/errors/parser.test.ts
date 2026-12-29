@@ -119,6 +119,27 @@ describe('ErrorResponseParser Unit Tests', () => {
       expect(result.message).toBe(ERROR_PARSER_TEST_CONSTANTS.PIMS_ERROR_TITLE);
     });
 
+    it('should use the detail of a problem+json body as the message and keep its code and trace id', async () => {
+      const response = new Response(
+        JSON.stringify({
+          type: ERROR_PARSER_TEST_CONSTANTS.PROBLEM_TYPE,
+          title: ERROR_PARSER_TEST_CONSTANTS.PROBLEM_TITLE,
+          status: ERROR_PARSER_TEST_CONSTANTS.PROBLEM_STATUS,
+          code: ERROR_PARSER_TEST_CONSTANTS.PROBLEM_CODE,
+          detail: ERROR_PARSER_TEST_CONSTANTS.PROBLEM_DETAIL,
+          traceId: ERROR_PARSER_TEST_CONSTANTS.PROBLEM_TRACE_ID,
+        }),
+        { status: 422, headers: { 'content-type': 'application/problem+json' } }
+      );
+
+      const result = await errorResponseParser.parse(response);
+
+      expect(result.message).toBe(ERROR_PARSER_TEST_CONSTANTS.PROBLEM_DETAIL);
+      expect(result.requestId).toBe(ERROR_PARSER_TEST_CONSTANTS.PROBLEM_TRACE_ID);
+      expect(result.details.code).toBe(ERROR_PARSER_TEST_CONSTANTS.PROBLEM_CODE);
+      expect(result.details.title).toBe(ERROR_PARSER_TEST_CONSTANTS.PROBLEM_TITLE);
+    });
+
     it('should fall back to the status text for an unrecognised JSON body', async () => {
       const response = new Response(JSON.stringify(ERROR_PARSER_TEST_CONSTANTS.GENERIC_UNKNOWN_BODY), {
         status: 502,

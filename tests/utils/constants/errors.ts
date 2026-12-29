@@ -20,6 +20,13 @@ export const ERROR_PARSER_TEST_CONSTANTS = {
   PIMS_TRACE_ID: 'pims-trace-0001',
   PIMS_FIELD_ERRORS: { name: ['is required', 'is too short'], version: ['is invalid'] },
   PIMS_FIELD_ERRORS_MESSAGE: 'name: is required, is too short; version: is invalid',
+  PROBLEM_TYPE: '/problems/script-failed',
+  PROBLEM_TITLE: 'Unprocessable Content',
+  PROBLEM_STATUS: 422,
+  PROBLEM_CODE: 'SCRIPT_FAILED',
+  PROBLEM_DETAIL:
+    'The script failed: Claim CLM-26-0101 is closed, so no reserve can be set on it. Reopen the claim first if more is expected to be paid. (at script.js:70:42)',
+  PROBLEM_TRACE_ID: 'd7b971d5-b768-42d7-bd58-e4229a5b79a2',
 
   // Unrecognised JSON error body (no known format) and the generic fallback message.
   GENERIC_FALLBACK_MESSAGE: 'An error occurred',
