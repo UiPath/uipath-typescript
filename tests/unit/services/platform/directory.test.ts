@@ -170,6 +170,20 @@ describe('Directory Service Unit Tests', () => {
       expect(entries[0]).not.toHaveProperty('objectType');
     });
 
+    it.each([
+      ['LocalUser', PlatformDirectoryEntityType.User],
+      ['DirectoryGroup', PlatformDirectoryEntityType.Group],
+      ['DirectoryApplication', PlatformDirectoryEntityType.Application],
+    ])('should read the kind of an entry without a type code from its object type %s', async (objectType, type) => {
+      const { type: _code, ...raw } = createBasicRawPlatformDirectoryEntry({ objectType });
+      mockApiClient.post.mockResolvedValue({ [userId]: raw });
+
+      const [entry] = await directoryService.getByIds([userId]);
+
+      expect(entry.type).toBe(type);
+      expect(entry).not.toHaveProperty('objectType');
+    });
+
     it('should send the requested principal kinds', async () => {
       mockApiClient.post.mockResolvedValue({});
 

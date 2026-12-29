@@ -21,6 +21,7 @@ const modules = import.meta.glob<Record<string, unknown>>([
   '!@/services/maestro/business-apps/index.ts',
   '!@/services/notification/index.ts',
   '!@/services/orchestrator/du-module/index.ts',
+  '!@/services/platform/tenants/index.ts',
   '!@/services/orchestrator/triggers/index.ts',
 ], { eager: true });
 const services = new Map(Object.values(modules).flatMap(module => Object.entries(module))

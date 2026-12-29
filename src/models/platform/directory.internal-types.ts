@@ -32,8 +32,13 @@ export interface RawPlatformDirectoryGroup {
   displayName: string;
 }
 
+/** A bulk-resolve entry: like a search result, but its kind may be named by `objectType` alone. */
+export interface RawPlatformDirectoryResolvedEntry extends Omit<RawPlatformDirectoryEntry, 'type'> {
+  type?: number;
+}
+
 /**
  * The bulk-resolve answer exactly as the API returns it: keyed by the requested
  * ID in lower case, with `null` for an ID that does not resolve.
  */
-export type RawPlatformDirectoryBulkResolveResponse = Record<string, RawPlatformDirectoryEntry | null>;
+export type RawPlatformDirectoryBulkResolveResponse = Record<string, RawPlatformDirectoryResolvedEntry | null>;

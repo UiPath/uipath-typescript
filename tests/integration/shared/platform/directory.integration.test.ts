@@ -92,7 +92,9 @@ describeIntegration('Directory - Integration Tests', 'both', modes, () => {
 
       expect(entries).toHaveLength(1);
       expect(entries[0].id.toLowerCase()).toBe(readOnlyUserId.toLowerCase());
+      expect(typeof entries[0].name).toBe('string');
       expect(typeof entries[0].displayName).toBe('string');
+      expect(typeof entries[0].source).toBe('string');
       expect(entries[0].type).toBe(PlatformDirectoryEntityType.User);
       expect(entries[0]).not.toHaveProperty('identifier');
     });

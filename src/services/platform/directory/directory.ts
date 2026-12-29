@@ -19,6 +19,7 @@ import type {
 import { PlatformDirectoryEntityType } from '@/models/platform/directory.types';
 import type {
   RawPlatformDirectoryBulkResolveResponse,
+  RawPlatformDirectoryResolvedEntry,
   RawPlatformDirectoryEntry,
   RawPlatformDirectoryGroup,
 } from '../../../models/platform/directory.internal-types';
@@ -28,6 +29,7 @@ import {
   PlatformDirectoryEntryMap,
   PlatformDirectoryGroupMap,
   PlatformDirectoryEntityTypeMap,
+  PLATFORM_DIRECTORY_OBJECT_TYPE_SUFFIXES,
 } from '../../../models/platform/directory.constants';
 
 import { IDENTITY_DIRECTORY_ENDPOINTS } from '../../../utils/constants/endpoints';
@@ -122,8 +124,11 @@ export class PlatformDirectoryService extends BaseService implements PlatformDir
    * `id`/`name`, drops the redundant `objectType`, and maps the numeric type
    * code to the enum.
    */
-  private toEntry(raw: RawPlatformDirectoryEntry): PlatformDirectoryEntry {
-    const wire: Record<string, unknown> = { ...raw };
+  private toEntry(raw: RawPlatformDirectoryResolvedEntry): PlatformDirectoryEntry {
+    const wire: Record<string, unknown> = {
+      ...raw,
+      type: raw.type ?? PLATFORM_DIRECTORY_OBJECT_TYPE_SUFFIXES.find(([suffix]) => raw.objectType?.endsWith(suffix))?.[1],
+    };
     delete wire.objectType;
 
     let data = transformData(wire, PlatformDirectoryEntryMap) as Record<string, unknown>;
