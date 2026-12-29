@@ -5,7 +5,7 @@
  * use and never from the SDK's main entry.
  */
 
-import type { LocalExecution, LocalRobotLogger, ToolCallInputValue, ToolCallOutputValue } from '@/models/conversational-agent';
+import type { LocalExecution, ToolCallInputValue, ToolCallOutputValue } from '@/models/conversational-agent';
 import { LocalRobotUnavailableReason } from '@/models/conversational-agent/conversations/types/events/protocol.types';
 import { CONSENT_TIMEOUT_MS, DEFAULT_ASSISTANT_PORT } from '@/utils/constants/local-robot';
 import { AssistantStatus, checkAssistant } from './assistant';
@@ -23,6 +23,14 @@ interface RobotModule {
 }
 
 /** How a local run ended. `Fallback` means the process never started, so the server may run it instead. */
+/** Receives the local robot's diagnostic messages. */
+export interface LocalRobotLogger {
+  /** Routine progress: Assistant checks, process starts, results */
+  info(message: string, details?: Record<string, unknown>): void;
+  /** Something unexpected that the local robot recovered from */
+  warn(message: string, details?: Record<string, unknown>): void;
+}
+
 export enum LocalRunOutcome {
   Completed = 'completed',
   Failed = 'failed',

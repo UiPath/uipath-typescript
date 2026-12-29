@@ -1,25 +1,22 @@
 import type {
   ExchangeStream,
-  LocalRobot,
-  LocalRobotExchangeOptions,
-  LocalRobotLogger,
-  LocalRobotOptions,
-  LocalRobotStartExchangeOptions,
   LocalRobotUnavailableOutput,
-  SessionStream,
-  ExchangeEndEvent,
   ToolCallEndEvent,
   ToolCallStream
 } from '@/models/conversational-agent';
 import { LOCAL_ROBOT_UNAVAILABLE_CODE } from '@/models/conversational-agent/conversations/conversations.constants';
+import type { ExchangeEventHelper } from '@/services/conversational-agent/helpers/exchange-event-helper';
+import type { SessionEventHelper, SessionLocalRobotHooks } from '@/services/conversational-agent/helpers/session-event-helper';
+import type { ToolCallEventHelper } from '@/services/conversational-agent/helpers/tool-call-event-helper';
 import { LOCAL_ROBOT_LOG_PREFIX } from '@/utils/constants/local-robot';
 import { isBrowser } from '@/utils/platform';
 import { AssistantStatus } from './assistant';
-import type { LocalRun } from './robot-runner';
+import type { LocalRobotLogger, LocalRun } from './robot-runner';
 import { errorMessage, LocalRunOutcome, RobotRunner } from './robot-runner';
 
+// Routine progress goes to console.debug, which browsers hide unless verbose logging is on.
 const DEFAULT_LOGGER: LocalRobotLogger = {
-  info: () => undefined,
+  info: (message, details) => console.debug(`${LOCAL_ROBOT_LOG_PREFIX} ${message}`, details ?? ''),
   warn: (message, details) => console.warn(`${LOCAL_ROBOT_LOG_PREFIX} ${message}`, details ?? '')
 };
 
@@ -32,30 +29,19 @@ interface OpenToolCall extends LocalRun {
 }
 
 /**
- * Runs the agent's process tools on the user's local robot (UiPath Assistant) in this browser. See
- * {@link LocalRobot} for what it does, and when it does nothing.
+ * Runs the session's local robot tool calls on the user's UiPath Assistant, for
+ * `startSession({ localRobot: true })`. Does nothing outside a browser.
  *
- * @param session - The conversation session to run local robot tool calls for
- * @param options - The agent's `hasLocalRobotTools` flag, an optional logger, and an optional `onToolCallEnd` callback
- *   for each tool call end the helper sends
- * @returns The {@link LocalRobot} helper
- *
- * @example
- * ```typescript
- * import { enableLocalRobot } from '@uipath/uipath-typescript/local-robot';
- *
- * const robot = enableLocalRobot(session, { hasLocalRobotTools: agent.hasLocalRobotTools });
- * const exchange = await robot.startExchange();
- * // Stop: cancels open local robot tool calls, then ends the exchange
- * robot.endExchange(exchange);
- * ```
+ * @param session - The session to run local robot tool calls for
+ * @param logger - Receives diagnostic messages; for tests
+ * @internal
  */
-export function enableLocalRobot(session: SessionStream, options: LocalRobotOptions = {}): LocalRobot {
-  if (options.hasLocalRobotTools !== true || !isBrowser) return new DisabledLocalRobot(session);
-  return new LocalRobotSession(session, safeLogger(options.logger ?? DEFAULT_LOGGER), options.onToolCallEnd);
+export function enableLocalRobot(session: SessionEventHelper, logger: LocalRobotLogger = DEFAULT_LOGGER): void {
+  if (!isBrowser || session.localRobotHooks) return;
+  session.localRobotHooks = new LocalRobotSession(session, safeLogger(logger));
 }
 
-/** Wraps the app's logger so a logger that throws can't break a run or cause an unhandled rejection. */
+/** Wraps the logger so a logger that throws can't break a run or cause an unhandled rejection. */
 function safeLogger(logger: LocalRobotLogger): LocalRobotLogger {
   return {
     info: (message, details) => logSafely(() => logger.info(message, details)),
@@ -67,40 +53,12 @@ function logSafely(log: () => void): void {
   try {
     log();
   } catch (error) {
-    // The native console, so a failing app logger can't loop.
+    // The native console, so a failing logger can't loop.
     console.warn(error);
   }
 }
 
-class DisabledLocalRobot implements LocalRobot {
-  readonly enabled = false;
-
-  constructor(private readonly session: SessionStream) {}
-
-  async exchangeOptions(): Promise<LocalRobotExchangeOptions> {
-    return {};
-  }
-
-  async startExchange(options?: LocalRobotStartExchangeOptions): Promise<ExchangeStream> {
-    return this.session.startExchange(options);
-  }
-
-  endExchange(exchange: ExchangeStream, endEvent?: ExchangeEndEvent): void {
-    if (!exchange.ended) exchange.sendExchangeEnd(endEvent);
-  }
-
-  cancelAll(): void {
-    // Nothing runs locally.
-  }
-
-  dispose(): void {
-    // Nothing to release.
-  }
-}
-
-class LocalRobotSession implements LocalRobot {
-  readonly enabled = true;
-
+class LocalRobotSession implements SessionLocalRobotHooks {
   private readonly runner: RobotRunner;
   private readonly watchedExchanges = new WeakSet<ExchangeStream>();
   private readonly handledToolCalls = new WeakSet<ToolCallStream>();
@@ -108,65 +66,76 @@ class LocalRobotSession implements LocalRobot {
   private readonly openToolCalls = new Map<ToolCallStream, OpenToolCall>();
   private readonly unsubscribers: Array<() => void>;
   // The handlers registered on each watched exchange and its messages and tool calls, removed when the exchange
-  // ends or the helper is disposed, so the session's streams don't keep the helper alive.
+  // ends or the session ends, so the session's streams don't keep this object alive.
   private readonly exchangeUnsubscribers = new Map<ExchangeStream, Array<() => void>>();
+  /** The last Assistant check's answer; exchange starts are synchronous, so they use it. */
+  private assistantAvailable = false;
+  private assistantCheck: Promise<void> | undefined;
   private disposed = false;
 
   constructor(
-    private readonly session: SessionStream,
-    private readonly logger: LocalRobotLogger,
-    private readonly onToolCallEnd?: (toolCall: ToolCallStream, endEvent: ToolCallEndEvent) => void
+    private readonly session: SessionEventHelper,
+    private readonly logger: LocalRobotLogger
   ) {
     this.runner = new RobotRunner(logger);
+    // Back from another window, such as after starting Assistant: check again before the next message.
+    const onFocus = () => this.checkAssistant('window focus');
+    globalThis.addEventListener?.('focus', onFocus);
     this.unsubscribers = [
+      () => globalThis.removeEventListener?.('focus', onFocus),
       // Covers exchanges the agent starts, and with echo sessions also the ones this client starts.
       session.onExchangeStart(exchange => this.watch(exchange)),
       session.onSessionEnd(() => {
-        // The session is gone, so the tool calls can't be ended any more; only their jobs are stopped.
+        // The server ended the session, so the tool calls can't be ended any more; only their jobs are stopped.
         this.abandon([ ...this.openToolCalls.values() ], 'the session ended');
-        this.disposed = true;
-        // Unsubscribing right away would splice the handler list the session is iterating.
-        queueMicrotask(() => {
-          this.unsubscribers.forEach(unsubscribe => unsubscribe());
-          this.releaseAll();
-        });
+        this.dispose();
       })
     ];
+    this.checkAssistant('session start');
   }
 
-  async exchangeOptions(): Promise<LocalRobotExchangeOptions> {
+  exchangeStartOptions(): { localRobotAvailable?: true } {
     if (this.disposed) return {};
-    // A refused connection fails at once, so this adds no noticeable delay when Assistant isn't running.
-    const status = await this.runner.checkAssistant('exchange start');
-    // Disposed during the check: no one would run this exchange's local robot tool calls.
-    if (this.disposed) return {};
-    // Also when the site isn't approved yet: the consent prompt shows only once a tool actually runs locally.
-    return status === AssistantStatus.NotRunning ? {} : { localRobotAvailable: true };
+    const available = this.assistantAvailable;
+    // For the next exchange. A stale answer is safe: if Assistant closed since, the tool call falls back to the server.
+    this.checkAssistant('exchange start');
+    return available ? { localRobotAvailable: true } : {};
   }
 
-  async startExchange(options?: LocalRobotStartExchangeOptions): Promise<ExchangeStream> {
-    const exchange = this.session.startExchange({ ...options, ...await this.exchangeOptions() });
+  exchangeStarted(exchange: ExchangeEventHelper): void {
     this.watch(exchange);
-    return exchange;
   }
 
-  endExchange(exchange: ExchangeStream, endEvent?: ExchangeEndEvent): void {
-    // The server ignores events for an exchange after it ends, so the cancelled ends must go out first.
+  exchangeEnding(exchange: ExchangeEventHelper): void {
     this.cancel([ ...this.openToolCalls.values() ].filter(call => call.exchange === exchange));
-    if (!exchange.ended) exchange.sendExchangeEnd(endEvent);
     // Deferred, in case this runs inside one of the exchange's handlers.
     queueMicrotask(() => this.release(exchange));
   }
 
-  cancelAll(): void {
+  sessionEnding(): void {
     this.cancel([ ...this.openToolCalls.values() ]);
+    this.dispose();
   }
 
-  dispose(): void {
+  /** Refreshes the cached Assistant status, one check at a time. */
+  private checkAssistant(context: string): void {
+    if (this.disposed || this.assistantCheck) return;
+    // A refused connection fails at once; a check never throws.
+    this.assistantCheck = this.runner.checkAssistant(context).then(status => {
+      // Also when the site isn't approved yet: the consent prompt shows only once a tool actually runs locally.
+      this.assistantAvailable = status !== AssistantStatus.NotRunning;
+    }, (error: unknown) => {
+      this.logger.warn('Assistant check failed', { error });
+      this.assistantAvailable = false;
+    }).finally(() => {
+      this.assistantCheck = undefined;
+    });
+  }
+
+  private dispose(): void {
     if (this.disposed) return;
-    this.cancelAll();
     this.disposed = true;
-    // Deferred, in case this runs inside one of the session's handlers.
+    // Deferred: unsubscribing right away would splice a handler list the session may be iterating.
     queueMicrotask(() => {
       this.unsubscribers.forEach(unsubscribe => unsubscribe());
       this.releaseAll();
@@ -203,7 +172,7 @@ class LocalRobotSession implements LocalRobot {
     unsubscribers.push(exchange.onMessageStart(message => {
       unsubscribers.push(message.onToolCallStart(toolCall => this.onToolCallStart(toolCall, exchange, unsubscribers)));
     }));
-    // The agent ended the exchange (an exchange this client ends goes through endExchange instead).
+    // The agent ended the exchange (an exchange this client ends goes through exchangeEnding instead).
     unsubscribers.push(exchange.onExchangeEnd(() => {
       const calls = [ ...this.openToolCalls.values() ].filter(call => call.exchange === exchange);
       this.abandon(calls, `exchange ${exchange.exchangeId} ended`);
@@ -282,7 +251,7 @@ class LocalRobotSession implements LocalRobot {
     call.ended = true;
     this.openToolCalls.delete(call.toolCall);
     if (call.toolCall.ended || call.exchange.ended) {
-      // The exchange ended first (for example, Stop without cancelAll); the server would drop this end.
+      // The agent ended the exchange or tool call first; the server would drop this end.
       this.logger.warn(`Exchange or tool call ${call.toolCall.toolCallId} already ended; not sending its end`);
       return;
     }
@@ -292,11 +261,12 @@ class LocalRobotSession implements LocalRobot {
       this.logger.warn(`Couldn't end tool call ${call.toolCall.toolCallId}`, { error });
       return;
     }
-    if (!this.onToolCallEnd) return;
+    // An echo session already dispatched the end to the app's handlers.
+    if (this.session.echo) return;
     try {
-      this.onToolCallEnd(call.toolCall, endEvent);
+      (call.toolCall as ToolCallEventHelper).notifyEndHandlers(endEvent);
     } catch (error) {
-      this.logger.warn(`onToolCallEnd threw for tool call ${call.toolCall.toolCallId}`, { error });
+      this.logger.warn(`An onToolCallEnd handler threw for tool call ${call.toolCall.toolCallId}`, { error });
     }
   }
 }

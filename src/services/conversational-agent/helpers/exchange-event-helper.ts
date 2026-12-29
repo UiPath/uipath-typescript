@@ -147,6 +147,8 @@ export abstract class ExchangeEventHelper extends ConversationEventHelperBase<
    */
   public sendExchangeEnd(endExchange: ExchangeEndEvent = {}) {
     this.assertNotEnded();
+    // The server ignores events for an ended exchange, so open local robot tool calls end first.
+    this.session.localRobotHooks?.exchangeEnding(this);
     this.setEnded();
     this.emit({ endExchange });
     // Remove locally so late events for this exchange (e.g. chunks still in flight after a stop) are dropped.

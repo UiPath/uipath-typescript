@@ -166,30 +166,24 @@ import type { ConnectionStatus } from '@/core/websocket';
  * on the server in a new, ordinary server-side tool call. A process that starts and then fails
  * ends with the error and is not retried on the server.
  *
- * Most browser apps should use `enableLocalRobot` from
- * `@uipath/uipath-typescript/local-robot` (see {@link LocalRobot}), which does all of the
- * above through Robot.js. Client-side tool handlers of your own should skip tool calls that
- * have `localExecution`. In sessions without `echo: true`, pass `onToolCallEnd` to learn when
- * the helper ends a tool call, since the server does not send a client its own events back.
+ * In a browser, start the session with `localRobot: agent.hasLocalRobotTools` and the session
+ * does all of the above through Robot.js. The rest of your code stays the same:
+ * `session.startExchange()` adds `localRobotAvailable` when Assistant is running, and
+ * `exchange.sendExchangeEnd()` cancels open local robot tool calls first. Your `onToolCallEnd`
+ * handlers receive the ends the session sends, even without `echo: true`. Client-side tool
+ * handlers of your own should skip tool calls that have `localExecution`.
  *
  * ```typescript
- * import { enableLocalRobot } from '@uipath/uipath-typescript/local-robot';
- *
  * const agent = await conversationalAgent.getById(<agentId>, <folderId>);
  * const conversation = await agent.conversations.create({ label: 'Local Robot Demo' });
- * const session = conversation.startSession();
- *
- * // 1. Run the agent's local robot tool calls on the user's UiPath Assistant
- * const robot = enableLocalRobot(session, { hasLocalRobotTools: agent.hasLocalRobotTools });
+ * const session = conversation.startSession({ localRobot: agent.hasLocalRobotTools });
  *
  * session.onSessionStarted(async () => {
- *   // 2. Start exchanges through the helper: it sets localRobotAvailable when Assistant runs
- *   const exchange = await robot.startExchange();
+ *   const exchange = session.startExchange();
  *   await exchange.sendMessageWithContentPart({ data: 'Create the invoice for ACME' });
  *
- *   // 3. To stop the response, end the exchange through the helper: it cancels open
- *   //    local robot tool calls first, so the server records them
- *   stopButton.onclick = () => robot.endExchange(exchange);
+ *   // Stop: cancels open local robot tool calls, then ends the exchange
+ *   stopButton.onclick = () => exchange.sendExchangeEnd();
  * });
  * ```
  *

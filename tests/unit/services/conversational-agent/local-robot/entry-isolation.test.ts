@@ -2,7 +2,7 @@
 import { describe, it, expect, vi } from 'vitest';
 
 // ===== MOCKS =====
-// Robot.js touches `window` when it loads, so neither the main entry nor the local-robot subpath may load it on import.
+// Robot.js touches `window` when it loads, so importing the SDK or starting a local robot session in Node.js must not load it.
 const robotLoad = vi.hoisted(() => ({ loaded: false }));
 
 vi.mock('@uipath/robot', () => {
@@ -19,14 +19,14 @@ describe('@uipath/robot isolation', () => {
     expect(robotLoad.loaded).toBe(false);
   });
 
-  it('should not load Robot.js when the local-robot subpath is imported or enabled in Node.js', async () => {
-    const { enableLocalRobot } = await import('@/services/conversational-agent/local-robot');
+  it('should not enable the local robot or load Robot.js in Node.js', async () => {
+    const { enableLocalRobot } = await import('@/services/conversational-agent/local-robot/local-robot');
     const { ConversationEventHelperManagerImpl } = await import('@/services/conversational-agent/helpers/conversation-event-helper-manager');
     const session = new ConversationEventHelperManagerImpl({ emit: vi.fn() }).startSession({ conversationId: 'conversation' });
 
-    const robot = enableLocalRobot(session, { hasLocalRobotTools: true });
+    enableLocalRobot(session);
 
-    expect(robot.enabled).toBe(false);
+    expect(session.localRobotHooks).toBeUndefined();
     expect(robotLoad.loaded).toBe(false);
   });
 });

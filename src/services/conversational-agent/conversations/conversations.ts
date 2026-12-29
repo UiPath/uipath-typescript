@@ -11,6 +11,7 @@ import { track } from '@/core/telemetry';
 import { ConnectionStatus } from '@/core/websocket';
 import type { ConnectionStatusChangedHandler } from '@/core/websocket';
 import { BaseService } from '@/services/base';
+import { enableLocalRobot } from '@/services/conversational-agent/local-robot/local-robot';
 
 // Models
 import type {
@@ -238,8 +239,10 @@ export class ConversationService extends BaseService implements ConversationServ
     if (options?.logLevel) {
       this._sessionManager.setLogLevel(options.logLevel);
     }
-    const { logLevel: _, ...sessionOptions } = options || {};
-    return this._getEvents().startSession({ conversationId, ...sessionOptions });
+    const { logLevel: _, localRobot, ...sessionOptions } = options || {};
+    const session = this._getEvents().startSession({ conversationId, ...sessionOptions });
+    if (localRobot === true) enableLocalRobot(session);
+    return session;
   }
 
   getSession(conversationId: string): SessionStream | undefined {

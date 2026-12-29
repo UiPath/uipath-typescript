@@ -18,9 +18,11 @@ import { ConversationEndReason } from '@/models/conversational-agent';
 import { LogLevel } from '@/core/websocket';
 import { SessionManager } from '@/services/conversational-agent/conversations/session/session-manager';
 import type { ConversationGetAllOptions } from '@/models/conversational-agent';
+import { enableLocalRobot } from '@/services/conversational-agent/local-robot/local-robot';
 
 // ===== MOCKING =====
 vi.mock('@/core/http/api-client');
+vi.mock('@/services/conversational-agent/local-robot/local-robot', () => ({ enableLocalRobot: vi.fn() }));
 
 // Import mock objects using vi.hoisted()
 const mocks = vi.hoisted(() => {
@@ -837,6 +839,20 @@ describe('ConversationalAgent.conversations Unit Tests', () => {
       expect(sessionManager.setLogLevel).toHaveBeenCalledWith(LogLevel.Debug);
       const emitted = sessionManager.emitEvent.mock.calls[0][0];
       expect(emitted.startSession).not.toHaveProperty('logLevel');
+    });
+
+    it('should enable the local robot only for localRobot: true, and not forward the option in the start event', () => {
+      const sessionManager = getSessionManagerMock();
+
+      const session = conversationalAgent.conversations.startSession(
+        CONVERSATIONAL_AGENT_TEST_CONSTANTS.CONVERSATION_ID,
+        { localRobot: true }
+      );
+      conversationalAgent.conversations.startSession(CONVERSATIONAL_AGENT_TEST_CONSTANTS.UNKNOWN_CONVERSATION_ID, { localRobot: false });
+
+      expect(vi.mocked(enableLocalRobot)).toHaveBeenCalledTimes(1);
+      expect(vi.mocked(enableLocalRobot)).toHaveBeenCalledWith(session);
+      expect(sessionManager.emitEvent.mock.calls[0][0].startSession).not.toHaveProperty('localRobot');
     });
 
     it('should return the active session via getSession and undefined for unknown conversations', () => {

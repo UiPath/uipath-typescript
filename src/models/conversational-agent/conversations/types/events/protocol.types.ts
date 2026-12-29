@@ -135,8 +135,8 @@ export interface ExchangeStartEvent {
    * local robot tool calls, identified by {@link ToolCallStartEvent.localExecution}. Omit it when
    * Assistant isn't running, so every process tool runs on the server as before.
    *
-   * Send it only after confirming Assistant answers, for example with `enableLocalRobot` from
-   * `@uipath/uipath-typescript/local-robot`, which sets it for you.
+   * Send it only after confirming Assistant answers. Sessions started with `localRobot: true`
+   * set it for you.
    */
   localRobotAvailable?: boolean;
 }
@@ -468,8 +468,7 @@ export interface ToolCallStartEvent {
    * Run the process when {@link ExecutingToolCallEvent} arrives and end the tool call with the
    * result. When the process can't be started locally, end it with
    * {@link ToolCallEndEvent.localExecutionUnavailable} set to `true` so the agent runs it on the server.
-   * Most apps should use `enableLocalRobot` from `@uipath/uipath-typescript/local-robot`, which
-   * does all of this.
+   * Sessions started with `localRobot: true` do all of this for you.
    */
   localExecution?: LocalExecution;
 }

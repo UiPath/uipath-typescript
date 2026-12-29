@@ -86,6 +86,15 @@ export abstract class ToolCallEventHelper extends ConversationEventHelperBase<
   }
 
   /**
+   * Runs this tool call's end handlers for an end the SDK sent for the app, as the local robot does. Without
+   * `echo: true` the app's handlers would otherwise never see that end.
+   * @internal
+   */
+  public notifyEndHandlers(endToolCall: ToolCallEndEvent) {
+    this._endHandlers.forEach(cb => cb(endToolCall));
+  }
+
+  /**
    * @deprecated Use sendToolCallEnd
    */
   public sendEndToolCall(endToolCall: ToolCallEndEvent = {}) {

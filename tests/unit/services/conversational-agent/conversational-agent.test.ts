@@ -292,7 +292,7 @@ describe('ConversationalAgentService Unit Tests', () => {
       );
     });
 
-    it('should return hasLocalRobotTools from the response, which enableLocalRobot needs', async () => {
+    it('should return hasLocalRobotTools from the response, which startSession({ localRobot }) takes', async () => {
       mockApiClient.get.mockResolvedValue(createMockRawAgentById({ hasLocalRobotTools: true }));
 
       const result = await conversationalAgent.getById(

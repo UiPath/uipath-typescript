@@ -196,16 +196,6 @@
                 "default": "./dist/conversational-agent/index.cjs"
             }
         },
-        "./local-robot": {
-            "import": {
-                "types": "./dist/local-robot/index.d.ts",
-                "default": "./dist/local-robot/index.mjs"
-            },
-            "require": {
-                "types": "./dist/local-robot/index.d.ts",
-                "default": "./dist/local-robot/index.cjs"
-            }
-        },
         "./feedback": {
             "import": {
                 "types": "./dist/feedback/index.d.ts",

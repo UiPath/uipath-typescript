@@ -43,6 +43,22 @@ import type { ExchangeEventHelper } from './exchange-event-helper';
 import { ExchangeEventHelperImpl } from './exchange-event-helper';
 
 /**
+ * Internal hooks the local robot uses to take part in exchanges this client starts and ends, so apps keep using
+ * `session.startExchange()` and `exchange.sendExchangeEnd()`. Set by `startSession({ localRobot: true })`.
+ * @internal
+ */
+export interface SessionLocalRobotHooks {
+  /** Fields to add to the start of an exchange this client starts; synchronous, so it reports the last check. */
+  exchangeStartOptions(): { localRobotAvailable?: true };
+  /** Called after this client starts an exchange. */
+  exchangeStarted(exchange: ExchangeEventHelper): void;
+  /** Called before this client ends an exchange, so open local robot tool calls end first. */
+  exchangeEnding(exchange: ExchangeEventHelper): void;
+  /** Called before this client ends the session. */
+  sessionEnding(): void;
+}
+
+/**
  * Helper for managing conversation session events. Handles conversation lifecycle including exchanges, input streams,
  * and async operations.
  */
@@ -66,6 +82,8 @@ export abstract class SessionEventHelper extends ConversationEventHelperBase<
   protected _emitBuffer: Array<Omit<ConversationEvent, 'conversationId'>> | null = null;
   protected readonly _anyErrorStartHandlers = new Array<AnyErrorStartHandler>();
   protected readonly _anyErrorEndHandlers = new Array<AnyErrorEndHandler>();
+  /** @internal Set when the session was started with `localRobot: true` in a browser. */
+  public localRobotHooks: SessionLocalRobotHooks | undefined;
 
   constructor(
     manager: ConversationEventHelperManager,
@@ -127,6 +145,8 @@ export abstract class SessionEventHelper extends ConversationEventHelperBase<
    */
   public sendSessionEnd(endSession: SessionEndEvent = {}) {
     this.assertNotEnded();
+    // Before the session end, so the server still records the cancelled local robot tool calls.
+    this.localRobotHooks?.sessionEnding();
     this.setEnded();
     this.emit({ endSession });
     this.delete();
@@ -152,8 +172,10 @@ export abstract class SessionEventHelper extends ConversationEventHelperBase<
 
     const [ args, cb ] = typeof argsOrCb === 'function' ? [ {}, argsOrCb ] : [ argsOrCb ?? {}, maybeCb ];
 
-    const { exchangeId: providedId, properties, ...startExchange } = args;
+    const { exchangeId: providedId, properties, ...options } = args;
     const exchangeId = providedId ?? this.manager.makeId();
+    // The app's own localRobotAvailable, if any, wins over the local robot's.
+    const startExchange = { ...this.localRobotHooks?.exchangeStartOptions(), ...options };
 
     // shallow copy start event because helper will add timestamp property we don't need to send to the service
     const helper = new ExchangeEventHelperImpl(this, exchangeId, { ...startExchange });
@@ -161,6 +183,7 @@ export abstract class SessionEventHelper extends ConversationEventHelperBase<
     this._exchangeMap.set(exchangeId, helper);
 
     helper.emit({ startExchange });
+    this.localRobotHooks?.exchangeStarted(helper);
 
     if (cb) {
       return cb(helper).then((endEvent) => helper.sendExchangeEnd(endEvent || {}));
