@@ -2795,11 +2795,15 @@ describe("EntityService Unit Tests", () => {
       ["deleteMemberRecord without a record id", () => entityService.deleteMemberRecord({ id: ENTITY_TEST_CONSTANTS.ENTITY_ID }, memberName, "")],
       ["updateRecordByKey with a dot-segment key", () => entityService.updateRecordByKey({ name: rootName }, "..", data)],
       ["deleteMemberRecord with a dot-segment record id", () => entityService.deleteMemberRecord({ name: rootName }, memberName, "..")],
+      ["queryMemberRecords with a dot-segment member", () => entityService.queryMemberRecords({ name: rootName }, "..")],
+      ["deleteMemberRecord with a dot-segment member", () => entityService.deleteMemberRecord({ name: rootName }, "..", recordId)],
       ["queryMemberRecords with a dot-segment entity name", () => entityService.queryMemberRecords({ name: "." }, memberName)],
       ["an entity ref with neither id nor name", () => entityService.queryMemberRecords({} as EntityRef, memberName)],
     ])("should reject %s before any request", async (_name, call) => {
       await expect(call()).rejects.toBeInstanceOf(ValidationError);
       expect(mockApiClient.get).not.toHaveBeenCalled();
+      expect(mockApiClient.post).not.toHaveBeenCalled();
+      expect(mockApiClient.delete).not.toHaveBeenCalled();
       expect(PaginationHelpers.getAll).not.toHaveBeenCalled();
     });
   });

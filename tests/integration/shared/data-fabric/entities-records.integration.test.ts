@@ -24,6 +24,9 @@ import { DATA_FABRIC_TENANT_FOLDER_ID } from '../../../../src/utils/constants/en
 import { isNotFoundError } from '../../../../src/core/errors/guards';
 import { resource } from '@/resources';
 
+/** How long a write gets to show in, or leave, a query. */
+const INDEX_WAIT = { timeout: 30_000, interval: 1000 };
+
 // Cache for choice set values to avoid repeated API calls within a test run
 const choiceSetValueCache = new Map<string, any[]>();
 
@@ -1565,14 +1568,24 @@ describeIntegration('Data Fabric Entities Records - Integration Tests', 'both', 
         filterGroup: { queryFilters: [{ fieldName: 'Id', operator: QueryFilterOperator.Equals, value: childId }] },
         pageSize: 5,
       };
-      const found = await entities.queryMemberRecords({ name: treeEntityName }, treeChildEntityName, query);
-      expect(found.items.map((record) => record.Id)).toEqual([childId]);
+      // A write reaches the query index a moment after it returns
+      const queriedIds = async () =>
+        (await entities.queryMemberRecords({ name: treeEntityName }, treeChildEntityName, query)).items.map((record) => record.Id);
+      await expect.poll(queriedIds, INDEX_WAIT).toEqual([childId]);
 
       await entities.deleteMemberRecord({ name: treeEntityName }, treeChildEntityName, childId);
       treeChildRecordIds.splice(treeChildRecordIds.indexOf(childId), 1);
-      const afterDelete = await entities.queryMemberRecords({ name: treeEntityName }, treeChildEntityName, query);
-      expect(afterDelete.items).toEqual([]);
-    }, 90_000);
+      await expect.poll(queriedIds, INDEX_WAIT).toEqual([]);
+    }, 120_000);
+
+    // Only case and templated entities have a business key, and a test cannot create one.
+    it('should report a business key that no record has', async () => {
+      const { entities } = getServices();
+
+      await expect(
+        entities.updateRecordByKey({ name: treeEntityName }, generateRandomString(16), { subject: 'Integration test' }),
+      ).rejects.toSatisfy(isNotFoundError);
+    });
 
     it('should write a tree through the bound method on the entity', async () => {
       const rootData = await buildDummyRecord(treeMetadata);

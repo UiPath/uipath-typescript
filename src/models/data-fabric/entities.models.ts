@@ -651,8 +651,7 @@ export interface EntityServiceModel {
    * @param entityRef - Root entity ref (`{ id }` (GUID) or `{ name }`)
    * @param memberName - Name of the child entity
    * @param options - Filter, sort and pagination options
-   * @returns Promise resolving to the matching records, as a NonPaginatedResponse<EntityRecord> or a PaginatedResponse<EntityRecord> when pagination options are used.
-   * {@link EntityRecord}
+   * @returns Promise resolving to entity records ({@link EntityRecord}) — a NonPaginatedResponse, or a PaginatedResponse when pagination options are used.
    *
    * @example
    * ```typescript
