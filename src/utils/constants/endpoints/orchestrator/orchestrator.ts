@@ -2,6 +2,7 @@
  * Orchestrator Service Endpoints
  */
 
+import { escapeODataString } from '@/utils/encoding/odata';
 import { ORCHESTRATOR_BASE } from '../base';
 
 /**
@@ -27,8 +28,7 @@ export const PROCESS_ENDPOINTS = {
   GET_BY_ID: (id: number) => `${ORCHESTRATOR_BASE}/odata/Releases(${id})`,
   /** Entry points of one package version. Query param: feedId */
   GET_PACKAGE_ENTRY_POINTS: (packageKey: string, packageVersion: string) => {
-    // A single quote is escaped by doubling it inside an OData string key
-    const key = encodeURIComponent(`${packageKey}:${packageVersion}`.replace(/'/g, "''"));
+    const key = encodeURIComponent(escapeODataString(`${packageKey}:${packageVersion}`));
     return `${ORCHESTRATOR_BASE}/odata/Processes/UiPath.Server.Configuration.OData.GetPackageEntryPointsV2(key='${key}')`;
   },
 } as const;

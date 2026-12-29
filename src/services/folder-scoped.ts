@@ -9,16 +9,9 @@ import { validateName } from '../utils/validation/name-validator';
 import { GUID_REGEX } from '../utils/validation/guid';
 import { resolveFolderHeaders } from '../utils/folder/folder-headers';
 import { resolveOverride } from '../utils/overrides/resolve-override';
+import { escapeODataString } from '@/utils/encoding/odata';
 import type { OverrideScope } from '@/utils/overrides/handles';
 import type { EffectiveFolder } from '../utils/validation/resolve-ref';
-
-/** Matches single-quote characters in OData string literals, escaped to `''` by `escapeODataString`. */
-const SINGLE_QUOTE_RE = /'/g;
-
-/** Escapes a value for use inside a single-quoted OData string literal. */
-export function escapeODataString(value: string): string {
-  return value.replace(SINGLE_QUOTE_RE, "''");
-}
 
 /**
  * The resolved inputs of a name lookup, before a filter is built from them.
