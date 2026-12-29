@@ -28,7 +28,7 @@ import {
   TaskType,
   TasksUnassignOptions,
   UserLoginInfo,
-} from '../../models/action-center/tasks.types';
+} from '@/models/action-center/tasks.types';
 import { BaseOptions, FolderScopedOptions, OperationResponse } from '../../models/common/types';
 import { ODATA_OFFSET_PARAMS, ODATA_PAGINATION, ODATA_PREFIX } from '../../utils/constants/common';
 import { TASK_ENDPOINTS, TASK_NOTE_ENDPOINTS } from '../../utils/constants/endpoints';

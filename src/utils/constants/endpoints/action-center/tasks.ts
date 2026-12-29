@@ -5,7 +5,7 @@
  * except the case-scoped task routes, which Action Center serves itself.
  */
 
-import { ACTION_CENTER_BASE, ORCHESTRATOR_BASE } from '../base';
+import { ACTION_CENTER_BASE, ORCHESTRATOR_BASE } from '@/utils/constants/endpoints/base';
 
 /**
  * Task Service (Action Center) Endpoints
