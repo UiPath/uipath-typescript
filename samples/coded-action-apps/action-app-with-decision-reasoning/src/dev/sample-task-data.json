@@ -1,0 +1,13 @@
+{
+  "PatientName": "Alex Rivera",
+  "DateOfBirth": "03/12/1984",
+  "MemberId": "EXH-55771",
+  "PayerName": "Example Health Plan",
+  "Prescriber": "Dr. Morgan Lee, Example Specialty Clinic",
+  "Medication": "Sampleximab",
+  "Strength": "150 mg/mL",
+  "AuthorizationNumber": "PA-EX-48213",
+  "DocumentType": "Approval letter",
+  "LetterDate": "12/18/2026",
+  "PADetermination": "APPROVED"
+}

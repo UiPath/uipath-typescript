@@ -1,0 +1,75 @@
+{
+    "inputs": {
+        "type": "object",
+        "properties": {
+            "PatientName": {
+                "type": "string",
+                "required": false
+            },
+            "DateOfBirth": {
+                "type": "string",
+                "required": false
+            },
+            "MemberId": {
+                "type": "string",
+                "required": false
+            },
+            "PayerName": {
+                "type": "string",
+                "required": false
+            },
+            "Prescriber": {
+                "type": "string",
+                "required": false
+            },
+            "Medication": {
+                "type": "string",
+                "required": false
+            },
+            "Strength": {
+                "type": "string",
+                "required": false
+            },
+            "AuthorizationNumber": {
+                "type": "string",
+                "required": false
+            },
+            "DocumentType": {
+                "type": "string",
+                "required": false
+            },
+            "LetterDate": {
+                "type": "string",
+                "required": false
+            }
+        }
+    },
+    "outputs": {
+        "type": "object",
+        "properties": {
+            "reasoning": {
+                "type": "object",
+                "required": false,
+                "description": "Why the reviewer kept or changed the determination: decision, reasons and corrected fields."
+            }
+        }
+    },
+    "inOuts": {
+        "type": "object",
+        "properties": {
+            "PADetermination": {
+                "type": "string",
+                "required": true,
+                "description": "The determination read from the payer letter. Pre-filled by the extraction model, editable by the reviewer."
+            }
+        }
+    },
+    "outcomes": {
+        "type": "object",
+        "properties": {
+            "Submit": {
+                "type": "string"
+            }
+        }
+    }
+}

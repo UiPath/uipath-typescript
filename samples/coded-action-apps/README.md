@@ -17,6 +17,8 @@ Start from the starter for a blank app, or pick the sample that matches how your
 | [`action-app-with-data-fabric-entity`](./action-app-with-data-fabric-entity) | Applicant data is stored in a **Data Fabric** entity | Reading an entity record, viewing its file attachment, and writing the decision back via `Entities` | `DataFabric.Schema.Read`, `DataFabric.Data.Read`, `DataFabric.Data.Write` |
 | [`action-app-with-document-validation`](./action-app-with-document-validation) | A **Document Understanding** workflow raises a validation action | Embedding the **Validation Station** widget as the whole app — field correction, table editing, submit and save-as-draft | `OR.Buckets`, `OR.Tasks` |
 | [`action-app-with-document-validation-subcomponents`](./action-app-with-document-validation-subcomponents) | You need a **custom layout** for that validation UI — rearranging, hiding, or embedding individual panels | Composing the Validation Station from its five subcomponents, linked by a shared `instanceId` | `OR.Buckets`, `OR.Tasks` |
+| [`action-app-with-decision-reasoning`](./action-app-with-decision-reasoning) | A model **proposes a decision** and you want to record why the reviewer kept or changed it | A pre-filled decision field next to a bundled PDF, optional reason tags when it changes, reasons with a criticality, and one `reasoning` object on `completeTask` | _None_ |
+| [`action-app-with-document-validation-reasoning`](./action-app-with-document-validation-reasoning) | You want the **reasons behind Validation Station corrections** | Validator Notes on each corrected field and the Submit / Report as exception reason, written as one `reasoning` object on `completeTask` | `OR.Buckets`, `OR.Tasks` |
 
 ## Common prerequisites
 
@@ -26,7 +28,7 @@ All samples share the same baseline:
 - A **UiPath Automation Cloud** tenant
 - The [uip](https://github.com/UiPath/cli#installation) CLI: `npm i -g @uipath/cli`
 
-The six samples that call a UiPath service (file attachment, storage bucket, functions, data fabric, and the two document validation apps) additionally require a non-confidential **External Application** (OAuth client) with the scopes listed above. See the individual sample README for the exact registration steps.
+The seven samples that call a UiPath service (file attachment, storage bucket, functions, data fabric, and the three document validation apps) additionally require a non-confidential **External Application** (OAuth client) with the scopes listed above. See the individual sample README for the exact registration steps.
 
 ## Getting started
 
