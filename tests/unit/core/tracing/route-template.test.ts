@@ -13,6 +13,7 @@ describe('templateRoute', () => {
     ],
     ['a numeric segment', 'tasks_/api/tasks/9917/assign', 'tasks_/api/tasks/{id}/assign'],
     ['a long mixed segment', 'pims_/api/v1/instances/a1b2c3d4e5f6a7b8c9d0/cancel', 'pims_/api/v1/instances/{id}/cancel'],
+    ['a business key', 'datafabric_/api/v3/entities/Order/updateByKey/CASE-001', 'datafabric_/api/v3/entities/Order/updateByKey/{id}'],
     ['a query string', 'orchestrator_/odata/Jobs?$filter=Id eq 7', 'orchestrator_/odata/Jobs'],
   ])('masks %s', (_label, path, route) => {
     expect(templateRoute(path)).toBe(route);

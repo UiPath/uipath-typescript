@@ -2793,6 +2793,9 @@ describe("EntityService Unit Tests", () => {
       ["queryMemberRecords without a member", () => entityService.queryMemberRecords({ id: ENTITY_TEST_CONSTANTS.ENTITY_ID }, "")],
       ["deleteMemberRecord without a member", () => entityService.deleteMemberRecord({ id: ENTITY_TEST_CONSTANTS.ENTITY_ID }, "", recordId)],
       ["deleteMemberRecord without a record id", () => entityService.deleteMemberRecord({ id: ENTITY_TEST_CONSTANTS.ENTITY_ID }, memberName, "")],
+      ["updateRecordByKey with a dot-segment key", () => entityService.updateRecordByKey({ name: rootName }, "..", data)],
+      ["deleteMemberRecord with a dot-segment record id", () => entityService.deleteMemberRecord({ name: rootName }, memberName, "..")],
+      ["queryMemberRecords with a dot-segment entity name", () => entityService.queryMemberRecords({ name: "." }, memberName)],
       ["an entity ref with neither id nor name", () => entityService.queryMemberRecords({} as EntityRef, memberName)],
     ])("should reject %s before any request", async (_name, call) => {
       await expect(call()).rejects.toBeInstanceOf(ValidationError);

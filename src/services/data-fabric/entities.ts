@@ -171,6 +171,9 @@ function applyEntityNameOverride(entityName: string): string {
   return override?.name ?? entityName;
 }
 
+/** A path segment that URL parsing resolves away, encoded or not. */
+const DOT_SEGMENT = /^(\.|%2e){1,2}$/i;
+
 /** How the record query routes page. */
 const RECORD_QUERY_PAGINATION = {
   paginationType: PaginationType.OFFSET,
@@ -1374,12 +1377,15 @@ export class EntityService extends BaseService implements EntityServiceModel {
   /** Resolves an entity ref to a name for the routes that take only a name; an id ref costs a lookup. */
   private async resolveRefName(entityRef: EntityRef, callerLabel: string, folderKey?: string): Promise<string> {
     const { byId, identifier } = unwrapEntityRef(entityRef, callerLabel);
+    this.requireValues(callerLabel, { entityName: identifier });
     return byId ? this.resolveEntityName(identifier, folderKey) : identifier;
   }
 
+  /** Rejects path values that are empty, or that a URL parser would read as a move up the path. */
   private requireValues(callerLabel: string, values: Record<string, string>): void {
     for (const [name, value] of Object.entries(values)) {
       if (!value) throw new ValidationError({ message: `${name} is required for ${callerLabel}` });
+      if (DOT_SEGMENT.test(value)) throw new ValidationError({ message: `${name} for ${callerLabel} cannot be '${value}'` });
     }
   }
 
