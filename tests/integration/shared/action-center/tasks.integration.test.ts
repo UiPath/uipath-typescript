@@ -7,7 +7,7 @@ import {
   InitMode,
 } from '../../config/unified-setup';
 import { randomUUID } from 'node:crypto';
-import { isNotFoundError } from '@/core/errors';
+import { isAuthorizationError } from '@/core/errors';
 import { registerResource } from '../../utils/cleanup';
 import { generateTestResourceName, generateRandomString } from '../../utils/helpers';
 import { TaskPriority, TaskStatus, TaskType, TaskUserType, TaskAssignmentCriteria, type TaskSchemaGetResponse } from '@/models/action-center/tasks.types';
@@ -836,13 +836,14 @@ describeIntegration('Action Center Case Tasks - Integration Tests', 'user', mode
   });
 
   describe('assignForCaseApp', () => {
+    // The case role is checked before the task is looked up, so an unknown id is refused, not reported missing.
     // Assigning a real case task needs a case with a human task that the test user holds a role on.
-    it('should report a task that does not exist', async () => {
+    it('should refuse a task the caller holds no case role on', async () => {
       const { tasks } = getServices();
 
       await expect(
         tasks.assignForCaseApp({ taskId: MISSING_TASK_ID, userNameOrEmail: 'nobody@example.com' }),
-      ).rejects.toSatisfy(isNotFoundError);
+      ).rejects.toSatisfy(isAuthorizationError);
     });
   });
 });
