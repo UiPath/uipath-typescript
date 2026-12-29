@@ -8791,7 +8791,7 @@ await caseInstances.triggerAdhocTaskForCaseApp('<instanceId>', '<folderKey>', 'R
 
 Update the priority of a case instance
 
-A case that has completed or been cancelled cannot be updated, and a priority cannot be cleared once set.
+A case that has completed, or is cancelled or being cancelled, cannot be updated, and a priority cannot be cleared once set.
 
 #### Parameters
 

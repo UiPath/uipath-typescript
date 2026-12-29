@@ -4938,7 +4938,7 @@ operation.</p>
 <p><strong>updatePriority</strong>(<code>priority</code>: <a href="../../enumerations/CasePriority/"><code>CasePriority</code></a>, <code>options?</code>: <a href="../CaseInstanceUpdatePriorityOptions/"><code>CaseInstanceUpdatePriorityOptions</code></a>): <code>Promise</code>&lt;<a href="../CaseInstanceUpdatePriorityResponse/"><code>CaseInstanceUpdatePriorityResponse</code></a>&gt;</p>
 </blockquote>
 <p>Updates the priority of this case instance</p>
-<p>A case that has completed or been cancelled cannot be updated, and a priority cannot be cleared
+<p>A case that has completed, or is cancelled or being cancelled, cannot be updated, and a priority cannot be cleared
 once set.</p>
 <h4 id="parameters_9">Parameters<a class="headerlink" href="#parameters_9" title="Permanent link">&para;</a></h4>
 <table>
