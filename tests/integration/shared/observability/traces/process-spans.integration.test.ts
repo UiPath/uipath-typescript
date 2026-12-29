@@ -1,4 +1,4 @@
-import { it, expect, beforeAll, afterAll } from 'vitest';
+import { it, expect, beforeAll, afterAll, vi } from 'vitest';
 import { InstanceStatus } from '@/models/maestro';
 import { describeIntegration, getServices, getTestConfig, InitMode } from '@tests/integration/config/unified-setup';
 import { Traces } from '@/services/observability/traces';
@@ -26,16 +26,18 @@ describeIntegration('Process spans - Integration Tests', 'user', modes, () => {
 
     const [job] = await services.processes.start({ processKey }, { folderId: Number(folderId) });
     instanceId = job.key;
-    await expect.poll(
-      async () => (await services.caseInstances.getById(instanceId, folderKey)).latestRunStatus, WAIT,
-    ).toBe(InstanceStatus.COMPLETED);
+    await vi.waitFor(async () => {
+      const { latestRunStatus } = await services.caseInstances.getById(instanceId, folderKey);
+      expect(latestRunStatus).toBe(InstanceStatus.COMPLETED);
+    }, WAIT);
 
     const history = await services.caseInstances.getExecutionHistory(instanceId, folderKey);
     if (!history.traceId) throw new Error(`Instance ${instanceId} has no trace`);
     traceId = history.traceId;
-    await expect.poll(
-      async () => (await traces.getProcessSpans(traceId, { folderKey })).items.length, WAIT,
-    ).toBeGreaterThan(1);
+    await vi.waitFor(async () => {
+      const { items } = await traces.getProcessSpans(traceId, { folderKey });
+      expect(items.length).toBeGreaterThan(1);
+    }, WAIT);
   }, 2 * WAIT.timeout + 60_000);
 
   afterAll(async () => {
