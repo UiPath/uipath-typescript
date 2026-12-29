@@ -5181,7 +5181,8 @@ Service) or native sources — set <code>entityClass</code> to <code>Federated</
 <p><strong>deleteMemberRecord</strong>(<code>entityRef</code>: <a href="../../type-aliases/EntityRef/"><code>EntityRef</code></a>, <code>memberName</code>: <code>string</code>, <code>recordId</code>: <code>string</code>, <code>options?</code>: <a href="../EntityDeleteMemberRecordOptions/"><code>EntityDeleteMemberRecordOptions</code></a>): <code>Promise</code>&lt;<code>void</code>&gt;</p>
 </blockquote>
 <p><strong><code>Experimental</code></strong></p>
-<p>Deletes a record of a child entity through the root entity it belongs to.</p>
+<p>Deletes a record of a child entity through the composite entity it belongs to.</p>
+<p>Works only on composite entities. Other entities are refused with a validation error.</p>
 <div class="admonition warning">
 <p class="admonition-title">Warning</p>
 <p>Preview: This method is experimental and may change or be removed in future releases.</p>
@@ -5199,7 +5200,7 @@ Service) or native sources — set <code>entityClass</code> to <code>Federated</
 <tr>
 <td><code>entityRef</code></td>
 <td><a href="../../type-aliases/EntityRef/"><code>EntityRef</code></a></td>
-<td>Root entity ref (<code>{ id }</code> (GUID) or <code>{ name }</code>)</td>
+<td>Composite entity ref (<code>{ id }</code> (GUID) or <code>{ name }</code>)</td>
 </tr>
 <tr>
 <td><code>memberName</code></td>
@@ -6281,7 +6282,9 @@ trigger events to fire for each inserted record.</p>
 <p><strong>queryMemberRecords</strong>&lt;<code>T</code>&gt;(<code>entityRef</code>: <a href="../../type-aliases/EntityRef/"><code>EntityRef</code></a>, <code>memberName</code>: <code>string</code>, <code>options?</code>: <code>T</code>): <code>Promise</code>&lt;<code>T</code> <em>extends</em> <a href="../../type-aliases/HasPaginationOptions/"><code>HasPaginationOptions</code></a>&lt;<code>T</code>&gt; ? <a href="../PaginatedResponse/"><code>PaginatedResponse</code></a>&lt;<a href="../EntityRecord/"><code>EntityRecord</code></a>&gt; : <a href="../NonPaginatedResponse/"><code>NonPaginatedResponse</code></a>&lt;<a href="../EntityRecord/"><code>EntityRecord</code></a>&gt;&gt;</p>
 </blockquote>
 <p><strong><code>Experimental</code></strong></p>
-<p>Queries the records of a child entity through the root entity it belongs to.</p>
+<p>Queries the records of a child entity through the composite entity it belongs to.</p>
+<p>Works only on composite entities, such as the one a case keeps its comments in. Other entities are
+refused with a validation error; query their related entities directly with <code>queryRecords</code>.</p>
 <div class="admonition warning">
 <p class="admonition-title">Warning</p>
 <p>Preview: This method is experimental and may change or be removed in future releases.</p>
@@ -6314,7 +6317,7 @@ trigger events to fire for each inserted record.</p>
 <tr>
 <td><code>entityRef</code></td>
 <td><a href="../../type-aliases/EntityRef/"><code>EntityRef</code></a></td>
-<td>Root entity ref (<code>{ id }</code> (GUID) or <code>{ name }</code>)</td>
+<td>Composite entity ref (<code>{ id }</code> (GUID) or <code>{ name }</code>)</td>
 </tr>
 <tr>
 <td><code>memberName</code></td>
@@ -6807,8 +6810,9 @@ Use this method if you need trigger events to fire for the updated record.</p>
 </blockquote>
 <p><strong><code>Experimental</code></strong></p>
 <p>Updates a root record found by its business key, along with its child records.</p>
-<p>Only case and templated entities have a business key. Fails with a not-found error when no record
-has the key; use <code>upsert</code> to create one. Child records are nested under their entity name.</p>
+<p>Only case and templated entities have a business key; for any other entity, pass the record's UUID.
+Fails with a not-found error when no record has the key; use <code>upsert</code> to create one. Child records
+are nested under their entity name.</p>
 <div class="admonition warning">
 <p class="admonition-title">Warning</p>
 <p>Preview: This method is experimental and may change or be removed in future releases.</p>
@@ -6831,7 +6835,7 @@ has the key; use <code>upsert</code> to create one. Child records are nested und
 <tr>
 <td><code>key</code></td>
 <td><code>string</code></td>
-<td>Business key of the root record</td>
+<td>Business key of the root record, or its UUID when the entity has no business key</td>
 </tr>
 <tr>
 <td><code>data</code></td>

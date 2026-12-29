@@ -223,7 +223,9 @@ await entities.deleteById(<id>, { folderKey: "<folderKey>" });
 
 **`Experimental`**
 
-Deletes a record of a child entity through the root entity it belongs to.
+Deletes a record of a child entity through the composite entity it belongs to.
+
+Works only on composite entities. Other entities are refused with a validation error.
 
 Warning
 
@@ -231,7 +233,7 @@ Preview: This method is experimental and may change or be removed in future rele
 
 #### Parameters
 
-- `entityRef`: `EntityRef` — Root entity ref (`{ id }` (GUID) or `{ name }`)
+- `entityRef`: `EntityRef` — Composite entity ref (`{ id }` (GUID) or `{ name }`)
 - `memberName`: `string` — Name of the child entity
 - `recordId`: `string` — UUID of the child record
 - `options?`: `EntityDeleteMemberRecordOptions` — Delete options
@@ -1031,7 +1033,9 @@ await entities.insertRecordsById(<entityId>, [
 
 **`Experimental`**
 
-Queries the records of a child entity through the root entity it belongs to.
+Queries the records of a child entity through the composite entity it belongs to.
+
+Works only on composite entities, such as the one a case keeps its comments in. Other entities are refused with a validation error; query their related entities directly with `queryRecords`.
 
 Warning
 
@@ -1043,7 +1047,7 @@ Preview: This method is experimental and may change or be removed in future rele
 
 #### Parameters
 
-- `entityRef`: `EntityRef` — Root entity ref (`{ id }` (GUID) or `{ name }`)
+- `entityRef`: `EntityRef` — Composite entity ref (`{ id }` (GUID) or `{ name }`)
 - `memberName`: `string` — Name of the child entity
 - `options?`: `T` — Filter, sort and pagination options
 
@@ -1422,7 +1426,7 @@ await entities.updateRecordById(<entityId>, <recordId>, { name: "John Updated" }
 
 Updates a root record found by its business key, along with its child records.
 
-Only case and templated entities have a business key. Fails with a not-found error when no record has the key; use `upsert` to create one. Child records are nested under their entity name.
+Only case and templated entities have a business key; for any other entity, pass the record's UUID. Fails with a not-found error when no record has the key; use `upsert` to create one. Child records are nested under their entity name.
 
 Warning
 
@@ -1431,7 +1435,7 @@ Preview: This method is experimental and may change or be removed in future rele
 #### Parameters
 
 - `entityRef`: `EntityRef` — Entity ref (`{ id }` (GUID) or `{ name }`)
-- `key`: `string` — Business key of the root record
+- `key`: `string` — Business key of the root record, or its UUID when the entity has no business key
 - `data`: `Record`\<`string`, `any`> — Fields to update, with child records nested under their entity name
 - `options?`: `EntityUpdateRecordByKeyOptions` — Update options
 

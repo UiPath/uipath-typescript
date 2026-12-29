@@ -4787,7 +4787,7 @@
 <p><strong>deleteMemberRecord</strong>(<code>memberName</code>: <code>string</code>, <code>recordId</code>: <code>string</code>, <code>options?</code>: <a href="../EntityDeleteMemberRecordOptions/"><code>EntityDeleteMemberRecordOptions</code></a>): <code>Promise</code>&lt;<code>void</code>&gt;</p>
 </blockquote>
 <p><strong><code>Experimental</code></strong></p>
-<p>Deletes a record of one of this entity's child entities.</p>
+<p>Deletes a record of one of this entity's child entities. Works only on composite entities.</p>
 <h4 id="parameters_2">Parameters<a class="headerlink" href="#parameters_2" title="Permanent link">&para;</a></h4>
 <table>
 <thead>
@@ -5106,7 +5106,7 @@ trigger events to fire for each inserted record.</p>
 <p><strong>queryMemberRecords</strong>&lt;<code>T</code>&gt;(<code>memberName</code>: <code>string</code>, <code>options?</code>: <code>T</code>): <code>Promise</code>&lt;<code>T</code> <em>extends</em> <a href="../../type-aliases/HasPaginationOptions/"><code>HasPaginationOptions</code></a>&lt;<code>T</code>&gt; ? <a href="../PaginatedResponse/"><code>PaginatedResponse</code></a>&lt;<a href="../EntityRecord/"><code>EntityRecord</code></a>&gt; : <a href="../NonPaginatedResponse/"><code>NonPaginatedResponse</code></a>&lt;<a href="../EntityRecord/"><code>EntityRecord</code></a>&gt;&gt;</p>
 </blockquote>
 <p><strong><code>Experimental</code></strong></p>
-<p>Queries the records of one of this entity's child entities.</p>
+<p>Queries the records of one of this entity's child entities. Works only on composite entities.</p>
 <h4 id="type-parameters_1">Type Parameters<a class="headerlink" href="#type-parameters_1" title="Permanent link">&para;</a></h4>
 <table>
 <thead>
@@ -5351,7 +5351,8 @@ Use this method if you need trigger events to fire for the updated record.</p>
 </blockquote>
 <p><strong><code>Experimental</code></strong></p>
 <p>Updates a record of this entity found by its business key, along with its child records.</p>
-<p>Only case and templated entities have a business key. Fails with a not-found error when no record has the key.</p>
+<p>Only case and templated entities have a business key; for any other entity, pass the record's UUID.
+Fails with a not-found error when no record has the key.</p>
 <h4 id="parameters_15">Parameters<a class="headerlink" href="#parameters_15" title="Permanent link">&para;</a></h4>
 <table>
 <thead>
@@ -5365,7 +5366,7 @@ Use this method if you need trigger events to fire for the updated record.</p>
 <tr>
 <td><code>key</code></td>
 <td><code>string</code></td>
-<td>Business key of the record</td>
+<td>Business key of the record, or its UUID when the entity has no business key</td>
 </tr>
 <tr>
 <td><code>data</code></td>
