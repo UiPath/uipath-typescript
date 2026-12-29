@@ -2,7 +2,7 @@
  * Platform Endpoints
  */
 
-import { IDENTITY_API_BASE, ORGANIZATION_BASE } from '../base';
+import { IDENTITY_API_BASE, ORGANIZATION_BASE } from '@/utils/constants/endpoints/base';
 
 /**
  * Platform Setting Endpoints

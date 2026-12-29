@@ -22,7 +22,7 @@ import type {
   RawPlatformDirectoryResolvedEntry,
   RawPlatformDirectoryEntry,
   RawPlatformDirectoryGroup,
-} from '../../../models/platform/directory.internal-types';
+} from '@/models/platform/directory.internal-types';
 import type { PlatformDirectoryServiceModel } from '../../../models/platform/directory.models';
 import {
   DIRECTORY_RESOLVE_BATCH_SIZE,
@@ -30,7 +30,7 @@ import {
   PlatformDirectoryGroupMap,
   PlatformDirectoryEntityTypeMap,
   PLATFORM_DIRECTORY_OBJECT_TYPE_SUFFIXES,
-} from '../../../models/platform/directory.constants';
+} from '@/models/platform/directory.constants';
 
 import { IDENTITY_DIRECTORY_ENDPOINTS } from '../../../utils/constants/endpoints';
 import { transformData, applyDataTransforms } from '../../../utils/transform';

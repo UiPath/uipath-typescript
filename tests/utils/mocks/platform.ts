@@ -36,7 +36,7 @@ import {
   PLATFORM_ROLE_TEST_CONSTANTS,
   PLATFORM_DIRECTORY_TEST_CONSTANTS,
   PLATFORM_TENANT_TEST_CONSTANTS,
-} from '../constants/platform';
+} from '@tests/utils/constants/platform';
 
 /**
  * Builds a single setting row in the raw wire shape — the service renames
