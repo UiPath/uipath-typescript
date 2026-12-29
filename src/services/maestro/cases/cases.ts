@@ -3,8 +3,7 @@ import type { RawElementGetTopFailedCountResponse, RawInstanceStats } from '../.
 import { InstanceStatsMap } from '../../../models/maestro/insights.constants';
 import { transformData } from '../../../utils/transform';
 import type { CaseGetVariableDefinitionsOptions, CaseGetVariableDefinitionsResponse, MaestroProcessStatsRequest, TimelineOptions, TopQueryOptions } from '../../../models/maestro';
-import { ProcessType } from '../../../models/maestro/cases.internal-types';
-import type { RawCaseGetVariableDefinitionsResponse } from '@/models/maestro/cases.internal-types';
+import { ProcessType, type RawCaseGetVariableDefinitionsResponse } from '@/models/maestro/cases.internal-types';
 import { MAESTRO_ENDPOINTS } from '../../../utils/constants/endpoints';
 import type { CasesServiceModel } from '../../../models/maestro/cases.models';
 import { createCaseWithMethods, CaseGetAllWithMethodsResponse } from '../../../models/maestro/cases.models';

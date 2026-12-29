@@ -1,7 +1,7 @@
 import { expect } from 'vitest';
 import { isNetworkError, isNotFoundError, isRateLimitError, isServerError } from '@/core/errors';
-import { InstanceStatus } from '@/models/maestro';
-import type { MaestroProcessStatsRequest, RawProcessInstanceGetResponse } from '@/models/maestro';
+import { CaseInstanceSortBy, CaseInstanceSortOrder, InstanceStatus } from '@/models/maestro';
+import type { CaseInstanceGetResponse, MaestroProcessStatsRequest, RawProcessInstanceGetResponse } from '@/models/maestro';
 import type { IntegrationConfig } from '@tests/integration/config/test-config';
 import { getServices, getTestConfig } from '@tests/integration/config/unified-setup';
 import { wait } from '@tests/integration/utils/helpers';
@@ -19,6 +19,7 @@ export const TWO_TRANSITIONS_TIMEOUT_MS = 2 * STATUS_TIMEOUT_MS + 60_000;
 /** Short enough to see the timer case Running, which lasts about 45 s. */
 const POLL_INTERVAL_MS = 1000;
 const OPERATION_ATTEMPTS = 3;
+const START_ATTEMPTS = 3;
 const OPERATION_RETRY_MS = 2000;
 const INSIGHTS_WINDOW_DAYS = 7;
 
@@ -78,6 +79,26 @@ export async function findRoleCase(): Promise<RoleCase> {
   }
   const [{ key, folderId, folderKey }] = items;
   return { processKey: key, folderId, folderKey };
+}
+
+/** The one stage of the role case. */
+export const ROLE_CASE_STAGE_NAME = 'Stage 1';
+
+/**
+ * Ids of the two oldest completed instances of the role case, in id order. Insights takes minutes to
+ * list a new instance, so its tests read these: no test changes them, and later runs only add newer ones.
+ */
+export async function settledRoleCaseIds({ processKey }: RoleCase): Promise<[string, string]> {
+  const { items } = await getServices().caseInstances.getAll({
+    processKey,
+    statuses: [InstanceStatus.COMPLETED],
+    sortBy: CaseInstanceSortBy.StartedTime,
+    order: CaseInstanceSortOrder.Asc,
+    pageSize: 2,
+  });
+  if (items.length !== 2) throw new Error(`${ROLE_CASE_NAME} needs two completed instances, found ${items.length}`);
+  const [first, second] = items.map(({ instanceId }) => instanceId).sort();
+  return [first, second];
 }
 
 const defaultFolderId = () => Number(requireConfig('folderId', 'INTEGRATION_TEST_FOLDER_ID'));
@@ -157,6 +178,32 @@ export async function waitForStatus(
     throw new Error(`Instance ${instanceId} ended ${status} instead of reaching ${wanted.join(' or ')}`);
   }
   return status;
+}
+
+/**
+ * Starts instances until one is seen Running. A call the platform holds up can outlast the 45 s
+ * the timer case runs for, and that instance is then already Completed when it is first read.
+ */
+export async function startRunning(start: () => Promise<string>, folderKey: string = fixtureFolderKey()): Promise<string> {
+  for (let attempt = 1; attempt <= START_ATTEMPTS; attempt++) {
+    const instanceId = await start();
+    const status = await waitForStatus(instanceId, [InstanceStatus.RUNNING, InstanceStatus.COMPLETED], folderKey);
+    if (status === InstanceStatus.RUNNING) return instanceId;
+  }
+  throw new Error(`No instance was seen Running in ${START_ATTEMPTS} starts`);
+}
+
+/**
+ * Waits for a completed case to run again after a reopen. A second completion proves it too, so a
+ * slow read that misses the run in between does not fail the test.
+ */
+export async function waitForRerun({ instanceId, folderKey, completedTime }: Pick<CaseInstanceGetResponse, 'instanceId' | 'folderKey' | 'completedTime'>): Promise<void> {
+  await pollUntil(
+    `Instance ${instanceId} running again`,
+    () => getServices().caseInstances.getById(instanceId, folderKey),
+    (current) => current.latestRunStatus === InstanceStatus.RUNNING
+      || (current.completedTime != null && current.completedTime !== completedTime),
+  );
 }
 
 /** Cancels an instance unless it has ended. For cleanup, so a failure is reported, not thrown. */

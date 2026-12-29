@@ -4,7 +4,7 @@ import type { CaseExploreQuery } from '@/models/maestro/case-explore.types';
 import { CASE_EXPLORE_TEST_CONSTANTS as EXPLORE } from '@tests/utils/constants/case-explore';
 import { describeIntegration, getServices, InitMode } from '@tests/integration/config/unified-setup';
 import { describeInsights } from './insights-tests';
-import { expectNumbers, expectRows, findRoleCase, fixtureFolderKey, fixtureProcessKey, insightsWindow } from './maestro-fixtures';
+import { expectNumbers, expectRows, findRoleCase, fixtureFolderKey, fixtureProcessKey, insightsWindow, settledRoleCaseIds } from './maestro-fixtures';
 
 const modes: InitMode[] = ['v0', 'v1'];
 
@@ -84,65 +84,69 @@ describeIntegration('Maestro Cases - Integration Tests', 'both', modes, (_mode, 
 
   // insightsrtm_ rejects a PAT, and Explore returns only the cases the caller holds a case role on
   describe.skipIf(authMode !== 'user')('explore', () => {
-    let roleCaseKey!: string;
-
-    beforeAll(async () => {
-      roleCaseKey = (await findRoleCase()).processKey;
-    });
-
     const CASE_ID_FIELD = EXPLORE.FIELD_CASE_ID;
     const STATUS_FIELD = EXPLORE.FIELD_STATUS;
     const COUNT_ID = EXPLORE.AGGREGATE_ID;
-    /** The current run of every role-case instance, so rows never depend on other cases in the tenant. */
-    const latestCasesQuery = (): CaseExploreQuery => ({
+    const countAggregate = { id: COUNT_ID, measureRef: EXPLORE.MEASURE_CASE_COUNT };
+    let caseIds!: [string, string];
+
+    beforeAll(async () => {
+      caseIds = await settledRoleCaseIds(await findRoleCase());
+    });
+
+    /** The current run of two settled cases, so every row and count is known in advance. */
+    const settledCasesQuery = (): CaseExploreQuery => ({
       groupBy: [CASE_ID_FIELD, STATUS_FIELD],
       filters: [[
         { kind: CaseExploreFilterKind.Value, field: EXPLORE.FIELD_IS_LATEST, values: [EXPLORE.IS_LATEST] },
-        {
-          kind: CaseExploreFilterKind.Value,
-          field: EXPLORE.FIELD_PROCESS_KEY,
-          values: [roleCaseKey],
-        },
+        { kind: CaseExploreFilterKind.Value, field: CASE_ID_FIELD, values: caseIds },
       ]],
       sort: [{ field: CASE_ID_FIELD, direction: CaseExploreSortDirection.Ascending }],
     });
 
     it('should return one row per group keyed by field id, without engine marker columns', async () => {
-      const { items } = await getServices().cases.explore({ ...latestCasesQuery(), limit: 5 });
+      const { items } = await getServices().cases.explore(settledCasesQuery());
 
-      expect(expectRows(items).length).toBeLessThanOrEqual(5);
-      for (const row of items) {
-        expect(row[CASE_ID_FIELD]).toEqual(expect.any(String));
-        expect(row[STATUS_FIELD]).toEqual(expect.any(String));
-        expect(Object.keys(row).filter((key) => key.toLowerCase().startsWith('__uipath:'))).toEqual([]);
-      }
+      expect(items).toEqual(caseIds.map((id) => ({ [CASE_ID_FIELD]: id, [STATUS_FIELD]: EXPLORE.STATUS_COMPLETED })));
     });
 
     it('should compute aggregates per group', async () => {
       const { items } = await getServices().cases.explore({
         groupBy: [STATUS_FIELD],
-        aggregates: [{ id: COUNT_ID, measureRef: EXPLORE.MEASURE_CASE_COUNT }],
-        filters: latestCasesQuery().filters,
-        sort: [{ field: COUNT_ID, direction: CaseExploreSortDirection.Descending }],
+        aggregates: [countAggregate],
+        filters: settledCasesQuery().filters,
       });
 
-      const counts = expectRows(items).map((row) => Number(row[COUNT_ID]));
-      expect(Math.min(...counts)).toBeGreaterThan(0);
-      expect(counts).toEqual([...counts].sort((a, b) => b - a));
+      expect(items.map((row) => ({ ...row, [COUNT_ID]: Number(row[COUNT_ID]) })), JSON.stringify(items))
+        .toEqual([{ [STATUS_FIELD]: EXPLORE.STATUS_COMPLETED, [COUNT_ID]: caseIds.length }]);
+    });
+
+    it('should accept an aggregate as the sort field', async () => {
+      const { items } = await getServices().cases.explore({
+        groupBy: [CASE_ID_FIELD],
+        aggregates: [countAggregate],
+        filters: settledCasesQuery().filters,
+        sort: [
+          { field: COUNT_ID, direction: CaseExploreSortDirection.Descending },
+          { field: CASE_ID_FIELD, direction: CaseExploreSortDirection.Ascending },
+        ],
+      });
+
+      expect(items.map((row) => ({ ...row, [COUNT_ID]: Number(row[COUNT_ID]) })), JSON.stringify(items))
+        .toEqual(caseIds.map((id) => ({ [CASE_ID_FIELD]: id, [COUNT_ID]: 1 })));
     });
 
     it('should page through results with a cursor', async () => {
       const { cases } = getServices();
 
-      const first = await cases.explore(latestCasesQuery(), { pageSize: 1 });
-      expect(first.items).toHaveLength(1);
+      const first = await cases.explore(settledCasesQuery(), { pageSize: 1 });
+      expect(first.items.map((row) => row[CASE_ID_FIELD])).toEqual([caseIds[0]]);
       expect(first.currentPage).toBe(1);
-      if (!first.nextCursor) throw new Error('Paging needs at least two cases');
+      if (!first.nextCursor) throw new Error('The first page has no cursor, though a second case follows');
 
-      const second = await cases.explore(latestCasesQuery(), { cursor: first.nextCursor });
+      const second = await cases.explore(settledCasesQuery(), { cursor: first.nextCursor });
+      expect(second.items.map((row) => row[CASE_ID_FIELD])).toEqual([caseIds[1]]);
       expect(second.currentPage).toBe(2);
-      expect(second.items).toHaveLength(1);
-      expect(second.items[0][CASE_ID_FIELD]).not.toBe(first.items[0][CASE_ID_FIELD]);
     });
   });
 });

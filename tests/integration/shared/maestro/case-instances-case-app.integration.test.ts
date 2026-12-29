@@ -1,15 +1,18 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { isNotFoundError } from '@/core/errors';
-import { CaseInstanceElementType, CaseInstanceMessageName, CaseInstances, CasePriority, InstanceStatus } from '@/services/maestro/cases';
+import { CaseInstanceElementType, CaseInstanceMessageName, CaseInstanceSortBy, CaseInstanceSortOrder, CaseInstances, CasePriority, CaseInstanceReopenEventType, InstanceStatus } from '@/services/maestro/cases';
 import { describeIntegration, getServices, InitMode } from '@tests/integration/config/unified-setup';
 import { generateRandomString } from '@tests/integration/utils/helpers';
 import {
   ONE_TRANSITION_TIMEOUT_MS,
+  ROLE_CASE_STAGE_NAME,
   TWO_TRANSITIONS_TIMEOUT_MS,
   cancelIfActive,
   expectRows,
   findRoleCase,
   startInstance,
+  startRunning,
+  waitForRerun,
   waitForStatus,
 } from './maestro-fixtures';
 import type { RoleCase } from './maestro-fixtures';
@@ -52,6 +55,8 @@ describeIntegration('Maestro Case Instances (Case App routes) - Integration Test
         folderKey: roleCase.folderKey,
         processKey: roleCase.processKey,
         statuses: [InstanceStatus.COMPLETED],
+        sortBy: CaseInstanceSortBy.StartedTime,
+        order: CaseInstanceSortOrder.Desc,
         pageSize: 20,
       });
 
@@ -77,7 +82,8 @@ describeIntegration('Maestro Case Instances (Case App routes) - Integration Test
     it('getStatusForCaseApp should return the stage, task and milestone statuses', async () => {
       const { stages, tasks, milestones } = await caseApp.getStatusForCaseApp(completedId, roleCase.folderKey);
 
-      for (const entry of [...expectRows(stages), ...tasks, ...milestones]) {
+      expect(stages.map((stage) => stage.name)).toEqual([ROLE_CASE_STAGE_NAME]);
+      for (const entry of [...stages, ...expectRows(tasks), ...milestones]) {
         expect(entry.name).toBeTruthy();
         expect(entry).not.toHaveProperty('lastUpdated');
       }
@@ -113,8 +119,7 @@ describeIntegration('Maestro Case Instances (Case App routes) - Integration Test
     it('getCaseJsonForCaseApp should return its plan', async () => {
       const result = await caseApp.getCaseJsonForCaseApp(completedId, roleCase.folderKey);
 
-      expect(result).toHaveProperty('root');
-      expect(result).toHaveProperty('nodes');
+      expect(result).toMatchObject({ id: expect.any(String), version: expect.any(String), nodes: expect.any(Array) });
     });
 
     it('getExecutionHistory should return the timeline with SDK time names', async () => {
@@ -157,6 +162,7 @@ describeIntegration('Maestro Case Instances (Case App routes) - Integration Test
 
     // Last: it sets the instance running again
     it('reopen should run it again from a stage', async () => {
+      const completed = await getServices().caseInstances.getById(completedId, roleCase.folderKey);
       const stages = await caseApp.getStages(completedId, roleCase.folderKey);
       const stage = stages.find(({ tasks }) => tasks.flat().length > 0);
       if (!stage) throw new Error('The timer case has no stage with tasks to reopen from');
@@ -167,15 +173,29 @@ describeIntegration('Maestro Case Instances (Case App routes) - Integration Test
       });
 
       expect(result.data.instanceId).toBe(completedId);
-      await waitForStatus(completedId, InstanceStatus.RUNNING, roleCase.folderKey);
+      await waitForRerun(completed);
     }, ONE_TRANSITION_TIMEOUT_MS);
   });
 
+  it('reopen should enter the stage an event names', async () => {
+    const { folderKey } = roleCase;
+    const instanceId = await startTimerCase();
+    await waitForStatus(instanceId, InstanceStatus.COMPLETED, folderKey);
+    const completed = await getServices().caseInstances.getById(instanceId, folderKey);
+
+    const result = await caseApp.reopen(instanceId, folderKey, {
+      event: { type: CaseInstanceReopenEventType.StageEntered, parameters: { stageNames: [ROLE_CASE_STAGE_NAME] } },
+      comment: 'Integration test reopen',
+    });
+
+    expect(result.data.instanceId).toBe(instanceId);
+    await waitForRerun(completed);
+  }, TWO_TRANSITIONS_TIMEOUT_MS);
+
   describe('running instance', () => {
     it('should change priority, accept a message, reject unknown names, and close', async () => {
-      const instanceId = await startTimerCase();
       const { folderKey } = roleCase;
-      await waitForStatus(instanceId, InstanceStatus.RUNNING, folderKey);
+      const instanceId = await startRunning(startTimerCase, folderKey);
 
       const updated = await caseApp.updatePriority(instanceId, folderKey, CasePriority.High, {
         reason: 'Integration test priority',
