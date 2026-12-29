@@ -1,5 +1,5 @@
 import { BaseService } from '../../base';
-import { camelToPascalCaseKeys, pascalToCamelCaseKeys } from '../../../utils/transform';
+import { camelToPascalCaseKeys, pascalToCamelCaseKeys } from '@/utils/transform';
 import { createHeaders } from '@/utils/http/headers';
 import { FOLDER_KEY, UIPATH_TRACE_TOKENS } from '@/utils/constants/headers';
 import { PaginationHelpers } from '@/utils/pagination/helpers';
@@ -13,7 +13,7 @@ import {
   SpanAttachmentDirection,
   TracesGetByIdOptions,
   TracesGetProcessSpansOptions,
-} from '../../../models/observability/traces/traces.types';
+} from '@/models/observability/traces/traces.types';
 import { TracesServiceModel } from '../../../models/observability/traces/traces.models';
 import {
   SpanStatusMap,
@@ -26,13 +26,13 @@ import {
   LAST_TRACE_PAGE_TOKEN,
   MAX_ATTRIBUTE_ENCODINGS,
   PROCESS_SPANS_PAGE_SIZE,
-} from '../../../models/observability/traces/traces.constants';
+} from '@/models/observability/traces/traces.constants';
 import {
   RawSpanOtelResponse,
   RawSpanOtelPageResponse,
   RawProcessSpan,
   RawProcessSpanPageResponse,
-} from '../../../models/observability/traces/traces.internal-types';
+} from '@/models/observability/traces/traces.internal-types';
 import { TRACES_ENDPOINTS } from '../../../utils/constants/endpoints';
 import type { QueryParams } from '../../../models/common/request-spec';
 import { track } from '../../../core/telemetry';
