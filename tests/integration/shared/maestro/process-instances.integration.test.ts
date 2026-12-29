@@ -12,6 +12,7 @@ import {
   fixtureFolderKey,
   fixtureProcessKey,
   pollUntil,
+  runOperation,
   startInstance,
   waitForStatus,
 } from './maestro-fixtures';
@@ -154,11 +155,11 @@ describeIntegration('Maestro Process Instances - Integration Tests', 'both', mod
       const instanceId = await start(fixtureProcessKey('maestroCompletedCaseProcessKey'));
       await waitForStatus(instanceId, InstanceStatus.RUNNING);
 
-      const paused = await processInstances.pause(instanceId, fixtureFolderKey());
+      const paused = await runOperation(() => processInstances.pause(instanceId, fixtureFolderKey()));
       expect(paused.success).toBe(true);
       await waitForStatus(instanceId, InstanceStatus.PAUSED);
 
-      const resumed = await processInstances.resume(instanceId, fixtureFolderKey());
+      const resumed = await runOperation(() => processInstances.resume(instanceId, fixtureFolderKey()));
       expect(resumed.success).toBe(true);
       // Its timer can run out while it is paused, and then it completes as soon as it resumes
       await waitForStatus(instanceId, InstanceStatus.RUNNING, InstanceStatus.COMPLETED);
@@ -169,7 +170,7 @@ describeIntegration('Maestro Process Instances - Integration Tests', 'both', mod
       const instanceId = await start(fixtureProcessKey('maestroCompletedCaseProcessKey'));
       await waitForStatus(instanceId, InstanceStatus.RUNNING);
 
-      const result = await processInstances.cancel(instanceId, fixtureFolderKey(), { comment: 'Integration test cancel' });
+      const result = await runOperation(() => processInstances.cancel(instanceId, fixtureFolderKey(), { comment: 'Integration test cancel' }));
 
       expect(result.success).toBe(true);
       expect(result.data.instanceId).toBe(instanceId);

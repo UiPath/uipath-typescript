@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { CaseInstanceMessageName, CaseInstanceSortBy, CaseInstanceSortOrder, InstanceStatus, SlaSummaryStatus } from '@/models/maestro';
-import type { CaseInstanceGetResponse } from '@/models/maestro';
+import type { CaseInstanceGetResponse, SlaSummaryResponse } from '@/models/maestro';
 import { describeIntegration, getServices, InitMode } from '@tests/integration/config/unified-setup';
 import { generateRandomString } from '@tests/integration/utils/helpers';
 import {
@@ -11,7 +11,8 @@ import {
   fixtureFolderKey,
   fixtureProcessKey,
   insightsWindow,
-  latestInstance,
+  pollUntil,
+  runOperation,
   startInstance,
   waitForStatus,
 } from './maestro-fixtures';
@@ -20,6 +21,8 @@ const modes: InitMode[] = ['v0', 'v1'];
 
 /** Subprocess scope that every case model has. */
 const TASKS_EVENT_SUBPROCESS_ID = 'tasksEventSubProcess';
+/** The SLA aggregations have taken over 20 s in CI. */
+const SLA_TIMEOUT_MS = 120_000;
 const ISO_TIMESTAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
 
 describeIntegration('Maestro Case Instances - Integration Tests', 'both', modes, (_mode, authMode) => {
@@ -102,11 +105,11 @@ describeIntegration('Maestro Case Instances - Integration Tests', 'both', modes,
       const instanceId = await startTimerCase();
       await waitForStatus(instanceId, InstanceStatus.RUNNING);
 
-      const paused = await caseInstances.pause(instanceId, fixtureFolderKey());
+      const paused = await runOperation(() => caseInstances.pause(instanceId, fixtureFolderKey()));
       expect(paused.success).toBe(true);
       await waitForStatus(instanceId, InstanceStatus.PAUSED);
 
-      const resumed = await caseInstances.resume(instanceId, fixtureFolderKey());
+      const resumed = await runOperation(() => caseInstances.resume(instanceId, fixtureFolderKey()));
       expect(resumed.success).toBe(true);
       // Its timer can run out while it is paused, and then it completes as soon as it resumes
       await waitForStatus(instanceId, InstanceStatus.RUNNING, InstanceStatus.COMPLETED);
@@ -124,7 +127,7 @@ describeIntegration('Maestro Case Instances - Integration Tests', 'both', modes,
         }),
       ).resolves.toBeUndefined();
 
-      const closed = await caseInstances.close(instanceId, fixtureFolderKey(), { comment: 'Integration test close' });
+      const closed = await runOperation(() => caseInstances.close(instanceId, fixtureFolderKey(), { comment: 'Integration test close' }));
       expect(closed.success).toBe(true);
       expect(closed.data.instanceId).toBe(instanceId);
       await waitForStatus(instanceId, InstanceStatus.CANCELLED);
@@ -222,47 +225,66 @@ describeIntegration('Maestro Case Instances - Integration Tests', 'both', modes,
     }, ONE_TRANSITION_TIMEOUT_MS);
   });
 
-  // The human-task case is the one with SLAs. It is only read, so any instance of it will do.
-  describe('case with SLAs', () => {
-    let instanceId!: string;
+  it('getStages should return the SLA rules with SDK field names', async () => {
+    // The human-task case is the one with SLAs. Its plan is readable whatever state it is in.
+    const instanceId = await startInstance(fixtureProcessKey('maestroCaseProcessKey'));
+    startedIds.push(instanceId);
+
+    const rules = await pollUntil(
+      'The SLA rules of the case being readable',
+      async () => {
+        const stages = await getServices().caseInstances.getStages(instanceId, fixtureFolderKey());
+        return stages.flatMap((stage) => stage.slaRules ?? []);
+      },
+      (found) => found.length > 0,
+    );
+
+    for (const rule of rules) {
+      expect(rule.expression).toEqual(expect.any(String));
+      expect(rule).not.toHaveProperty('count');
+      expect(rule).not.toHaveProperty('unit');
+    }
+  }, ONE_TRANSITION_TIMEOUT_MS);
+
+  // insightsrtm_ rejects a PAT. An instance reaches Insights minutes after it runs, so these read
+  // whichever case has a summary instead of one this suite started.
+  describe.skipIf(authMode !== 'user')('SLA summaries', () => {
+    let summary!: SlaSummaryResponse;
 
     beforeAll(async () => {
-      ({ instanceId } = await latestInstance(fixtureProcessKey('maestroCaseProcessKey')));
-    });
+      const { startTime, endTime } = insightsWindow();
+      const { items } = await getServices().caseInstances.getSlaSummary({
+        startTimeUtc: startTime,
+        endTimeUtc: endTime,
+        pageSize: 1,
+      });
+      if (items.length === 0) throw new Error('No case has an SLA summary in the last week');
+      [summary] = items;
+    }, SLA_TIMEOUT_MS);
 
-    it('getStages should return the SLA rules with SDK field names', async () => {
-      const stages = await getServices().caseInstances.getStages(instanceId, fixtureFolderKey());
+    it('getSlaSummary should return the summary of one case', async () => {
+      const { items } = await getServices().caseInstances.getSlaSummary({
+        caseInstanceId: summary.caseInstanceId,
+        pageSize: 5,
+      });
 
-      for (const rule of expectRows(stages.flatMap((stage) => stage.slaRules ?? []))) {
-        expect(rule.expression).toEqual(expect.any(String));
-        expect(rule).not.toHaveProperty('count');
-        expect(rule).not.toHaveProperty('unit');
+      for (const item of expectRows(items)) {
+        expect(item.caseInstanceId).toBe(summary.caseInstanceId);
+        expect(item.folderKey).toBe(summary.folderKey);
+        expect(Object.values(SlaSummaryStatus)).toContain(item.slaStatus);
+        expect(item.lastModifiedTime).toMatch(ISO_TIMESTAMP);
       }
-    });
+    }, SLA_TIMEOUT_MS);
 
-    // insightsrtm_ rejects a PAT
-    describe.skipIf(authMode !== 'user')('SLA summaries', () => {
-      it('getSlaSummary should return the summary of one case', async () => {
-        const { items } = await getServices().caseInstances.getSlaSummary({ caseInstanceId: instanceId, pageSize: 5 });
+    it('getStagesSlaSummary should return the stages of one case', async () => {
+      const rows = await getServices().caseInstances.getStagesSlaSummary({ caseInstanceId: summary.caseInstanceId });
 
-        for (const item of expectRows(items)) {
-          expect(item.caseInstanceId).toBe(instanceId);
-          expect(item.folderKey).toBe(fixtureFolderKey());
-          expect(Object.values(SlaSummaryStatus)).toContain(item.slaStatus);
-          expect(item.lastModifiedTime).toMatch(ISO_TIMESTAMP);
-        }
-      });
-
-      it('getStagesSlaSummary should return the stages of one case', async () => {
-        const rows = await getServices().caseInstances.getStagesSlaSummary({ caseInstanceId: instanceId });
-
-        expect(rows.map((row) => row.caseInstanceId)).toEqual([instanceId]);
-        for (const stage of expectRows(rows[0].stages)) {
-          expect(stage.elementId).toBeTruthy();
-          expect(stage.name).toBeTruthy();
-          expect(Object.values(SlaSummaryStatus)).toContain(stage.slaStatus);
-        }
-      });
-    });
+      expect(rows.map((row) => row.caseInstanceId)).toEqual([summary.caseInstanceId]);
+      for (const stage of expectRows(rows[0].stages)) {
+        expect(stage.elementId).toBeTruthy();
+        expect(stage.name).toBeTruthy();
+        expect(Object.values(SlaSummaryStatus)).toContain(stage.slaStatus);
+      }
+    }, SLA_TIMEOUT_MS);
   });
 });

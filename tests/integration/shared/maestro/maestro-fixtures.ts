@@ -18,6 +18,8 @@ export const TWO_TRANSITIONS_TIMEOUT_MS = 2 * STATUS_TIMEOUT_MS + 60_000;
 
 /** Short enough to see the timer case Running, which lasts about 45 s. */
 const POLL_INTERVAL_MS = 1000;
+const OPERATION_ATTEMPTS = 3;
+const OPERATION_RETRY_MS = 2000;
 const INSIGHTS_WINDOW_DAYS = 7;
 
 /** An instance in one of these states does not run again on its own. */
@@ -100,6 +102,22 @@ export async function pollUntil<T>(
 }
 
 /**
+ * Runs an operation on an instance, repeating it on a server error. PIMS can answer 500 to an
+ * operation sent just after a status change, and accepts the same one a moment later.
+ */
+export async function runOperation<T>(operation: () => Promise<T>): Promise<T> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await operation();
+    } catch (error) {
+      if (!isServerError(error) || attempt === OPERATION_ATTEMPTS) throw error;
+      console.warn(`Operation failed on attempt ${attempt}:`, error);
+      await wait(OPERATION_RETRY_MS);
+    }
+  }
+}
+
+/**
  * Waits for an instance to reach one of `expected`. Fails at once when it ends in another state,
  * since no more waiting would help.
  */
@@ -131,7 +149,7 @@ export async function cancelIfActive(instanceId: string): Promise<void> {
 }
 
 /** Newest instance of a fixture process or case in the test folder. The process list leaves cases out. */
-export async function latestInstance(processKey: string): Promise<Pick<RawProcessInstanceGetResponse, InstanceField>> {
+async function latestInstance(processKey: string): Promise<Pick<RawProcessInstanceGetResponse, InstanceField>> {
   const { processInstances, caseInstances } = getServices();
   const lists = await Promise.all([
     processInstances.getAll({ processKey, pageSize: 10 }),

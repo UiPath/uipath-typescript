@@ -88,7 +88,8 @@ export function describeInsights({ authMode, service, processKey, faults }: Insi
       for (const row of failureRows(rows)) {
         // This route leaves processKey null
         expect(row.name).toBeTruthy();
-        expect(row.faultedCount).toBeGreaterThan(0);
+        // A process that never faults is listed with a zero
+        expect(row.faultedCount).toBeGreaterThanOrEqual(faults ? 1 : 0);
         expect(row).not.toHaveProperty('runCount');
       }
     });
