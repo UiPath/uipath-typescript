@@ -11,8 +11,8 @@ import { buildInsightsTopBody, buildInsightsTimelineBody, buildInsightsCommonBod
 import { BaseService } from '../../base';
 import { track } from '../../../core/telemetry';
 import { createParams } from '../../../utils/http/params';
-import type { CaseExploreQuery, CaseExploreResponse } from '@/models/maestro/case-explore.types';
-import type { RawCaseExploreColumns, RawCaseExplorePagedResponse } from '@/models/maestro/case-explore.internal-types';
+import type { CaseExploreQuery, CaseExploreResponse, CaseExploreSchema, CaseExploreSchemaOptions } from '@/models/maestro/case-explore.types';
+import type { RawCaseExploreColumns, RawCaseExploreInfoResponse, RawCaseExplorePagedResponse } from '@/models/maestro/case-explore.internal-types';
 import { PaginatedResponse, NonPaginatedResponse, HasPaginationOptions, PaginationOptions, getLimitedPageSize } from '@/utils/pagination';
 import { PaginationHelpers } from '@/utils/pagination/helpers';
 import { PaginationManager } from '@/utils/pagination/pagination-manager';
@@ -176,6 +176,18 @@ export class CasesService extends BaseService implements CasesServiceModel {
       toExploreRows(paged.data)
     );
     return result as ExploreResult;
+  }
+
+  @track('Cases.GetExploreSchema')
+  async getExploreSchema(options?: CaseExploreSchemaOptions): Promise<CaseExploreSchema> {
+    const { data } = await this.get<RawCaseExploreInfoResponse>(MAESTRO_ENDPOINTS.INSIGHTS.CASE_EXPLORE_INFO, {
+      params: createParams({ processKey: options?.processKey }),
+    });
+    const tables = data?.data ?? [];
+    return {
+      fields: tables.flatMap(table => (table.fields ?? []).map(({ id }) => id)),
+      measures: tables.flatMap(table => (table.measures ?? []).map(({ id }) => id)),
+    };
   }
 
   /**

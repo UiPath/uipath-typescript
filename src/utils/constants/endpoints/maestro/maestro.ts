@@ -82,5 +82,7 @@ export const MAESTRO_ENDPOINTS = {
     INCIDENTS_BY_TIME_WINDOW: `${INSIGHTS_RTM_BASE}/agenticInstanceStatus/IncidentsByTimeWindow`,
     /** Case management explore query over case and element runs */
     CASE_EXPLORE: `${INSIGHTS_RTM_BASE}/api/v1/standalone-query/CaseManagementExplore`,
+    /** Fields and measures the case management explore query can name */
+    CASE_EXPLORE_INFO: `${INSIGHTS_RTM_BASE}/api/v1/standalone-query/CaseManagementExplore/info`,
   },
 } as const;
