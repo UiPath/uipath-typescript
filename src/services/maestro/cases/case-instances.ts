@@ -66,6 +66,7 @@ import type {
   CaseAppSelectStageOptions,
   CaseAppGetSlaSummaryResponse,
   CaseAppGetStagesResponse,
+  CaseAppStage,
   CaseAppGetStatusResponse,
   CaseAppGetVariablesOptions,
   CaseAppGetVariablesResponse,
@@ -74,6 +75,7 @@ import type {
 import type {
   RawCaseAppGetSlaSummaryResponse,
   RawCaseAppAdhocTasksResponse,
+  RawCaseAppGetStagesResponse,
   RawCaseAppGetStatusResponse,
   RawCaseAppGetVariablesResponse,
 } from '@/models/maestro/case-app.internal-types';
@@ -650,11 +652,14 @@ export class CaseInstancesService extends BaseService implements CaseInstancesSe
 
   @track('CaseInstances.GetStagesForCaseApp')
   async getStagesForCaseApp(instanceId: string, folderKey: string): Promise<CaseAppGetStagesResponse> {
-    const response = await this.get<CaseAppGetStagesResponse>(
+    const { data } = await this.get<RawCaseAppGetStagesResponse>(
       MAESTRO_ENDPOINTS.CASE_APP.GET_STAGES(instanceId),
       { headers: createHeaders({ [FOLDER_KEY]: folderKey }) }
     );
-    return response.data;
+    return {
+      ...data,
+      stages: transformData(data?.stages ?? [], TimeFieldTransformMap) as unknown as CaseAppStage[],
+    };
   }
 
   @track('CaseInstances.GetSlaSummaryForCaseApp')

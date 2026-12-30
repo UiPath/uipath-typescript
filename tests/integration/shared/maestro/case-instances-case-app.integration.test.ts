@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { isNotFoundError } from '@/core/errors';
-import { CaseInstanceElementType, CaseInstanceMessageName, CaseInstanceSortBy, CaseInstanceSortOrder, CaseInstances, CasePriority, CaseInstanceReopenEventType, InstanceStatus } from '@/services/maestro/cases';
+import { CaseAppSlaStatus, CaseAppStageState, CaseAppState, CaseAppTaskState, CaseInstanceElementType, CaseInstanceMessageName, CaseInstanceSortBy, CaseInstanceSortOrder, CaseInstances, CasePriority, CaseInstanceReopenEventType, InstanceStatus } from '@/services/maestro/cases';
 import { describeIntegration, getServices, InitMode } from '@tests/integration/config/unified-setup';
 import { generateRandomString } from '@tests/integration/utils/helpers';
 import {
@@ -85,6 +85,8 @@ describeIntegration('Maestro Case Instances (Case App routes) - Integration Test
       const { stages, tasks, milestones } = await caseApp.getStatusForCaseApp(completedId, roleCase.folderKey);
 
       expect(stages.map((stage) => stage.name)).toEqual([ROLE_CASE_STAGE_NAME]);
+      for (const { status } of stages) expect(Object.values(CaseAppStageState)).toContain(status);
+      for (const { status } of tasks) expect(Object.values(CaseAppTaskState)).toContain(status);
       for (const entry of [...stages, ...expectRows(tasks), ...milestones]) {
         expect(entry.name).toBeTruthy();
         expect(entry).not.toHaveProperty('lastUpdated');
@@ -107,7 +109,13 @@ describeIntegration('Maestro Case Instances (Case App routes) - Integration Test
       const result = await caseApp.getStagesForCaseApp(completedId, roleCase.folderKey);
 
       expect(result.caseInstanceId).toBe(completedId);
-      expectRows(result.stages);
+      for (const stage of expectRows(result.stages)) {
+        expect(stage).toMatchObject({ elementId: expect.any(String), latestStatus: expect.any(String), startedTime: expect.any(String) });
+        expect(Object.values(CaseAppSlaStatus)).toContain(stage.slaStatus);
+        for (const wireName of ['startedTimeUtc', 'completedTimeUtc']) {
+          expect(stage).not.toHaveProperty(wireName);
+        }
+      }
     });
 
     it('getSlaSummaryForCaseApp should return its SLA summary', async () => {
@@ -115,6 +123,8 @@ describeIntegration('Maestro Case Instances (Case App routes) - Integration Test
 
       expect(result.caseInstanceId).toBe(completedId);
       expect(result.instanceStatus).toBe(InstanceStatus.COMPLETED);
+      expect(result.state).toBe(CaseAppState.Completed);
+      expect(Object.values(CaseAppSlaStatus)).toContain(result.slaStatus);
       expect(result).not.toHaveProperty('externalId');
     });
 

@@ -548,17 +548,20 @@ describe('CaseInstances with Case App routes Unit Tests', () => {
   });
 
   describe('getStagesForCaseApp', () => {
-    it('should return the stages response', async () => {
-      const stages = {
+    it('should return the stages with SDK time field names', async () => {
+      const stage = { elementId: C.STAGE_ID, name: C.STAGE_NAME, latestStatus: C.STAGE_LATEST_STATUS, slaStatus: CaseAppSlaStatus.AtRisk };
+      mockApiClient.get.mockResolvedValue({
         caseInstanceId: C.INSTANCE_ID,
-        stages: [{ elementId: C.STAGE_ID, name: C.STAGE_NAME, latestStatus: C.STAGE_LATEST_STATUS, slaStatus: CaseAppSlaStatus.AtRisk }],
-      };
-      mockApiClient.get.mockResolvedValue(stages);
+        stages: [{ ...stage, startedTimeUtc: C.START_TIME, completedTimeUtc: C.END_TIME }],
+      });
 
       const result = await caseInstances.getStagesForCaseApp(C.INSTANCE_ID, C.FOLDER_KEY);
 
       expect(mockApiClient.get).toHaveBeenCalledWith(E.GET_STAGES(C.INSTANCE_ID), FOLDER_HEADERS);
-      expect(result).toEqual(stages);
+      expect(result).toEqual({
+        caseInstanceId: C.INSTANCE_ID,
+        stages: [{ ...stage, startedTime: C.START_TIME, completedTime: C.END_TIME }],
+      });
     });
 
     it('should propagate API errors', async () => {

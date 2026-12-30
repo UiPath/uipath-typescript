@@ -88,7 +88,7 @@ export interface CaseGetTopDurationResponse extends GetTopDurationResponse {
  * Options for getting the variable definitions of a case process.
  */
 export interface CaseGetVariableDefinitionsOptions {
-  /** Published version to read. Every version is returned when omitted. */
+  /** Published version to read. Defaults to the version whose definitions were saved last. */
   packageVersion?: string;
 }
 

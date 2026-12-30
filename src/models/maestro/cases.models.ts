@@ -394,8 +394,9 @@ export interface CasesServiceModel {
   /**
    * Get the variables tracked for a case process.
    *
-   * Returns one entry per published version, each listing its variables by name with their type and
-   * the element that sets them.
+   * Returns one entry for the version whose definitions were saved last, or for `packageVersion` when
+   * given, listing its variables by name with their type and the element that sets them. The array is
+   * empty when no variables are tracked.
    *
    * @param processKey - Key of the case process
    * @param options - Optional published version to read
@@ -405,16 +406,14 @@ export interface CasesServiceModel {
    * // First, get case processes with cases.getAll()
    * const definitions = await cases.getVariableDefinitions('<processKey>');
    *
-   * for (const { packageVersion, variables } of definitions) {
-   *   for (const [name, { variableType }] of Object.entries(variables)) {
-   *     console.log(`${packageVersion}: ${name} (${variableType})`);
-   *   }
+   * for (const [name, { variableType }] of Object.entries(definitions[0]?.variables ?? {})) {
+   *   console.log(`${name} (${variableType})`);
    * }
    * ```
    *
    * @example
    * ```typescript
-   * // One version, using the bound method on a case
+   * // A specific version, using the bound method on a case
    * const allCases = await cases.getAll();
    * const caseItem = allCases[0];
    * const definitions = await caseItem.getVariableDefinitions({ packageVersion: caseItem.packageVersions[0] });
@@ -534,7 +533,7 @@ export interface CaseMethods {
   getIncidentsTimeline(startTime: Date, endTime: Date, options?: Omit<TimelineOptions, 'processKeys'>): Promise<IncidentTimelineResponse[]>;
 
   /**
-   * Get the variables tracked for this case process, one entry per published version.
+   * Get the variables tracked for this case process, for the version saved last or for `packageVersion`.
    *
    * @param options - Optional published version to read
    * @returns Promise resolving to an array of {@link CaseGetVariableDefinitionsResponse}

@@ -4,6 +4,24 @@
 
 import type { RawInstanceGetVariablesResponse } from './instance-variables.internal-types';
 
+/** Stages response as the API sends it */
+export interface RawCaseAppGetStagesResponse {
+  caseInstanceId: string;
+  stages: {
+    elementId: string;
+    name: string | null;
+    latestStatus: string;
+    startedTimeUtc: string | null;
+    completedTimeUtc: string | null;
+    slaDueTime: string | null;
+    slaStatus: string | null;
+    slaName: string | null;
+    escalationRuleIndex: number | null;
+    escalationRuleType: string | null;
+    escalationRuleName: string | null;
+  }[];
+}
+
 /** SLA summary as the API sends it */
 export interface RawCaseAppGetSlaSummaryResponse {
   caseInstanceId: string;

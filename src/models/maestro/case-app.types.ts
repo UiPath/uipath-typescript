@@ -55,6 +55,9 @@ export interface CaseAppStage {
   name: string | null;
   /** Latest execution status of the stage (e.g. `InProgress`, `Completed`) */
   latestStatus: string;
+  startedTime: string | null;
+  /** When the stage finished, or `null` while it has not */
+  completedTime: string | null;
   /** SLA deadline in UTC (ISO 8601), or `null` when no SLA is configured */
   slaDueTime: string | null;
   slaStatus: CaseAppSlaStatus | null;
