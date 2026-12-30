@@ -7,6 +7,8 @@ import { TRACES_TEST_CONSTANTS } from '../../../../utils/constants/traces';
 import {
   createMockOtelPageResponse,
   createMockRawOtelSpan,
+  createMockProcessSpanPage,
+  createMockRawProcessSpan,
 } from '../../../../utils/mocks/traces';
 import {
   SpanStatus,
@@ -20,8 +22,7 @@ import {
 
 import type { HeaderAwareRequestSpec } from '@/core/http/response-headers';
 import { ValidationError } from '@/core/errors';
-import { FOLDER_KEY as FOLDER_KEY_HEADER, UIPATH_TRACE_TOKENS } from '@/utils/constants/headers';
-import { pascalToCamelCaseKeys } from '@/utils/transform';
+import { UIPATH_TRACE_TOKENS } from '@/utils/constants/headers';
 
 vi.mock('../../../../../src/core/http/api-client');
 
@@ -305,7 +306,7 @@ describe('TracesService Unit Tests', () => {
 
 
   describe('getProcessSpans', () => {
-    const { TRACE_ID, TRACE_ID_OTEL, FOLDER_KEY, PAGE_TOKEN, LAST_PAGE_TOKEN, PROCESS_SPANS_PAGE_SIZE } = TRACES_TEST_CONSTANTS;
+    const { TRACE_ID, TRACE_ID_OTEL, PAGE_TOKEN, LAST_PAGE_TOKEN, PROCESS_SPANS_PAGE_SIZE } = TRACES_TEST_CONSTANTS;
 
     /** Answers a page the way the API client does: headers to the callback, then the body. */
     const mockPage = (body: object, token?: string) => {
@@ -316,13 +317,13 @@ describe('TracesService Unit Tests', () => {
     };
 
     it('should request the first page and transform its spans', async () => {
-      mockPage(createMockOtelPageResponse(), LAST_PAGE_TOKEN);
+      mockPage(createMockProcessSpanPage(), LAST_PAGE_TOKEN);
 
-      const page = await tracesService.getProcessSpans(TRACE_ID, { folderKey: FOLDER_KEY });
+      const page = await tracesService.getProcessSpans(TRACE_ID);
 
       expect(mockApiClient.get).toHaveBeenCalledWith(TRACES_ENDPOINTS.GET_PROCESS_SPANS, expect.objectContaining({
         params: { traceId: TRACE_ID_OTEL, pageSize: PROCESS_SPANS_PAGE_SIZE },
-        headers: { [FOLDER_KEY_HEADER]: FOLDER_KEY },
+        headers: {},
       }));
       expect(page.items[0].id).toBe(TRACES_TEST_CONSTANTS.SPAN_ID_1);
       expect(page.items[0].status).toBe(SpanStatus.Ok);
@@ -334,9 +335,9 @@ describe('TracesService Unit Tests', () => {
     });
 
     it('should send the token of the previous page back for the next one', async () => {
-      mockPage(createMockOtelPageResponse(), PAGE_TOKEN);
+      mockPage(createMockProcessSpanPage(), PAGE_TOKEN);
       const first = await tracesService.getProcessSpans(TRACE_ID, { pageSize: 10 });
-      mockPage(createMockOtelPageResponse(), LAST_PAGE_TOKEN);
+      mockPage(createMockProcessSpanPage(), LAST_PAGE_TOKEN);
 
       const second = await tracesService.getProcessSpans(TRACE_ID, { cursor: first.nextCursor });
 
@@ -349,21 +350,13 @@ describe('TracesService Unit Tests', () => {
     });
 
     it('should stop when the token does not advance', async () => {
-      mockPage(createMockOtelPageResponse(), PAGE_TOKEN);
+      mockPage(createMockProcessSpanPage(), PAGE_TOKEN);
       const first = await tracesService.getProcessSpans(TRACE_ID);
-      mockPage(createMockOtelPageResponse(), PAGE_TOKEN);
+      mockPage(createMockProcessSpanPage(), PAGE_TOKEN);
 
       const second = await tracesService.getProcessSpans(TRACE_ID, { cursor: first.nextCursor });
 
       expect(second.hasNextPage).toBe(false);
-    });
-
-    it('should fall back to the token in the body when the header is not readable', async () => {
-      mockPage({ ...createMockOtelPageResponse(), Tokens: PAGE_TOKEN });
-
-      const page = await tracesService.getProcessSpans(TRACE_ID);
-
-      expect(page.hasNextPage).toBe(true);
     });
 
     it('should cap the page size at what the API returns', async () => {
@@ -375,14 +368,36 @@ describe('TracesService Unit Tests', () => {
       expect(page.items).toEqual([]);
     });
 
-    it('should read camelCase spans', async () => {
-      mockPage({ spans: [pascalToCamelCaseKeys(createMockRawOtelSpan({ Status: 2 }))] });
+    it('should read enums sent by name and null the fields this route does not send', async () => {
+      mockPage(createMockProcessSpanPage([createMockRawProcessSpan({
+        Status: 'Error',
+        PermissionStatus: 'PartialBlock',
+        FolderKey: TRACES_TEST_CONSTANTS.NO_FOLDER_KEY,
+        Attachments: [{ Provider: 'IDP', Id: TRACES_TEST_CONSTANTS.SPAN_ID_1, FileName: 'a.pdf', MimeType: 'application/pdf', Direction: 'Out' }],
+      })]));
 
-      const { items } = await tracesService.getProcessSpans(TRACE_ID);
+      const { items: [span] } = await tracesService.getProcessSpans(TRACE_ID);
 
-      expect(items[0].id).toBe(TRACES_TEST_CONSTANTS.SPAN_ID_1);
-      expect(items[0].status).toBe(SpanStatus.Error);
-      expect(items[0].attributes).toEqual(TRACES_TEST_CONSTANTS.ATTRIBUTES);
+      expect(span).toMatchObject({
+        status: SpanStatus.Error,
+        source: SpanSource.Case,
+        verbosityLevel: SpanVerbosityLevel.Information,
+        executionType: SpanExecutionType.Runtime,
+        permissionStatus: SpanPermissionStatus.PartialBlock,
+        folderKey: null,
+        agentVersion: null,
+        expiredTime: null,
+      });
+      expect(span.attachments?.[0]).toMatchObject({ provider: SpanAttachmentProvider.IDP, direction: SpanAttachmentDirection.Out });
+    });
+
+    it('should not pass on enum names the SDK does not know', async () => {
+      mockPage(createMockProcessSpanPage([createMockRawProcessSpan({ Status: 'NewStatus', Source: 'NewSource' })]));
+
+      const { items: [span] } = await tracesService.getProcessSpans(TRACE_ID);
+
+      expect(span.status).toBe(SpanStatus.Unset);
+      expect(span.source).toBeNull();
     });
 
     it.each([
@@ -392,7 +407,7 @@ describe('TracesService Unit Tests', () => {
       ['not JSON', '{broken', {}],
     ])('should decode attributes that are %s', async (_label, Attributes, expected) => {
       vi.spyOn(console, 'warn').mockImplementation(() => {});
-      mockPage({ Spans: [{ ...createMockRawOtelSpan(), Attributes }] });
+      mockPage(createMockProcessSpanPage([createMockRawProcessSpan({ Attributes })]));
 
       const { items } = await tracesService.getProcessSpans(TRACE_ID);
 

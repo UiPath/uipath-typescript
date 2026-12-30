@@ -77,17 +77,20 @@ export interface TracesServiceModel {
   getSpansByIds(traceId: string, spanIds: string[]): Promise<SpanGetResponse[]>;
 
   /**
-   * Lists the spans of a Maestro process or case trace, limited to what the caller may view.
+   * Lists the spans of a Maestro process or case trace, with the ones the caller may not view redacted.
    *
    * Use this instead of `getById()` when the caller holds access to a folder or a single process
    * rather than the whole tenant. Always returns one page, of up to 500 spans; follow `nextCursor`
-   * for the rest. A span can appear on more than one page, so key them by `id`. A run that has
-   * written no spans yet can be answered with a not found error.
+   * for the rest. A span can appear on more than one page, so key them by `id`.
+   *
+   * A span outside the caller's access keeps its place in the tree but has no name or attributes:
+   * check `permissionStatus`. Needs a signed-in user, and fails with a not found error where
+   * process-level trace access is not enabled.
    *
    * First, get the trace ID with `processInstances.getExecutionHistory()` or `caseInstances.getExecutionHistory()`.
    *
    * @param traceId - Trace identifier, in GUID or OTEL 32-char hex format
-   * @param options - Folder of the process, and pagination options
+   * @param options - Pagination options
    * @returns Promise resolving to a {@link PaginatedResponse} of {@link SpanGetResponse} items
    *
    * @experimental
@@ -101,7 +104,7 @@ export interface TracesServiceModel {
    * import { Traces } from '@uipath/uipath-typescript/traces';
    *
    * const traces = new Traces(sdk);
-   * const page = await traces.getProcessSpans('<traceId>', { folderKey: '<folderKey>' });
+   * const page = await traces.getProcessSpans('<traceId>');
    * console.log(page.items.length, page.hasNextPage);
    * ```
    * @example
@@ -110,11 +113,11 @@ export interface TracesServiceModel {
    * import type { SpanGetResponse } from '@uipath/uipath-typescript/traces';
    *
    * const spansById = new Map<string, SpanGetResponse>();
-   * let page = await traces.getProcessSpans('<traceId>', { folderKey: '<folderKey>' });
+   * let page = await traces.getProcessSpans('<traceId>');
    * page.items.forEach(span => spansById.set(span.id, span));
    *
    * while (page.nextCursor) {
-   *   page = await traces.getProcessSpans('<traceId>', { folderKey: '<folderKey>', cursor: page.nextCursor });
+   *   page = await traces.getProcessSpans('<traceId>', { cursor: page.nextCursor });
    *   page.items.forEach(span => spansById.set(span.id, span));
    * }
    * ```

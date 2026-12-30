@@ -1,7 +1,7 @@
 import { it, expect, beforeAll, afterAll, vi } from 'vitest';
 import { InstanceStatus } from '@/models/maestro';
 import { describeIntegration, getServices, getTestConfig, InitMode } from '@tests/integration/config/unified-setup';
-import { Traces } from '@/services/observability/traces';
+import { SpanPermissionStatus, SpanSource, SpanStatus, Traces } from '@/services/observability/traces';
 
 const modes: InitMode[] = ['v1'];
 /** A job can wait over 100 s to start, and its spans reach the trace store after they end. */
@@ -35,7 +35,7 @@ describeIntegration('Process spans - Integration Tests', 'user', modes, () => {
     if (!history.traceId) throw new Error(`Instance ${instanceId} has no trace`);
     traceId = history.traceId;
     await vi.waitFor(async () => {
-      const { items } = await traces.getProcessSpans(traceId, { folderKey });
+      const { items } = await traces.getProcessSpans(traceId);
       expect(items.length).toBeGreaterThan(1);
     }, WAIT);
   }, 2 * WAIT.timeout + 60_000);
@@ -48,31 +48,36 @@ describeIntegration('Process spans - Integration Tests', 'user', modes, () => {
   });
 
   it('should list the spans of the trace', async () => {
-    const { items } = await traces.getProcessSpans(traceId, { folderKey });
+    const { items } = await traces.getProcessSpans(traceId);
 
     expect(items.length).toBeGreaterThan(1);
     expect(items.every(span => span.traceId === traceId)).toBe(true);
   });
 
   it('should return spans with SDK field names', async () => {
-    const { items } = await traces.getProcessSpans(traceId, { folderKey });
+    const { items } = await traces.getProcessSpans(traceId);
 
     expect(items.length).toBeGreaterThan(0);
     for (const span of items) {
       expect(span.id).toBeTruthy();
       expect(span.startTime).toBeTruthy();
       expect(typeof span.attributes).toBe('object');
+      expect(Object.values(SpanStatus)).toContain(span.status);
+      expect(Object.values(SpanSource)).toContain(span.source);
+      expect(Object.values(SpanPermissionStatus)).toContain(span.permissionStatus);
       expect(span).not.toHaveProperty('TraceId');
       expect(span).not.toHaveProperty('ExpiryTimeUtc');
     }
+    // The case has finished, so a span whose status was read has one other than Unset
+    expect(items.some(span => span.status !== SpanStatus.Unset)).toBe(true);
   });
 
   it('should continue from the cursor with spans the first page did not have', async () => {
-    const first = await traces.getProcessSpans(traceId, { folderKey, pageSize: 1 });
+    const first = await traces.getProcessSpans(traceId, { pageSize: 1 });
     expect(first.items).toHaveLength(1);
     if (!first.nextCursor) throw new Error('A trace with several spans gave no second page');
 
-    const second = await traces.getProcessSpans(traceId, { folderKey, pageSize: 1, cursor: first.nextCursor });
+    const second = await traces.getProcessSpans(traceId, { pageSize: 1, cursor: first.nextCursor });
 
     expect(second.items).toHaveLength(1);
     expect(second.items[0].id).not.toBe(first.items[0].id);

@@ -1,7 +1,7 @@
 import { BaseService } from '../../base';
-import { camelToPascalCaseKeys, pascalToCamelCaseKeys } from '@/utils/transform';
+import { pascalToCamelCaseKeys } from '@/utils/transform';
 import { createHeaders } from '@/utils/http/headers';
-import { FOLDER_KEY, UIPATH_TRACE_TOKENS } from '@/utils/constants/headers';
+import { UIPATH_TRACE_TOKENS } from '@/utils/constants/headers';
 import { PaginationHelpers } from '@/utils/pagination/helpers';
 import { PaginationManager } from '@/utils/pagination/pagination-manager';
 import { PaginationType } from '@/utils/pagination/internal-types';
@@ -25,11 +25,13 @@ import {
   SpanAttachmentDirectionMap,
   LAST_TRACE_PAGE_TOKEN,
   MAX_ATTRIBUTE_ENCODINGS,
+  NO_FOLDER_KEY,
   PROCESS_SPANS_PAGE_SIZE,
 } from '@/models/observability/traces/traces.constants';
 import {
   RawSpanOtelResponse,
   RawSpanOtelPageResponse,
+  NormalizedProcessSpan,
   RawProcessSpan,
   RawProcessSpanPageResponse,
 } from '@/models/observability/traces/traces.internal-types';
@@ -54,9 +56,14 @@ function decodeAttributes(value: unknown): Record<string, unknown> {
   return typeof decoded === 'object' && decoded !== null ? { ...decoded } : {};
 }
 
+/** The enum value the API sent, as an integer code or by name. Undefined when the SDK does not know it. */
+function toEnum<T extends string>(codes: Record<number, T>, value: number | string): T | undefined {
+  return typeof value === 'number' ? codes[value] : Object.values(codes).find(name => name === value);
+}
+
 export class TracesService extends BaseService implements TracesServiceModel {
 
-  private transformOtelSpan(raw: RawSpanOtelResponse): SpanGetResponse {
+  private transformSpan(raw: RawSpanOtelResponse | NormalizedProcessSpan): SpanGetResponse {
     const { Attributes, ExpiryTimeUtc, Attachments, ...rest } = raw;
     const base = pascalToCamelCaseKeys(rest);
 
@@ -64,17 +71,17 @@ export class TracesService extends BaseService implements TracesServiceModel {
       ...base,
       attributes: Attributes,
       expiredTime: ExpiryTimeUtc,
-      status: SpanStatusMap[raw.Status] ?? SpanStatus.Unset,
-      source: raw.Source == null ? null : (SpanSourceMap[raw.Source] ?? null),
-      verbosityLevel: raw.VerbosityLevel == null ? null : (SpanVerbosityLevelMap[raw.VerbosityLevel] ?? null),
-      executionType: raw.ExecutionType == null ? null : (SpanExecutionTypeMap[raw.ExecutionType] ?? null),
-      permissionStatus: raw.PermissionStatus == null ? null : (SpanPermissionStatusMap[raw.PermissionStatus] ?? null),
+      status: toEnum(SpanStatusMap, raw.Status ?? SpanStatus.Unset) ?? SpanStatus.Unset,
+      source: raw.Source == null ? null : (toEnum(SpanSourceMap, raw.Source) ?? null),
+      verbosityLevel: raw.VerbosityLevel == null ? null : (toEnum(SpanVerbosityLevelMap, raw.VerbosityLevel) ?? null),
+      executionType: raw.ExecutionType == null ? null : (toEnum(SpanExecutionTypeMap, raw.ExecutionType) ?? null),
+      permissionStatus: raw.PermissionStatus == null ? null : (toEnum(SpanPermissionStatusMap, raw.PermissionStatus) ?? null),
       attachments: Attachments ? Attachments.map(a => ({
-        provider: SpanAttachmentProviderMap[a.Provider] ?? SpanAttachmentProvider.Orchestrator,
+        provider: toEnum(SpanAttachmentProviderMap, a.Provider) ?? SpanAttachmentProvider.Orchestrator,
         id: a.Id,
         fileName: a.FileName,
         mimeType: a.MimeType,
-        direction: SpanAttachmentDirectionMap[a.Direction] ?? SpanAttachmentDirection.None,
+        direction: toEnum(SpanAttachmentDirectionMap, a.Direction) ?? SpanAttachmentDirection.None,
       })) : null,
     };
   }
@@ -94,7 +101,7 @@ export class TracesService extends BaseService implements TracesServiceModel {
     );
 
     const spans = response.data?.Spans ?? [];
-    return spans.map(span => this.transformOtelSpan(span));
+    return spans.map(span => this.transformSpan(span));
   }
 
   @track('Traces.GetSpansByIds')
@@ -108,38 +115,40 @@ export class TracesService extends BaseService implements TracesServiceModel {
     );
 
     const spans = response.data ?? [];
-    return spans.map(span => this.transformOtelSpan(span));
+    return spans.map(span => this.transformSpan(span));
   }
 
   @track('Traces.GetProcessSpans')
   async getProcessSpans(traceId: string, options?: TracesGetProcessSpansOptions): Promise<PaginatedResponse<SpanGetResponse>> {
     if (!traceId) throw new ValidationError({ message: 'traceId is required for getProcessSpans' });
 
-    const { folderKey, ...paginationOptions } = options ?? {};
     const { pageSize = PROCESS_SPANS_PAGE_SIZE, continuationToken: token } =
-      PaginationHelpers.validatePaginationOptions(paginationOptions, PaginationType.TOKEN);
+      PaginationHelpers.validatePaginationOptions(options ?? {}, PaginationType.TOKEN);
 
-    let nextToken: string | null | undefined;
+    let nextToken: string | null = null;
     const response = await this.get<RawProcessSpanPageResponse>(TRACES_ENDPOINTS.GET_PROCESS_SPANS, {
       // This route takes trace ids in the OTEL form, without dashes
       params: { traceId: traceId.replace(DASH_REGEX, ''), pageSize: Math.min(pageSize, PROCESS_SPANS_PAGE_SIZE) },
-      headers: createHeaders({ [FOLDER_KEY]: folderKey, [UIPATH_TRACE_TOKENS]: token }),
+      headers: createHeaders({ [UIPATH_TRACE_TOKENS]: token }),
       onResponseHeaders: headers => { nextToken = headers.get(UIPATH_TRACE_TOKENS); },
     });
-    const { Spans, spans, Tokens } = response.data ?? {};
-    // Browsers hide a header the API does not expose, so the older copy in the body is the fallback
-    nextToken ??= Tokens;
     // A token that does not advance would only fetch the same page again
     const hasMore = !!nextToken && nextToken !== LAST_TRACE_PAGE_TOKEN && nextToken !== token;
 
     return PaginationManager.createPaginatedResponse(
       { pageInfo: { hasMore, pageSize, continuationToken: nextToken ?? undefined }, type: PaginationType.TOKEN },
-      (Spans ?? spans ?? []).map(span => this.transformOtelSpan(this.toOtelSpan(span)))
+      (response.data?.Spans ?? []).map(span => this.transformSpan(this.normalizeProcessSpan(span)))
     );
   }
 
-  /** Brings a process span to the OTEL route's shape: PascalCase keys and decoded attributes. */
-  private toOtelSpan({ Attributes, attributes, ...rest }: RawProcessSpan): RawSpanOtelResponse {
-    return { ...camelToPascalCaseKeys(rest), Attributes: decodeAttributes(Attributes ?? attributes) };
+  /** Fills the gaps between a process span and the OTEL route's: encoded attributes and fields it does not send. */
+  private normalizeProcessSpan(span: RawProcessSpan): NormalizedProcessSpan {
+    return {
+      ...span,
+      Attributes: decodeAttributes(span.Attributes),
+      FolderKey: span.FolderKey === NO_FOLDER_KEY ? null : span.FolderKey,
+      AgentVersion: null,
+      ExpiryTimeUtc: null,
+    };
   }
 }

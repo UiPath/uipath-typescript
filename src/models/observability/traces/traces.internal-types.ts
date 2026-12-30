@@ -53,15 +53,23 @@ export interface RawSpanOtelPageResponse {
   Spans: RawSpanOtelResponse[];
 }
 
-/** A span whose keys may come in either case, and whose attributes may be JSON text. */
-export type RawProcessSpan = Record<string, unknown>;
+/** Enum fields that the process trace route sends by name, and the other routes by integer. */
+type NamedSpanField = 'Status' | 'Source' | 'VerbosityLevel' | 'ExecutionType' | 'PermissionStatus';
 
-/**
- * A page of a process trace. The continuation token is in a response header; `Tokens` is an older
- * copy of it.
- */
+/** Raw span from GET /v3/spans/process: enums are names and Attributes is JSON text. */
+export type RawProcessSpan =
+  Omit<RawSpanOtelResponse, NamedSpanField | 'Attributes' | 'Attachments' | 'ExpiryTimeUtc' | 'AgentVersion'>
+  & Record<NamedSpanField, string | null>
+  & {
+    Attributes: string | null;
+    Attachments: Array<{ Provider: string; Id: string; FileName: string; MimeType: string; Direction: string }> | null;
+  };
+
+/** A process span with its attributes decoded and the fields its route leaves out filled in. */
+export type NormalizedProcessSpan = Omit<RawProcessSpan, 'Attributes'>
+  & Pick<RawSpanOtelResponse, 'Attributes' | 'ExpiryTimeUtc' | 'AgentVersion'>;
+
+/** A page of a process trace. The continuation token is in a response header. */
 export interface RawProcessSpanPageResponse {
   Spans?: RawProcessSpan[] | null;
-  spans?: RawProcessSpan[] | null;
-  Tokens?: string | null;
 }
