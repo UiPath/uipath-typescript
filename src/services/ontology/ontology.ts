@@ -88,6 +88,7 @@ export class OntologyService extends BaseService implements OntologyServiceModel
     return this.fetchOntology(resolvedName, headers);
   }
 
+  /** @experimental */
   @track('Ontologies.GetOperations')
   async getOperations(ontologyName: string, options?: OntologyGetOperationsOptions): Promise<OntologyOperationGetResponse[]> {
     const { name, headers } = this.byName(ontologyName, options, 'Ontologies.getOperations');
@@ -95,6 +96,7 @@ export class OntologyService extends BaseService implements OntologyServiceModel
     return response.data.map(toOperation);
   }
 
+  /** @experimental */
   @track('Ontologies.GetOperation')
   async getOperation(ontologyName: string, operationName: string, options?: OntologyGetOperationOptions): Promise<OntologyOperationGetResponse> {
     const { name, headers } = this.byName(ontologyName, options, 'Ontologies.getOperation');
@@ -102,6 +104,7 @@ export class OntologyService extends BaseService implements OntologyServiceModel
     return toOperation(response.data);
   }
 
+  /** @experimental */
   @track('Ontologies.InvokeOperation')
   async invokeOperation<TParams extends object = Record<string, unknown>>(
     ontologyName: string,
