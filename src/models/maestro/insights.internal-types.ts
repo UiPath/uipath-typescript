@@ -16,6 +16,16 @@ export interface RawElementGetTopFailedCountResponse {
 }
 
 /**
+ * Raw API response for TopProcesseswithFailure endpoint.
+ * The faulted count arrives as `runCount`, and `processKey` is always `null`.
+ */
+export interface RawGetTopFaultedCountResponse {
+  packageId: string;
+  processKey: string | null;
+  runCount: number;
+}
+
+/**
  * Raw API response for InstanceCountByStatus endpoint.
  * The SDK renames `countOf*` fields to `*Count` for consistency with ElementStats.
  */
@@ -27,5 +37,4 @@ export interface RawInstanceStats extends DurationStats {
   countOfFaulted: number;
   countOfCompleted: number;
   countOfCancelled: number;
-  countOfDeleted: number;
 }

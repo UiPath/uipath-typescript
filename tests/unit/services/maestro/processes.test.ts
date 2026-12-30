@@ -221,6 +221,9 @@ describe('MaestroProcessesService', () => {
       expect(result).toHaveLength(1);
       expect(result[0].errorTime).toBe(BPMN_INCIDENT_TEST_CONSTANTS.ERROR_TIME_UTC);
       expect(result[0].incidentElementActivityName).toBe(BPMN_INCIDENT_TEST_CONSTANTS.TASK_ELEMENT_NAME);
+      // The route returns neither key
+      expect(result[0].processKey).toBe(MAESTRO_TEST_CONSTANTS.PROCESS_KEY);
+      expect(result[0].folderKey).toBe(BPMN_INCIDENT_TEST_CONSTANTS.FOLDER_KEY);
     });
 
     it('should return no incidents when the response carries none', async () => {
@@ -527,6 +530,16 @@ describe('MaestroProcessesService', () => {
       expect(result[0].faultedCount).toBe(MAESTRO_TEST_CONSTANTS.FAULTED_COUNT_PROCESS_1);
       expect((result[0] as any).runCount).toBeUndefined();
       expect(result[0].processKey).toBeNull();
+    });
+
+    it('should report the process key it was filtered by', async () => {
+      mockApiClient.post.mockResolvedValue([createMockTopFaultedCountResponse()]);
+
+      const [row] = await service.getTopFaultedCount(new Date('2026-04-01T00:00:00Z'), new Date('2026-05-01T00:00:00Z'), {
+        processKey: MAESTRO_TEST_CONSTANTS.PROCESS_KEY,
+      });
+
+      expect(row.processKey).toBe(MAESTRO_TEST_CONSTANTS.PROCESS_KEY);
     });
 
     it('should handle API errors', async () => {

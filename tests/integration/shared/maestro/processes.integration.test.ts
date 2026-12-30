@@ -57,6 +57,7 @@ describeIntegration('Maestro Processes - Integration Tests', 'both', modes, (_mo
       const incidents = await getServices().maestroProcesses.getIncidents(processKey, fixtureFolderKey());
 
       for (const incident of expectRows(incidents)) {
+        expect(incident).toMatchObject({ processKey, folderKey: fixtureFolderKey() });
         expect(incident.incidentId).toBeTruthy();
         expect(incident.instanceId).toBeTruthy();
         expect(incident.incidentElementActivityType).toBeTruthy();

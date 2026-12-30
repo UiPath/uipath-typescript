@@ -92,7 +92,8 @@ export function describeInsights({ authMode, service, processKey, faults }: Insi
       const rows = await service().getTopFaultedCount(startTime, endTime, { processKey: processKey() });
 
       for (const row of failureRows(rows)) {
-        // This route leaves processKey null
+        // The route leaves processKey null, so it comes from the filter
+        expect(row.processKey).toBe(processKey());
         expect(row.name).toBeTruthy();
         // A process that never faults is listed with a zero
         expect(row.faultedCount).toBeGreaterThanOrEqual(faults ? 1 : 0);

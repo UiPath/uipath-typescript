@@ -18,6 +18,7 @@ import {
   createMockCaseSla,
   createMockCaseTask,
   createMockCaseJsonWithSections,
+  createMockCaseJsonRoot,
   createMockCaseInstanceExecutionHistory,
   createMockMaestroApiOperationResponse,
   createMockActionTasksResponse,
@@ -313,6 +314,19 @@ describe('CaseInstancesService', () => {
         expect(overview[0].title).toBe(MAESTRO_TEST_CONSTANTS.CASE_APP_OVERVIEW_TITLE);
         expect(overview[0].details).toBe(MAESTRO_TEST_CONSTANTS.CASE_APP_OVERVIEW_DETAILS);
       }
+    });
+
+    it('should read the plan details from a plan without a root wrapper', async () => {
+      const { name, description, caseAppConfig } = createMockCaseJsonWithSections().root;
+      mockApiClient.get
+        .mockResolvedValueOnce(createMockRawCaseInstance())
+        .mockResolvedValueOnce({ name, description, metadata: { caseAppConfig }, nodes: [] });
+
+      const result = await service.getById(MAESTRO_TEST_CONSTANTS.CASE_INSTANCE_ID, MAESTRO_TEST_CONSTANTS.FOLDER_KEY);
+
+      expect(result.caseType).toBe(MAESTRO_TEST_CONSTANTS.CASE_TYPE);
+      expect(result.caseTitle).toBe(MAESTRO_TEST_CONSTANTS.CASE_SUMMARY);
+      expect(result.caseAppConfig?.overview?.[0].title).toBe(MAESTRO_TEST_CONSTANTS.CASE_APP_OVERVIEW_TITLE);
     });
 
     it('should handle case JSON with empty description', async () => {
@@ -1022,6 +1036,19 @@ describe('CaseInstancesService', () => {
       
       result = await service.getStages(instanceId, folderKey);
       expect(result).toHaveLength(1);
+      expect(result[0].tasks[0][0].name).toBe(MAESTRO_TEST_CONSTANTS.BINDING_DEFAULT_RESOLVED);
+    });
+
+    it('should resolve a bound task name from a plan with top-level bindings', async () => {
+      mockApiClient.get
+        .mockResolvedValueOnce(createMockCaseInstanceExecutionHistory())
+        .mockResolvedValueOnce(createMockCaseJsonWithStages('binding-task', {
+          root: undefined,
+          bindings: createMockCaseJsonRoot().data.uipath.bindings
+        }));
+
+      const result = await service.getStages(instanceId, folderKey);
+
       expect(result[0].tasks[0][0].name).toBe(MAESTRO_TEST_CONSTANTS.BINDING_DEFAULT_RESOLVED);
     });
 

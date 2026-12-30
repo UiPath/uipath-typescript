@@ -1,5 +1,5 @@
 import { CaseGetAllResponse, CaseGetAllOptions, CaseGetTopRunCountResponse, CaseGetTopFaultedCountResponse, CaseGetTopDurationResponse, GetTopRunCountResponse, GetTopDurationResponse, ElementGetTopFailedCountResponse, IncidentTimelineResponse, InstanceStatusTimelineResponse, ElementStats, InstanceStats } from '../../../models/maestro';
-import type { RawElementGetTopFailedCountResponse, RawInstanceStats } from '../../../models/maestro/insights.internal-types';
+import type { RawElementGetTopFailedCountResponse, RawGetTopFaultedCountResponse, RawInstanceStats } from '../../../models/maestro/insights.internal-types';
 import { InstanceStatsMap } from '../../../models/maestro/insights.constants';
 import { transformData } from '../../../utils/transform';
 import type { MaestroProcessStatsRequest, TimelineOptions, TopQueryOptions } from '../../../models/maestro';
@@ -98,13 +98,13 @@ export class CasesService extends BaseService implements CasesServiceModel {
 
   @track('Cases.GetTopFaultedCount')
   async getTopFaultedCount(startTime: Date, endTime: Date, options?: TopQueryOptions): Promise<CaseGetTopFaultedCountResponse[]> {
-    const { data } = await this.post<GetTopRunCountResponse[]>(
+    const { data } = await this.post<RawGetTopFaultedCountResponse[]>(
       MAESTRO_ENDPOINTS.INSIGHTS.TOP_PROCESSES_WITH_FAILURE,
       buildInsightsTopBody(startTime, endTime, true, options)
     );
     return (data ?? []).map(item => ({
       packageId: item.packageId,
-      processKey: item.processKey,
+      processKey: item.processKey ?? options?.processKey ?? null,
       faultedCount: item.runCount,
       name: this.extractCaseName(item.packageId),
     }));

@@ -5,8 +5,8 @@
 /**
  * A business app exactly as the API returns it.
  *
- * The API suffixes its timestamps with `Utc` and names the modifier fields `modified*`;
- * the SDK renames both on the way out. See `BusinessAppMap`.
+ * The API suffixes its timestamps with `Utc` and says `modified` where
+ * the SDK says `lastModified`; the SDK renames both on the way out. See `BusinessAppMap`.
  */
 export interface BusinessAppApiResponse {
   id: string;
@@ -15,8 +15,6 @@ export interface BusinessAppApiResponse {
   icon: string | null;
   color: string | null;
   processKeys: string[];
-  createdBy: string;
   createdTimeUtc: string;
-  modifiedBy: string;
   modifiedTimeUtc: string;
 }

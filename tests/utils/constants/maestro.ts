@@ -193,7 +193,6 @@ export const MAESTRO_TEST_CONSTANTS = {
     countOfFaulted: 0,
     countOfCompleted: 275,
     countOfCancelled: 0,
-    countOfDeleted: 0,
     avgDurationMs: 3992314,
     minDurationMs: 763,
     maxDurationMs: 8702314,

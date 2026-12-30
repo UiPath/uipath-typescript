@@ -37,7 +37,9 @@ export interface GetTopRunCountResponse extends GetTopBaseResponse {
 /**
  * Response for the top failure count Insights endpoint
  */
-export interface GetTopFaultedCountResponse extends GetTopBaseResponse {
+export interface GetTopFaultedCountResponse extends Omit<GetTopBaseResponse, 'processKey'> {
+  /** The process key passed as a filter, or `null` when none was: this ranking is per package and does not report process keys */
+  processKey: string | null;
   /** Number of faulted instances in the given time range */
   faultedCount: number;
 }
@@ -178,8 +180,11 @@ export interface InstanceStats extends DurationStats {
   completedCount: number;
   /** Number of cancelled instances */
   cancelledCount: number;
-  /** Number of deleted instances */
-  deletedCount: number;
+  /**
+   * Number of deleted instances
+   * @deprecated Never set: the API does not report deleted instances.
+   */
+  deletedCount?: number;
 }
 
 /**

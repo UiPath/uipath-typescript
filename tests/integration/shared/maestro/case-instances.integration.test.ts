@@ -160,6 +160,7 @@ describeIntegration('Maestro Case Instances - Integration Tests', 'both', modes,
         latestRunStatus: InstanceStatus.COMPLETED,
         startedTime: expect.any(String),
         completedTime: expect.any(String),
+        caseType: expect.any(String),
         close: expect.any(Function),
         reopen: expect.any(Function),
       });

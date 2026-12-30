@@ -35,6 +35,7 @@ export interface CaseInstanceSendMessageRequestBody {
  * Internal type for the response from the case JSON API endpoint
  */
 export interface CaseJsonResponse {
+  /** Plan details up to schema version 19; from version 20 they are top-level fields */
   root?: {
     id?: string;
     type?: string;
@@ -45,6 +46,12 @@ export interface CaseJsonResponse {
     caseAppConfig?: RawCaseAppConfig;
     data?: any;
   };
+  name?: string;
+  description?: string;
+  metadata?: {
+    caseAppConfig?: RawCaseAppConfig;
+  };
+  bindings?: any[];
   nodes?: any[];
   edges?: any[];
 }

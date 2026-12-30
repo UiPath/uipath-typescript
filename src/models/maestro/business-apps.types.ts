@@ -23,12 +23,8 @@ export interface RawBusinessAppGetResponse {
   color: string | null;
   /** Orchestrator process (release) keys the app surfaces. */
   processKeys: string[];
-  /** GUID of the user who created the app. */
-  createdBy: string;
   /** When the app was created. */
   createdTime: string;
-  /** GUID of the user who last modified the app. */
-  lastModifiedBy: string;
   /** When the app was last modified. */
   lastModifiedTime: string;
 }

@@ -9,6 +9,5 @@ export const InstanceStatsMap: { [key: string]: string } = {
   countOfPaused: 'pausedCount',
   countOfFaulted: 'faultedCount',
   countOfCompleted: 'completedCount',
-  countOfCancelled: 'cancelledCount',
-  countOfDeleted: 'deletedCount'
+  countOfCancelled: 'cancelledCount'
 };

@@ -349,6 +349,16 @@ describe('CasesService', () => {
       );
     });
 
+    it('should report the process key it was filtered by', async () => {
+      mockApiClient.post.mockResolvedValue([createMockTopFaultedCountResponse()]);
+
+      const [row] = await service.getTopFaultedCount(new Date('2026-04-01T00:00:00Z'), new Date('2026-05-01T00:00:00Z'), {
+        processKey: MAESTRO_TEST_CONSTANTS.PROCESS_KEY,
+      });
+
+      expect(row.processKey).toBe(MAESTRO_TEST_CONSTANTS.PROCESS_KEY);
+    });
+
     it('should handle API errors', async () => {
       mockApiClient.post.mockRejectedValue(new Error(TEST_CONSTANTS.ERROR_MESSAGE));
 

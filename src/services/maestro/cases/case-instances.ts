@@ -31,6 +31,7 @@ import { RequestSpec } from '../../../models/common/request-spec';
 import { TaskGetResponse } from '../../../models/action-center';
 import {
   CaseJsonResponse,
+  RawCaseAppConfig,
   CaseInstanceSendMessageRequestBody
 } from '../../../models/maestro/case-instances.internal-types';
 import { OperationResponse } from '../../../models/common/types';
@@ -180,10 +181,12 @@ export class CaseInstancesService extends BaseService implements CaseInstancesSe
 
     try {
       const caseJson = await this.getCaseJson(instance.instanceId, instance.folderKey);
-      if (caseJson && caseJson.root) {
+      if (caseJson) {
+        const { name, description, caseAppConfig } = this.getCasePlanDetails(caseJson);
+
         // Transform caseAppConfig
-        const transformedCaseAppConfig = caseJson.root.caseAppConfig ? (() => {
-          const transformed = transformData(caseJson.root.caseAppConfig, CaseAppConfigMap) as any;
+        const transformedCaseAppConfig = caseAppConfig ? (() => {
+          const transformed = transformData(caseAppConfig, CaseAppConfigMap) as any;
           // Remove id field from each overview item
           if (transformed.overview) {
             transformed.overview = transformed.overview.map(({ id: _, ...rest }: any) => rest);
@@ -194,8 +197,8 @@ export class CaseInstancesService extends BaseService implements CaseInstancesSe
         return {
           ...instance,
           ...(transformedCaseAppConfig && { caseAppConfig: transformedCaseAppConfig }),
-          ...(caseJson.root.name && { caseType: caseJson.root.name }),
-          ...(caseJson.root.description && { caseTitle: caseJson.root.description })
+          ...(name && { caseType: name }),
+          ...(description && { caseTitle: description })
         };
       }
     } catch (error) {
@@ -423,18 +426,30 @@ export class CaseInstancesService extends BaseService implements CaseInstancesSe
   }
 
   /**
+   * Read the plan details from either layout: under `root` up to schema version 19, top-level from version 20
+   * @param caseJson - The case JSON response
+   * @returns Plan name, description, app config and bindings
+   * @private
+   */
+  private getCasePlanDetails(caseJson: CaseJsonResponse): Pick<CaseJsonResponse, 'name' | 'description' | 'bindings'> & { caseAppConfig?: RawCaseAppConfig } {
+    const { root, metadata, name, description, bindings } = caseJson;
+    if (root) {
+      return { ...root, bindings: root.data?.uipath?.bindings };
+    }
+    return { name, description, bindings, caseAppConfig: metadata?.caseAppConfig };
+  }
+
+  /**
    * Create a map of binding IDs to their values 
    * @param caseJsonResponse - The case JSON response
    * @returns Map of binding ID to binding object
    * @private
    */
-  private createBindingsMap(caseJsonResponse: any): Map<string, any> {
+  private createBindingsMap(caseJsonResponse: CaseJsonResponse): Map<string, any> {
     const bindingsMap = new Map<string, any>();
-    if (caseJsonResponse?.root?.data?.uipath?.bindings) {
-      for (const binding of caseJsonResponse.root.data.uipath.bindings) {
-        if (binding.id) {
-          bindingsMap.set(binding.id, binding);
-        }
+    for (const binding of this.getCasePlanDetails(caseJsonResponse).bindings ?? []) {
+      if (binding.id) {
+        bindingsMap.set(binding.id, binding);
       }
     }
     return bindingsMap;
