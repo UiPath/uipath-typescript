@@ -395,9 +395,7 @@ export class CaseInstancesService extends BaseService implements CaseInstancesSe
 
   @track('CaseInstances.GetVariables')
   async getVariables(instanceId: string, folderKey: string, options?: CaseInstanceGetVariablesOptions): Promise<CaseInstanceGetVariablesResponse> {
-    if (this.useCaseAppRoutes) {
-      throw new ValidationError({ message: 'getVariables is not available when useCaseAppRoutes is enabled; use getVariablesForCaseApp' });
-    }
+    this.assertNotCaseAppRoutes('getVariables');
     return fetchInstanceVariables(
       <T>(path: string, opts?: RequestSpec) => this.get<T>(path, opts ?? {}),
       instanceId,

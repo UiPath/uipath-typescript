@@ -11,7 +11,7 @@ import { ProcessIncidentStatus, ProcessIncidentType, ProcessIncidentSeverity, De
 /**
  * SLA status of a case or stage, as the Case App routes report it.
  *
- * @experimental
+ * @internal
  */
 export enum CaseAppSlaStatus {
   /** Within the SLA deadline */
@@ -29,7 +29,7 @@ export enum CaseAppSlaStatus {
 /**
  * Coarse state of a case, as the Case App SLA summary reports it.
  *
- * @experimental
+ * @internal
  */
 export enum CaseAppState {
   /** Pending, running, retrying, resuming or upgrading */
@@ -47,7 +47,7 @@ export enum CaseAppState {
 /**
  * Latest status and runtime SLA of one stage of a case instance.
  *
- * @experimental
+ * @internal
  */
 export interface CaseAppStage {
   /** Stage element id */
@@ -67,7 +67,7 @@ export interface CaseAppStage {
 /**
  * Per-stage status and SLA for a case instance.
  *
- * @experimental
+ * @internal
  */
 export interface CaseAppGetStagesResponse {
   caseInstanceId: string;
@@ -77,7 +77,7 @@ export interface CaseAppGetStagesResponse {
 /**
  * Case-level SLA summary for a case instance.
  *
- * @experimental
+ * @internal
  */
 export interface CaseAppGetSlaSummaryResponse {
   caseInstanceId: string;
@@ -103,7 +103,7 @@ export interface CaseAppGetSlaSummaryResponse {
 /**
  * An incident raised on a case instance.
  *
- * @experimental
+ * @internal
  */
 export interface CaseAppIncidentGetResponse {
   id: string;
@@ -139,7 +139,7 @@ export interface CaseAppIncidentGetResponse {
 /**
  * An ad-hoc task the caller can trigger.
  *
- * @experimental
+ * @internal
  */
 export interface CaseAppAdhocTask {
   /** Case plan name — the name `triggerAdhocTaskForCaseApp` takes */
@@ -150,7 +150,7 @@ export interface CaseAppAdhocTask {
 /**
  * A stage and the ad-hoc tasks the caller can trigger in it.
  *
- * @experimental
+ * @internal
  */
 export interface CaseAppAdhocTaskStage {
   stageId: string | null;
@@ -161,7 +161,7 @@ export interface CaseAppAdhocTaskStage {
 /**
  * Options for triggering an ad-hoc task.
  *
- * @experimental
+ * @internal
  */
 export interface CaseAppTriggerAdhocTaskOptions {
   /** Forwarded to the task verbatim; not validated against the task's declared inputs */
@@ -171,7 +171,7 @@ export interface CaseAppTriggerAdhocTaskOptions {
 /**
  * Options for selecting the next stage.
  *
- * @experimental
+ * @internal
  */
 export interface CaseAppSelectStageOptions {
   /** Which waiting stage receives the selection; required when several stages are waiting at once */
@@ -181,7 +181,7 @@ export interface CaseAppSelectStageOptions {
 /**
  * State of a stage in the case status.
  *
- * @experimental
+ * @internal
  */
 export enum CaseAppStageState {
   Entered = 'entered',
@@ -194,7 +194,7 @@ export enum CaseAppStageState {
 /**
  * State of a task in the case status.
  *
- * @experimental
+ * @internal
  */
 export enum CaseAppTaskState {
   Running = 'running',
@@ -206,7 +206,7 @@ export enum CaseAppTaskState {
 /**
  * Why a task exited without completing.
  *
- * @experimental
+ * @internal
  */
 export enum CaseAppTaskExitReason {
   Failed = 'failed',
@@ -218,7 +218,7 @@ export enum CaseAppTaskExitReason {
 /**
  * Category of a task error.
  *
- * @experimental
+ * @internal
  */
 export enum CaseAppTaskErrorCategory {
   User = 'User',
@@ -229,7 +229,7 @@ export enum CaseAppTaskErrorCategory {
 /**
  * What a milestone belongs to.
  *
- * @experimental
+ * @internal
  */
 export enum CaseAppMilestoneType {
   Case = 'case',
@@ -239,7 +239,7 @@ export enum CaseAppMilestoneType {
 /**
  * A stage the case has entered.
  *
- * @experimental
+ * @internal
  */
 export interface CaseAppStageStatus {
   name: string;
@@ -251,7 +251,7 @@ export interface CaseAppStageStatus {
 /**
  * Error of a failed task.
  *
- * @experimental
+ * @internal
  */
 export interface CaseAppTaskError {
   code?: string;
@@ -263,7 +263,7 @@ export interface CaseAppTaskError {
 /**
  * One run of a case task.
  *
- * @experimental
+ * @internal
  */
 export interface CaseAppTaskStatus {
   /** Identifies this run of the task */
@@ -281,7 +281,7 @@ export interface CaseAppTaskStatus {
 /**
  * A milestone the case has reached.
  *
- * @experimental
+ * @internal
  */
 export interface CaseAppMilestoneStatus {
   name: string;
@@ -295,7 +295,7 @@ export interface CaseAppMilestoneStatus {
 /**
  * What has happened in a case instance so far.
  *
- * @experimental
+ * @internal
  */
 export interface CaseAppGetStatusResponse {
   stages: CaseAppStageStatus[];
@@ -306,7 +306,7 @@ export interface CaseAppGetStatusResponse {
 /**
  * A case variable with its current value.
  *
- * @experimental
+ * @internal
  */
 export interface CaseAppVariable {
   id: string;
@@ -320,7 +320,7 @@ export interface CaseAppVariable {
 /**
  * Variables of a case instance.
  *
- * @experimental
+ * @internal
  */
 export interface CaseAppGetVariablesResponse {
   instanceId: string;
@@ -332,7 +332,7 @@ export interface CaseAppGetVariablesResponse {
 /**
  * Options for getting the variables of a case instance.
  *
- * @experimental
+ * @internal
  */
 export interface CaseAppGetVariablesOptions {
   /** Scope the variables to one parent element, such as a stage. Root-level variables are returned when omitted. */
