@@ -908,7 +908,7 @@ describe('local robot sessions', () => {
       await vi.waitFor(() => expect(robotMocks.sdk.stopProcess).toHaveBeenCalledWith(process));
     });
 
-    it('should leave a tool call awaiting confirmation to the app', async () => {
+    it('should not end or run a tool call still awaiting confirmation when the exchange ends', async () => {
       fetchMock.mockResolvedValue(assistantResponse(200));
       const setup = createSession();
       await enable(setup);

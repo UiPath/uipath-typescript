@@ -286,7 +286,8 @@ export function errorMessage(error: unknown): string {
   if (typeof message === 'string') return message;
   if (typeof Message === 'string') return Message;
   try {
-    return JSON.stringify(error);
+    // undefined for an object whose toJSON returns undefined
+    return JSON.stringify(error) ?? String(error);
   } catch (stringifyError) {
     console.warn(stringifyError);
     return String(error);

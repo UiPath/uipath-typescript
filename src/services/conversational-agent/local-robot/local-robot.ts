@@ -16,9 +16,8 @@ import { AssistantStatus } from './assistant';
 import type { LocalRobotLogger, LocalRun } from './robot-runner';
 import { errorMessage, LocalRunOutcome, RobotRunner } from './robot-runner';
 
-// Routine progress goes to console.debug, which browsers hide unless verbose logging is on.
 const DEFAULT_LOGGER: LocalRobotLogger = {
-  info: (message, details) => console.debug(`${LOCAL_ROBOT_LOG_PREFIX} ${message}`, details ?? ''),
+  info: (message, details) => console.info(`${LOCAL_ROBOT_LOG_PREFIX} ${message}`, details ?? ''),
   warn: (message, details) => console.warn(`${LOCAL_ROBOT_LOG_PREFIX} ${message}`, details ?? '')
 };
 
