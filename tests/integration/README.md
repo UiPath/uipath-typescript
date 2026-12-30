@@ -220,10 +220,11 @@ These services do not support create/update/delete via SDK:
 - **Tasks**: Create, list, get by ID, assign, unassign, complete
 
 #### Maestro Services
-- **Processes**: List processes, get incidents
-- **Process Instances**: List, control (pause/resume/cancel), get variables/history
-- **Cases**: Read case definitions
-- **Case Instances**: List, get stages, close cases
+- **Processes** and **Cases**: List with filters, get incidents, Insights aggregations
+- **Process Instances**: List, control (pause/resume/cancel/retry), get variables/history/BPMN/incidents
+- **Case Instances**: List, control (pause/resume/close/reopen), get stages/history/variables
+- **Access**: Explore, SLA summaries, the Case App routes and Business Apps run under the user token on `SDK.Timer.Case`, a case found by name. Keep its two oldest completed instances: the Explore and SLA tests read them. The user needs a role with every case permission on it, and Apps view/create/edit/delete in its folder
+- Each suite starts the instances it needs from the `MAESTRO_TEST_*` processes and cancels them; the shared helpers are in `shared/maestro/maestro-fixtures.ts`
 
 ### Graceful Skipping
 Tests skip gracefully when:
@@ -400,7 +401,10 @@ passes `'both'` and runs under both.
 | `INTEGRATION_TEST_TIMEOUT` | Test timeout in milliseconds | `30000` |
 | `INTEGRATION_TEST_SKIP_CLEANUP` | Skip cleanup after tests (useful for debugging) | `false` |
 | `INTEGRATION_TEST_FOLDER_ID` | Default folder ID for tests | (uses default folder) |
-| `MAESTRO_TEST_PROCESS_KEY` | Pre-existing Maestro process for read-only tests | (optional) |
+| `MAESTRO_TEST_PROCESS_KEY` | Maestro process that faults a few seconds after it starts | (required for the Maestro tests) |
+| `MAESTRO_TEST_INCIDENTS_PROCESS_KEY` | Maestro process that has faulted and is never run by the tests | (required for the Maestro tests) |
+| `MAESTRO_TEST_CASE_PROCESS_KEY` | Case with stage SLAs | (required for the Maestro tests) |
+| `MAESTRO_TEST_COMPLETED_CASE_PROCESS_KEY` | Case that runs for under a minute and completes without a person | (required for the Maestro tests) |
 | `ORCHESTRATOR_TEST_PROCESS_KEY` | Pre-existing Orchestrator process for start tests | (optional) |
 | `INTEGRATION_TEST_FORM_TRIGGER_KEY` | Key of a published, enabled Form Trigger | (required for the Form Triggers `getSchemaByKey` test) |
 | `DATA_FABRIC_TEST_ENTITY_ID` | Pre-existing Data Fabric entity for record tests | (optional) |
