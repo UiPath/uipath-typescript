@@ -124,8 +124,9 @@ import type { ConnectionStatus } from '@/core/websocket';
  * session.onExchangeStart((exchange) => {
  *   exchange.onMessageStart((message) => {
  *     message.onToolCallStart((toolCall) => {
- *       const { isClientSideTool, toolName } = toolCall.startEvent;
- *       if (!isClientSideTool) return;
+ *       const { isClientSideTool, localExecution, toolName } = toolCall.startEvent;
+ *       // Local robot tool calls are run by the session (see below)
+ *       if (!isClientSideTool || localExecution) return;
  *
  *       // 2. Execute when the server signals the tool is ready
  *       toolCall.onExecutingToolCall(async (event) => {

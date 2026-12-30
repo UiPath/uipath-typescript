@@ -161,7 +161,8 @@ export class RobotRunner {
    *
    * Robot.js stops by process, not by job. So while another run of the same process is still wanted (not being
    * stopped), this leaves the job running and its result is ignored. The process is stopped once no run of it is
-   * wanted any more: by the last run's stop, or when the last wanted run finishes.
+   * wanted any more: by the last run's stop, or when the last wanted run finishes. Jobs this page didn't start
+   * (another tab, or one started from Assistant) aren't visible here, so a stop can still end those.
    */
   async stop(run: LocalRun): Promise<void> {
     const process = run.process;
