@@ -8792,9 +8792,9 @@ Agents with `hasLocalRobotTools: true` (from `getById()`) can run process tools 
 - `session.startExchange()` tells the agent whether Assistant is running.
 - The session runs each local robot tool call (its start event has `localExecution`) and ends it with the result. If the process can't start locally, the agent runs it on the server.
 - `exchange.sendExchangeEnd()` and ending the session cancel open local robot tool calls.
-- `onToolCallEnd` handlers receive those ends, even without `echo: true`.
+- `onToolCallEnd` handlers receive those ends, even without `echo: true`. An end with `localExecutionUnavailable: true` means the agent is running the process on the server instead.
 
-If your app handles client-side tools itself, skip tool calls that have `localExecution`.
+If your app handles client-side tools itself, skip tool calls that have `localExecution`. Assistant must be running, and a Content-Security-Policy `connect-src` must allow `http://localhost:*`. See the `localRobot` option for details.
 
 ```
 const session = conversation.startSession({ localRobot: agent.hasLocalRobotTools });
