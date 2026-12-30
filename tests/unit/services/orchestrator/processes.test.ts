@@ -904,14 +904,14 @@ describe('ProcessService Unit Tests', () => {
     it('stops a by-name start of a process marked unavailable before any request when the call names no folder', async () => {
       const OVERRIDE_KEY = Symbol.for(OVERRIDE_TEST_CONSTANTS.CHANNEL_KEY);
       (globalThis as Record<symbol, unknown>)[OVERRIDE_KEY] = () => ({
-        [`process.${PROCESS_TEST_CONSTANTS.PROCESS_NAME}`]: { unavailable: OVERRIDE_TEST_CONSTANTS.UNAVAILABLE_REASON_PREVIEW },
+        [`process.${PROCESS_TEST_CONSTANTS.PROCESS_NAME}`]: { unavailable: OVERRIDE_TEST_CONSTANTS.UNAVAILABLE_MESSAGE },
       });
 
       try {
-        await expect(service.start({ name: PROCESS_TEST_CONSTANTS.PROCESS_NAME } as ProcessRef)).rejects.toThrow(OVERRIDE_TEST_CONSTANTS.UNAVAILABLE_PREVIEW_MESSAGE);
+        await expect(service.start({ name: PROCESS_TEST_CONSTANTS.PROCESS_NAME } as ProcessRef)).rejects.toThrow(OVERRIDE_TEST_CONSTANTS.UNAVAILABLE_MESSAGE);
         await expect(
           service.start({ processName: PROCESS_TEST_CONSTANTS.PROCESS_NAME } as ProcessStartRequest),
-        ).rejects.toThrow(OVERRIDE_TEST_CONSTANTS.UNAVAILABLE_PREVIEW_MESSAGE);
+        ).rejects.toThrow(OVERRIDE_TEST_CONSTANTS.UNAVAILABLE_MESSAGE);
         expect(mockApiClient.post).not.toHaveBeenCalled();
       } finally {
         delete (globalThis as Record<symbol, unknown>)[OVERRIDE_KEY];
@@ -921,7 +921,7 @@ describe('ProcessService Unit Tests', () => {
     it('starts a process marked unavailable under its own name when the call names its folder by key', async () => {
       const OVERRIDE_KEY = Symbol.for(OVERRIDE_TEST_CONSTANTS.CHANNEL_KEY);
       (globalThis as Record<symbol, unknown>)[OVERRIDE_KEY] = () => ({
-        [`process.${PROCESS_TEST_CONSTANTS.PROCESS_NAME}`]: { unavailable: OVERRIDE_TEST_CONSTANTS.UNAVAILABLE_REASON_PREVIEW },
+        [`process.${PROCESS_TEST_CONSTANTS.PROCESS_NAME}`]: { unavailable: OVERRIDE_TEST_CONSTANTS.UNAVAILABLE_MESSAGE },
       });
 
       try {

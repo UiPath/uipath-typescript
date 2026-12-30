@@ -68,19 +68,19 @@ describe('resolveOverride', () => {
       'asset.A': { name: 'unscoped' },
       'asset.A.Shared/Apps': { name: 'scoped' },
     }));
-    expect(resolveOverride('Asset', 'A', 'Shared/Apps')?.name).toBe('scoped');
+    expect(resolveOverride('Asset', 'A', { folderPath: 'Shared/Apps' })?.name).toBe('scoped');
   });
 
   it('matches the scoped folder segment case-sensitively too', () => {
     install(() => ({
       'asset.A.Shared/Apps': { name: 'scoped' },
     }));
-    expect(resolveOverride('Asset', 'A', 'shared/apps')).toBeUndefined();
+    expect(resolveOverride('Asset', 'A', { folderPath: 'shared/apps' })).toBeUndefined();
   });
 
   it('falls back to the unscoped entry when the scoped key is not published — solution-inline shape', () => {
     install(() => ({ 'asset.A': { name: 'unscoped' } }));
-    expect(resolveOverride('Asset', 'A', 'Shared/Apps')?.name).toBe('unscoped');
+    expect(resolveOverride('Asset', 'A', { folderPath: 'Shared/Apps' })?.name).toBe('unscoped');
   });
 
   it('does not narrow an unscoped call to a folder-scoped entry either', () => {
@@ -129,44 +129,32 @@ describe('resolveOverride', () => {
 });
 
 describe('resolveOverride — unavailable entries', () => {
-  const { UNAVAILABLE_REASON_PREVIEW, UNAVAILABLE_REASON_UNKNOWN } = OVERRIDE_TEST_CONSTANTS;
-  const PREVIEW: ResourceOverrides = { 'process.Invoices': { unavailable: UNAVAILABLE_REASON_PREVIEW } };
-  const PREVIEW_MESSAGE =
-    'Process "Invoices" is part of this solution and is not available in preview. Debug or deploy the solution to use it.';
+  const { UNAVAILABLE_MESSAGE } = OVERRIDE_TEST_CONSTANTS;
+  const PREVIEW: ResourceOverrides = { 'process.Invoices': { unavailable: UNAVAILABLE_MESSAGE } };
 
   const NO_REDIRECT = { name: undefined, folderPath: undefined };
 
   it.each([
-    ['no folder', undefined, undefined],
-    ["'.', the folder the code runs in", '.', undefined],
-    ["the Solution's own folder, as its tooling spells it", 'solution_folder', undefined],
-    ['none in the folder it is given, whatever the key carries', undefined, {}],
-  ])('stops a lookup that names %s with a ValidationError that says to debug or deploy the solution', (_case, folderPath, lookupFolder) => {
+    ['no folder', undefined],
+    ['an empty folder', {}],
+    ["'.', the folder the code runs in", { folderPath: '.' }],
+    ["the Solution's own folder, as its tooling spells it", { folderPath: 'solution_folder' }],
+  ])('stops a lookup that names %s with a ValidationError carrying the mark\'s message', (_case, folder) => {
     install(() => PREVIEW);
-    expect(() => resolveOverride('Process', 'Invoices', folderPath, lookupFolder)).toThrow(ValidationError);
-    expect(() => resolveOverride('Process', 'Invoices', folderPath, lookupFolder)).toThrow(PREVIEW_MESSAGE);
+    expect(() => resolveOverride('Process', 'Invoices', folder)).toThrow(ValidationError);
+    expect(() => resolveOverride('Process', 'Invoices', folder)).toThrow(UNAVAILABLE_MESSAGE);
   });
 
   it.each([
-    ['path', TEST_CONSTANTS.FOLDER_PATH, undefined],
-    ['key', undefined, { folderKey: TEST_CONSTANTS.FOLDER_KEY }],
-    ['id', undefined, { folderId: TEST_CONSTANTS.FOLDER_ID }],
-  ])('lets a lookup that names a folder by %s through, without redirecting it', (_case, folderPath, lookupFolder) => {
+    ['path', { folderPath: TEST_CONSTANTS.FOLDER_PATH }],
+    ['key', { folderKey: TEST_CONSTANTS.FOLDER_KEY }],
+    ['id', { folderId: TEST_CONSTANTS.FOLDER_ID }],
+  ])('lets a lookup that names a folder by %s through, without redirecting it', (_case, folder) => {
     install(() => PREVIEW);
-    expect(resolveOverride('Process', 'Invoices', folderPath, lookupFolder)).toEqual(NO_REDIRECT);
+    expect(resolveOverride('Process', 'Invoices', folder)).toEqual(NO_REDIRECT);
   });
 
-  it('names a handle kind with a capital, as the services label it', () => {
-    install(() => PREVIEW);
-    expect(() => resolveOverride('process', 'Invoices')).toThrow(PREVIEW_MESSAGE);
-  });
-
-  it('words a reason it does not know generically', () => {
-    install(() => ({ 'queue.Orders': { unavailable: UNAVAILABLE_REASON_UNKNOWN } }));
-    expect(() => resolveOverride('Queue', 'Orders')).toThrow('Queue "Orders" is not available where this app runs.');
-  });
-
-  it('treats an empty reason as no mark', () => {
+  it('treats an empty message as no mark', () => {
     install(() => ({ 'process.Invoices': { unavailable: '' } }));
     expect(resolveOverride('Process', 'Invoices')).toEqual(NO_REDIRECT);
   });

@@ -19,14 +19,8 @@ export const OVERRIDE_TEST_CONSTANTS = {
   /** Redirect target published under a folder-scoped key. */
   SCOPED_TARGET_NAME: 'Finance-DatabaseConnection',
 
-  /** Why a preview marks a resource its app's solution creates as having no target. */
-  UNAVAILABLE_REASON_PREVIEW: 'preview',
-
-  /** What the SDK says when it stops a lookup of a resource marked unavailable in preview. */
-  UNAVAILABLE_PREVIEW_MESSAGE: /is part of this solution and is not available in preview\. Debug or deploy the solution to use it\.$/,
-
-  /** A reason the SDK has no wording of its own for. */
-  UNAVAILABLE_REASON_UNKNOWN: 'elsewhere',
+  /** The message a host marks a resource unavailable with, and the SDK fails a lookup of it with. */
+  UNAVAILABLE_MESSAGE: 'It is part of this solution. Debug or deploy the solution to use it.',
 
   /** Connection an admin mapped a connection binding to, and that connection's folder. */
   TARGET_CONNECTION_ID: '0f8e7d6c-5b4a-4392-8171-6a5b4c3d2e1f',

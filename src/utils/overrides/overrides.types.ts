@@ -5,8 +5,8 @@
  *  two-segment form.
  *
  *  An entry whose `unavailable` property is set marks a resource with no target where the code runs,
- *  instead of redirecting it; the value says why. `preview`: the app's own solution creates the
- *  resource, and a preview runs the app without deploying the solution. */
+ *  instead of redirecting it; the value is the message a lookup of it fails with, written by the
+ *  host that marked it. */
 export type ResourceOverrides = Record<string, Record<string, string>>;
 
 /** The fields a lookup acts on, projected out of a table entry's property bag. */

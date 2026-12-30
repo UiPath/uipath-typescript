@@ -175,7 +175,7 @@ function requireName(kind: NamedResourceKind, name: string): void {
 }
 
 function resolve(kind: NamedResourceKind, name: string, folderPath?: string): ResolvedResource {
-  const override = resolveOverride(kind, name, folderPath);
+  const override = resolveOverride(kind, name, { folderPath });
   const resolvedFolder = override?.folderPath ?? folderPath;
   return {
     name: override?.name ?? name,

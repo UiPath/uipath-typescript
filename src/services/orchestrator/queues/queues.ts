@@ -272,7 +272,7 @@ export class QueueService extends FolderScopedService implements QueueServiceMod
 
     // Runtime override redirects the design-time queue name (+ optionally folderPath) before the
     // wire body and folder headers are built, mirroring how `getByNameLookup` handles it for reads.
-    const override = resolveOverride('Queue', queueName, options.folderPath, options);
+    const override = resolveOverride('Queue', queueName, options);
     const resolvedName = override?.name ?? queueName;
     const resolvedFolderPath = override?.folderPath ?? options.folderPath;
 
@@ -336,7 +336,7 @@ export class QueueService extends FolderScopedService implements QueueServiceMod
     let resolvedFolderPath = options.folderPath;
     let queueName: string;
     if (queue?.name) {
-      const override = resolveOverride('Queue', queue.name, options.folderPath, options);
+      const override = resolveOverride('Queue', queue.name, options);
       queueName = override?.name ?? queue.name;
       resolvedFolderPath = override?.folderPath ?? options.folderPath;
     } else if (queue?.id == null) {

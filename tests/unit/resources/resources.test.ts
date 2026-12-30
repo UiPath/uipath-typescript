@@ -88,7 +88,7 @@ describe('resource factories', () => {
   it('throws from value for a handle without a folder whose resource is marked unavailable, as a call with it would', () => {
     const handle = resource.queue({ name: RESOURCE_TEST_CONSTANTS.LOCAL_QUEUE_NAME });
     publishOverrides({
-      [`queue.${RESOURCE_TEST_CONSTANTS.LOCAL_QUEUE_NAME}`]: { unavailable: OVERRIDE_TEST_CONSTANTS.UNAVAILABLE_REASON_PREVIEW },
+      [`queue.${RESOURCE_TEST_CONSTANTS.LOCAL_QUEUE_NAME}`]: { unavailable: OVERRIDE_TEST_CONSTANTS.UNAVAILABLE_MESSAGE },
     });
 
     expect(() => handle.value).toThrow(ValidationError);

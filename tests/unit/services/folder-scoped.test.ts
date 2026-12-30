@@ -192,14 +192,14 @@ describe('FolderScopedService getByName override resolution', () => {
   });
 
   it('stops a lookup of a resource marked unavailable before any request when the call names no folder', async () => {
-    installOverrides({ [UNSCOPED_KEY]: { unavailable: OVERRIDE_TEST_CONSTANTS.UNAVAILABLE_REASON_PREVIEW } });
+    installOverrides({ [UNSCOPED_KEY]: { unavailable: OVERRIDE_TEST_CONSTANTS.UNAVAILABLE_MESSAGE } });
 
-    await expect(assetService.getByName(ASSET_TEST_CONSTANTS.ASSET_NAME)).rejects.toThrow(OVERRIDE_TEST_CONSTANTS.UNAVAILABLE_PREVIEW_MESSAGE);
+    await expect(assetService.getByName(ASSET_TEST_CONSTANTS.ASSET_NAME)).rejects.toThrow(OVERRIDE_TEST_CONSTANTS.UNAVAILABLE_MESSAGE);
     expect(mockApiClient.get).not.toHaveBeenCalled();
   });
 
   it('asks for a resource marked unavailable under its own name when the call names its folder by key', async () => {
-    installOverrides({ [UNSCOPED_KEY]: { unavailable: OVERRIDE_TEST_CONSTANTS.UNAVAILABLE_REASON_PREVIEW } });
+    installOverrides({ [UNSCOPED_KEY]: { unavailable: OVERRIDE_TEST_CONSTANTS.UNAVAILABLE_MESSAGE } });
 
     await assetService.getByName(ASSET_TEST_CONSTANTS.ASSET_NAME, { folderKey: ASSET_TEST_CONSTANTS.FOLDER_KEY });
 
@@ -208,14 +208,14 @@ describe('FolderScopedService getByName override resolution', () => {
   });
 
   it("stops a handle declared without a folder or in the Solution's own, even when the call names one", async () => {
-    installOverrides({ [UNSCOPED_KEY]: { unavailable: OVERRIDE_TEST_CONSTANTS.UNAVAILABLE_REASON_PREVIEW } });
+    installOverrides({ [UNSCOPED_KEY]: { unavailable: OVERRIDE_TEST_CONSTANTS.UNAVAILABLE_MESSAGE } });
 
     for (const handle of [
       resource.asset({ name: ASSET_TEST_CONSTANTS.ASSET_NAME }),
       resource.asset({ name: ASSET_TEST_CONSTANTS.ASSET_NAME, folderPath: 'solution_folder' }),
     ]) {
       await expect(assetService.getByName(handle, { folderKey: ASSET_TEST_CONSTANTS.FOLDER_KEY })).rejects.toThrow(
-        OVERRIDE_TEST_CONSTANTS.UNAVAILABLE_PREVIEW_MESSAGE,
+        OVERRIDE_TEST_CONSTANTS.UNAVAILABLE_MESSAGE,
       );
     }
     expect(mockApiClient.get).not.toHaveBeenCalled();
