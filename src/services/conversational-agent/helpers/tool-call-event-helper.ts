@@ -87,7 +87,8 @@ export abstract class ToolCallEventHelper extends ConversationEventHelperBase<
     try {
       // The local robot sends this end for the app, so the app's handlers get it too; an echo session already did.
       if (!session.echo && getLocalRobotHooks(session)?.isLocalRobotEnd(this)) {
-        this._endHandlers.forEach(cb => cb(endToolCall));
+        // A copy: a handler may unsubscribe itself, which would skip the next one.
+        this._endHandlers.slice().forEach(cb => cb(endToolCall));
       }
     } finally {
       this.delete();

@@ -2,8 +2,8 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { ConversationEventHelperManagerImpl } from '@/services/conversational-agent/helpers/conversation-event-helper-manager';
 import type { SessionEventHelperImpl } from '@/services/conversational-agent/helpers/session-event-helper';
-import { ExchangeEventHelperImpl } from '@/services/conversational-agent/helpers/exchange-event-helper';
 import { enableLocalRobot } from '@/services/conversational-agent/local-robot/local-robot';
+import { resetRobotState } from '@/services/conversational-agent/local-robot/robot-runner';
 import { getLocalRobotHooks } from '@/services/conversational-agent/helpers/local-robot-hooks';
 import { ASSISTANT_CHECK_TIMEOUT_MS, ASSISTANT_TOKEN_KEY, CONSENT_TIMEOUT_MS, DEFAULT_ASSISTANT_PORT } from '@/utils/constants/local-robot';
 import { LocalRobotUnavailableReason } from '@/models/conversational-agent/conversations/types/events/protocol.types';
@@ -149,31 +149,12 @@ const enable = async (setup: ReturnType<typeof createSession>, logger?: { info: 
 };
 
 // ===== TEST SUITE =====
-/**
- * Starts an exchange, recording the unsubscribe function of each handler the local robot registers
- * on the exchange.
- */
-const startTrackedExchange = (setup: ReturnType<typeof createSession>) => {
-  const unsubscribes: Array<ReturnType<typeof vi.fn>> = [];
-  // On the prototype: the local robot registers its handlers while startExchange runs.
-  for (const method of [ 'onMessageStart', 'onExchangeEnd' ] as const) {
-    const register = ExchangeEventHelperImpl.prototype[method] as (this: ExchangeEventHelperImpl, handler: never) => () => void;
-    const track = function (this: ExchangeEventHelperImpl, handler: never) {
-      const unsubscribe = vi.fn(register.call(this, handler));
-      unsubscribes.push(unsubscribe);
-      return unsubscribe;
-    };
-    vi.spyOn(ExchangeEventHelperImpl.prototype, method).mockImplementation(track as never);
-  }
-  const exchange = setup.session.startExchange({ exchangeId: C.EXCHANGE_ID });
-  return { exchange, unsubscribes };
-};
-
 describe('local robot sessions', () => {
   let fetchMock: ReturnType<typeof vi.fn>;
   let storage: Map<string, string>;
 
   beforeEach(() => {
+    resetRobotState();
     robotMocks.init.mockReset();
     robotMocks.init.mockImplementation(() => robotMocks.sdk);
     robotMocks.sdk.getProcesses.mockReset();
@@ -667,6 +648,98 @@ describe('local robot sessions', () => {
       });
     });
 
+    it('should not stop a process another tool call is still running, and ignore the ended call\'s result', async () => {
+      fetchMock.mockResolvedValue(assistantResponse(200));
+      const first = createJob();
+      const second = createJob();
+      const process = createProcess(C.RELEASE_KEY, first);
+      process.start.mockReturnValueOnce(first.job).mockReturnValueOnce(second.job);
+      robotMocks.sdk.getProcesses.mockResolvedValue([ process ]);
+      robotMocks.sdk.stopProcess.mockResolvedValue(undefined);
+      const setup = createSession();
+      await enable(setup);
+
+      await startLocalToolCall(setup);
+      startOtherLocalToolCall(setup);
+      await vi.waitFor(() => expect(process.start).toHaveBeenCalledTimes(2));
+      // The agent gives up on the first call only
+      setup.dispatchToolCall({ endToolCall: { isError: true } });
+      await flush();
+      first.resolve({ ...C.JOB_OUTPUT });
+      second.resolve({ ...C.JOB_OUTPUT });
+
+      await vi.waitFor(() => expect(setup.toolCallEnds()).toEqual([{ output: C.JOB_OUTPUT }]));
+      expect(robotMocks.sdk.stopProcess).not.toHaveBeenCalled();
+    });
+
+    it('should stop a shared process once every call running it is cancelled', async () => {
+      fetchMock.mockResolvedValue(assistantResponse(200));
+      const first = createJob();
+      const second = createJob();
+      const process = createProcess(C.RELEASE_KEY, first);
+      process.start.mockReturnValueOnce(first.job).mockReturnValueOnce(second.job);
+      robotMocks.sdk.getProcesses.mockResolvedValue([ process ]);
+      robotMocks.sdk.stopProcess.mockResolvedValue(undefined);
+      const setup = createSession();
+      await enable(setup);
+
+      const exchange = await startLocalToolCall(setup);
+      startOtherLocalToolCall(setup);
+      await vi.waitFor(() => expect(process.start).toHaveBeenCalledTimes(2));
+      exchange.sendExchangeEnd();
+
+      await vi.waitFor(() => expect(robotMocks.sdk.stopProcess).toHaveBeenCalledWith(process));
+      expect(setup.toolCallEnds()).toEqual([{ cancelled: true }, { cancelled: true }]);
+    });
+
+    it('should stop a shared process whose stop was skipped once the other call finishes', async () => {
+      fetchMock.mockResolvedValue(assistantResponse(200));
+      const first = createJob();
+      const second = createJob();
+      const process = createProcess(C.RELEASE_KEY, first);
+      process.start.mockReturnValueOnce(first.job).mockReturnValueOnce(second.job);
+      robotMocks.sdk.getProcesses.mockResolvedValue([ process ]);
+      robotMocks.sdk.stopProcess.mockResolvedValue(undefined);
+      const setup = createSession();
+      await enable(setup);
+
+      await startLocalToolCall(setup);
+      startOtherLocalToolCall(setup);
+      await vi.waitFor(() => expect(process.start).toHaveBeenCalledTimes(2));
+      setup.dispatchToolCall({ endToolCall: { isError: true } });
+      await flush();
+      expect(robotMocks.sdk.stopProcess).not.toHaveBeenCalled();
+      second.resolve({ ...C.JOB_OUTPUT });
+
+      // The first call's job is still running and no other call wants the process any more
+      await vi.waitFor(() => expect(robotMocks.sdk.stopProcess).toHaveBeenCalledTimes(1));
+      expect(robotMocks.sdk.stopProcess).toHaveBeenCalledWith(process);
+    });
+
+    it('should not stop another session\'s job of the same process', async () => {
+      fetchMock.mockResolvedValue(assistantResponse(200));
+      const first = createJob();
+      const second = createJob();
+      const process = createProcess(C.RELEASE_KEY, first);
+      process.start.mockReturnValueOnce(first.job).mockReturnValueOnce(second.job);
+      robotMocks.sdk.getProcesses.mockResolvedValue([ process ]);
+      robotMocks.sdk.stopProcess.mockResolvedValue(undefined);
+      const setup = createSession();
+      const other = createSession();
+      await enable(setup);
+      await enable(other);
+
+      await startLocalToolCall(setup);
+      await startLocalToolCall(other);
+      await vi.waitFor(() => expect(process.start).toHaveBeenCalledTimes(2));
+      setup.dispatchToolCall({ endToolCall: { isError: true } });
+      await flush();
+
+      expect(robotMocks.sdk.stopProcess).not.toHaveBeenCalled();
+      second.resolve({ ...C.JOB_OUTPUT });
+      await vi.waitFor(() => expect(other.toolCallEnds()).toEqual([{ output: C.JOB_OUTPUT }]));
+    });
+
     it('should stop the local job without ending the tool call when the agent ends the exchange', async () => {
       fetchMock.mockResolvedValue(assistantResponse(200));
       const job = createJob();
@@ -859,18 +932,7 @@ describe('local robot sessions', () => {
       exchange.sendExchangeEnd();
       expect(setup.toolCallEnds()).toEqual([{ cancelled: true }]);
     });
-    it('should remove the handlers it registered on the exchange', async () => {
-      fetchMock.mockResolvedValue(assistantResponse(200));
-      const setup = createSession();
-      await enable(setup);
 
-      const { exchange, unsubscribes } = await startTrackedExchange(setup);
-      exchange.sendExchangeEnd();
-      await flush();
-
-      expect(unsubscribes).toHaveLength(2); // onMessageStart and onExchangeEnd
-      unsubscribes.forEach(unsubscribe => expect(unsubscribe).toHaveBeenCalledTimes(1));
-    });
   });
 
   describe('cancelling', () => {
@@ -949,6 +1011,25 @@ describe('local robot sessions', () => {
       expect(setup.toolCallEnds()).toEqual([]);
     });
 
+    it('should still run later handlers when one unsubscribes itself', async () => {
+      fetchMock.mockResolvedValue(assistantResponse(200));
+      robotMocks.sdk.getProcesses.mockReturnValue(new Promise(() => undefined));
+      const later = vi.fn();
+      const setup = createSession();
+      await enable(setup);
+
+      const exchange = setup.session.startExchange({ exchangeId: C.EXCHANGE_ID });
+      exchange.onMessageStart(message => message.onToolCallStart(toolCall => {
+        const unsubscribe = toolCall.onToolCallEnd(() => unsubscribe());
+        toolCall.onToolCallEnd(later);
+      }));
+      setup.dispatchToolCall({ startToolCall: LOCAL_TOOL_CALL_START });
+      setup.dispatchToolCall({ executingToolCall: { input: { ...C.TOOL_INPUT } } });
+      exchange.sendExchangeEnd();
+
+      expect(later).toHaveBeenCalledWith({ cancelled: true });
+    });
+
     it('should log, not throw, when an app handler throws', async () => {
       fetchMock.mockResolvedValue(assistantResponse(200));
       robotMocks.sdk.getProcesses.mockReturnValue(new Promise(() => undefined));
@@ -970,6 +1051,22 @@ describe('local robot sessions', () => {
   });
 
   describe('Robot.js loading', () => {
+    it('should load Robot.js once for every session on the page', async () => {
+      fetchMock.mockResolvedValue(assistantResponse(200));
+      robotMocks.sdk.getProcesses.mockReturnValue(new Promise(() => undefined));
+      const setup = createSession();
+      const other = createSession();
+      await enable(setup);
+      await enable(other);
+
+      await startLocalToolCall(setup);
+      await startLocalToolCall(other);
+      await vi.waitFor(() => expect(robotMocks.sdk.getProcesses).toHaveBeenCalledTimes(2));
+
+      expect(robotMocks.init).toHaveBeenCalledTimes(1);
+      expect(robotMocks.sdk.on).toHaveBeenCalledTimes(1);
+    });
+
     it('should retry loading Robot.js after a failed load', async () => {
       fetchMock.mockResolvedValue(assistantResponse(200));
       robotMocks.init.mockImplementationOnce(() => {
@@ -1021,20 +1118,6 @@ describe('local robot sessions', () => {
       expect(toolCallEndIndex).toBeLessThan(sessionEndIndex);
       expect(getLocalRobotHooks(setup.session)?.exchangeStartOptions()).toEqual({});
     });
-
-    it('should remove the handlers it registered on an exchange', async () => {
-      fetchMock.mockResolvedValue(assistantResponse(200));
-      const setup = createSession();
-      await enable(setup);
-
-      const { unsubscribes } = await startTrackedExchange(setup);
-      setup.session.sendSessionEnd();
-      await flush();
-
-      expect(unsubscribes).toHaveLength(2); // onMessageStart and onExchangeEnd
-      unsubscribes.forEach(unsubscribe => expect(unsubscribe).toHaveBeenCalledTimes(1));
-    });
-
     it('should not skip the app\'s later handlers when the session ends from inside an exchange handler', async () => {
       fetchMock.mockResolvedValue(assistantResponse(200));
       const setup = createSession();
@@ -1110,6 +1193,32 @@ describe('local robot sessions', () => {
       expect(setup.toolCallEnds()).toEqual([]);
       // The app's own session end handler, registered after the local robot's, still runs
       expect(sessionEnded).toHaveBeenCalledTimes(1);
+      expect(getLocalRobotHooks(setup.session)?.exchangeStartOptions()).toEqual({});
+    });
+  });
+
+  describe('session replaced', () => {
+    it('should stop running jobs and stop listening when a new session for the conversation replaces it', async () => {
+      const removeEventListener = vi.fn();
+      vi.stubGlobal('addEventListener', vi.fn());
+      vi.stubGlobal('removeEventListener', removeEventListener);
+      fetchMock.mockResolvedValue(assistantResponse(200));
+      const job = createJob();
+      const process = createProcess(C.RELEASE_KEY, job);
+      robotMocks.sdk.getProcesses.mockResolvedValue([ process ]);
+      robotMocks.sdk.stopProcess.mockResolvedValue(undefined);
+      const setup = createSession();
+      await enable(setup);
+
+      await startLocalToolCall(setup);
+      await vi.waitFor(() => expect(process.start).toHaveBeenCalled());
+      setup.manager.startSession({ conversationId: C.CONVERSATION_ID });
+      job.resolve({ ...C.JOB_OUTPUT });
+
+      await vi.waitFor(() => expect(robotMocks.sdk.stopProcess).toHaveBeenCalledTimes(1));
+      await flush();
+      expect(setup.toolCallEnds()).toEqual([]);
+      expect(removeEventListener).toHaveBeenCalledWith('focus', expect.any(Function));
       expect(getLocalRobotHooks(setup.session)?.exchangeStartOptions()).toEqual({});
     });
   });

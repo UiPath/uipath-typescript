@@ -59,21 +59,39 @@ export interface LocalRun {
   accepted?: Promise<boolean>;
   /** Set by the first {@link RobotRunner.stop}, so a run's job is stopped at most once */
   stopRequested?: boolean;
+  /** Set when a stop was skipped because another run of the same process was still wanted */
+  stopDeferred?: boolean;
+}
+
+/**
+ * Robot.js state shared by every session's runner: Robot.js is one per page (`init()` returns the same object), so
+ * it's loaded once, and a stop must see every session's runs of a process.
+ */
+const robotState: {
+  loading: Promise<IRobotSDK> | null;
+  sdk: IRobotSDK | null;
+  /** Runs whose job is starting or running */
+  activeRuns: Set<LocalRun>;
+} = { loading: null, sdk: null, activeRuns: new Set() };
+
+/** Forgets the shared Robot.js state. For tests. */
+export function resetRobotState(): void {
+  robotState.loading = null;
+  robotState.sdk = null;
+  robotState.activeRuns.clear();
 }
 
 /** Robot.js sets `startPromise` on the job (InvokeRobot) before the job runs, but doesn't declare it. */
 type StartableJob = JobPromise['job'] & { startPromise?: Promise<unknown> };
 
 export class RobotRunner {
-  private loading: Promise<IRobotSDK> | null = null;
-  private sdk: IRobotSDK | null = null;
   private processes: Promise<RobotProcess[] | null> | null = null;
 
   constructor(private readonly logger: LocalRobotLogger) {}
 
   /** Asks Assistant whether it runs, on the port Robot.js uses. Never shows the consent prompt. */
   async checkAssistant(context: string): Promise<AssistantStatus> {
-    const port = this.sdk?.settings.portNumber ?? DEFAULT_ASSISTANT_PORT;
+    const port = robotState.sdk?.settings.portNumber ?? DEFAULT_ASSISTANT_PORT;
     const { status, details } = await checkAssistant(port);
     this.logger.info(`Assistant check (${context}): ${status}`, details);
     return status;
@@ -105,6 +123,7 @@ export class RobotRunner {
     this.logger.info(`${processName}: starting local job`, { processId: process.id });
     const startedAt = Date.now();
     run.process = process;
+    robotState.activeRuns.add(run);
     // Fallback for a Robot.js without startPromise: a status from Assistant means the job started.
     let statusSeen = false;
     try {
@@ -130,6 +149,9 @@ export class RobotRunner {
       if (!started) return this.notStarted(processName, message, details);
       this.logger.info(`${processName}: local job failed; it ran locally, so it isn't retried on the server`, details);
       return { outcome: LocalRunOutcome.Failed, output: message };
+    } finally {
+      robotState.activeRuns.delete(run);
+      void this.stopDeferred(process);
     }
   }
 
@@ -137,17 +159,36 @@ export class RobotRunner {
    * Stops the run's job on the local robot, at most once per run. A stop requested before Assistant accepted the job
    * waits for it: until then Assistant has no job to stop, and the job would otherwise run to completion.
    *
-   * Robot.js stops by process, not by job, so this also stops other running jobs of the same process, such as
-   * another tool call of the same tool running at the same time.
+   * Robot.js stops by process, not by job. So while another run of the same process is still wanted (not being
+   * stopped), this leaves the job running and its result is ignored. The process is stopped once no run of it is
+   * wanted any more: by the last run's stop, or when the last wanted run finishes.
    */
   async stop(run: LocalRun): Promise<void> {
     const process = run.process;
     if (!process || run.stopRequested) return;
     run.stopRequested = true;
     if (run.accepted && !(await run.accepted)) return; // never started: nothing to stop
-    if (!this.sdk) return;
+    if (!robotState.sdk) return;
+    if (isWanted(process, run)) {
+      run.stopDeferred = true;
+      this.logger.info(`${process.name}: another tool call is running it, so it's stopped once that one ends`);
+      return;
+    }
+    await this.stopProcess(process);
+  }
+
+  /** Stops a process whose stop was deferred, once no run of it is wanted any more. */
+  private async stopDeferred(process: RobotProcess): Promise<void> {
+    const runs = [ ...robotState.activeRuns ].filter(other => other.process?.id === process.id);
+    if (isWanted(process) || !runs.some(other => other.stopDeferred)) return;
+    runs.forEach(other => (other.stopDeferred = false));
+    await this.stopProcess(process);
+  }
+
+  private async stopProcess(process: RobotProcess): Promise<void> {
+    if (!robotState.sdk) return;
     try {
-      await this.sdk.stopProcess(process);
+      await robotState.sdk.stopProcess(process);
     } catch (error) {
       this.logger.warn(`Couldn't stop ${process.name}`, { error });
     }
@@ -207,7 +248,7 @@ export class RobotRunner {
   }
 
   private load(): Promise<IRobotSDK> {
-    this.loading ??= import('@uipath/robot')
+    robotState.loading ??= import('@uipath/robot')
       .then((mod: RobotModule) => {
         const robot = mod.UiPathRobot ?? mod.default?.UiPathRobot;
         if (!robot) throw new Error('Robot.js didn\'t export UiPathRobot');
@@ -217,16 +258,21 @@ export class RobotRunner {
         sdk.on('missing-components', () => {
           this.logger.info('Assistant not running or not installed; tools run on the server');
         });
-        this.sdk = sdk;
+        robotState.sdk = sdk;
         return sdk;
       })
       .catch((error: unknown) => {
         // Allow a later retry instead of caching the failure.
-        this.loading = null;
+        robotState.loading = null;
         throw error;
       });
-    return this.loading;
+    return robotState.loading;
   }
+}
+
+/** Whether a run of the process, other than `except`, is starting or running and not being stopped. */
+function isWanted(process: RobotProcess, except?: LocalRun): boolean {
+  return [ ...robotState.activeRuns ].some(other => other !== except && !other.stopRequested && other.process?.id === process.id);
 }
 
 /**

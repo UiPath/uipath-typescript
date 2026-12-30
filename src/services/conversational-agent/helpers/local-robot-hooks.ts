@@ -10,7 +10,7 @@ import type { ToolCallEventHelper } from './tool-call-event-helper';
  * How the local robot takes part in exchanges this client starts and ends, so apps keep using
  * `session.startExchange()` and `exchange.sendExchangeEnd()`. Set by `startSession({ localRobot: true })`.
  */
-export interface SessionLocalRobotHooks {
+export interface LocalRobotSessionHooks {
   /** Fields to add to the start of an exchange this client starts; synchronous, so it reports the last check. */
   exchangeStartOptions(): { localRobotAvailable?: true };
   /** Called after this client starts an exchange. */
@@ -23,13 +23,13 @@ export interface SessionLocalRobotHooks {
   isLocalRobotEnd(toolCall: ToolCallEventHelper): boolean;
 }
 
-const sessionHooks = new WeakMap<SessionEventHelper, SessionLocalRobotHooks>();
+const sessionHooks = new WeakMap<SessionEventHelper, LocalRobotSessionHooks>();
 
 /** The session's local robot hooks, when it was started with `localRobot: true` in a browser. */
-export function getLocalRobotHooks(session: SessionEventHelper): SessionLocalRobotHooks | undefined {
+export function getLocalRobotHooks(session: SessionEventHelper): LocalRobotSessionHooks | undefined {
   return sessionHooks.get(session);
 }
 
-export function setLocalRobotHooks(session: SessionEventHelper, hooks: SessionLocalRobotHooks): void {
+export function setLocalRobotHooks(session: SessionEventHelper, hooks: LocalRobotSessionHooks): void {
   sessionHooks.set(session, hooks);
 }

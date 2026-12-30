@@ -6,7 +6,7 @@ import type {
 } from '@/models/conversational-agent';
 import { LOCAL_ROBOT_UNAVAILABLE_CODE } from '@/models/conversational-agent/conversations/conversations.constants';
 import type { ExchangeEventHelper } from '@/services/conversational-agent/helpers/exchange-event-helper';
-import type { SessionLocalRobotHooks } from '@/services/conversational-agent/helpers/local-robot-hooks';
+import type { LocalRobotSessionHooks } from '@/services/conversational-agent/helpers/local-robot-hooks';
 import { getLocalRobotHooks, setLocalRobotHooks } from '@/services/conversational-agent/helpers/local-robot-hooks';
 import type { SessionEventHelper } from '@/services/conversational-agent/helpers/session-event-helper';
 import type { ToolCallEventHelper } from '@/services/conversational-agent/helpers/tool-call-event-helper';
@@ -60,7 +60,7 @@ function logSafely(log: () => void): void {
   }
 }
 
-class LocalRobotSession implements SessionLocalRobotHooks {
+class LocalRobotSession implements LocalRobotSessionHooks {
   private readonly runner: RobotRunner;
   private readonly watchedExchanges = new WeakSet<ExchangeStream>();
   private readonly handledToolCalls = new WeakSet<ToolCallStream>();
@@ -68,10 +68,7 @@ class LocalRobotSession implements SessionLocalRobotHooks {
   private readonly sendingEnds = new WeakSet<ToolCallStream>();
   // Keyed by stream, not toolCallId: the protocol only makes a toolCallId unique within its message.
   private readonly openToolCalls = new Map<ToolCallStream, OpenToolCall>();
-  private readonly unsubscribers: Array<() => void>;
-  // The handlers registered on each watched exchange and its messages and tool calls, removed when the exchange
-  // ends or the session ends, so the session's streams don't keep this object alive.
-  private readonly exchangeUnsubscribers = new Map<ExchangeStream, Array<() => void>>();
+  private readonly removeFocusListener: () => void;
   /** The last Assistant check's answer; exchange starts are synchronous, so they use it. */
   private assistantAvailable = false;
   private assistantCheck: Promise<void> | undefined;
@@ -85,16 +82,14 @@ class LocalRobotSession implements SessionLocalRobotHooks {
     // Back from another window, such as after starting Assistant: check again before the next message.
     const onFocus = () => this.checkAssistant('window focus');
     globalThis.addEventListener?.('focus', onFocus);
-    this.unsubscribers = [
-      () => globalThis.removeEventListener?.('focus', onFocus),
-      // Covers exchanges the agent starts, and with echo sessions also the ones this client starts.
-      session.onExchangeStart(exchange => this.watch(exchange)),
-      session.onSessionEnd(() => {
-        // The server ended the session, so the tool calls can't be ended any more; only their jobs are stopped.
-        this.abandon([ ...this.openToolCalls.values() ], 'the session ended');
-        this.dispose();
-      })
-    ];
+    this.removeFocusListener = () => globalThis.removeEventListener?.('focus', onFocus);
+    // The handlers below, and those on exchanges, messages and tool calls, are never removed: they go away with
+    // the session's streams, and after dispose they do nothing.
+    // Covers exchanges the agent starts, and with echo sessions also the ones this client starts.
+    session.onExchangeStart(exchange => this.watch(exchange));
+    session.onSessionEnd(() => this.sessionGone('the session ended'));
+    // Also when a new session for the same conversation replaces this one, which sends no session end.
+    session.onDeleted(() => this.sessionGone('the session was closed'));
     this.checkAssistant('session start');
   }
 
@@ -112,8 +107,6 @@ class LocalRobotSession implements SessionLocalRobotHooks {
 
   exchangeEnding(exchange: ExchangeEventHelper): void {
     this.cancel([ ...this.openToolCalls.values() ].filter(call => call.exchange === exchange));
-    // Deferred, in case this runs inside one of the exchange's handlers.
-    queueMicrotask(() => this.release(exchange));
   }
 
   isLocalRobotEnd(toolCall: ToolCallEventHelper): boolean {
@@ -122,6 +115,12 @@ class LocalRobotSession implements SessionLocalRobotHooks {
 
   sessionEnding(): void {
     this.cancel([ ...this.openToolCalls.values() ]);
+    this.dispose();
+  }
+
+  /** The session can't send events any more: only the open calls' jobs are stopped, then this stops. */
+  private sessionGone(why: string): void {
+    this.abandon([ ...this.openToolCalls.values() ], why);
     this.dispose();
   }
 
@@ -143,11 +142,7 @@ class LocalRobotSession implements SessionLocalRobotHooks {
   private dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
-    // Deferred: unsubscribing right away would splice a handler list the session may be iterating.
-    queueMicrotask(() => {
-      this.unsubscribers.forEach(unsubscribe => unsubscribe());
-      this.releaseAll();
-    });
+    this.removeFocusListener();
   }
 
   private cancel(calls: OpenToolCall[]): void {
@@ -175,31 +170,17 @@ class LocalRobotSession implements SessionLocalRobotHooks {
   private watch(exchange: ExchangeStream): void {
     if (this.disposed || this.watchedExchanges.has(exchange)) return;
     this.watchedExchanges.add(exchange);
-    const unsubscribers: Array<() => void> = [];
-    this.exchangeUnsubscribers.set(exchange, unsubscribers);
-    unsubscribers.push(exchange.onMessageStart(message => {
-      unsubscribers.push(message.onToolCallStart(toolCall => this.onToolCallStart(toolCall, exchange, unsubscribers)));
-    }));
+    exchange.onMessageStart(message => {
+      message.onToolCallStart(toolCall => this.onToolCallStart(toolCall, exchange));
+    });
     // The agent ended the exchange (an exchange this client ends goes through exchangeEnding instead).
-    unsubscribers.push(exchange.onExchangeEnd(() => {
+    exchange.onExchangeEnd(() => {
       const calls = [ ...this.openToolCalls.values() ].filter(call => call.exchange === exchange);
       this.abandon(calls, `exchange ${exchange.exchangeId} ended`);
-      // Unsubscribing right away would splice the handler list the exchange is iterating.
-      queueMicrotask(() => this.release(exchange));
-    }));
+    });
   }
 
-  /** Removes the handlers registered for an exchange. */
-  private release(exchange: ExchangeStream): void {
-    this.exchangeUnsubscribers.get(exchange)?.forEach(unsubscribe => unsubscribe());
-    this.exchangeUnsubscribers.delete(exchange);
-  }
-
-  private releaseAll(): void {
-    [ ...this.exchangeUnsubscribers.keys() ].forEach(exchange => this.release(exchange));
-  }
-
-  private onToolCallStart(toolCall: ToolCallStream, exchange: ExchangeStream, unsubscribers: Array<() => void>): void {
+  private onToolCallStart(toolCall: ToolCallStream, exchange: ExchangeStream): void {
     const start = toolCall.startEventMaybe;
     const localExecution = start?.localExecution;
     if (this.disposed || !start?.isClientSideTool || !localExecution || this.handledToolCalls.has(toolCall)) return;
@@ -208,13 +189,13 @@ class LocalRobotSession implements SessionLocalRobotHooks {
     const call: OpenToolCall = { toolCall, exchange, cancelled: false, ended: false };
     this.logger.info(`Local robot tool call started: ${start.toolName} (${toolCall.toolCallId})`, { ...localExecution });
 
-    unsubscribers.push(toolCall.onToolCallEnd(() => {
+    toolCall.onToolCallEnd(() => {
       if (call.ended) return; // this client's own end, echoed back
       // The agent ended it (for example, it gave up waiting): stop the job and ignore its result.
       this.abandon([ call ], `the agent ended tool call ${toolCall.toolCallId}`);
-    }));
+    });
 
-    unsubscribers.push(toolCall.onExecutingToolCall(event => {
+    toolCall.onExecutingToolCall(event => {
       // A call approved after dispose must not start a job.
       if (call.ended || this.disposed || this.openToolCalls.has(toolCall)) return;
       // Open only once approved, so Stop sends no end for a call still awaiting confirmation.
@@ -250,7 +231,7 @@ class LocalRobotSession implements SessionLocalRobotHooks {
         // The handlers above don't throw; this only keeps a surprise from becoming an unhandled rejection.
         this.logger.warn(`Handling the local result of ${toolCall.toolCallId} failed`, { error });
       });
-    }));
+    });
   }
 
   /** Sends this client's single end for a local robot tool call. */
