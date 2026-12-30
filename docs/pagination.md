@@ -145,7 +145,6 @@ console.log(`Total count: ${allAssets.totalCount}`);
 | Queues | `getAll()` | ✅ Yes |
 | Queues | `getAllItems()` | ✅ Yes |
 | Tasks | `getAll()` | ✅ Yes |
-| Tasks | `getAllForCaseApp()` | ✅ Yes |
 | Tasks | `getUsers()` | ✅ Yes |
 | Tasks | `getComments()` | ✅ Yes |
 | TaskCatalogs | `getAll()` | ✅ Yes |

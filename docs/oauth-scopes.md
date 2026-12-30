@@ -441,8 +441,6 @@ Caller's platform roles govern access
 | `getById()` | `OR.Tasks` or `OR.Tasks.Read` |
 | `getUsers()` | `OR.Tasks` or `OR.Tasks.Read` |
 | `getFormTaskById()` | `OR.Tasks` or `OR.Tasks.Read` |
-| `getAllForCaseApp()` | `OR.Tasks` or `OR.Tasks.Read` |
-| `assignForCaseApp()` | `OR.Tasks` or `OR.Tasks.Write` |
 | `create()` | `OR.Tasks` or `OR.Tasks.Write` |
 | `assign()` | `OR.Tasks` or `OR.Tasks.Write` |
 | `reassign()` | `OR.Tasks` or `OR.Tasks.Write` |

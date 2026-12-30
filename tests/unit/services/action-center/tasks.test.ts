@@ -11,7 +11,9 @@ import {
   TaskCreateOptions,
   TaskGetAllOptions,
   TaskGetUsersOptions,
-  TaskLinkInstanceType
+  TaskLinkInstanceType,
+  type TaskAssignmentForCaseAppOptions,
+  type TaskAssignmentForCaseAppResponse
 } from '@/models/action-center/tasks.types';
 import type { TaskGetResponse } from '@/models/action-center/tasks.models';
 import { PaginationHelpers } from '../../../../src/utils/pagination/helpers';
@@ -1342,30 +1344,46 @@ describe('TaskService Unit Tests', () => {
   });
 
   describe('assignForCaseApp', () => {
-    const byId: TaskAssignmentOptions = { taskId: TASK_TEST_CONSTANTS.TASK_ID, userId: TASK_TEST_CONSTANTS.USER_ID };
-    const byEmail: TaskAssignmentOptions = { taskId: TASK_TEST_CONSTANTS.TASK_ID_2, userNameOrEmail: TASK_TEST_CONSTANTS.USER_EMAIL };
+    const byKey: TaskAssignmentForCaseAppOptions = { taskId: TASK_TEST_CONSTANTS.TASK_ID, userKey: TASK_TEST_CONSTANTS.USER_KEY };
+    const byKeyOnWire = { taskId: TASK_TEST_CONSTANTS.TASK_ID, userId: TASK_TEST_CONSTANTS.USER_KEY };
+    const byEmail: TaskAssignmentForCaseAppOptions = { taskId: TASK_TEST_CONSTANTS.TASK_ID_2, userNameOrEmail: TASK_TEST_CONSTANTS.USER_EMAIL };
 
     it.each([
-      ['one assignment', byId, [byId]],
-      ['several assignments', [byId, byEmail], [byId, byEmail]],
-    ])('should send %s in camelCase and accept an empty response body', async (_name, input, sent) => {
+      ['one assignment', byKey, [byKey], [byKeyOnWire]],
+      ['several assignments', [byKey, byEmail], [byKey, byEmail], [byKeyOnWire, byEmail]],
+    ])('should send %s in camelCase and accept an empty response body', async (_name, input, requested, sent) => {
       vi.mocked(camelToPascalCaseKeys).mockClear();
       mockApiClient.post.mockResolvedValue(undefined);
 
       const result = await taskService.assignForCaseApp(input);
 
-      expect(result).toEqual({ success: true, data: sent });
+      expect(result).toEqual({ success: true, data: requested });
       expect(mockApiClient.post).toHaveBeenCalledWith(TASK_ENDPOINTS.CASE_APP.ASSIGN, { taskAssignments: sent }, expect.any(Object));
       expect(camelToPascalCaseKeys).not.toHaveBeenCalled();
     });
 
     it('should report the assignments the server rejected', async () => {
-      const rejected = { taskId: TASK_TEST_CONSTANTS.TASK_ID, errorCode: 1, errorMessage: TASK_TEST_CONSTANTS.ERROR_CASE_ACCESS_DENIED };
-      mockApiClient.post.mockResolvedValue({ value: [rejected] });
+      const rejected: TaskAssignmentForCaseAppResponse = {
+        taskId: TASK_TEST_CONSTANTS.TASK_ID,
+        userKey: TASK_TEST_CONSTANTS.USER_KEY,
+        userId: TASK_TEST_CONSTANTS.USER_ID,
+        errorCode: 2417,
+        errorMessage: TASK_TEST_CONSTANTS.ERROR_ALREADY_ASSIGNED,
+        userNameOrEmail: null,
+      };
+      mockApiClient.post.mockResolvedValue([rejected]);
 
-      const result = await taskService.assignForCaseApp(byId);
+      const result = await taskService.assignForCaseApp(byKey);
 
       expect(result).toEqual({ success: false, data: [rejected] });
+    });
+
+    it('should report success when the server lists no failures', async () => {
+      mockApiClient.post.mockResolvedValue([]);
+
+      const result = await taskService.assignForCaseApp(byKey);
+
+      expect(result).toEqual({ success: true, data: [byKey] });
     });
 
     it('should reject an empty list before calling the API', async () => {
@@ -1376,7 +1394,7 @@ describe('TaskService Unit Tests', () => {
     it('should propagate request errors', async () => {
       mockApiClient.post.mockRejectedValue(createMockError(TASK_TEST_CONSTANTS.ERROR_CASE_ACCESS_DENIED));
 
-      await expect(taskService.assignForCaseApp(byId)).rejects.toThrow(TASK_TEST_CONSTANTS.ERROR_CASE_ACCESS_DENIED);
+      await expect(taskService.assignForCaseApp(byKey)).rejects.toThrow(TASK_TEST_CONSTANTS.ERROR_CASE_ACCESS_DENIED);
     });
   });
 

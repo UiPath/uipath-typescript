@@ -138,7 +138,7 @@ describe('Task Models', () => {
 
     describe('task.assignForCaseApp()', () => {
       it.each([
-        [{ userId: TASK_TEST_CONSTANTS.USER_ID }],
+        [{ userKey: TASK_TEST_CONSTANTS.USER_KEY }],
         [{ userNameOrEmail: TASK_TEST_CONSTANTS.USER_EMAIL }],
       ])('should delegate to assignForCaseApp with the task id and %o', async (assignee) => {
         const task = createTaskWithMethods(createBasicTask(), mockService);
@@ -153,7 +153,7 @@ describe('Task Models', () => {
 
       it('should always assign this task, even when the options carry another task id', async () => {
         const task = createTaskWithMethods(createBasicTask(), mockService);
-        const options = { taskId: TASK_TEST_CONSTANTS.TASK_ID_2, userId: TASK_TEST_CONSTANTS.USER_ID };
+        const options = { taskId: TASK_TEST_CONSTANTS.TASK_ID_2, userKey: TASK_TEST_CONSTANTS.USER_KEY };
 
         await task.assignForCaseApp(options);
 
@@ -163,7 +163,7 @@ describe('Task Models', () => {
       it('should throw when the task has no id', async () => {
         const task = createTaskWithMethods({ ...createBasicTask(), id: 0 }, mockService);
 
-        await expect(task.assignForCaseApp({ userId: TASK_TEST_CONSTANTS.USER_ID })).rejects.toThrow('Task ID is undefined');
+        await expect(task.assignForCaseApp({ userKey: TASK_TEST_CONSTANTS.USER_KEY })).rejects.toThrow('Task ID is undefined');
         expect(mockService.assignForCaseApp).not.toHaveBeenCalled();
       });
     });

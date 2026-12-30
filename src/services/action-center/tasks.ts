@@ -19,6 +19,8 @@ import {
   TaskEditMetadataOptions,
   TaskGetAllOptions,
   TaskGetAllForCaseAppOptions,
+  TaskAssignmentForCaseAppOptions,
+  TaskAssignmentForCaseAppResponse,
   TaskGetByIdOptions,
   TaskGetSchemaResponse,
   TaskGetUsersOptions,
@@ -237,18 +239,20 @@ export class TaskService extends FolderScopedService implements TaskServiceModel
   }
 
   @track('Tasks.AssignForCaseApp')
-  async assignForCaseApp(taskAssignments: TaskAssignmentOptions | TaskAssignmentOptions[]): Promise<OperationResponse<TaskAssignmentOptions[] | TaskAssignmentResponse[]>> {
+  async assignForCaseApp(
+    taskAssignments: TaskAssignmentForCaseAppOptions | TaskAssignmentForCaseAppOptions[]
+  ): Promise<OperationResponse<TaskAssignmentForCaseAppOptions[] | TaskAssignmentForCaseAppResponse[]>> {
     const assignmentArray = Array.isArray(taskAssignments) ? taskAssignments : [taskAssignments];
     if (assignmentArray.length === 0) {
       throw new ValidationError({ message: 'At least one task assignment is required for assignForCaseApp' });
     }
 
-    const options: TasksAssignOptions = { taskAssignments: assignmentArray };
-    const response = await this.post<Partial<TaskAssignmentResponseCollection> | undefined>(TASK_ENDPOINTS.CASE_APP.ASSIGN, options);
+    const response = await this.post<TaskAssignmentForCaseAppResponse[] | undefined>(TASK_ENDPOINTS.CASE_APP.ASSIGN, {
+      taskAssignments: assignmentArray.map(({ userKey, ...assignment }) => ({ ...assignment, userId: userKey })),
+    });
 
-    // An accepted assignment can come back with no body.
-    const { value = [] } = pascalToCamelCaseKeys(response.data ?? {}) as Partial<TaskAssignmentResponseCollection>;
-    return processODataArrayResponse({ value }, assignmentArray);
+    // This route answers with the failures as a bare array, or with no body.
+    return processODataArrayResponse({ value: response.data || [] }, assignmentArray);
   }
 
   @track('Tasks.Unassign')
