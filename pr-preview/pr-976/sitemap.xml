@@ -741,34 +741,6 @@
          <lastmod>2026-12-30</lastmod>
     </url>
     <url>
-         <loc>https://uipath.github.io/uipath-typescript/api/enumerations/CaseAppMilestoneType/</loc>
-         <lastmod>2026-12-30</lastmod>
-    </url>
-    <url>
-         <loc>https://uipath.github.io/uipath-typescript/api/enumerations/CaseAppSlaStatus/</loc>
-         <lastmod>2026-12-30</lastmod>
-    </url>
-    <url>
-         <loc>https://uipath.github.io/uipath-typescript/api/enumerations/CaseAppStageState/</loc>
-         <lastmod>2026-12-30</lastmod>
-    </url>
-    <url>
-         <loc>https://uipath.github.io/uipath-typescript/api/enumerations/CaseAppState/</loc>
-         <lastmod>2026-12-30</lastmod>
-    </url>
-    <url>
-         <loc>https://uipath.github.io/uipath-typescript/api/enumerations/CaseAppTaskErrorCategory/</loc>
-         <lastmod>2026-12-30</lastmod>
-    </url>
-    <url>
-         <loc>https://uipath.github.io/uipath-typescript/api/enumerations/CaseAppTaskExitReason/</loc>
-         <lastmod>2026-12-30</lastmod>
-    </url>
-    <url>
-         <loc>https://uipath.github.io/uipath-typescript/api/enumerations/CaseAppTaskState/</loc>
-         <lastmod>2026-12-30</lastmod>
-    </url>
-    <url>
          <loc>https://uipath.github.io/uipath-typescript/api/enumerations/CaseInstanceElementType/</loc>
          <lastmod>2026-12-30</lastmod>
     </url>
@@ -1729,75 +1701,11 @@
          <lastmod>2026-12-30</lastmod>
     </url>
     <url>
-         <loc>https://uipath.github.io/uipath-typescript/api/interfaces/CaseAppAdhocTask/</loc>
-         <lastmod>2026-12-30</lastmod>
-    </url>
-    <url>
-         <loc>https://uipath.github.io/uipath-typescript/api/interfaces/CaseAppAdhocTaskStage/</loc>
-         <lastmod>2026-12-30</lastmod>
-    </url>
-    <url>
          <loc>https://uipath.github.io/uipath-typescript/api/interfaces/CaseAppConfig/</loc>
          <lastmod>2026-12-30</lastmod>
     </url>
     <url>
-         <loc>https://uipath.github.io/uipath-typescript/api/interfaces/CaseAppGetSlaSummaryResponse/</loc>
-         <lastmod>2026-12-30</lastmod>
-    </url>
-    <url>
-         <loc>https://uipath.github.io/uipath-typescript/api/interfaces/CaseAppGetStagesResponse/</loc>
-         <lastmod>2026-12-30</lastmod>
-    </url>
-    <url>
-         <loc>https://uipath.github.io/uipath-typescript/api/interfaces/CaseAppGetStatusResponse/</loc>
-         <lastmod>2026-12-30</lastmod>
-    </url>
-    <url>
-         <loc>https://uipath.github.io/uipath-typescript/api/interfaces/CaseAppGetVariablesOptions/</loc>
-         <lastmod>2026-12-30</lastmod>
-    </url>
-    <url>
-         <loc>https://uipath.github.io/uipath-typescript/api/interfaces/CaseAppGetVariablesResponse/</loc>
-         <lastmod>2026-12-30</lastmod>
-    </url>
-    <url>
-         <loc>https://uipath.github.io/uipath-typescript/api/interfaces/CaseAppIncidentGetResponse/</loc>
-         <lastmod>2026-12-30</lastmod>
-    </url>
-    <url>
-         <loc>https://uipath.github.io/uipath-typescript/api/interfaces/CaseAppMilestoneStatus/</loc>
-         <lastmod>2026-12-30</lastmod>
-    </url>
-    <url>
          <loc>https://uipath.github.io/uipath-typescript/api/interfaces/CaseAppOverview/</loc>
-         <lastmod>2026-12-30</lastmod>
-    </url>
-    <url>
-         <loc>https://uipath.github.io/uipath-typescript/api/interfaces/CaseAppSelectStageOptions/</loc>
-         <lastmod>2026-12-30</lastmod>
-    </url>
-    <url>
-         <loc>https://uipath.github.io/uipath-typescript/api/interfaces/CaseAppStage/</loc>
-         <lastmod>2026-12-30</lastmod>
-    </url>
-    <url>
-         <loc>https://uipath.github.io/uipath-typescript/api/interfaces/CaseAppStageStatus/</loc>
-         <lastmod>2026-12-30</lastmod>
-    </url>
-    <url>
-         <loc>https://uipath.github.io/uipath-typescript/api/interfaces/CaseAppTaskError/</loc>
-         <lastmod>2026-12-30</lastmod>
-    </url>
-    <url>
-         <loc>https://uipath.github.io/uipath-typescript/api/interfaces/CaseAppTaskStatus/</loc>
-         <lastmod>2026-12-30</lastmod>
-    </url>
-    <url>
-         <loc>https://uipath.github.io/uipath-typescript/api/interfaces/CaseAppTriggerAdhocTaskOptions/</loc>
-         <lastmod>2026-12-30</lastmod>
-    </url>
-    <url>
-         <loc>https://uipath.github.io/uipath-typescript/api/interfaces/CaseAppVariable/</loc>
          <lastmod>2026-12-30</lastmod>
     </url>
     <url>

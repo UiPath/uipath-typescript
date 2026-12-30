@@ -33,12 +33,10 @@ await items[0].close({ comment: 'Resolved' });
 
 **Method behavior with `useCaseAppRoutes: true`**
 
-| Methods                                                                                                     | Behavior                                                  |
-| ----------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
-| `getAll`, `getById`, `getStages`, `close`, `reopen`, `updatePriority`, `sendMessage`, `getExecutionHistory` | Call the Case App routes                                  |
-| `pause`, `resume`                                                                                           | Throw a `ValidationError` — no Case App route exists      |
-| `getVariables`                                                                                              | Throws a `ValidationError` — use `getVariablesForCaseApp` |
-| Methods ending in `ForCaseApp`                                                                              | Always call the Case App routes, whatever the option      |
+| Methods                                                                                                     | Behavior                                                        |
+| ----------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| `getAll`, `getById`, `getStages`, `close`, `reopen`, `updatePriority`, `sendMessage`, `getExecutionHistory` | Call the Case App routes                                        |
+| `pause`, `resume`, `getVariables`                                                                           | Throw a `ValidationError` — no equivalent Case App route exists |
 
 Note
 
@@ -147,38 +145,6 @@ const page5 = await caseInstances.getActionTasks(
 );
 ```
 
-### getAdhocTasksForCaseApp()
-
-> **getAdhocTasksForCaseApp**(`instanceId`: `string`, `folderKey`: `string`): `Promise`\<`CaseAppAdhocTaskStage`[]>
-
-**`Experimental`**
-
-Gets the ad-hoc tasks the caller can trigger on a running case instance, grouped by stage.
-
-Warning
-
-Preview: This method is experimental and may change or be removed in future releases.
-
-Only stages the caller holds `Cases.RunAdhocTasks` on are returned, so every task listed can be passed to `triggerAdhocTaskForCaseApp`. A caller whose grants cover no ad-hoc task gets an empty array.
-
-#### Parameters
-
-- `instanceId`: `string` — ID of the case instance
-- `folderKey`: `string` — Key of the folder the case instance lives in
-
-#### Returns
-
-`Promise`\<`CaseAppAdhocTaskStage`[]>
-
-Promise resolving to an array of [CaseAppAdhocTaskStage](../CaseAppAdhocTaskStage/)
-
-#### Example
-
-```
-const stages = await caseInstances.getAdhocTasksForCaseApp('<instanceId>', '<folderKey>');
-stages.forEach(stage => stage.tasks.forEach(task => console.log(stage.stageLabel, task.taskName)));
-```
-
 ### getAll()
 
 > **getAll**\<`T`>(`options?`: `T`): `Promise`\<`T` *extends* `HasPaginationOptions`\<`T`> ? `PaginatedResponse`\<`CaseInstanceGetResponse`> : `NonPaginatedResponse`\<`CaseInstanceGetResponse`>>
@@ -268,37 +234,6 @@ const instance = await caseInstances.getById(
 console.log(`Status: ${instance.latestRunStatus}`);
 ```
 
-### getCaseJsonForCaseApp()
-
-> **getCaseJsonForCaseApp**(`instanceId`: `string`, `folderKey`: `string`): `Promise`\<`Record`\<`string`, `unknown`>>
-
-**`Experimental`**
-
-Gets the case plan of a case instance — the JSON document the case was designed with.
-
-Warning
-
-Preview: This method is experimental and may change or be removed in future releases.
-
-Returned exactly as stored in the package, so its shape follows the case designer's schema. Requires `Cases.ViewSummary` on the case.
-
-#### Parameters
-
-- `instanceId`: `string` — ID of the case instance
-- `folderKey`: `string` — Key of the folder the case instance lives in
-
-#### Returns
-
-`Promise`\<`Record`\<`string`, `unknown`>>
-
-Promise resolving to the case plan as a `Record<string, unknown>`
-
-#### Example
-
-```
-const casePlan = await caseInstances.getCaseJsonForCaseApp('<instanceId>', '<folderKey>');
-```
-
 ### getExecutionHistory()
 
 > **getExecutionHistory**(`instanceId`: `string`, `folderKey`: `string`, `options?`: `CaseInstanceGetExecutionHistoryOptions`): `Promise`\<`CaseInstanceExecutionHistoryResponse`>
@@ -341,38 +276,6 @@ if (history.elementExecutions) {
 const tasks = await caseInstances.getExecutionHistory(<instanceId>, <folderKey>, {
   elementTypes: [CaseInstanceElementType.Hitl, CaseInstanceElementType.Agent]
 });
-```
-
-### getIncidentsForCaseApp()
-
-> **getIncidentsForCaseApp**(`instanceId`: `string`, `folderKey`: `string`): `Promise`\<`CaseAppIncidentGetResponse`[]>
-
-**`Experimental`**
-
-Gets the incidents raised on a case instance, across all of its runs.
-
-Warning
-
-Preview: This method is experimental and may change or be removed in future releases.
-
-Requires `Cases.ViewSummary` on the case.
-
-#### Parameters
-
-- `instanceId`: `string` — ID of the case instance
-- `folderKey`: `string` — Key of the folder the case instance lives in
-
-#### Returns
-
-`Promise`\<`CaseAppIncidentGetResponse`[]>
-
-Promise resolving to an array of [CaseAppIncidentGetResponse](../CaseAppIncidentGetResponse/)
-
-#### Example
-
-```
-const incidents = await caseInstances.getIncidentsForCaseApp('<instanceId>', '<folderKey>');
-incidents.forEach(incident => console.log(incident.errorCode, incident.errorMessage));
 ```
 
 ### getSlaSummary()
@@ -425,38 +328,6 @@ if (page1.hasNextPage) {
 const page3 = await caseInstances.getSlaSummary({ jumpToPage: 3, pageSize: 25 });
 ```
 
-### getSlaSummaryForCaseApp()
-
-> **getSlaSummaryForCaseApp**(`instanceId`: `string`, `folderKey`: `string`): `Promise`\<`CaseAppGetSlaSummaryResponse`>
-
-**`Experimental`**
-
-Gets the case-level SLA summary of a case instance: its due time, SLA status and escalation state.
-
-Warning
-
-Preview: This method is experimental and may change or be removed in future releases.
-
-Requires `Cases.ViewSummary` on the case; a grant on a single stage is not enough.
-
-#### Parameters
-
-- `instanceId`: `string` — ID of the case instance
-- `folderKey`: `string` — Key of the folder the case instance lives in
-
-#### Returns
-
-`Promise`\<`CaseAppGetSlaSummaryResponse`>
-
-Promise resolving to [CaseAppGetSlaSummaryResponse](../CaseAppGetSlaSummaryResponse/)
-
-#### Example
-
-```
-const summary = await caseInstances.getSlaSummaryForCaseApp('<instanceId>', '<folderKey>');
-console.log(summary.slaStatus, summary.slaDueTime);
-```
-
 ### getStages()
 
 > **getStages**(`caseInstanceId`: `string`, `folderKey`: `string`): `Promise`\<`CaseGetStageResponse`[]>
@@ -501,39 +372,6 @@ for (const stage of stages) {
 }
 ```
 
-### getStagesForCaseApp()
-
-> **getStagesForCaseApp**(`instanceId`: `string`, `folderKey`: `string`): `Promise`\<`CaseAppGetStagesResponse`>
-
-**`Experimental`**
-
-Gets each stage of a case instance with its latest status and runtime SLA.
-
-Warning
-
-Preview: This method is experimental and may change or be removed in future releases.
-
-Requires `Cases.View`.
-
-#### Parameters
-
-- `instanceId`: `string` — ID of the case instance
-- `folderKey`: `string` — Key of the folder the case instance lives in
-
-#### Returns
-
-`Promise`\<`CaseAppGetStagesResponse`>
-
-Promise resolving to [CaseAppGetStagesResponse](../CaseAppGetStagesResponse/)
-
-#### Example
-
-```
-// First, get case instances with caseInstances.getAll({ folderKey: '<folderKey>' })
-const { stages } = await caseInstances.getStagesForCaseApp('<instanceId>', '<folderKey>');
-stages.forEach(stage => console.log(stage.name, stage.latestStatus, stage.slaStatus));
-```
-
 ### getStagesSlaSummary()
 
 > **getStagesSlaSummary**(`options?`: `CaseInstanceStageSLAOptions`): `Promise`\<`CaseInstanceStageSLAResponse`[]>
@@ -574,48 +412,6 @@ const instance = await caseInstances.getById('<instanceId>', '<folderKey>');
 const stagesSla = await instance.getStagesSlaSummary();
 ```
 
-### getStatusForCaseApp()
-
-> **getStatusForCaseApp**(`instanceId`: `string`, `folderKey`: `string`): `Promise`\<`CaseAppGetStatusResponse`>
-
-**`Experimental`**
-
-Gets what has happened in a case instance so far: the stages it entered, the runs of its tasks and the milestones it reached.
-
-Warning
-
-Preview: This method is experimental and may change or be removed in future releases.
-
-Requires `Cases.ViewSummary` on the case.
-
-#### Parameters
-
-- `instanceId`: `string` — ID of the case instance
-- `folderKey`: `string` — Key of the folder the case instance lives in
-
-#### Returns
-
-`Promise`\<`CaseAppGetStatusResponse`>
-
-Promise resolving to [CaseAppGetStatusResponse](../CaseAppGetStatusResponse/)
-
-#### Examples
-
-```
-const { stages, tasks, milestones } = await caseInstances.getStatusForCaseApp('<instanceId>', '<folderKey>');
-stages.forEach(stage => console.log(stage.name, stage.status, stage.lastUpdatedTime));
-milestones.forEach(milestone => console.log(milestone.name, milestone.type));
-```
-
-```
-import { CaseAppTaskExitReason } from '@uipath/uipath-typescript/cases';
-
-// Tasks that failed
-const { tasks } = await caseInstances.getStatusForCaseApp('<instanceId>', '<folderKey>');
-const failed = tasks.filter(task => task.reason === CaseAppTaskExitReason.Failed);
-failed.forEach(task => console.log(task.name, task.error?.code));
-```
-
 ### getVariables()
 
 > **getVariables**(`instanceId`: `string`, `folderKey`: `string`, `options?`: `CaseInstanceGetVariablesOptions`): `Promise`\<`CaseInstanceGetVariablesResponse`>
@@ -624,7 +420,7 @@ Get global variables for a case instance
 
 Returns the case instance's elements with their inputs/outputs and the global variables enriched with metadata (name, type, source element) parsed from the case's BPMN definition.
 
-Throws a `ValidationError` with Case App routes; use `getVariablesForCaseApp` there.
+Throws a `ValidationError` with Case App routes, which have no equivalent route for this operation.
 
 #### Parameters
 
@@ -664,44 +460,6 @@ const stageVariables = await caseInstances.getVariables(
 // Or using the bound method on a retrieved instance
 const instance = await caseInstances.getById('<instanceId>', '<folderKey>');
 const instanceVariables = await instance.getVariables();
-```
-
-### getVariablesForCaseApp()
-
-> **getVariablesForCaseApp**(`instanceId`: `string`, `folderKey`: `string`, `options?`: `CaseAppGetVariablesOptions`): `Promise`\<`CaseAppGetVariablesResponse`>
-
-**`Experimental`**
-
-Gets the variables of a case instance, with the name and type each has in the case design.
-
-Warning
-
-Preview: This method is experimental and may change or be removed in future releases.
-
-Requires permission to view apps in the folder rather than a Case persona grant. Secret values are masked.
-
-#### Parameters
-
-- `instanceId`: `string` — ID of the case instance
-- `folderKey`: `string` — Key of the folder the case instance lives in
-- `options?`: `CaseAppGetVariablesOptions` — Optional parent element to scope the variables to
-
-#### Returns
-
-`Promise`\<`CaseAppGetVariablesResponse`>
-
-Promise resolving to [CaseAppGetVariablesResponse](../CaseAppGetVariablesResponse/)
-
-#### Examples
-
-```
-const { globalVariables } = await caseInstances.getVariablesForCaseApp('<instanceId>', '<folderKey>');
-globalVariables.forEach(variable => console.log(variable.name, variable.type, variable.value));
-```
-
-```
-// Variables of one parent element
-await caseInstances.getVariablesForCaseApp('<instanceId>', '<folderKey>', { parentElementId: '<elementId>' });
 ```
 
 ### pause()
@@ -807,43 +565,6 @@ Throws a `ValidationError` with Case App routes, which have no route for this op
 
 Promise resolving to operation result with instance data
 
-### selectStageForCaseApp()
-
-> **selectStageForCaseApp**(`instanceId`: `string`, `folderKey`: `string`, `stageName`: `string`, `options?`: `CaseAppSelectStageOptions`): `Promise`\<`void`>
-
-**`Experimental`**
-
-Selects the next stage of a running case instance that is waiting for a user to choose one.
-
-Warning
-
-Preview: This method is experimental and may change or be removed in future releases.
-
-`stageName` is matched case-sensitively against the case plan's stage labels; an unknown name, or a stage that is not user-selectable, is rejected as not found. Requires `Cases.SelectStage` on the case. Resolves once the selection is sent, not once the case has transitioned.
-
-#### Parameters
-
-- `instanceId`: `string` — ID of the case instance
-- `folderKey`: `string` — Key of the folder the case instance lives in
-- `stageName`: `string` — Label of the stage to select
-- `options?`: `CaseAppSelectStageOptions` — Which waiting stage receives the selection, when several are waiting
-
-#### Returns
-
-`Promise`\<`void`>
-
-Promise resolving when the selection is accepted
-
-#### Examples
-
-```
-await caseInstances.selectStageForCaseApp('<instanceId>', '<folderKey>', 'Review');
-```
-
-```
-await caseInstances.selectStageForCaseApp('<instanceId>', '<folderKey>', 'Review', { waitingStageId: '<stageId>' });
-```
-
 ### sendMessage()
 
 > **sendMessage**(`instanceId`: `string`, `folderKey`: `string`, `name`: `string`, `options?`: `CaseInstanceSendMessageOptions`): `Promise`\<`void`>
@@ -894,46 +615,6 @@ await instance.sendMessage(
   CaseInstanceMessageName.UserAdhocTrigger,
   { itemData: { taskNames: ['Approve Invoice'] } }
 );
-```
-
-### triggerAdhocTaskForCaseApp()
-
-> **triggerAdhocTaskForCaseApp**(`instanceId`: `string`, `folderKey`: `string`, `taskName`: `string`, `options?`: `CaseAppTriggerAdhocTaskOptions`): `Promise`\<`void`>
-
-**`Experimental`**
-
-Triggers one ad-hoc (manually-triggered) task on a running case instance.
-
-Warning
-
-Preview: This method is experimental and may change or be removed in future releases.
-
-`taskName` is matched case-sensitively against the case plan; an unknown or non-ad-hoc name is rejected as not found. Requires `Cases.RunAdhocTasks` on the stage that owns the task. Resolves once the trigger is accepted, not once the task has run.
-
-#### Parameters
-
-- `instanceId`: `string` — ID of the case instance
-- `folderKey`: `string` — Key of the folder the case instance lives in
-- `taskName`: `string` — Case plan name of the task, as returned by `getAdhocTasksForCaseApp`
-- `options?`: `CaseAppTriggerAdhocTaskOptions` — Optional input handed to the task
-
-#### Returns
-
-`Promise`\<`void`>
-
-Promise resolving when the trigger is accepted
-
-#### Examples
-
-```
-// First, list triggerable tasks with caseInstances.getAdhocTasksForCaseApp('<instanceId>', '<folderKey>')
-await caseInstances.triggerAdhocTaskForCaseApp('<instanceId>', '<folderKey>', 'Request Documents');
-```
-
-```
-await caseInstances.triggerAdhocTaskForCaseApp('<instanceId>', '<folderKey>', 'Request Documents', {
-  taskInput: { reason: 'Missing proof of address' },
-});
 ```
 
 ### updatePriority()
