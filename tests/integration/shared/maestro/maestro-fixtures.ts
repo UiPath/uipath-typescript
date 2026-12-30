@@ -230,9 +230,9 @@ export async function waitForRerun({ instanceId, folderKey, completedTime }: Pic
 export async function cancelIfActive(instanceId: string, folderKey: string = fixtureFolderKey()): Promise<void> {
   const { processInstances } = getServices();
   try {
-    const { latestRunStatus } = await processInstances.getById(instanceId, folderKey);
+    const { latestRunStatus } = await runOperation(() => processInstances.getById(instanceId, folderKey));
     if (!ENDED_STATUSES.includes(latestRunStatus) && latestRunStatus !== InstanceStatus.CANCELING) {
-      await processInstances.cancel(instanceId, folderKey);
+      await runOperation(() => processInstances.cancel(instanceId, folderKey));
     }
   } catch (error) {
     console.warn(`Could not clean up instance ${instanceId}:`, error);
