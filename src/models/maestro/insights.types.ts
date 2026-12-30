@@ -37,8 +37,7 @@ export interface GetTopRunCountResponse extends GetTopBaseResponse {
 /**
  * Response for the top failure count Insights endpoint
  *
- * This ranking is per package, so `processKey` is only set when the call filters by `processKey`;
- * otherwise it is `null` at runtime.
+ * This ranking is per package, so `processKey` is `null` at runtime unless the call filters by `processKey`.
  */
 export interface GetTopFaultedCountResponse extends GetTopBaseResponse {
   /** Number of faulted instances in the given time range */
