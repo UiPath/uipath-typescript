@@ -269,7 +269,7 @@ describeIntegration('Maestro Case Instances - Integration Tests', 'both', modes,
     });
 
     it('getSlaSummary should return the summary of one case', async () => {
-      const { items } = await getServices().caseInstances.getSlaSummary({ caseInstanceId, pageSize: 5 });
+      const { items } = await runOperation(() => getServices().caseInstances.getSlaSummary({ caseInstanceId, pageSize: 5 }));
 
       for (const item of expectRows(items)) {
         expect(item).toMatchObject({ caseInstanceId, folderKey });
@@ -279,7 +279,7 @@ describeIntegration('Maestro Case Instances - Integration Tests', 'both', modes,
     }, SLA_TIMEOUT_MS);
 
     it('getStagesSlaSummary should return the stages of one case', async () => {
-      const rows = await getServices().caseInstances.getStagesSlaSummary({ caseInstanceId });
+      const rows = await runOperation(() => getServices().caseInstances.getStagesSlaSummary({ caseInstanceId }));
 
       expect(rows.map((row) => row.caseInstanceId)).toEqual([caseInstanceId]);
       // The route can also list entries with an empty name, so only the stage itself is checked by name

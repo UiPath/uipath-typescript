@@ -21,6 +21,7 @@ import {
   expectNumbers,
   expectRows,
   insightsWindow,
+  runOperation,
   statsRequest,
 } from './maestro-fixtures';
 
@@ -66,7 +67,7 @@ export function describeInsights({ authMode, service, processKey, faults }: Insi
 
     it('getTopRunCount should count the runs of the process', async () => {
       const { startTime, endTime } = insightsWindow();
-      const rows = await service().getTopRunCount(startTime, endTime, { processKey: processKey() });
+      const rows = await runOperation(() => service().getTopRunCount(startTime, endTime, { processKey: processKey() }));
 
       for (const row of expectRows(rows)) {
         expect(row.processKey).toBe(processKey());
@@ -78,7 +79,7 @@ export function describeInsights({ authMode, service, processKey, faults }: Insi
 
     it('getTopExecutionDuration should total the duration of the process', async () => {
       const { startTime, endTime } = insightsWindow();
-      const rows = await service().getTopExecutionDuration(startTime, endTime, { processKey: processKey() });
+      const rows = await runOperation(() => service().getTopExecutionDuration(startTime, endTime, { processKey: processKey() }));
 
       for (const row of expectRows(rows)) {
         expect(row.processKey).toBe(processKey());
@@ -89,7 +90,7 @@ export function describeInsights({ authMode, service, processKey, faults }: Insi
 
     it('getTopFaultedCount should count the faulted runs under the SDK field name', async () => {
       const { startTime, endTime } = insightsWindow();
-      const rows = await service().getTopFaultedCount(startTime, endTime, { processKey: processKey() });
+      const rows = await runOperation(() => service().getTopFaultedCount(startTime, endTime, { processKey: processKey() }));
 
       for (const row of failureRows(rows)) {
         // The route leaves processKey null, so it comes from the filter
@@ -103,7 +104,7 @@ export function describeInsights({ authMode, service, processKey, faults }: Insi
 
     it('getTopElementFailedCount should count the failed elements under the SDK field name', async () => {
       const { startTime, endTime } = insightsWindow();
-      const rows = await service().getTopElementFailedCount(startTime, endTime, { processKey: processKey() });
+      const rows = await runOperation(() => service().getTopElementFailedCount(startTime, endTime, { processKey: processKey() }));
 
       for (const row of failureRows(rows)) {
         expect(row.processKey).toBe(processKey());
@@ -116,7 +117,7 @@ export function describeInsights({ authMode, service, processKey, faults }: Insi
 
     it('getInstanceStatusTimeline should count the ended instances per bucket', async () => {
       const { startTime, endTime } = insightsWindow();
-      const rows = await service().getInstanceStatusTimeline(startTime, endTime, { processKeys: [processKey()] });
+      const rows = await runOperation(() => service().getInstanceStatusTimeline(startTime, endTime, { processKeys: [processKey()] }));
 
       for (const row of expectRows(rows)) {
         expect(row.startTime).toBeTruthy();
@@ -127,7 +128,7 @@ export function describeInsights({ authMode, service, processKey, faults }: Insi
 
     it('getIncidentsTimeline should count the incidents per bucket', async () => {
       const { startTime, endTime } = insightsWindow();
-      const rows = await service().getIncidentsTimeline(startTime, endTime, { processKeys: [processKey()] });
+      const rows = await runOperation(() => service().getIncidentsTimeline(startTime, endTime, { processKeys: [processKey()] }));
 
       for (const row of failureRows(rows)) {
         expect(row.startTime).toBeTruthy();
@@ -137,7 +138,7 @@ export function describeInsights({ authMode, service, processKey, faults }: Insi
     });
 
     it('getElementStats should report counts and durations per element', async () => {
-      const rows = await service().getElementStats(request);
+      const rows = await runOperation(() => service().getElementStats(request));
 
       for (const row of expectRows(rows)) {
         expect(row.elementId).toBeTruthy();
@@ -146,7 +147,7 @@ export function describeInsights({ authMode, service, processKey, faults }: Insi
     });
 
     it('getInstanceStats should report counts and durations under the SDK field names', async () => {
-      const stats = await service().getInstanceStats(request);
+      const stats = await runOperation(() => service().getInstanceStats(request));
 
       expectNumbers(stats, [...INSTANCE_COUNT_FIELDS, ...DURATION_FIELDS]);
       expect(stats.totalCount).toBeGreaterThan(0);
