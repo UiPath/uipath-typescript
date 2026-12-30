@@ -4802,35 +4802,16 @@ the final input. The client executes the tool locally and returns the result via
 <a id="__codelineno-1-35" name="__codelineno-1-35" href="#__codelineno-1-35"></a><span class="p">});</span>
 </code></pre></div>
 <h2 id="local-robot-tool-calls">Local robot tool calls<a class="headerlink" href="#local-robot-tool-calls" title="Permanent link">&para;</a></h2>
-<p>An agent's process tools can run on the user's own machine, on their local robot
-(UiPath Assistant), instead of on a server robot. Agents that have such tools return
-<code>hasLocalRobotTools: true</code> from <code>getById()</code>.</p>
-<p>Local robot tool calls use the client-side tool events and are identified by
-<code>localExecution</code> on the tool call start event, which names the process to run. The server
-sends them only in exchanges started with <code>localRobotAvailable: true</code>, which a client sends
-after confirming Assistant is running. The client runs the process when it receives
-<code>onExecutingToolCall</code> and ends the tool call with the result. When it can't start the
-process locally (Assistant closed, the user didn't allow the site, or the process isn't on
-the robot), it ends the tool call with <code>localExecutionUnavailable: true</code>; the agent then runs the process
-on the server in a new, ordinary server-side tool call. A process that starts and then fails
-ends with the error and is not retried on the server.</p>
-<p>In a browser, start the session with <code>localRobot: agent.hasLocalRobotTools</code> and the session
-does all of the above through Robot.js. The rest of your code stays the same:
-<code>session.startExchange()</code> adds <code>localRobotAvailable</code> when Assistant is running, and
-<code>exchange.sendExchangeEnd()</code> cancels open local robot tool calls first. Your <code>onToolCallEnd</code>
-handlers receive the ends the session sends, even without <code>echo: true</code>. Client-side tool
-handlers of your own should skip tool calls that have <code>localExecution</code>.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="kd">const</span><span class="w"> </span><span class="nx">agent</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">await</span><span class="w"> </span><span class="nx">conversationalAgent</span><span class="p">.</span><span class="nx">getById</span><span class="p">(</span><span class="o">&lt;</span><span class="nx">agentId</span><span class="o">&gt;</span><span class="p">,</span><span class="w"> </span><span class="o">&lt;</span><span class="nx">folderId</span><span class="o">&gt;</span><span class="p">);</span>
-<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="kd">const</span><span class="w"> </span><span class="nx">conversation</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">await</span><span class="w"> </span><span class="nx">agent</span><span class="p">.</span><span class="nx">conversations</span><span class="p">.</span><span class="nx">create</span><span class="p">({</span><span class="w"> </span><span class="nx">label</span><span class="o">:</span><span class="w"> </span><span class="s1">&#39;Local Robot Demo&#39;</span><span class="w"> </span><span class="p">});</span>
-<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="kd">const</span><span class="w"> </span><span class="nx">session</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">conversation</span><span class="p">.</span><span class="nx">startSession</span><span class="p">({</span><span class="w"> </span><span class="nx">localRobot</span><span class="o">:</span><span class="w"> </span><span class="kt">agent.hasLocalRobotTools</span><span class="w"> </span><span class="p">});</span>
-<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a>
-<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="nx">session</span><span class="p">.</span><span class="nx">onSessionStarted</span><span class="p">(</span><span class="k">async</span><span class="w"> </span><span class="p">()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
-<a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="w">  </span><span class="kd">const</span><span class="w"> </span><span class="nx">exchange</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">session</span><span class="p">.</span><span class="nx">startExchange</span><span class="p">();</span>
-<a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="w">  </span><span class="k">await</span><span class="w"> </span><span class="nx">exchange</span><span class="p">.</span><span class="nx">sendMessageWithContentPart</span><span class="p">({</span><span class="w"> </span><span class="nx">data</span><span class="o">:</span><span class="w"> </span><span class="s1">&#39;Create the invoice for ACME&#39;</span><span class="w"> </span><span class="p">});</span>
-<a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a>
-<a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a><span class="w">  </span><span class="c1">// Stop: cancels open local robot tool calls, then ends the exchange</span>
-<a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a><span class="w">  </span><span class="nx">stopButton</span><span class="p">.</span><span class="nx">onclick</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">exchange</span><span class="p">.</span><span class="nx">sendExchangeEnd</span><span class="p">();</span>
-<a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a><span class="p">});</span>
+<p>Agents with <code>hasLocalRobotTools: true</code> (from <code>getById()</code>) can run process tools on the user's
+own robot (UiPath Assistant) instead of a server robot. In a browser, pass that flag to
+<code>startSession</code> and the SDK handles it with the usual session calls:
+- <code>session.startExchange()</code> tells the agent whether Assistant is running.
+- The session runs each local robot tool call (its start event has <code>localExecution</code>) and ends
+  it with the result. If the process can't start locally, the agent runs it on the server.
+- <code>exchange.sendExchangeEnd()</code> and ending the session cancel open local robot tool calls.
+- <code>onToolCallEnd</code> handlers receive those ends, even without <code>echo: true</code>.</p>
+<p>If your app handles client-side tools itself, skip tool calls that have <code>localExecution</code>.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="kd">const</span><span class="w"> </span><span class="nx">session</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">conversation</span><span class="p">.</span><span class="nx">startSession</span><span class="p">({</span><span class="w"> </span><span class="nx">localRobot</span><span class="o">:</span><span class="w"> </span><span class="kt">agent.hasLocalRobotTools</span><span class="w"> </span><span class="p">});</span>
 </code></pre></div>
 <h2 id="app-scoped-authentication-anonymous-sign-in-free-chat">App-scoped authentication (anonymous, sign-in-free chat)<a class="headerlink" href="#app-scoped-authentication-anonymous-sign-in-free-chat" title="Permanent link">&para;</a></h2>
 <p>Conversational Agents can be driven with an <strong>app-scoped token</strong> — one issued to an

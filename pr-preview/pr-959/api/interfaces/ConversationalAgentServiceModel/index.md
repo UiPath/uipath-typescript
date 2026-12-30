@@ -131,24 +131,17 @@ session.onSessionStarted(() => {
 
 ## Local robot tool calls
 
-An agent's process tools can run on the user's own machine, on their local robot (UiPath Assistant), instead of on a server robot. Agents that have such tools return `hasLocalRobotTools: true` from `getById()`.
+Agents with `hasLocalRobotTools: true` (from `getById()`) can run process tools on the user's own robot (UiPath Assistant) instead of a server robot. In a browser, pass that flag to `startSession` and the SDK handles it with the usual session calls:
 
-Local robot tool calls use the client-side tool events and are identified by `localExecution` on the tool call start event, which names the process to run. The server sends them only in exchanges started with `localRobotAvailable: true`, which a client sends after confirming Assistant is running. The client runs the process when it receives `onExecutingToolCall` and ends the tool call with the result. When it can't start the process locally (Assistant closed, the user didn't allow the site, or the process isn't on the robot), it ends the tool call with `localExecutionUnavailable: true`; the agent then runs the process on the server in a new, ordinary server-side tool call. A process that starts and then fails ends with the error and is not retried on the server.
+- `session.startExchange()` tells the agent whether Assistant is running.
+- The session runs each local robot tool call (its start event has `localExecution`) and ends it with the result. If the process can't start locally, the agent runs it on the server.
+- `exchange.sendExchangeEnd()` and ending the session cancel open local robot tool calls.
+- `onToolCallEnd` handlers receive those ends, even without `echo: true`.
 
-In a browser, start the session with `localRobot: agent.hasLocalRobotTools` and the session does all of the above through Robot.js. The rest of your code stays the same: `session.startExchange()` adds `localRobotAvailable` when Assistant is running, and `exchange.sendExchangeEnd()` cancels open local robot tool calls first. Your `onToolCallEnd` handlers receive the ends the session sends, even without `echo: true`. Client-side tool handlers of your own should skip tool calls that have `localExecution`.
+If your app handles client-side tools itself, skip tool calls that have `localExecution`.
 
 ```
-const agent = await conversationalAgent.getById(<agentId>, <folderId>);
-const conversation = await agent.conversations.create({ label: 'Local Robot Demo' });
 const session = conversation.startSession({ localRobot: agent.hasLocalRobotTools });
-
-session.onSessionStarted(async () => {
-  const exchange = session.startExchange();
-  await exchange.sendMessageWithContentPart({ data: 'Create the invoice for ACME' });
-
-  // Stop: cancels open local robot tool calls, then ends the exchange
-  stopButton.onclick = () => exchange.sendExchangeEnd();
-});
 ```
 
 ## App-scoped authentication (anonymous, sign-in-free chat)
