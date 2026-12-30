@@ -11,7 +11,7 @@ import { ProcessIncidentStatus, ProcessIncidentType, ProcessIncidentSeverity, De
 /**
  * SLA status of a case or stage, as the Case App routes report it.
  *
- * @internal
+ * @experimental
  */
 export enum CaseAppSlaStatus {
   /** Within the SLA deadline */
@@ -29,7 +29,7 @@ export enum CaseAppSlaStatus {
 /**
  * Coarse state of a case, as the Case App SLA summary reports it.
  *
- * @internal
+ * @experimental
  */
 export enum CaseAppState {
   /** Pending, running, retrying, resuming or upgrading */
@@ -47,7 +47,7 @@ export enum CaseAppState {
 /**
  * Latest status and runtime SLA of one stage of a case instance.
  *
- * @internal
+ * @experimental
  */
 export interface CaseAppStage {
   /** Stage element id */
@@ -70,7 +70,7 @@ export interface CaseAppStage {
 /**
  * Per-stage status and SLA for a case instance.
  *
- * @internal
+ * @experimental
  */
 export interface CaseAppGetStagesResponse {
   caseInstanceId: string;
@@ -80,7 +80,7 @@ export interface CaseAppGetStagesResponse {
 /**
  * Case-level SLA summary for a case instance.
  *
- * @internal
+ * @experimental
  */
 export interface CaseAppGetSlaSummaryResponse {
   caseInstanceId: string;
@@ -106,7 +106,7 @@ export interface CaseAppGetSlaSummaryResponse {
 /**
  * An incident raised on a case instance.
  *
- * @internal
+ * @experimental
  */
 export interface CaseAppIncidentGetResponse {
   id: string;
@@ -142,7 +142,7 @@ export interface CaseAppIncidentGetResponse {
 /**
  * An ad-hoc task the caller can trigger.
  *
- * @internal
+ * @experimental
  */
 export interface CaseAppAdhocTask {
   /** Case plan name — the name `triggerAdhocTaskForCaseApp` takes */
@@ -153,7 +153,7 @@ export interface CaseAppAdhocTask {
 /**
  * A stage and the ad-hoc tasks the caller can trigger in it.
  *
- * @internal
+ * @experimental
  */
 export interface CaseAppAdhocTaskStage {
   stageId: string | null;
@@ -164,7 +164,7 @@ export interface CaseAppAdhocTaskStage {
 /**
  * Options for triggering an ad-hoc task.
  *
- * @internal
+ * @experimental
  */
 export interface CaseAppTriggerAdhocTaskOptions {
   /** Forwarded to the task verbatim; not validated against the task's declared inputs */
@@ -174,7 +174,7 @@ export interface CaseAppTriggerAdhocTaskOptions {
 /**
  * Options for selecting the next stage.
  *
- * @internal
+ * @experimental
  */
 export interface CaseAppSelectStageOptions {
   /** Which waiting stage receives the selection; required when several stages are waiting at once */

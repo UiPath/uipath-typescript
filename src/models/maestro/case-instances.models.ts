@@ -77,6 +77,7 @@ import { TaskGetResponse, TaskGetAllOptions } from '../action-center';
  * | --- | --- |
  * | `getAll`, `getById`, `getStages`, `close`, `reopen`, `updatePriority`, `sendMessage`, `getExecutionHistory` | Call the Case App routes |
  * | `pause`, `resume`, `getVariables` | Throw a `ValidationError` — no equivalent Case App route exists |
+ * | Methods ending in `ForCaseApp` | Always call the Case App routes, whatever the option |
  *
  * !!! note
  *     Methods that rely on the Insights Real-Time Monitoring service (`getSlaSummary`, `getStagesSlaSummary`)
@@ -591,7 +592,11 @@ export interface CaseInstancesServiceModel {
   /**
    * Gets each stage of a case instance with its latest status and runtime SLA.
    *
-   * @internal
+   * @experimental
+   *
+   * /// warning
+   * Preview: This method is experimental and may change or be removed in future releases.
+   * ///
    *
    * Requires `Cases.View`.
    *
@@ -611,7 +616,11 @@ export interface CaseInstancesServiceModel {
   /**
    * Gets the case-level SLA summary of a case instance: its due time, SLA status and escalation state.
    *
-   * @internal
+   * @experimental
+   *
+   * /// warning
+   * Preview: This method is experimental and may change or be removed in future releases.
+   * ///
    *
    * Requires `Cases.ViewSummary` on the case; a grant on a single stage is not enough.
    *
@@ -630,7 +639,11 @@ export interface CaseInstancesServiceModel {
   /**
    * Gets the case plan of a case instance — the JSON document the case was designed with.
    *
-   * @internal
+   * @experimental
+   *
+   * /// warning
+   * Preview: This method is experimental and may change or be removed in future releases.
+   * ///
    *
    * Returned exactly as stored in the package, so its shape follows the case designer's schema.
    * Requires `Cases.ViewSummary` on the case.
@@ -649,7 +662,11 @@ export interface CaseInstancesServiceModel {
   /**
    * Gets the incidents raised on a case instance, across all of its runs.
    *
-   * @internal
+   * @experimental
+   *
+   * /// warning
+   * Preview: This method is experimental and may change or be removed in future releases.
+   * ///
    *
    * Requires `Cases.ViewSummary` on the case.
    *
@@ -668,7 +685,11 @@ export interface CaseInstancesServiceModel {
   /**
    * Gets the ad-hoc tasks the caller can trigger on a running case instance, grouped by stage.
    *
-   * @internal
+   * @experimental
+   *
+   * /// warning
+   * Preview: This method is experimental and may change or be removed in future releases.
+   * ///
    *
    * Only stages the caller holds `Cases.RunAdhocTasks` on are returned, so every task listed can be
    * passed to `triggerAdhocTaskForCaseApp`. A caller whose grants cover no ad-hoc task gets an empty array.
@@ -688,7 +709,11 @@ export interface CaseInstancesServiceModel {
   /**
    * Triggers one ad-hoc (manually-triggered) task on a running case instance.
    *
-   * @internal
+   * @experimental
+   *
+   * /// warning
+   * Preview: This method is experimental and may change or be removed in future releases.
+   * ///
    *
    * `taskName` is matched case-sensitively against the case plan; an unknown or non-ad-hoc name is
    * rejected as not found. Requires `Cases.RunAdhocTasks` on the stage that owns the task. Resolves
@@ -723,7 +748,11 @@ export interface CaseInstancesServiceModel {
   /**
    * Selects the next stage of a running case instance that is waiting for a user to choose one.
    *
-   * @internal
+   * @experimental
+   *
+   * /// warning
+   * Preview: This method is experimental and may change or be removed in future releases.
+   * ///
    *
    * `stageName` is matched case-sensitively against the case plan's stage labels; an unknown name,
    * or a stage that is not user-selectable, is rejected as not found. Requires `Cases.SelectStage`
