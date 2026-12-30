@@ -444,7 +444,7 @@ const filtered = await cases.getTopRunCount(
 
 Get the variables tracked for a case process.
 
-Returns one entry per published version, each listing its variables by name with their type and the element that sets them.
+Returns one entry for the version whose definitions were saved last, or for `packageVersion` when given, listing its variables by name with their type and the element that sets them. The array is empty when no variables are tracked.
 
 #### Parameters
 
@@ -463,15 +463,13 @@ Promise resolving to an array of [CaseGetVariableDefinitionsResponse](../CaseGet
 // First, get case processes with cases.getAll()
 const definitions = await cases.getVariableDefinitions('<processKey>');
 
-for (const { packageVersion, variables } of definitions) {
-  for (const [name, { variableType }] of Object.entries(variables)) {
-    console.log(`${packageVersion}: ${name} (${variableType})`);
-  }
+for (const [name, { variableType }] of Object.entries(definitions[0]?.variables ?? {})) {
+  console.log(`${name} (${variableType})`);
 }
 ```
 
 ```
-// One version, using the bound method on a case
+// A specific version, using the bound method on a case
 const allCases = await cases.getAll();
 const caseItem = allCases[0];
 const definitions = await caseItem.getVariableDefinitions({ packageVersion: caseItem.packageVersions[0] });
