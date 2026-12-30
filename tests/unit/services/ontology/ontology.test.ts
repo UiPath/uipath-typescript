@@ -810,8 +810,13 @@ describe('OntologyService Unit Tests', () => {
   });
 
   describe('getOperation', () => {
-    it('should return the operation with SDK field names', async () => {
-      const raw = createMockRawOperation({ output_schema: null, kind: OntologyOperationKind.Write });
+    it('should return the operation with SDK field names, a write answering its rowsAffected', async () => {
+      const rowsAffected = {
+        type: 'object',
+        properties: { [ONTOLOGY_TEST_CONSTANTS.ROWS_AFFECTED]: { type: 'integer' } },
+        required: [ONTOLOGY_TEST_CONSTANTS.ROWS_AFFECTED],
+      };
+      const raw = createMockRawOperation({ output_schema: rowsAffected, kind: OntologyOperationKind.Write });
       mockApiClient.get.mockResolvedValue(raw);
 
       const result = await service.getOperation(ONTOLOGY_TEST_CONSTANTS.ONTOLOGY_NAME, ONTOLOGY_TEST_CONSTANTS.OPERATION_NAME);
@@ -822,7 +827,24 @@ describe('OntologyService Unit Tests', () => {
       );
       const { input_schema, output_schema, ...rest } = raw;
       expect(result).toEqual({ ...rest, inputSchema: input_schema, outputSchema: output_schema });
-      expect(result.outputSchema).toBeNull();
+      expect(result.outputSchema).toEqual(rowsAffected);
+    });
+
+    it('should keep the element type of an array parameter in items', async () => {
+      const items = { type: 'string', format: 'date' };
+      mockApiClient.get.mockResolvedValue(
+        createMockRawOperation({
+          input_schema: {
+            type: 'object',
+            properties: { [ONTOLOGY_TEST_CONSTANTS.ARRAY_PARAM_NAME]: { type: 'array', items } },
+            required: [ONTOLOGY_TEST_CONSTANTS.ARRAY_PARAM_NAME],
+          },
+        })
+      );
+
+      const result = await service.getOperation(ONTOLOGY_TEST_CONSTANTS.ONTOLOGY_NAME, ONTOLOGY_TEST_CONSTANTS.OPERATION_NAME);
+
+      expect(result.inputSchema?.properties[ONTOLOGY_TEST_CONSTANTS.ARRAY_PARAM_NAME].items).toEqual(items);
     });
 
     it('should URL-encode the operation name', async () => {
@@ -899,6 +921,16 @@ describe('OntologyService Unit Tests', () => {
       expect(result).toEqual(answer);
       expect(result).toHaveProperty(['rows', 0, 'invoice_id'], ONTOLOGY_TEST_CONSTANTS.ROW_ID);
       expect(result).toHaveProperty(['rows', 0, 'Amount'], 1250.5);
+    });
+
+    it('should return a read answer without columns when the operation declares none', async () => {
+      const { columns: _columns, ...answer } = createMockReadAnswer();
+      mockApiClient.post.mockResolvedValue(answer);
+
+      const result = await service.invokeOperation(ONTOLOGY_TEST_CONSTANTS.ONTOLOGY_NAME, ONTOLOGY_TEST_CONSTANTS.OPERATION_NAME);
+
+      expect(result).toEqual(answer);
+      expect(result).not.toHaveProperty('columns');
     });
 
     it('should return the one row of a read that returns one, untouched', async () => {

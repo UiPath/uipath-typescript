@@ -179,6 +179,8 @@ export interface OntologyOperationSchemaProperty {
   format?: string;
   /** What the property holds. */
   description?: string;
+  /** For an `array` parameter, the type of each value it takes. */
+  items?: OntologyOperationSchemaProperty;
 }
 
 /**
@@ -209,7 +211,7 @@ export interface OntologyOperationGetResponse {
   language: OntologyOperationLanguage;
   /** Its parameters, as JSON Schema; pass them to `invokeOperation()` as `params`. */
   inputSchema: OntologyOperationSchema | null;
-  /** The row a read answers, as JSON Schema; null for a write. */
+  /** What it answers, as JSON Schema: the row of a read, or the `rowsAffected` of a write. */
   outputSchema: OntologyOperationSchema | null;
   /** What the service runs: the compiled script, or the SQL statement. */
   statement: string | null;
@@ -227,16 +229,16 @@ export interface OntologyOperationGetResponse {
 export interface OntologyOperationColumn {
   /** Column name, as the operation declares it. */
   name: string;
-  /** Column type, as an XML Schema type such as `xsd:string`, `xsd:decimal` or `xsd:date`. */
-  type: string;
+  /** Column type, as an XML Schema type such as `xsd:string`, `xsd:decimal` or `xsd:date`; absent when the operation does not declare it. */
+  type?: string;
 }
 
 /**
  * What a read operation answers when it returns rows.
  */
 export interface OntologyInvokeReadOperationResponse {
-  /** The columns, in order. */
-  columns: OntologyOperationColumn[];
+  /** The columns, in order; absent when the operation declares none. */
+  columns?: OntologyOperationColumn[];
   /** The rows, each keyed by column name, exactly as the operation answers them; a null value is left out of its row. */
   rows: Record<string, unknown>[];
   /** How many rows there are. */
@@ -249,8 +251,8 @@ export interface OntologyInvokeReadOperationResponse {
  * What a read operation that returns one row answers. No match is a 404, several a 422.
  */
 export interface OntologyInvokeReadOneOperationResponse {
-  /** The columns, in order. */
-  columns: OntologyOperationColumn[];
+  /** The columns, in order; absent when the operation declares none. */
+  columns?: OntologyOperationColumn[];
   /** The row, keyed by column name, exactly as the operation answers it; a null value is left out. */
   row: Record<string, unknown>;
   /** Identifier of the run, for support and tracing. */

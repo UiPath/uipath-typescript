@@ -39,6 +39,8 @@ export const ONTOLOGY_TEST_CONSTANTS = {
   OPERATION_STATEMENT: 'export default { name: "unpaidInvoices" };',
   WRITE_OPERATION_NAME: 'escalateStaleExceptions',
   PARAM_NAME: 'supplierId',
+  ARRAY_PARAM_NAME: 'statuses',
+  ROWS_AFFECTED: 'rowsAffected',
   PARAM_VALUE: 'SUP-014',
   ROW_ID: 'INV-1001',
   TRACE_ID: 'ed4ad94d-0000-0000-0000-000000000001',
