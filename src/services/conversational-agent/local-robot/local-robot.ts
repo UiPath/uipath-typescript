@@ -113,6 +113,10 @@ class LocalRobotSession implements LocalRobotSessionHooks {
     return this.sendingEnds.has(toolCall);
   }
 
+  runsToolCall(toolCall: ToolCallEventHelper): boolean {
+    return this.handledToolCalls.has(toolCall);
+  }
+
   sessionEnding(): void {
     this.cancel([ ...this.openToolCalls.values() ]);
     this.dispose();

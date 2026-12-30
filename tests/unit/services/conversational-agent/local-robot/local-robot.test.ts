@@ -5,6 +5,7 @@ import type { SessionEventHelperImpl } from '@/services/conversational-agent/hel
 import { enableLocalRobot } from '@/services/conversational-agent/local-robot/local-robot';
 import { resetRobotState } from '@/services/conversational-agent/local-robot/robot-runner';
 import { getLocalRobotHooks } from '@/services/conversational-agent/helpers/local-robot-hooks';
+import { ConversationEventInvalidOperationError } from '@/services/conversational-agent/helpers/conversation-event-helper-common';
 import { ASSISTANT_CHECK_TIMEOUT_MS, ASSISTANT_TOKEN_KEY, CONSENT_TIMEOUT_MS, DEFAULT_ASSISTANT_PORT } from '@/utils/constants/local-robot';
 import { LocalRobotUnavailableReason } from '@/models/conversational-agent/conversations/types/events/protocol.types';
 import type { ConversationEvent, ToolCallEndEvent, ToolCallEvent, ToolCallStartEvent } from '@/models/conversational-agent/conversations/types/events/protocol.types';
@@ -561,6 +562,48 @@ describe('local robot sessions', () => {
 
       expect(fetchMock).toHaveBeenCalledTimes(2); // only the session and exchange start checks
       expect(setup.toolCallEnds()).toEqual([]);
+    });
+
+    it('should refuse an end from the app for a tool call it runs, and still send the job output', async () => {
+      fetchMock.mockResolvedValue(assistantResponse(200));
+      const job = createJob();
+      const process = createProcess(C.RELEASE_KEY, job);
+      robotMocks.sdk.getProcesses.mockResolvedValue([ process ]);
+      const setup = createSession();
+      await enable(setup);
+      let appEndError: unknown;
+      setup.session.onExchangeStart(exchange => exchange.onMessageStart(message => message.onToolCallStart(toolCall => {
+        // An app handling every client-side tool call, without skipping localExecution
+        toolCall.onExecutingToolCall(() => {
+          try {
+            toolCall.sendToolCallEnd({ output: 'unknown tool', isError: true });
+          } catch (error) {
+            appEndError = error;
+          }
+        });
+      })));
+
+      setup.manager.dispatch({ conversationId: C.CONVERSATION_ID, exchange: { exchangeId: C.EXCHANGE_ID, startExchange: {} } });
+      setup.dispatchToolCall({ startToolCall: LOCAL_TOOL_CALL_START });
+      setup.dispatchToolCall({ executingToolCall: { input: { ...C.TOOL_INPUT } } });
+
+      expect(appEndError).toBeInstanceOf(ConversationEventInvalidOperationError);
+      expect((appEndError as Error).message).toContain('is run by the local robot');
+      await vi.waitFor(() => expect(process.start).toHaveBeenCalled());
+      job.resolve({ ...C.JOB_OUTPUT });
+      await vi.waitFor(() => expect(setup.toolCallEnds()).toEqual([{ output: C.JOB_OUTPUT }]));
+    });
+
+    it('should let the app end client-side tool calls without localExecution', async () => {
+      fetchMock.mockResolvedValue(assistantResponse(200));
+      const setup = createSession();
+      await enable(setup);
+
+      const exchange = setup.session.startExchange({ exchangeId: C.EXCHANGE_ID });
+      setup.dispatchToolCall({ startToolCall: { toolName: C.TOOL_NAME, isClientSideTool: true } });
+      exchange.getMessage(C.MESSAGE_ID)?.getToolCall(C.TOOL_CALL_ID)?.sendToolCallEnd({ output: 'done' });
+
+      expect(setup.toolCallEnds()).toEqual([{ output: 'done' }]);
     });
 
     it('should run tool calls in exchanges the agent starts', async () => {

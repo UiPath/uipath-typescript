@@ -10,6 +10,7 @@ import type {
 
 import { ConversationEventHelperBase } from './conversation-event-helper-base';
 import {
+  ConversationEventInvalidOperationError,
   ConversationEventValidationError,
   type ErrorEndEventOptions,
   type ErrorStartEventOptions,
@@ -81,12 +82,19 @@ export abstract class ToolCallEventHelper extends ConversationEventHelperBase<
    */
   public sendToolCallEnd(endToolCall: ToolCallEndEvent = {}) {
     this.assertNotEnded();
+    const session = this.getSession();
+    const localRobot = getLocalRobotHooks(session);
+    // The local robot sends the end with the process's real result; an app's end would replace it.
+    if (localRobot?.runsToolCall(this) && !localRobot.isLocalRobotEnd(this)) {
+      throw new ConversationEventInvalidOperationError(
+        `${this.toString()} is run by the local robot, which ends it. Skip tool calls that have localExecution.`
+      );
+    }
     this.setEnded();
     this.emit({ endToolCall });
-    const session = this.getSession();
     try {
       // The local robot sends this end for the app, so the app's handlers get it too; an echo session already did.
-      if (!session.echo && getLocalRobotHooks(session)?.isLocalRobotEnd(this)) {
+      if (!session.echo && localRobot?.isLocalRobotEnd(this)) {
         // A copy: a handler may unsubscribe itself, which would skip the next one.
         this._endHandlers.slice().forEach(cb => cb(endToolCall));
       }

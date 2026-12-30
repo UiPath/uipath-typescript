@@ -21,6 +21,8 @@ export interface LocalRobotSessionHooks {
   sessionEnding(): void;
   /** Whether the local robot is sending this tool call's end, which the app's end handlers should also receive. */
   isLocalRobotEnd(toolCall: ToolCallEventHelper): boolean;
+  /** Whether the local robot runs this tool call, so only it may end the call. */
+  runsToolCall(toolCall: ToolCallEventHelper): boolean;
 }
 
 const sessionHooks = new WeakMap<SessionEventHelper, LocalRobotSessionHooks>();
