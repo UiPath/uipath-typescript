@@ -11,6 +11,7 @@ export const BUSINESS_APP_TEST_CONSTANTS = {
   BUSINESS_APP_ID_ALT: 'c9f0f895-fb98-4b41-b4d1-3a0e2a9c4a11',
   PROCESS_KEY: '1b9d6bcd-bbfd-4b2d-9b5d-ab8dfbbd4bed',
   PROCESS_KEY_ALT: '45c48cce-2e2d-4fbd-aa1f-9a37f2c1b1e7',
+  USER_ID: '3f2504e0-4f89-11d3-9a0c-0305e82c3301',
 
   // Display fields
   NAME: 'Claims Intake',
