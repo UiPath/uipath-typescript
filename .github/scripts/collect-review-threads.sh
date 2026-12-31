@@ -23,7 +23,7 @@ QUERY='query($owner: String!, $repo: String!, $num: Int!) {
 
 raw=$(for num in "$@"; do
   gh api graphql -f query="$QUERY" -F owner="${GITHUB_REPOSITORY%/*}" -F repo="${GITHUB_REPOSITORY#*/}" -F num="$num" \
-    --jq '.data.repository.pullRequest'
+    --jq '.data.repository.pullRequest' || exit 1 # set -e does not reach into $(...)
 done | jq -s '.')
 
 # Someone who can push could change the code itself, so their comments add no risk. A 404 is an account
