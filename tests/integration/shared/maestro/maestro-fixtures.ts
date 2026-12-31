@@ -23,6 +23,8 @@ const START_ATTEMPTS = 3;
 /** No use waiting longer: the timer case has completed by then. */
 const MESSAGE_TIMEOUT_MS = 45_000;
 const OPERATION_RETRY_MS = 2000;
+/** Below the 90 s hook timeout, so a cleanup call the platform holds up cannot fail a suite that passed. */
+const CLEANUP_TIMEOUT_MS = 60_000;
 const INSIGHTS_WINDOW_DAYS = 7;
 
 /** An instance in one of these states does not run again on its own. */
@@ -226,16 +228,26 @@ export async function waitForRerun({ instanceId, folderKey, completedTime }: Pic
   );
 }
 
-/** Cancels an instance unless it has ended. For cleanup, so a failure is reported, not thrown. */
+/** Cancels an instance unless it has ended. For cleanup, so a failure or a slow answer is reported, not thrown. */
 export async function cancelIfActive(instanceId: string, folderKey: string = fixtureFolderKey()): Promise<void> {
-  const { processInstances } = getServices();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => reject(new Error(`No answer within ${CLEANUP_TIMEOUT_MS / 1000} s`)), CLEANUP_TIMEOUT_MS);
+  });
   try {
-    const { latestRunStatus } = await runOperation(() => processInstances.getById(instanceId, folderKey));
-    if (!ENDED_STATUSES.includes(latestRunStatus) && latestRunStatus !== InstanceStatus.CANCELING) {
-      await runOperation(() => processInstances.cancel(instanceId, folderKey));
-    }
+    await Promise.race([cancelUnlessEnded(instanceId, folderKey), timeout]);
   } catch (error) {
     console.warn(`Could not clean up instance ${instanceId}:`, error);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function cancelUnlessEnded(instanceId: string, folderKey: string): Promise<void> {
+  const { processInstances } = getServices();
+  const { latestRunStatus } = await runOperation(() => processInstances.getById(instanceId, folderKey));
+  if (!ENDED_STATUSES.includes(latestRunStatus) && latestRunStatus !== InstanceStatus.CANCELING) {
+    await runOperation(() => processInstances.cancel(instanceId, folderKey));
   }
 }
 
