@@ -22,7 +22,7 @@ import {
 import {
   ORCHESTRATOR_ADDRESS_PATH,
   ORCHESTRATOR_ATTACHMENT_ENDPOINTS,
-} from '../../../utils/constants/endpoints';
+} from '@/utils/constants/endpoints';
 import { ODATA_PREFIX } from '../../../utils/constants/common';
 import { createHeaders } from '../../../utils/http/headers';
 import { FOLDER_ID } from '../../../utils/constants/headers';
@@ -34,12 +34,20 @@ import {
 import { BaseService } from '../../../services/base';
 import { BucketMap } from '../../../models/orchestrator/buckets.constants';
 import type { IUiPath } from '@/core/types';
+import type { ExecutionContext } from '@/core/context/execution';
+import { SDKInternalsRegistry } from '@/core/internals';
+import { currentTraceContext, traceHeaders } from '@/core/context/trace';
 
 export class AttachmentService extends BaseService implements AttachmentServiceModel {
   /**
    * Configured SDK base URL. A blob transfer that needs the token goes to its origin.
    */
   readonly #baseUrl: string;
+
+  /**
+   * Execution context, read for the trace headers of a transfer to the base URL.
+   */
+  readonly #executionContext: ExecutionContext;
 
   /**
    * Creates an instance of the Attachments service.
@@ -50,6 +58,7 @@ export class AttachmentService extends BaseService implements AttachmentServiceM
   constructor(instance: IUiPath, headers?: Record<string, string>) {
     super(instance, headers);
     this.#baseUrl = instance.config.baseUrl;
+    this.#executionContext = SDKInternalsRegistry.get(instance).context;
   }
 
   @track('Attachments.GetById')
@@ -79,7 +88,6 @@ export class AttachmentService extends BaseService implements AttachmentServiceM
       throw new ServerError({ message: 'Attachment download URI missing from the response' });
     }
 
-    // No tracing headers: the URI points at blob storage, not a UiPath service
     const request = await this.#blobRequest(id, blobFileAccess);
     const headers = createHeaders(request.headers);
     const response = await this.transferBlob(id, 'download', () =>
@@ -219,6 +227,7 @@ export class AttachmentService extends BaseService implements AttachmentServiceM
         ? arrayDictionaryToRecord(rawHeaders as unknown as { keys: string[]; values: string[] })
         : { ...rawHeaders };
 
+    // No trace headers: the URI points at blob storage, not a UiPath service
     if (!blobFileAccess.requiresAuth) {
       return { url: blobFileAccess.uri, headers };
     }
@@ -231,6 +240,8 @@ export class AttachmentService extends BaseService implements AttachmentServiceM
       });
     }
     headers['Authorization'] = `Bearer ${await this.getValidAuthToken()}`;
+    // Sent to the base URL, so it carries the trace headers of any other SDK call
+    Object.assign(headers, traceHeaders(currentTraceContext(this.#executionContext), url, this.#baseUrl));
     return { url, headers };
   }
 

@@ -44,8 +44,8 @@ export interface AttachmentServiceModel {
    * When Orchestrator asks for the SDK token on the upload, the upload goes to
    * the configured base URL with the path and query of the address Orchestrator
    * returned, so the token never leaves that origin. An address that asks for
-   * the token but is not on the Orchestrator service throws a `ServerError`,
-   * and nothing is sent.
+   * the token but is not on the Orchestrator service throws a `ServerError`
+   * before the content is uploaded. The attachment record already exists by then.
    *
    * @param name - File name to store the attachment under, including its extension
    * @param content - File content to upload
@@ -87,7 +87,7 @@ export interface AttachmentServiceModel {
    * to the configured base URL with the path and query of the address
    * Orchestrator returned, so the token never leaves that origin. An address
    * that asks for the token but is not on the Orchestrator service throws a
-   * `ServerError`, and nothing is sent.
+   * `ServerError` before the download request is sent.
    *
    * @param id - The UUID of the attachment to download
    * @param options - Optional size limit and abort signal
