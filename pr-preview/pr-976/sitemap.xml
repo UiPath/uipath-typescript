@@ -929,6 +929,14 @@
          <lastmod>2026-12-31</lastmod>
     </url>
     <url>
+         <loc>https://uipath.github.io/uipath-typescript/api/enumerations/OntologyOperationKind/</loc>
+         <lastmod>2026-12-31</lastmod>
+    </url>
+    <url>
+         <loc>https://uipath.github.io/uipath-typescript/api/enumerations/OntologyOperationLanguage/</loc>
+         <lastmod>2026-12-31</lastmod>
+    </url>
+    <url>
          <loc>https://uipath.github.io/uipath-typescript/api/enumerations/OntologyState/</loc>
          <lastmod>2026-12-31</lastmod>
     </url>
@@ -2977,7 +2985,47 @@
          <lastmod>2026-12-31</lastmod>
     </url>
     <url>
+         <loc>https://uipath.github.io/uipath-typescript/api/interfaces/OntologyGetOperationOptions/</loc>
+         <lastmod>2026-12-31</lastmod>
+    </url>
+    <url>
+         <loc>https://uipath.github.io/uipath-typescript/api/interfaces/OntologyGetOperationsOptions/</loc>
+         <lastmod>2026-12-31</lastmod>
+    </url>
+    <url>
          <loc>https://uipath.github.io/uipath-typescript/api/interfaces/OntologyGetResponse/</loc>
+         <lastmod>2026-12-31</lastmod>
+    </url>
+    <url>
+         <loc>https://uipath.github.io/uipath-typescript/api/interfaces/OntologyInvokeOperationOptions/</loc>
+         <lastmod>2026-12-31</lastmod>
+    </url>
+    <url>
+         <loc>https://uipath.github.io/uipath-typescript/api/interfaces/OntologyInvokeReadOneOperationResponse/</loc>
+         <lastmod>2026-12-31</lastmod>
+    </url>
+    <url>
+         <loc>https://uipath.github.io/uipath-typescript/api/interfaces/OntologyInvokeReadOperationResponse/</loc>
+         <lastmod>2026-12-31</lastmod>
+    </url>
+    <url>
+         <loc>https://uipath.github.io/uipath-typescript/api/interfaces/OntologyInvokeWriteOperationResponse/</loc>
+         <lastmod>2026-12-31</lastmod>
+    </url>
+    <url>
+         <loc>https://uipath.github.io/uipath-typescript/api/interfaces/OntologyOperationColumn/</loc>
+         <lastmod>2026-12-31</lastmod>
+    </url>
+    <url>
+         <loc>https://uipath.github.io/uipath-typescript/api/interfaces/OntologyOperationGetResponse/</loc>
+         <lastmod>2026-12-31</lastmod>
+    </url>
+    <url>
+         <loc>https://uipath.github.io/uipath-typescript/api/interfaces/OntologyOperationSchema/</loc>
+         <lastmod>2026-12-31</lastmod>
+    </url>
+    <url>
+         <loc>https://uipath.github.io/uipath-typescript/api/interfaces/OntologyOperationSchemaProperty/</loc>
          <lastmod>2026-12-31</lastmod>
     </url>
     <url>
@@ -3978,6 +4026,10 @@
     </url>
     <url>
          <loc>https://uipath.github.io/uipath-typescript/api/type-aliases/OntologyGetAllOptions/</loc>
+         <lastmod>2026-12-31</lastmod>
+    </url>
+    <url>
+         <loc>https://uipath.github.io/uipath-typescript/api/type-aliases/OntologyInvokeOperationResponse/</loc>
          <lastmod>2026-12-31</lastmod>
     </url>
     <url>
