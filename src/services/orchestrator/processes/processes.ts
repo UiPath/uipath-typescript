@@ -31,7 +31,7 @@ import type { IUiPath } from '../../../core/types';
 import { SDKInternalsRegistry } from '../../../core/internals';
 import type { SessionLicense } from '../../../core/licensing/session-license';
 import { DEBUG_CONTEXT_KEY, ExecutionContext } from '../../../core/context/execution';
-import type { DebugContext, FolderScopingOnly } from '../../../models/common/types';
+import type { DebugContext, FolderScopingOnly } from '@/models/common/types';
 import { PUBLIC_APP_ENDPOINTS, publicBindingKey } from '../../../core/http/public-app-client';
 import { currentTraceContext, type TraceContext } from '@/core/context/trace';
 import { sessionTracerOf } from '@/core/tracing/types';

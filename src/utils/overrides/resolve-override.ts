@@ -1,6 +1,6 @@
-import { ValidationError } from '../../core/errors';
-import type { FolderScopingOnly } from '../../models/common/types';
-import { hasFolderOption } from '../folder/folder-headers';
+import { ValidationError } from '@/core/errors';
+import type { FolderScopingOnly } from '@/models/common/types';
+import { hasFolderOption } from '@/utils/folder/folder-headers';
 import { pageOverrides } from './page-overrides';
 import type { ConnectionOverride, ResourceOverride, ResourceOverrides } from './overrides.types';
 
