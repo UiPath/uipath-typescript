@@ -28,15 +28,13 @@ jobs:
       end: ${{ steps.collect.outputs.end }}
 
     steps:
-      # persist-credentials: false keeps the job token out of .git/config.
       - name: Checkout repository
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5  # v4
         with:
           fetch-depth: 0
           persist-credentials: false
 
-      # An open docs PR is continued: Claude edits on top of its branch. Only a branch
-      # of this repository that this workflow names is taken.
+      # An open docs PR is continued: Claude edits on top of its branch.
       - name: Check out the open docs PR
         id: open-pr
         run: |
@@ -44,10 +42,9 @@ jobs:
           mkdir -p .claude-docs
           read -r PR BRANCH < <(gh pr list --repo "$GITHUB_REPOSITORY" --label claude-docs-update --state open \
             --json number,headRefName,isCrossRepository \
-            --jq '[.[] | select((.isCrossRepository | not) and (.headRefName | test("^claude-docs-update/[0-9]{4}-[0-9]{2}-[0-9]{2}$")))][0]
-                  | "\(.number) \(.headRefName)"' 2>/dev/null) || true
-          if [ -n "${PR:-}" ] && [ "$PR" != null ]; then
-            git fetch --no-tags origin "+refs/heads/$BRANCH:refs/remotes/origin/$BRANCH"
+            --jq 'first(.[] | select((.isCrossRepository | not) and (.headRefName | test("^claude-docs-update/[0-9]{4}-[0-9]{2}-[0-9]{2}$"))))
+                  | "\(.number) \(.headRefName)"') || true
+          if [ -n "${PR:-}" ]; then
             git checkout -q -B "$BRANCH" "origin/$BRANCH"
             git diff origin/main...HEAD > .claude-docs/open-pr.diff
             gh pr view "$PR" --repo "$GITHUB_REPOSITORY" --json body --jq .body > .claude-docs/open-pr-body.md
@@ -78,8 +75,7 @@ jobs:
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           github_token: ${{ secrets.GITHUB_TOKEN }}
-          # A non-empty value turns on hardened mode (credential helper, scrubbed environment).
-          # It also excuses the users it names from the write-access check, so it names no one.
+          # Non-empty turns on hardened mode; the value names no real user.
           allowed_non_write_users: '[hardened-mode]'
           claude_args: '--allowedTools "Read,Write,Edit,Glob,Grep"'
           settings: '{"permissions":{"blockReadsOutsideWorkingDirectories":true,"deny":["Read(./.git/**)","Edit(./.git/**)","Bash","WebFetch","WebSearch"]}}'
@@ -108,7 +104,6 @@ jobs:
           path: |
             .claude-docs/docs.patch
             .claude-docs/pr-body.md
-          if-no-files-found: warn
           retention-days: 7
 
   # No agent here: this job commits the proposed changes and opens or updates the PR.

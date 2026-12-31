@@ -14,7 +14,7 @@ jobs:
   claude-review:
     # Opt-out: PR authors can apply the `skip-claude-review` label to suppress
     # the bot on subsequent commits. Removing the label re-enables review on
-    # the next push. Fork PRs are skipped: their content is the fork author's.
+    # the next push. Fork PRs are skipped.
     if: ${{ !contains(github.event.pull_request.labels.*.name, 'skip-claude-review') && github.event.pull_request.head.repo.full_name == github.repository }}
 
     # Optional: Filter by PR author
@@ -24,7 +24,6 @@ jobs:
     #   github.event.pull_request.author_association == 'FIRST_TIME_CONTRIBUTOR'
 
     runs-on: uipath-ubuntu-latest
-    # The agent gets this job's token, so contents stays read (no push).
     permissions:
       contents: read
       pull-requests: write
@@ -33,15 +32,13 @@ jobs:
       PR_NUMBER: ${{ github.event.pull_request.number }}
 
     steps:
-      # persist-credentials: false keeps the job token out of .git/config.
       - name: Checkout repository
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5  # v4
         with:
           fetch-depth: 0
           persist-credentials: false
 
-      # Claude gets no shell. The PR, its diff and the review threads of people who can
-      # push to this repository are written to files here, and Claude reads them.
+      # Claude has no shell, so its inputs are written to files here.
       - name: Collect the PR diff and review threads
         env:
           GH_TOKEN: ${{ github.token }}
@@ -61,8 +58,7 @@ jobs:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           github_token: ${{ secrets.GITHUB_TOKEN }}
           allowed_bots: 'claude,github-actions[bot]'
-          # A non-empty value turns on hardened mode (credential helper, scrubbed environment).
-          # It also excuses the users it names from the write-access check, so it names no one.
+          # Non-empty turns on hardened mode; the value names no real user.
           allowed_non_write_users: '[hardened-mode]'
           plugin_marketplaces: 'https://github.com/anthropics/claude-code.git'
           plugins: 'code-review@claude-code-plugins'
@@ -137,7 +133,6 @@ jobs:
 
             Now run the plugin:
             /code-review:code-review ${{ github.repository }}/pull/${{ github.event.pull_request.number }} --comment
-          # No shell and no network: Claude reads files, posts inline comments and writes the summary.
           claude_args: |
             --allowedTools "Read,Grep,Glob,Write,mcp__github_inline_comment__create_inline_comment"
           settings: '{"permissions":{"blockReadsOutsideWorkingDirectories":true,"deny":["Read(./.git/**)","Edit(./.git/**)","Bash","WebFetch","WebSearch"]}}'

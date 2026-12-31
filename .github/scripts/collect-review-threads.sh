@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Prints the review threads and comments of the given pull requests as JSON, for the Claude workflows.
 # Anyone can comment on a pull request of a public repository, so only comments of people who can push
-# to it are kept, plus those of the review bots. The Claude agents read nothing else from GitHub.
+# to it are kept, plus those of the review bots.
 # Usage: collect-review-threads.sh <pr-number>...   (needs GH_TOKEN and GITHUB_REPOSITORY)
 set -euo pipefail
 
@@ -34,7 +34,7 @@ writers=$(jq -r '[.[] | (., .reviewThreads.nodes[].comments.nodes[], .comments.n
     if [ "$permission" = admin ] || [ "$permission" = write ]; then echo "$login"; fi
   done | jq -R . | jq -s .)
 
-# The PR title is the PR author's text, so it is kept on the same terms as a comment.
+# A PR title is its author's text, so it follows the same rule.
 jq --argjson writers "$writers" --argjson bots "$REVIEW_BOTS" '
   def trusted: . != null and (.login as $who | if .__typename == "Bot" then $who | IN($bots[]) else $who | IN($writers[]) end);
   def kept: [.[] | select(.author | trusted) | {author: .author.login, body, createdAt}];
