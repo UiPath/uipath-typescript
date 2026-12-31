@@ -26,13 +26,20 @@ raw=$(for num in "$@"; do
     --jq '.data.repository.pullRequest'
 done | jq -s '.')
 
-# Someone who can push could change the code itself, so their comments add no risk.
-writers=$(jq -r '[.[] | (., .reviewThreads.nodes[].comments.nodes[], .comments.nodes[]) | .author
-                  | select(.__typename? == "User") | .login] | unique[]' <<<"$raw" |
-  while read -r login; do
-    permission=$(gh api "repos/$GITHUB_REPOSITORY/collaborators/$login/permission" --jq .permission 2>/dev/null || true)
-    if [ "$permission" = admin ] || [ "$permission" = write ]; then echo "$login"; fi
-  done | jq -R . | jq -s .)
+# Someone who can push could change the code itself, so their comments add no risk. A 404 is an account
+# that no longer exists; any other failure stops the run, so that no comment is dropped silently.
+writers='[]'
+while read -r login; do
+  if permission=$(gh api "repos/$GITHUB_REPOSITORY/collaborators/$login/permission" --jq .permission 2>&1); then
+    if [ "$permission" = admin ] || [ "$permission" = write ]; then
+      writers=$(jq -c --arg login "$login" '. + [$login]' <<<"$writers")
+    fi
+  elif [[ $permission != *"(HTTP 404)"* ]]; then
+    echo "::error::Could not read the permission of $login: $permission" >&2
+    exit 1
+  fi
+done < <(jq -r '[.[] | (., .reviewThreads.nodes[].comments.nodes[], .comments.nodes[]) | .author
+                | select(.__typename? == "User") | .login] | unique[]' <<<"$raw")
 
 # A PR title is its author's text, so it follows the same rule.
 jq --argjson writers "$writers" --argjson bots "$REVIEW_BOTS" '
