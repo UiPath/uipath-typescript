@@ -107,8 +107,10 @@ describeIntegration('Orchestrator Processes - Integration Tests', 'both', modes,
       for (const entryPoint of entryPoints) {
         expect(entryPoint).toMatchObject({ uniqueId: expect.any(String), path: expect.any(String) });
         expect([null, ...Object.values(PackageType)]).toContain(entryPoint.type);
-        expect(entryPoint).not.toHaveProperty('UniqueId');
-        expect(entryPoint).not.toHaveProperty('InputArguments');
+        // The whole key list, so no field keeps its original casing.
+        expect(Object.keys(entryPoint).sort()).toEqual([
+          'displayName', 'inputArguments', 'outputArguments', 'path', 'type', 'uniqueId',
+        ]);
       }
     });
   });
