@@ -27,6 +27,7 @@ import type {
 import type {
   RawPlatformDirectoryEntry,
   RawPlatformDirectoryGroup,
+  RawPlatformDirectoryResolvedEntry,
 } from '../../../src/models/platform/directory.internal-types';
 import type { RawPlatformTenant } from '@/models/platform/tenants.internal-types';
 import {
@@ -330,6 +331,17 @@ export const createBasicRawPlatformDirectoryGroup = (
   displayName: PLATFORM_GROUP_TEST_CONSTANTS.GROUP_NAME,
   ...overrides,
 });
+
+/**
+ * Builds a bulk-resolve entry in the raw wire shape: `name` in place of `identityName`, and no
+ * `type` code or domain.
+ */
+export const createBasicRawPlatformDirectoryResolvedEntry = (
+  overrides?: Partial<RawPlatformDirectoryResolvedEntry>
+): RawPlatformDirectoryResolvedEntry => {
+  const { identityName, type: _type, domain: _domain, ...shared } = createBasicRawPlatformDirectoryEntry();
+  return { ...shared, name: identityName, ...overrides };
+};
 
 /**
  * Builds a tenant in the raw wire shape.

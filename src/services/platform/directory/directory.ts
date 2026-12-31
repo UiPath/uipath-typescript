@@ -121,8 +121,8 @@ export class PlatformDirectoryService extends BaseService implements PlatformDir
 
   /** Picks the described fields, since a resolved entry carries more of the principal's profile. */
   private toResolvedEntry(raw: RawPlatformDirectoryResolvedEntry): PlatformDirectoryEntry {
-    const { source, identifier, identityName, displayName, email, type, objectType } = raw;
-    return this.toEntry({ source, identifier, identityName, displayName, email: email ?? null, domain: null, type, objectType });
+    const { source, identifier, name, displayName, email, type, objectType } = raw;
+    return this.toEntry({ source, identifier, identityName: name, displayName, email: email ?? null, domain: null, type, objectType });
   }
 
   /**
@@ -130,7 +130,7 @@ export class PlatformDirectoryService extends BaseService implements PlatformDir
    * `id`/`name`, drops the redundant `objectType`, and maps the numeric type
    * code to the enum.
    */
-  private toEntry(raw: RawPlatformDirectoryResolvedEntry & { domain: string | null }): PlatformDirectoryEntry {
+  private toEntry(raw: Omit<RawPlatformDirectoryEntry, 'type'> & { type?: number }): PlatformDirectoryEntry {
     const wire: Record<string, unknown> = {
       ...raw,
       type: raw.type ?? PLATFORM_DIRECTORY_OBJECT_TYPE_SUFFIXES.find(([suffix]) => raw.objectType?.endsWith(suffix))?.[1],

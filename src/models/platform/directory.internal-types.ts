@@ -34,9 +34,10 @@ export interface RawPlatformDirectoryGroup {
 
 /**
  * The fields of a bulk-resolve entry the SDK reads; the API returns more. Unlike a search result, its
- * kind may be named by `objectType` alone and it carries no domain.
+ * identity name is `name`, its kind may be named by `objectType` alone, and it carries no domain.
  */
-export interface RawPlatformDirectoryResolvedEntry extends Omit<RawPlatformDirectoryEntry, 'type' | 'domain'> {
+export interface RawPlatformDirectoryResolvedEntry extends Omit<RawPlatformDirectoryEntry, 'identityName' | 'type' | 'domain'> {
+  name: string;
   type?: number;
 }
 

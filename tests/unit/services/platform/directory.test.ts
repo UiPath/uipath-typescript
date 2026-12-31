@@ -11,6 +11,7 @@ import { ApiClient } from '../../../../src/core/http/api-client';
 import { ValidationError } from '../../../../src/core/errors';
 import {
   createBasicRawPlatformDirectoryEntry,
+  createBasicRawPlatformDirectoryResolvedEntry,
   createBasicRawPlatformDirectoryGroup,
   createMockError,
   PLATFORM_TEST_CONSTANTS,
@@ -155,8 +156,7 @@ describe('Directory Service Unit Tests', () => {
     const { UNRESOLVED_ID, ERROR_DIRECTORY_FORBIDDEN } = PLATFORM_DIRECTORY_TEST_CONSTANTS;
 
     it('should POST the ids and return the entries that resolved', async () => {
-      const { domain: _domain, ...raw } = createBasicRawPlatformDirectoryEntry();
-      mockApiClient.post.mockResolvedValue({ [userId]: { ...raw, city: 'Bellevue' }, [UNRESOLVED_ID]: null });
+      mockApiClient.post.mockResolvedValue({ [userId]: { ...createBasicRawPlatformDirectoryResolvedEntry(), city: 'Bellevue' }, [UNRESOLVED_ID]: null });
 
       const entries = await directoryService.getByIds([userId.toUpperCase(), userId, UNRESOLVED_ID]);
 
@@ -179,8 +179,7 @@ describe('Directory Service Unit Tests', () => {
       ['DirectoryGroup', PlatformDirectoryEntityType.Group],
       ['DirectoryApplication', PlatformDirectoryEntityType.Application],
     ])('should read the kind of an entry without a type code from its object type %s', async (objectType, type) => {
-      const { type: _code, ...raw } = createBasicRawPlatformDirectoryEntry({ objectType });
-      mockApiClient.post.mockResolvedValue({ [userId]: raw });
+      mockApiClient.post.mockResolvedValue({ [userId]: createBasicRawPlatformDirectoryResolvedEntry({ objectType }) });
 
       const [entry] = await directoryService.getByIds([userId]);
 
@@ -200,7 +199,7 @@ describe('Directory Service Unit Tests', () => {
       const ids = Array.from({ length: DIRECTORY_RESOLVE_BATCH_SIZE + 1 }, (_, index) => `id-${index}`);
       mockApiClient.post.mockImplementation((_endpoint: string, { entityIds }: { entityIds: string[] }) =>
         Promise.resolve(Object.fromEntries(
-          entityIds.map(id => [id, createBasicRawPlatformDirectoryEntry({ identifier: id })])
+          entityIds.map(id => [id, createBasicRawPlatformDirectoryResolvedEntry({ identifier: id })])
         ))
       );
 
