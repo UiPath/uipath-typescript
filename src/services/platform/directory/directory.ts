@@ -99,7 +99,7 @@ export class PlatformDirectoryService extends BaseService implements PlatformDir
     return responses
       .flatMap(response => Object.values(response.data ?? {}))
       .filter(entry => entry !== null)
-      .map(entry => this.toEntry(entry));
+      .map(entry => this.toResolvedEntry(entry));
   }
 
   @track('PlatformDirectory.GetGroupMembership')
@@ -119,12 +119,18 @@ export class PlatformDirectoryService extends BaseService implements PlatformDir
     return response.data.map(group => this.toGroup(group));
   }
 
+  /** Picks the described fields, since a resolved entry carries more of the principal's profile. */
+  private toResolvedEntry(raw: RawPlatformDirectoryResolvedEntry): PlatformDirectoryEntry {
+    const { source, identifier, identityName, displayName, email, type, objectType } = raw;
+    return this.toEntry({ source, identifier, identityName, displayName, email: email ?? null, domain: null, type, objectType });
+  }
+
   /**
    * Transforms a wire search result: renames `identifier`/`identityName` to
    * `id`/`name`, drops the redundant `objectType`, and maps the numeric type
    * code to the enum.
    */
-  private toEntry(raw: RawPlatformDirectoryResolvedEntry): PlatformDirectoryEntry {
+  private toEntry(raw: RawPlatformDirectoryResolvedEntry & { domain: string | null }): PlatformDirectoryEntry {
     const wire: Record<string, unknown> = {
       ...raw,
       type: raw.type ?? PLATFORM_DIRECTORY_OBJECT_TYPE_SUFFIXES.find(([suffix]) => raw.objectType?.endsWith(suffix))?.[1],

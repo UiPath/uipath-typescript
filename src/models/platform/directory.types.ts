@@ -46,7 +46,7 @@ export interface PlatformDirectoryEntry {
   email: string | null;
   /** Where the principal is provisioned from (e.g. `local`). */
   source: string;
-  /** Directory domain the principal belongs to; `null` for local principals. */
+  /** Directory domain the principal belongs to; `null` for local principals and for entries from `getByIds()`. */
   domain: string | null;
   /** Whether the entry is a user, group, or application. */
   type: PlatformDirectoryEntityType;

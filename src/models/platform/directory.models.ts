@@ -69,7 +69,7 @@ export interface PlatformDirectoryServiceModel {
    *
    * IDs that do not resolve, such as a deleted user's, are left out, so match the results on
    * `id` rather than by position. The returned `id` is always lower case, whatever case was
-   * passed in. Any number of IDs can be passed.
+   * passed in, and `domain` is always `null`. Any number of IDs can be passed.
    *
    * @param ids - GUIDs of the principals to look up
    * @param options - Principal kinds to look for; users only by default

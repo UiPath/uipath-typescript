@@ -11,7 +11,11 @@ import type { PlatformTenantGetResponse } from './tenants.types';
  */
 export interface PlatformTenantServiceModel {
   /**
-   * Lists the organization's tenants the caller holds a role in, with the services each one runs.
+   * Lists the organization's tenants the caller has access to, with the services each one runs.
+   *
+   * Services the caller holds no role for are left out, and so are tenants left with none.
+   * Organization administrators see every tenant and service. Very large organizations may get the
+   * full list for any caller, so do not read a tenant's presence as proof of access.
    *
    * @internal
    *

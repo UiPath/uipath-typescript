@@ -3,7 +3,7 @@ import { describeIntegration, getServices, getTestConfig, InitMode } from '@test
 
 const modes: InitMode[] = ['v1'];
 
-// Organization management lists the tenants a signed-in user holds a role in.
+// Organization management lists the tenants a signed-in user has access to.
 describeIntegration('Tenants - Integration Tests', 'user', modes, () => {
   it('should list the tenant under test with its services', async () => {
     const { platformTenants } = getServices();

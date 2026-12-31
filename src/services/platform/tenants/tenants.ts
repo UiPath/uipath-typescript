@@ -29,7 +29,7 @@ export class PlatformTenantService extends BaseService implements PlatformTenant
   @track('PlatformTenants.GetAll')
   async getAll(): Promise<PlatformTenantGetResponse[]> {
     const organizationId = await this.#organizationIdResolver.resolve();
-    // Asking for services also trims the list to the tenants the caller holds a role in
+    // Asking for services also trims the list to the services and tenants the caller holds a role for
     const response = await this.get<RawPlatformTenant[]>(PLATFORM_TENANT_ENDPOINTS.GET_ALL(organizationId), {
       params: { includeTenantServices: true },
     });

@@ -155,7 +155,8 @@ describe('Directory Service Unit Tests', () => {
     const { UNRESOLVED_ID, ERROR_DIRECTORY_FORBIDDEN } = PLATFORM_DIRECTORY_TEST_CONSTANTS;
 
     it('should POST the ids and return the entries that resolved', async () => {
-      mockApiClient.post.mockResolvedValue({ [userId]: createBasicRawPlatformDirectoryEntry(), [UNRESOLVED_ID]: null });
+      const { domain: _domain, ...raw } = createBasicRawPlatformDirectoryEntry();
+      mockApiClient.post.mockResolvedValue({ [userId]: { ...raw, city: 'Bellevue' }, [UNRESOLVED_ID]: null });
 
       const entries = await directoryService.getByIds([userId.toUpperCase(), userId, UNRESOLVED_ID]);
 
@@ -166,6 +167,8 @@ describe('Directory Service Unit Tests', () => {
       expect(entries[0].id).toBe(userId);
       expect(entries[0].name).toBe(PLATFORM_DIRECTORY_TEST_CONSTANTS.ENTRY_NAME);
       expect(entries[0].type).toBe(PlatformDirectoryEntityType.User);
+      expect(entries[0].domain).toBeNull();
+      expect(entries[0]).not.toHaveProperty('city');
       expect(entries[0]).not.toHaveProperty('identifier');
       expect(entries[0]).not.toHaveProperty('identityName');
       expect(entries[0]).not.toHaveProperty('objectType');
