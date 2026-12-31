@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { CaseInstanceMessageName, CaseInstanceSortBy, CaseInstanceSortOrder, InstanceStatus, SlaSummaryStatus } from '@/models/maestro';
+import { CaseInstanceMessageName, CaseInstanceSortBy, CaseInstanceSortOrder, CasePriority, InstanceStatus, SlaSummaryStatus } from '@/models/maestro';
 import type { CaseInstanceGetResponse } from '@/models/maestro';
 import { describeIntegration, getServices, InitMode } from '@tests/integration/config/unified-setup';
 import { generateRandomString } from '@tests/integration/utils/helpers';
@@ -125,6 +125,17 @@ describeIntegration('Maestro Case Instances - Integration Tests', 'both', modes,
         await waitForStatus(instanceId, [InstanceStatus.RUNNING, InstanceStatus.COMPLETED]);
       });
     }, TWO_TRANSITIONS_TIMEOUT_MS);
+
+    it('updatePriority should set the priority through the folder route', async () => {
+      const { caseInstances } = getServices();
+      await withRunning(startTimerCase, async (instanceId) => {
+        const setHigh = () => runOperation(() => caseInstances.updatePriority(instanceId, fixtureFolderKey(), CasePriority.High, { reason: 'Integration test priority' }));
+
+        expect(await setHigh()).toMatchObject({ instanceId, priority: CasePriority.High });
+        // Setting it again reports the stored value, which proves the first call was saved
+        expect(await setHigh()).toEqual({ instanceId, priority: CasePriority.High, previousPriority: CasePriority.High, changed: false });
+      });
+    }, ONE_TRANSITION_TIMEOUT_MS);
 
     it('sendMessage should be accepted, and close should end the case', async () => {
       const { caseInstances } = getServices();
