@@ -65,6 +65,7 @@ export enum PackageType {
   BusinessRules = 'BusinessRules',
   CaseManagement = 'CaseManagement',
   Flow = 'Flow',
+  FlowAutomate = 'FlowAutomate',
   Function = 'Function',
 }
 

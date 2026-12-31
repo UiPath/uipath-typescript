@@ -416,6 +416,8 @@ export interface ProcessEntryPointGetResponse {
   path: string | null;
   /** Name shown to users, null when none is set */
   displayName: string | null;
+  /** Kind of process the entry point starts, null when the package does not say */
+  type: PackageType | null;
   /** JSON text describing the input arguments, null when there are none */
   inputArguments: string | null;
   /** JSON text describing the output arguments, null when there are none */

@@ -285,7 +285,12 @@ export class ProcessService extends FolderScopedService implements ProcessServic
       PROCESS_ENDPOINTS.GET_PACKAGE_ENTRY_POINTS(packageKey, packageVersion),
       { params: createParams({ feedId: options?.feedId }) }
     );
-    return (response.data?.value ?? []).map(entryPoint => pascalToCamelCaseKeys(entryPoint) as ProcessEntryPointGetResponse);
+    return (response.data?.value ?? []).map(entryPoint => {
+      // Only the described fields: the API also sends ones for its own use.
+      const { uniqueId, path, displayName, type, inputArguments, outputArguments } =
+        pascalToCamelCaseKeys(entryPoint) as ProcessEntryPointGetResponse;
+      return { uniqueId, path, displayName, type: type ?? null, inputArguments, outputArguments };
+    });
   }
 }
 

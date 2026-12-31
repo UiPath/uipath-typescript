@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll } from 'vitest';
 import { getServices, getTestConfig, describeIntegration, InitMode } from '../../config/unified-setup';
 import { isNotFoundError } from '../../../../src/core/errors';
 import { resource } from '@/resources';
-import type { ProcessGetResponse } from '@/models/orchestrator/processes.types';
+import { PackageType, type ProcessGetResponse } from '@/models/orchestrator/processes.types';
 
 const modes: InitMode[] = ['v0', 'v1'];
 
@@ -106,6 +106,7 @@ describeIntegration('Orchestrator Processes - Integration Tests', 'both', modes,
       expect(entryPoints.length).toBeGreaterThan(0);
       for (const entryPoint of entryPoints) {
         expect(entryPoint).toMatchObject({ uniqueId: expect.any(String), path: expect.any(String) });
+        expect([null, ...Object.values(PackageType)]).toContain(entryPoint.type);
         expect(entryPoint).not.toHaveProperty('UniqueId');
         expect(entryPoint).not.toHaveProperty('InputArguments');
       }

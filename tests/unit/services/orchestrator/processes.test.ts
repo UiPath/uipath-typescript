@@ -20,7 +20,7 @@ import {
 } from '../../../utils/constants';
 import { createServiceTestDependencies, createMockApiClient } from '../../../utils/setup';
 import { createHeldSessionLicense } from '../../../utils/mocks/session-license';
-import { JobPriority, ProcessGetAllOptions, ProcessGetResponse, ProcessGetByIdOptions, ProcessRef, ProcessStartRefOptions, ProcessStartRequest } from '@/models/orchestrator/processes.types';
+import { JobPriority, PackageType, ProcessGetAllOptions, ProcessGetResponse, ProcessGetByIdOptions, ProcessRef, ProcessStartRefOptions, ProcessStartRequest } from '@/models/orchestrator/processes.types';
 import { FOLDER_ID, FOLDER_KEY, FOLDER_PATH_ENCODED, JOB_KEY } from '../../../../src/utils/constants/headers';
 import { DEBUG_CONTEXT_KEY } from '../../../../src/core/context/execution';
 import { TRACE_CONTEXT_KEY } from '@/core/context/trace';
@@ -1309,6 +1309,8 @@ describe('ProcessService Unit Tests', () => {
       UniqueId: PROCESS_TEST_CONSTANTS.ENTRY_POINT_ID,
       Path: PROCESS_TEST_CONSTANTS.ENTRY_POINT_PATH,
       DisplayName: null,
+      Type: PackageType.Process,
+      ContentRoot: 'content',
       InputArguments: PROCESS_TEST_CONSTANTS.ENTRY_POINT_INPUT,
       OutputArguments: null,
     };
@@ -1326,6 +1328,7 @@ describe('ProcessService Unit Tests', () => {
         uniqueId: PROCESS_TEST_CONSTANTS.ENTRY_POINT_ID,
         path: PROCESS_TEST_CONSTANTS.ENTRY_POINT_PATH,
         displayName: null,
+        type: PackageType.Process,
         inputArguments: PROCESS_TEST_CONSTANTS.ENTRY_POINT_INPUT,
         outputArguments: null,
       }]);
