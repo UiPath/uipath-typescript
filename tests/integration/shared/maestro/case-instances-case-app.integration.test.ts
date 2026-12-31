@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { CASE_APP_UNKNOWN_VARIABLE_TYPE } from '@/models/maestro/case-app.constants';
 import { isNotFoundError } from '@/core/errors';
 import { CaseAppSlaStatus, CaseAppStageState, CaseAppState, CaseAppTaskState, CaseInstanceElementType, CaseInstanceMessageName, CaseInstanceSortBy, CaseInstanceSortOrder, CaseInstances, CasePriority, CaseInstanceReopenEventType, InstanceStatus } from '@/services/maestro/cases';
 import { describeIntegration, getServices, InitMode } from '@tests/integration/config/unified-setup';
@@ -100,6 +101,8 @@ describeIntegration('Maestro Case Instances (Case App routes) - Integration Test
       for (const variable of expectRows(result.globalVariables)) {
         expect(variable).toMatchObject({ name: expect.any(String), type: expect.any(String) });
       }
+      const types = result.globalVariables.map(({ type }) => type);
+      expect(types.some((type) => type !== CASE_APP_UNKNOWN_VARIABLE_TYPE), `Types: ${types.join(', ')}`).toBe(true);
       for (const wireName of ['globals', 'globalDefinitions']) {
         expect(result).not.toHaveProperty(wireName);
       }
