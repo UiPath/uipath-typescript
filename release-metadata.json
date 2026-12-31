@@ -905,6 +905,18 @@
           "since": "1.8.4"
         },
         {
+          "name": "getOperation",
+          "since": "1.8.11"
+        },
+        {
+          "name": "getOperations",
+          "since": "1.8.11"
+        },
+        {
+          "name": "invokeOperation",
+          "since": "1.8.11"
+        },
+        {
           "name": "validateArtifactContent",
           "since": "1.8.4"
         }
