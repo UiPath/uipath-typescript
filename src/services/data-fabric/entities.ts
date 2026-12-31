@@ -25,6 +25,7 @@ import {
   EntityUpdateRecordByKeyOptions,
   EntityUpdateRecordByKeyResponse,
   EntityDeleteMemberRecordOptions,
+  EntityDeleteMemberRecordResponse,
   EntityRecord,
   RawEntityGetResponse,
   FieldMetaData,
@@ -390,13 +391,14 @@ export class EntityService extends BaseService implements EntityServiceModel {
     memberName: string,
     recordId: string,
     options?: EntityDeleteMemberRecordOptions
-  ): Promise<void> {
+  ): Promise<EntityDeleteMemberRecordResponse> {
     this.requireValues('Entities.deleteMemberRecord', { memberName, recordId });
     const entityName = await this.resolveRefName(entityRef, 'Entities.deleteMemberRecord', options?.folderKey);
-    await this.delete(
+    const response = await this.delete<EntityDeleteMemberRecordResponse>(
       DATA_FABRIC_ENDPOINTS.ENTITY.MEMBER.DELETE_RECORD(entityName, memberName, recordId),
       { headers: createHeaders({ [FOLDER_KEY]: options?.folderKey }) }
     );
+    return response.data;
   }
 
   @track('Entities.DeleteRecords')

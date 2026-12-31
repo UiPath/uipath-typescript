@@ -2694,7 +2694,7 @@ describe("EntityService Unit Tests", () => {
 
     describe("updateRecordByKey", () => {
       it("should post the data to the encoded key and return the children as sent", async () => {
-        const response = { children: { [memberName]: { records: [{ Id: recordId, UserColumn: 1 }] } } };
+        const response = { children: { [memberName]: { records: [{ Id: recordId, UserColumn: 1 }], hasMore: false } } };
         mockApiClient.post.mockResolvedValue(response);
 
         const result = await entityService.updateRecordByKey({ name: rootName }, key, data, { folderKey });
@@ -2771,9 +2771,12 @@ describe("EntityService Unit Tests", () => {
 
     describe("deleteMemberRecord", () => {
       it("should delete the record through the member route", async () => {
-        mockApiClient.delete.mockResolvedValue(undefined);
+        const response = { recordId, deletedCount: 1, cascadeDeletedChildren: { [memberName]: 2 } };
+        mockApiClient.delete.mockResolvedValue(response);
 
-        await entityService.deleteMemberRecord({ name: rootName }, memberName, recordId, { folderKey });
+        const result = await entityService.deleteMemberRecord({ name: rootName }, memberName, recordId, { folderKey });
+
+        expect(result).toEqual(response);
 
         expect(mockApiClient.delete).toHaveBeenCalledWith(
           DATA_FABRIC_ENDPOINTS.ENTITY.MEMBER.DELETE_RECORD(rootName, memberName, recordId),

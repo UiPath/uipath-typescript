@@ -859,24 +859,36 @@ export interface EntityUpdateRecordByKeyOptions extends EntityFolderScopedOption
  * Child records a write touched in one child entity.
  */
 export interface EntityMemberWriteResult {
-  /** The records written. An id is not always returned, so query the child entity to get it. */
-  records?: EntityRecord[] | null;
+  /** The records written. */
+  records: EntityRecord[];
+  /** Whether the child entity has more records than the ones listed. */
+  hasMore: boolean;
 }
 
 /**
  * Response from updating a record by its business key.
  */
-export interface EntityUpdateRecordByKeyResponse extends Omit<EntityRecord, 'Id'> {
-  /** ID of the root record. */
-  Id?: string;
-  /** Results for the child records, keyed by child entity name. */
-  children?: Record<string, EntityMemberWriteResult | null> | null;
+export interface EntityUpdateRecordByKeyResponse extends EntityRecord {
+  /** Results for the child records, keyed by child entity name. Empty when the entity is not a composite. */
+  children: Record<string, EntityMemberWriteResult>;
 }
 
 /**
  * Options for deleting a record of a child entity
  */
 export interface EntityDeleteMemberRecordOptions extends EntityFolderScopedOptions {}
+
+/**
+ * Response from deleting a record of a child entity.
+ */
+export interface EntityDeleteMemberRecordResponse {
+  /** ID of the child record, or null when the API does not name it. */
+  recordId: string | null;
+  /** 1 when the record was deleted, 0 when no record has the ID. */
+  deletedCount: number;
+  /** Number of records deleted along with it, keyed by child entity name. */
+  cascadeDeletedChildren: Record<string, number>;
+}
 
 /**
  * Entity type enum
