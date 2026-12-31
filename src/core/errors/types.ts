@@ -63,6 +63,10 @@ export interface PimsErrorResponse {
   type: string;
   title: string;
   status: number;
+  /** What went wrong in this occurrence, in the service's or the author's words. */
+  detail?: string;
+  /** The service's machine-readable code, such as `SCRIPT_FAILED`. */
+  code?: string;
   errors?: Record<string, string[]>;
   traceId: string;
 }

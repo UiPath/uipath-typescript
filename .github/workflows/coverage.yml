@@ -215,6 +215,8 @@ jobs:
           DF_FED_OBJECT_METHOD=${{ secrets.UIPATH_DF_FED_OBJECT_METHOD_DEV || secrets.UIPATH_DF_FED_OBJECT_METHOD }}
           DF_FED_PRIMARY_KEY=${{ secrets.UIPATH_DF_FED_PRIMARY_KEY_DEV || secrets.UIPATH_DF_FED_PRIMARY_KEY }}
           DF_FED_FIELD=${{ secrets.UIPATH_DF_FED_FIELD_DEV || secrets.UIPATH_DF_FED_FIELD }}
+          ONTOLOGY_TEST_OPERATIONS_ONTOLOGY=${{ secrets.UIPATH_ONTOLOGY_TEST_OPERATIONS_ONTOLOGY_DEV || secrets.UIPATH_ONTOLOGY_TEST_OPERATIONS_ONTOLOGY }}
+          ONTOLOGY_TEST_OPERATIONS_FOLDER_KEY=${{ secrets.UIPATH_ONTOLOGY_TEST_OPERATIONS_FOLDER_KEY_DEV || secrets.UIPATH_ONTOLOGY_TEST_OPERATIONS_FOLDER_KEY }}
           ORCHESTRATOR_TEST_PROCESS_KEY=${{ steps.config.outputs.orchestrator_test_process_key }}
           INTEGRATION_TEST_FORM_TRIGGER_KEY=${{ steps.config.outputs.form_trigger_key }}
           QUEUES_TEST_QUEUE_NAME=${{ steps.config.outputs.queues_test_queue_name }}

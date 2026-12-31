@@ -1,4 +1,9 @@
-import type { OntologyState } from './ontology.types';
+import type {
+  OntologyOperationKind,
+  OntologyOperationLanguage,
+  OntologyOperationSchema,
+  OntologyState,
+} from './ontology.types';
 
 /**
  * Ontology as the API returns it, before SDK field renames.
@@ -34,4 +39,21 @@ export interface RawOntologyListResponse {
   page: number;
   limit: number;
   total: number;
+}
+
+/**
+ * An operation as the API returns it, with snake_case schema fields.
+ */
+export interface RawOntologyOperationGetResponse {
+  name: string;
+  label?: string | null;
+  description?: string | null;
+  kind: OntologyOperationKind;
+  language: OntologyOperationLanguage;
+  input_schema?: OntologyOperationSchema | null;
+  output_schema?: OntologyOperationSchema | null;
+  statement?: string | null;
+  targets?: unknown[] | null;
+  objects?: unknown[] | null;
+  relationships?: unknown[] | null;
 }
