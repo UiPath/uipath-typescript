@@ -147,6 +147,11 @@ export interface ProcessServiceModel {
    *
    * @example
    * ```typescript
+   * const entryPoints = await processes.getEntryPoints('<packageKey>', '<packageVersion>');
+   * ```
+   *
+   * @example Read the arguments of the package a process runs
+   * ```typescript
    * const process = await processes.getByName('MyProcess', { folderPath: 'Shared/Finance' });
    *
    * const entryPoints = await processes.getEntryPoints(process.packageKey, process.packageVersion, {
