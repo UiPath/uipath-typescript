@@ -5178,11 +5178,12 @@ Service) or native sources — set <code>entityClass</code> to <code>Federated</
 <hr />
 <h3 id="deletememberrecord">deleteMemberRecord()<a class="headerlink" href="#deletememberrecord" title="Permanent link">&para;</a></h3>
 <blockquote>
-<p><strong>deleteMemberRecord</strong>(<code>entityRef</code>: <a href="../../type-aliases/EntityRef/"><code>EntityRef</code></a>, <code>memberName</code>: <code>string</code>, <code>recordId</code>: <code>string</code>, <code>options?</code>: <a href="../EntityDeleteMemberRecordOptions/"><code>EntityDeleteMemberRecordOptions</code></a>): <code>Promise</code>&lt;<code>void</code>&gt;</p>
+<p><strong>deleteMemberRecord</strong>(<code>entityRef</code>: <a href="../../type-aliases/EntityRef/"><code>EntityRef</code></a>, <code>memberName</code>: <code>string</code>, <code>recordId</code>: <code>string</code>, <code>options?</code>: <a href="../EntityDeleteMemberRecordOptions/"><code>EntityDeleteMemberRecordOptions</code></a>): <code>Promise</code>&lt;<a href="../EntityDeleteMemberRecordResponse/"><code>EntityDeleteMemberRecordResponse</code></a>&gt;</p>
 </blockquote>
 <p><strong><code>Experimental</code></strong></p>
 <p>Deletes a record of a child entity through the composite entity it belongs to.</p>
-<p>Works only on composite entities. Other entities are refused with a validation error.</p>
+<p>The record's own child records are deleted with it. Works only on composite entities. Other
+entities are refused with a validation error.</p>
 <div class="admonition warning">
 <p class="admonition-title">Warning</p>
 <p>Preview: This method is experimental and may change or be removed in future releases.</p>
@@ -5220,11 +5221,11 @@ Service) or native sources — set <code>entityClass</code> to <code>Federated</
 </tbody>
 </table>
 <h4 id="returns_4">Returns<a class="headerlink" href="#returns_4" title="Permanent link">&para;</a></h4>
-<p><code>Promise</code>&lt;<code>void</code>&gt;</p>
-<p>Promise resolving when the record is deleted</p>
+<p><code>Promise</code>&lt;<a href="../EntityDeleteMemberRecordResponse/"><code>EntityDeleteMemberRecordResponse</code></a>&gt;</p>
+<p>Promise resolving to what was deleted; <code>deletedCount</code> is 0 when no record has the ID (<a href="../EntityDeleteMemberRecordResponse/">EntityDeleteMemberRecordResponse</a>)</p>
 <h4 id="example_4">Example<a class="headerlink" href="#example_4" title="Permanent link">&para;</a></h4>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="c1">// First, get the record id with entities.queryMemberRecords()</span>
-<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="k">await</span><span class="w"> </span><span class="nx">entities</span><span class="p">.</span><span class="nx">deleteMemberRecord</span><span class="p">({</span><span class="w"> </span><span class="nx">name</span><span class="o">:</span><span class="w"> </span><span class="s2">&quot;Case&quot;</span><span class="w"> </span><span class="p">},</span><span class="w"> </span><span class="s2">&quot;CaseComment&quot;</span><span class="p">,</span><span class="w"> </span><span class="s2">&quot;&lt;recordId&gt;&quot;</span><span class="p">);</span>
+<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="kd">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">deletedCount</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">await</span><span class="w"> </span><span class="nx">entities</span><span class="p">.</span><span class="nx">deleteMemberRecord</span><span class="p">({</span><span class="w"> </span><span class="nx">name</span><span class="o">:</span><span class="w"> </span><span class="s2">&quot;Case&quot;</span><span class="w"> </span><span class="p">},</span><span class="w"> </span><span class="s2">&quot;CaseComment&quot;</span><span class="p">,</span><span class="w"> </span><span class="s2">&quot;&lt;recordId&gt;&quot;</span><span class="p">);</span>
 </code></pre></div>
 <hr />
 <h3 id="deleterecord">deleteRecord()<a class="headerlink" href="#deleterecord" title="Permanent link">&para;</a></h3>
@@ -6811,8 +6812,9 @@ Use this method if you need trigger events to fire for the updated record.</p>
 <p><strong><code>Experimental</code></strong></p>
 <p>Updates a root record found by its business key, along with its child records.</p>
 <p>Only case and templated entities have a business key; for any other entity, pass the record's UUID.
-Fails with a not-found error when no record has the key; use <code>upsert</code> to create one. Child records
-are nested under their entity name.</p>
+Fails with a not-found error when no record has the key; use <code>upsert</code> to create one. Leave the
+business key field out of <code>data</code>. Child records are nested under their entity name, and the ones
+that do not exist yet are created.</p>
 <div class="admonition warning">
 <p class="admonition-title">Warning</p>
 <p>Preview: This method is experimental and may change or be removed in future releases.</p>
@@ -6859,7 +6861,7 @@ are nested under their entity name.</p>
 <a id="__codelineno-34-2" name="__codelineno-34-2" href="#__codelineno-34-2"></a><span class="w">  </span><span class="nx">CaseComment</span><span class="o">:</span><span class="w"> </span><span class="p">[{</span><span class="w"> </span><span class="nx">commentId</span><span class="o">:</span><span class="w"> </span><span class="s2">&quot;COMMENT-1&quot;</span><span class="p">,</span><span class="w"> </span><span class="nx">comment</span><span class="o">:</span><span class="w"> </span><span class="s2">&quot;Called the customer&quot;</span><span class="w"> </span><span class="p">}]</span>
 <a id="__codelineno-34-3" name="__codelineno-34-3" href="#__codelineno-34-3"></a><span class="p">},</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">folderKey</span><span class="o">:</span><span class="w"> </span><span class="s2">&quot;&lt;folderKey&gt;&quot;</span><span class="w"> </span><span class="p">});</span>
 <a id="__codelineno-34-4" name="__codelineno-34-4" href="#__codelineno-34-4"></a>
-<a id="__codelineno-34-5" name="__codelineno-34-5" href="#__codelineno-34-5"></a><span class="nx">console</span><span class="p">.</span><span class="nx">log</span><span class="p">(</span><span class="nx">result</span><span class="p">.</span><span class="nx">children</span><span class="o">?</span><span class="p">.[</span><span class="s2">&quot;CaseComment&quot;</span><span class="p">]</span><span class="o">?</span><span class="p">.</span><span class="nx">records</span><span class="p">);</span>
+<a id="__codelineno-34-5" name="__codelineno-34-5" href="#__codelineno-34-5"></a><span class="nx">console</span><span class="p">.</span><span class="nx">log</span><span class="p">(</span><span class="nx">result</span><span class="p">.</span><span class="nx">children</span><span class="p">[</span><span class="s2">&quot;CaseComment&quot;</span><span class="p">].</span><span class="nx">records</span><span class="p">);</span>
 </code></pre></div>
 <hr />
 <h3 id="updaterecords">updateRecords()<a class="headerlink" href="#updaterecords" title="Permanent link">&para;</a></h3>

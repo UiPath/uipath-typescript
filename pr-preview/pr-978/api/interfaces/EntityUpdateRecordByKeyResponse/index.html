@@ -4520,11 +4520,11 @@
 <p>Response from updating a record by its business key.</p>
 <h2 id="extends">Extends<a class="headerlink" href="#extends" title="Permanent link">&para;</a></h2>
 <ul>
-<li><code>Omit</code>&lt;<a href="../EntityRecord/"><code>EntityRecord</code></a>, <code>"Id"</code>&gt;</li>
+<li><a href="../EntityRecord/"><code>EntityRecord</code></a></li>
 </ul>
 <h2 id="indexable">Indexable<a class="headerlink" href="#indexable" title="Permanent link">&para;</a></h2>
 <p>[<code>key</code>: <code>string</code>]: <code>any</code></p>
-<p>[<code>key</code>: <code>number</code>]: <code>any</code></p>
+<p>Additional dynamic fields for the entity</p>
 <h2 id="properties">Properties<a class="headerlink" href="#properties" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -4536,14 +4536,14 @@
 </thead>
 <tbody>
 <tr>
-<td><a id="children"></a> <code>children?</code></td>
-<td><code>null</code> | <code>Record</code>&lt;<code>string</code>, <code>null</code> | <a href="../EntityMemberWriteResult/"><code>EntityMemberWriteResult</code></a>&gt;</td>
-<td>Results for the child records, keyed by child entity name.</td>
+<td><a id="children"></a> <code>children</code></td>
+<td><code>Record</code>&lt;<code>string</code>, <a href="../EntityMemberWriteResult/"><code>EntityMemberWriteResult</code></a>&gt;</td>
+<td>Results for the child records, keyed by child entity name. Empty when the entity is not a composite.</td>
 </tr>
 <tr>
-<td><a id="id"></a> <code>Id?</code></td>
+<td><a id="id"></a> <code>Id</code></td>
 <td><code>string</code></td>
-<td>ID of the root record.</td>
+<td>Unique identifier for the record</td>
 </tr>
 </tbody>
 </table>

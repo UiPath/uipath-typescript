@@ -219,13 +219,13 @@ await entities.deleteById(<id>, { folderKey: "<folderKey>" });
 
 ### deleteMemberRecord()
 
-> **deleteMemberRecord**(`entityRef`: `EntityRef`, `memberName`: `string`, `recordId`: `string`, `options?`: `EntityDeleteMemberRecordOptions`): `Promise`\<`void`>
+> **deleteMemberRecord**(`entityRef`: `EntityRef`, `memberName`: `string`, `recordId`: `string`, `options?`: `EntityDeleteMemberRecordOptions`): `Promise`\<`EntityDeleteMemberRecordResponse`>
 
 **`Experimental`**
 
 Deletes a record of a child entity through the composite entity it belongs to.
 
-Works only on composite entities. Other entities are refused with a validation error.
+The record's own child records are deleted with it. Works only on composite entities. Other entities are refused with a validation error.
 
 Warning
 
@@ -240,15 +240,15 @@ Preview: This method is experimental and may change or be removed in future rele
 
 #### Returns
 
-`Promise`\<`void`>
+`Promise`\<`EntityDeleteMemberRecordResponse`>
 
-Promise resolving when the record is deleted
+Promise resolving to what was deleted; `deletedCount` is 0 when no record has the ID ([EntityDeleteMemberRecordResponse](../EntityDeleteMemberRecordResponse/))
 
 #### Example
 
 ```
 // First, get the record id with entities.queryMemberRecords()
-await entities.deleteMemberRecord({ name: "Case" }, "CaseComment", "<recordId>");
+const { deletedCount } = await entities.deleteMemberRecord({ name: "Case" }, "CaseComment", "<recordId>");
 ```
 
 ### deleteRecord()
@@ -1426,7 +1426,7 @@ await entities.updateRecordById(<entityId>, <recordId>, { name: "John Updated" }
 
 Updates a root record found by its business key, along with its child records.
 
-Only case and templated entities have a business key; for any other entity, pass the record's UUID. Fails with a not-found error when no record has the key; use `upsert` to create one. Child records are nested under their entity name.
+Only case and templated entities have a business key; for any other entity, pass the record's UUID. Fails with a not-found error when no record has the key; use `upsert` to create one. Leave the business key field out of `data`. Child records are nested under their entity name, and the ones that do not exist yet are created.
 
 Warning
 
@@ -1456,7 +1456,7 @@ const result = await entities.updateRecordByKey({ name: "Case" }, "CASE-001", {
   CaseComment: [{ commentId: "COMMENT-1", comment: "Called the customer" }]
 }, { folderKey: "<folderKey>" });
 
-console.log(result.children?.["CaseComment"]?.records);
+console.log(result.children["CaseComment"].records);
 ```
 
 ### updateRecords()
