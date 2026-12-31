@@ -552,7 +552,7 @@ describe('CaseInstances with Case App routes Unit Tests', () => {
       const stage = { elementId: C.STAGE_ID, name: C.STAGE_NAME, latestStatus: C.STAGE_LATEST_STATUS, slaStatus: CaseAppSlaStatus.AtRisk };
       mockApiClient.get.mockResolvedValue({
         caseInstanceId: C.INSTANCE_ID,
-        stages: [{ ...stage, startedTimeUtc: C.START_TIME, completedTimeUtc: C.END_TIME }],
+        stages: [{ ...stage, startedTimeUtc: C.STARTED_TIME, completedTimeUtc: C.COMPLETED_TIME }],
       });
 
       const result = await caseInstances.getStagesForCaseApp(C.INSTANCE_ID, C.FOLDER_KEY);
@@ -560,7 +560,7 @@ describe('CaseInstances with Case App routes Unit Tests', () => {
       expect(mockApiClient.get).toHaveBeenCalledWith(E.GET_STAGES(C.INSTANCE_ID), FOLDER_HEADERS);
       expect(result).toEqual({
         caseInstanceId: C.INSTANCE_ID,
-        stages: [{ ...stage, startedTime: C.START_TIME, completedTime: C.END_TIME }],
+        stages: [{ ...stage, startedTime: C.STARTED_TIME, completedTime: C.COMPLETED_TIME }],
       });
     });
 
