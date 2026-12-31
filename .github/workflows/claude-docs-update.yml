@@ -35,14 +35,17 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      # An open docs PR is continued: Claude edits on top of its branch.
+      # An open docs PR is continued: Claude edits on top of its branch. Only a branch
+      # of this repository that this workflow names is taken.
       - name: Check out the open docs PR
         id: open-pr
         run: |
           set -euo pipefail
           mkdir -p .claude-docs
           read -r PR BRANCH < <(gh pr list --repo "$GITHUB_REPOSITORY" --label claude-docs-update --state open \
-            --json number,headRefName --jq '.[0] | "\(.number) \(.headRefName)"' 2>/dev/null) || true
+            --json number,headRefName,isCrossRepository \
+            --jq '[.[] | select((.isCrossRepository | not) and (.headRefName | test("^claude-docs-update/[0-9]{4}-[0-9]{2}-[0-9]{2}$")))][0]
+                  | "\(.number) \(.headRefName)"' 2>/dev/null) || true
           if [ -n "${PR:-}" ] && [ "$PR" != null ]; then
             git fetch --no-tags origin "+refs/heads/$BRANCH:refs/remotes/origin/$BRANCH"
             git checkout -q -B "$BRANCH" "origin/$BRANCH"
@@ -141,6 +144,7 @@ jobs:
           FILES: ${{ runner.temp }}/claude-docs
         run: |
           set -euo pipefail
+          [[ "$BRANCH" =~ ^claude-docs-update/[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || { echo "::error::Unexpected branch: $BRANCH"; exit 1; }
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           if [ -n "$PR" ]; then git checkout -q -B "$BRANCH" "origin/$BRANCH"; else git checkout -q -b "$BRANCH"; fi
