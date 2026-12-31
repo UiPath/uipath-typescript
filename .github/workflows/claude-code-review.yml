@@ -138,7 +138,7 @@ jobs:
             `.claude-review/pr.diff` instead of using `gh`.
           claude_args: |
             --model claude-opus-5-5
-            --allowedTools "Read,Grep,Glob,Write,Skill,Agent,mcp__github_inline_comment__create_inline_comment"
+            --allowedTools "Read,Grep,Glob,Edit(./.claude-review/summary.md),Skill,Agent,mcp__github_inline_comment__create_inline_comment"
           settings: '{"permissions":{"blockReadsOutsideWorkingDirectories":true,"deny":["Read(./.git/**)","Edit(./.git/**)","Bash","WebFetch","WebSearch"]}}'
 
       - name: Post the review summary
