@@ -187,7 +187,11 @@ Warning
 
 Preview: This method is experimental and may change or be removed in future releases.
 
-#### Example
+#### Examples
+
+```
+const entryPoints = await processes.getEntryPoints('<packageKey>', '<packageVersion>');
+```
 
 ```
 const process = await processes.getByName('MyProcess', { folderPath: 'Shared/Finance' });
