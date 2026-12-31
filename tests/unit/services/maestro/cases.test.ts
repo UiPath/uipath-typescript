@@ -552,9 +552,9 @@ describe('CasesService', () => {
 
     it.each<[string, CaseExploreFilter, Record<string, unknown>]>([
       [
-        'a string filter with an unset value',
-        { kind: CaseExploreFilterKind.Value, field: EXPLORE.FIELD_STATUS, values: [null, EXPLORE.STATUS_RUNNING] },
-        { Kind: 'ValueFilter', Type: 'StringValues', Dimension: EXPLORE.FIELD_STATUS, Values: [null, EXPLORE.STATUS_RUNNING] },
+        'a filter on an unset value',
+        { kind: CaseExploreFilterKind.Value, field: EXPLORE.FIELD_STATUS, values: [null] },
+        { Kind: 'ValueFilter', Type: 'StringValues', Dimension: EXPLORE.FIELD_STATUS, Values: [null] },
       ],
       [
         'an inverted numeric filter',
@@ -639,6 +639,8 @@ describe('CasesService', () => {
       ['a range mixing a number and a date', { kind: CaseExploreFilterKind.Range, field: EXPLORE.FIELD_DURATION, start: 1, end: EXPLORE.WINDOW_END }],
       // @ts-expect-error -- deliberately malformed: values of two types
       ['values of two types', { kind: CaseExploreFilterKind.Value, field: EXPLORE.FIELD_STATUS, values: [1, 'a'] }],
+      // @ts-expect-error -- deliberately malformed: null beside another value
+      ['null beside another value', { kind: CaseExploreFilterKind.Value, field: EXPLORE.FIELD_STATUS, values: [null, EXPLORE.STATUS_RUNNING] }],
     ])('should reject %s before any request', async (_name, filter) => {
       await expect(service.explore({ groupBy: [EXPLORE.FIELD_STATUS], filters: [[filter]] })).rejects.toBeInstanceOf(ValidationError);
       expect(mockApiClient.post).not.toHaveBeenCalled();

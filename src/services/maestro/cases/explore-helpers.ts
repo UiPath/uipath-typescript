@@ -21,7 +21,12 @@ import { ValidationError } from '@/core/errors';
 
 /** The type the engine compares a value filter's values as, read from the values themselves. */
 function toWireValueType(values: CaseExploreValueFilter['values']): RawCaseExploreValueFilter['Type'] {
-  const types = new Set<string>(values.map(value => (value === null ? 'string' : typeof value)));
+  const candidates: readonly (string | number | boolean | null)[] = values;
+  // The engine drops a null listed beside other values, so unset rows would go missing silently.
+  if (candidates.length > 1 && candidates.includes(null)) {
+    throw new ValidationError({ message: 'null must be the only value of an explore value filter' });
+  }
+  const types = new Set(candidates.map(value => (value === null ? 'string' : typeof value)));
   if (types.size > 1) {
     throw new ValidationError({ message: 'The values of an explore value filter must all be of one type' });
   }

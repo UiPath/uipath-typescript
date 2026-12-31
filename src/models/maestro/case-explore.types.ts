@@ -50,10 +50,11 @@ export interface CaseExploreValueFilter {
   field: string;
   /**
    * Values to match, all of one type. Strings compare as strings, so a flag such as `ISLATEST` is
-   * matched with `'1'`; numbers and booleans compare as that type. `null` matches an unset field.
+   * matched with `'1'`; numbers and booleans compare as that type. `[null]` matches an unset field, and
+   * `null` cannot be combined with other values. An empty list turns the filter off, so every row matches.
    */
-  values: (string | null)[] | number[] | boolean[];
-  /** Match the rows that hold none of `values` instead. Rows where the field is unset then match too */
+  values: string[] | number[] | boolean[] | [null];
+  /** Match the rows that hold none of `values` instead. Rows where the field is unset then match too, except with `[null]` */
   invert?: boolean;
 }
 
@@ -73,7 +74,7 @@ export interface CaseExploreRangeFilter {
   end?: number | Date;
   /** Match rows equal to `end` too. Defaults to `false` */
   includeEnd?: boolean;
-  /** Match the rows outside the range instead */
+  /** Match the rows outside the range instead. Rows where the field is unset then match too */
   invert?: boolean;
 }
 
