@@ -11,14 +11,118 @@ on:
         default: '7'
 
 jobs:
-  enhance-docs:
+  # Claude proposes the doc changes with a read-only token, no shell and no network.
+  propose:
+    runs-on: uipath-ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      DAYS_BACK: ${{ inputs.days_back || '7' }}
+    outputs:
+      changed: ${{ steps.save.outputs.changed }}
+      branch: ${{ steps.open-pr.outputs.branch }}
+      pr: ${{ steps.open-pr.outputs.pr }}
+      start: ${{ steps.collect.outputs.start }}
+      end: ${{ steps.collect.outputs.end }}
+
+    steps:
+      # persist-credentials: false keeps the job token out of .git/config.
+      - name: Checkout repository
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5  # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # An open docs PR is continued: Claude edits on top of its branch.
+      - name: Check out the open docs PR
+        id: open-pr
+        run: |
+          set -euo pipefail
+          mkdir -p .claude-docs
+          read -r PR BRANCH < <(gh pr list --repo "$GITHUB_REPOSITORY" --label claude-docs-update --state open \
+            --json number,headRefName --jq '.[0] | "\(.number) \(.headRefName)"' 2>/dev/null) || true
+          if [ -n "${PR:-}" ] && [ "$PR" != null ]; then
+            git fetch --no-tags origin "+refs/heads/$BRANCH:refs/remotes/origin/$BRANCH"
+            git checkout -q -B "$BRANCH" "origin/$BRANCH"
+            git diff origin/main...HEAD > .claude-docs/open-pr.diff
+            gh pr view "$PR" --repo "$GITHUB_REPOSITORY" --json body --jq .body > .claude-docs/open-pr-body.md
+          else
+            PR=""
+            BRANCH="claude-docs-update/$(date -u +%Y-%m-%d)"
+          fi
+          echo "pr=$PR" >> "$GITHUB_OUTPUT"
+          echo "branch=$BRANCH" >> "$GITHUB_OUTPUT"
+
+      # Review threads of the merged PRs, kept only from people who can push to this repository.
+      - name: Collect review threads
+        id: collect
+        run: |
+          set -euo pipefail
+          [[ "$DAYS_BACK" =~ ^[0-9]+$ ]] || { echo "::error::days_back must be a number"; exit 1; }
+          START=$(date -u -d "$DAYS_BACK days ago" +%Y-%m-%d)
+          END=$(date -u +%Y-%m-%d)
+          mapfile -t NUMBERS < <(gh api "repos/$GITHUB_REPOSITORY/pulls?state=closed&sort=updated&direction=desc&per_page=100" \
+            --jq ".[] | select(.merged_at != null and .merged_at >= \"$START\") | .number")
+          if [ "${#NUMBERS[@]}" -gt 0 ]; then .github/scripts/collect-review-threads.sh "${NUMBERS[@]}"; else echo '[]'; fi |
+            jq --arg start "$START" --arg end "$END" '{startDate: $start, endDate: $end, pullRequests: .}' > .claude-docs/input.json
+          echo "start=$START" >> "$GITHUB_OUTPUT"
+          echo "end=$END" >> "$GITHUB_OUTPUT"
+
+      - name: Enhance Claude docs
+        uses: anthropics/claude-code-action@a26b07d8c778b0c43f64618e5fd29fd0f8af72e8  # v1.0.250
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          # A non-empty value turns on hardened mode (credential helper, scrubbed environment).
+          # It also excuses the users it names from the write-access check, so it names no one.
+          allowed_non_write_users: '[hardened-mode]'
+          claude_args: '--allowedTools "Read,Write,Edit,Glob,Grep"'
+          settings: '{"permissions":{"blockReadsOutsideWorkingDirectories":true,"deny":["Read(./.git/**)","Edit(./.git/**)","Bash","WebFetch","WebSearch"]}}'
+          prompt: /enhance-claude-docs
+
+      # Only the doc files the skill maintains may change; anything else fails the run.
+      - name: Save the doc changes
+        id: save
+        run: |
+          set -euo pipefail
+          OTHER=$(git status --porcelain --untracked-files=all | cut -c4- \
+            | grep -vE '^(CLAUDE\.md|AGENTS\.md|agent_docs/[^/]+\.md|\.claude-docs/.*)$' || true)
+          if [ -n "$OTHER" ]; then
+            echo "::error::Claude changed files outside the docs: $OTHER"
+            exit 1
+          fi
+          git add -A -- CLAUDE.md AGENTS.md agent_docs
+          git diff --cached --binary > .claude-docs/docs.patch
+          if [ -s .claude-docs/docs.patch ]; then echo "changed=true"; else echo "changed=false"; fi >> "$GITHUB_OUTPUT"
+
+      - name: Upload the doc changes
+        if: steps.save.outputs.changed == 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
+        with:
+          name: claude-docs
+          path: |
+            .claude-docs/docs.patch
+            .claude-docs/pr-body.md
+          if-no-files-found: warn
+          retention-days: 7
+
+  # No agent here: this job commits the proposed changes and opens or updates the PR.
+  publish:
+    needs: propose
+    if: needs.propose.outputs.changed == 'true'
     runs-on: uipath-ubuntu-latest
     permissions:
       contents: write
       pull-requests: write
       issues: write
-      id-token: write
-      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      BRANCH: ${{ needs.propose.outputs.branch }}
+      PR: ${{ needs.propose.outputs.pr }}
+      START: ${{ needs.propose.outputs.start }}
+      END: ${{ needs.propose.outputs.end }}
 
     steps:
       - name: Checkout repository
@@ -26,17 +130,33 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Ensure label exists
-        run: gh label create claude-docs-update --color 0E8A16 --description "Automated Claude docs enhancement" --force
-        env:
-          GH_TOKEN: ${{ github.token }}
-
-      - name: Enhance Claude docs
-        id: claude
-        uses: anthropics/claude-code-action@094bd24d575e7b30ac1576024817bf1a97c81262  # v1
+      - name: Download the doc changes
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093  # v4.3.0
         with:
-          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-          additional_permissions: |
-            actions: read
-          claude_args: "--allowedTools Bash,Read,Write,Edit,Glob,Grep"
-          prompt: /enhance-claude-docs ${{ inputs.days_back || '7' }}
+          name: claude-docs
+          path: ${{ runner.temp }}/claude-docs
+
+      - name: Open or update the docs PR
+        env:
+          FILES: ${{ runner.temp }}/claude-docs
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if [ -n "$PR" ]; then git checkout -q -B "$BRANCH" "origin/$BRANCH"; else git checkout -q -b "$BRANCH"; fi
+          git apply --index "$FILES/docs.patch"
+          git commit -q -m "docs: update claude docs from PR review analysis ($START to $END)"
+          git push origin "$BRANCH"
+
+          BODY="$FILES/body.md"
+          if [ -s "$FILES/pr-body.md" ]; then cp "$FILES/pr-body.md" "$BODY"; else echo "Weekly analysis of PR comments ($START -> $END)." > "$BODY"; fi
+          printf '\n\n---\nThis PR is pushed with the workflow token, so its checks do not start on their own: close and reopen it to run them.\n' >> "$BODY"
+
+          if [ -n "$PR" ]; then
+            gh pr edit "$PR" --body-file "$BODY"
+          else
+            gh label create claude-docs-update --color 0E8A16 --description "Automated Claude docs enhancement" --force
+            gh pr create --base main --head "$BRANCH" \
+              --title "docs: update Claude docs from PR review analysis" \
+              --label claude-docs-update --reviewer ninja-shreyash --body-file "$BODY"
+          fi
