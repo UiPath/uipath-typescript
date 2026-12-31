@@ -97,6 +97,7 @@ describeIntegration('Directory - Integration Tests', 'both', modes, () => {
       expect(typeof entries[0].source).toBe('string');
       expect(entries[0].type).toBe(PlatformDirectoryEntityType.User);
       expect(entries[0]).not.toHaveProperty('identifier');
+      expect(entries[0]).not.toHaveProperty('objectType');
     });
 
     it('should resolve a group when groups are asked for', async () => {
