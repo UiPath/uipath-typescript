@@ -4682,7 +4682,7 @@ directory. Use it to find principals by name and to answer membership questions
 <p>Looks up principals by their IDs, for example to show names for the user IDs on a record.</p>
 <p>IDs that do not resolve, such as a deleted user's, are left out, so match the results on
 <code>id</code> rather than by position. The returned <code>id</code> is always lower case, whatever case was
-passed in. Any number of IDs can be passed.</p>
+passed in, and <code>domain</code> is always <code>null</code>. Any number of IDs can be passed.</p>
 <h4 id="parameters">Parameters<a class="headerlink" href="#parameters" title="Permanent link">&para;</a></h4>
 <table>
 <thead>
