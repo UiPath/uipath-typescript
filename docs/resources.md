@@ -105,6 +105,14 @@ The SDK never reads `bindings_v2.json`. The file exists for Solutions and Orches
 
 Overrides are delivered by the host, not fetched by the SDK. A coded app's page carries a `<script id="uipath-overrides">` block that the platform injects at install; other hosts install an accessor on `globalThis[Symbol.for('uipath.resourceOverwrites.v1')]`. The SDK reads whichever is present, looks up `kind.name.folderPath` and then `kind.name`, and uses the mapped name and folder. A connection is looked up as `connection.<id>`, whose entry carries the mapped `ConnectionId` and its `folderKey`. See [Authentication](authentication.md) for how a coded app is configured in the first place.
 
+An entry can instead mark a resource as unavailable where the code runs, with an `unavailable` property that holds the message to fail with. A preview of an app in a Solution marks the resources the Solution itself creates, such as a process another of its projects deploys, because they exist only once the Solution is deployed:
+
+```html
+<script id="uipath-overrides" type="application/json">{"process.InvoiceApproval": {"unavailable": "Process \"InvoiceApproval\" is part of this solution and is not available in preview. Debug or deploy the solution to use it."}}</script>
+```
+
+A call that names no folder, or a handle declared without one, then fails before any request with a `ValidationError` carrying that message. So does one that names the Solution's own folder, `solution_folder`. A call that names another folder by id, key or path is asking for a tenant resource of the same name and goes through.
+
 ## Limits
 
 - Arguments must be string literals. A computed name, a spread or a template with `${}` is reported by the tooling and skipped.

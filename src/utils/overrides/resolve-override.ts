@@ -1,3 +1,6 @@
+import { ValidationError } from '@/core/errors';
+import type { FolderScopingOnly } from '@/models/common/types';
+import { hasFolderOption } from '@/utils/folder/folder-headers';
 import { pageOverrides } from './page-overrides';
 import type { ConnectionOverride, ResourceOverride, ResourceOverrides } from './overrides.types';
 
@@ -21,13 +24,26 @@ function readOverrides(): ResourceOverrides | undefined {
   }
 }
 
+/** The folder Solutions tooling places a Solution's own resources in before deploy. */
+const SOLUTION_FOLDER = 'solution_folder';
+
+/**
+ * The override for a name-addressed lookup, or undefined when none applies.
+ *
+ * `folder` is the folder the caller named, by id, key or path; its path also picks a scoped entry.
+ * A lookup that names no folder, or the Solution's own (`solution_folder`), asks for a resource of
+ * the app's Solution, so an `unavailable` entry stops it here, before any request, with a
+ * {@link ValidationError} carrying the entry's message. A lookup that names another folder asks
+ * for a tenant resource and passes the entry by.
+ */
 export function resolveOverride(
   resourceType: string,
   name: string,
-  folderPath?: string,
+  folder?: FolderScopingOnly,
 ): ResourceOverride | undefined {
   const table = readOverrides();
   if (!table) return undefined;
+  const folderPath = folder?.folderPath;
 
   // Publisher writes lowercase prefixes (Orchestrator's `ResourceTypeRaw`); SDK labels are
   // PascalCase — normalize once here so callers pass the SDK's label verbatim.
@@ -40,10 +56,18 @@ export function resolveOverride(
   const entry = (scopedKey && table[scopedKey]) ?? table[unscopedKey];
   if (!entry) return undefined;
 
+  if (entry.unavailable && !namesOtherFolder(folder ?? {})) {
+    throw new ValidationError({ message: entry.unavailable });
+  }
+
   return {
     name: entry.name,
     folderPath: entry.folderPath,
   };
+}
+
+function namesOtherFolder({ folderId, folderKey, folderPath }: FolderScopingOnly): boolean {
+  return hasFolderOption({ folderId, folderKey, folderPath: folderPath?.trim() === SOLUTION_FOLDER ? undefined : folderPath });
 }
 
 const CONNECTION_PREFIX = 'connection.';

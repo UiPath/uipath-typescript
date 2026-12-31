@@ -31,7 +31,7 @@ import type { IUiPath } from '../../../core/types';
 import { SDKInternalsRegistry } from '../../../core/internals';
 import type { SessionLicense } from '../../../core/licensing/session-license';
 import { DEBUG_CONTEXT_KEY, ExecutionContext } from '../../../core/context/execution';
-import type { DebugContext } from '../../../models/common/types';
+import type { DebugContext, FolderScopingOnly } from '@/models/common/types';
 import { PUBLIC_APP_ENDPOINTS, publicBindingKey } from '../../../core/http/public-app-client';
 import { currentTraceContext, type TraceContext } from '@/core/context/trace';
 import { sessionTracerOf } from '@/core/tracing/types';
@@ -161,9 +161,10 @@ export class ProcessService extends FolderScopedService implements ProcessServic
 
     // Resolve the effective identity + folderPath. Overrides apply to name/key on both the
     // new ref form and the legacy processName/processKey path — matching Assets and Queues.
+    const folder: FolderScopingOnly = { folderId, folderKey, folderPath };
     const identity = looksLikeRef
-      ? resolveProcessRefIdentity(firstArg as ProcessRef, folderPath)
-      : resolveLegacyIdentity(firstArg as ProcessStartRequest, folderPath);
+      ? resolveProcessRefIdentity(firstArg as ProcessRef, folder)
+      : resolveLegacyIdentity(firstArg as ProcessStartRequest, folder);
 
     const headers = resolveFolderHeaders({
       folderId,
@@ -305,7 +306,7 @@ function isProcessRef(arg: unknown): boolean {
  */
 function resolveProcessRefIdentity(
   processRef: ProcessRef,
-  folderPath: string | undefined,
+  folder: FolderScopingOnly,
 ): { identity: Record<string, string>; folderPath?: string } {
   // Value-based dispatch (not key presence) — `{ key: 'K', name: undefined }` is a common
   // shape from callers doing `{...maybeName, key: 'K'}`, and it should route to the key
@@ -314,7 +315,7 @@ function resolveProcessRefIdentity(
   const key = 'key' in processRef ? processRef.key : undefined;
 
   if (name) {
-    const override = resolveOverride('Process', name, folderPath);
+    const override = resolveOverride('Process', name, folder);
     return {
       identity: { processName: override?.name ?? name },
       folderPath: override?.folderPath,
@@ -348,11 +349,11 @@ function isLegacyStartRequest(arg: unknown): boolean {
  */
 function resolveLegacyIdentity(
   request: ProcessStartRequest,
-  folderPath: string | undefined,
+  folder: FolderScopingOnly,
 ): { identity: Record<string, string>; folderPath?: string; dropProcessKey?: boolean } {
   if ((request as { processName?: string }).processName) {
     const name = (request as { processName: string }).processName;
-    const override = resolveOverride('Process', name, folderPath);
+    const override = resolveOverride('Process', name, folder);
     if (override?.name) {
       // A name→name override redirect must also strip any caller-supplied processKey — the
       // stale key still points at the ORIGINAL process, so keeping it alongside the redirected
@@ -367,7 +368,7 @@ function resolveLegacyIdentity(
   }
   if ((request as { processKey?: string }).processKey) {
     const key = (request as { processKey: string }).processKey;
-    const override = resolveOverride('Process', key, folderPath);
+    const override = resolveOverride('Process', key, folder);
     if (override?.name) {
       // Key→name redirect: return the name and signal caller to drop the original processKey.
       return {

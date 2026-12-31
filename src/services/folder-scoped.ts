@@ -184,8 +184,9 @@ export class FolderScopedService extends BaseService {
     const validatedName = validateName(resourceType, name);
     const { folderId, folderKey, folderPath, ...queryOptions } = options;
 
-    // Admin-configured override redirects the design-time identity before header resolution.
-    const override = resolveOverride(resourceType, validatedName, overrideScope ? overrideScope.folderPath : folderPath);
+    // Admin-configured override redirects the design-time identity before header resolution. A
+    // handle's folder is the one it was declared in; a plain name's is the one the call names.
+    const override = resolveOverride(resourceType, validatedName, overrideScope ?? { folderId, folderKey, folderPath });
     const resolvedName = override?.name ?? validatedName;
     // Override's folderPath supersedes; folderId/folderKey ride along — server picks path first.
     const resolvedFolderPath = override?.folderPath ?? folderPath;

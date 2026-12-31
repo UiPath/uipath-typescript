@@ -85,6 +85,15 @@ describe('resource factories', () => {
     expect(handle.value).toEqual({ name: RESOURCE_TEST_CONSTANTS.LOCAL_QUEUE_NAME });
   });
 
+  it('throws from value for a handle without a folder whose resource is marked unavailable, as a call with it would', () => {
+    const handle = resource.queue({ name: RESOURCE_TEST_CONSTANTS.LOCAL_QUEUE_NAME });
+    publishOverrides({
+      [`queue.${RESOURCE_TEST_CONSTANTS.LOCAL_QUEUE_NAME}`]: { unavailable: OVERRIDE_TEST_CONSTANTS.UNAVAILABLE_MESSAGE },
+    });
+
+    expect(() => handle.value).toThrow(ValidationError);
+  });
+
   it('rejects an empty name for every kind', () => {
     expect(() => resource.asset({ name: '' })).toThrow(ValidationError);
     expect(() => resource.bucket({ name: '' })).toThrow(ValidationError);

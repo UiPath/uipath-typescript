@@ -3,6 +3,8 @@ import { resolveConnectionOverride, resolveOverride } from '@/utils/overrides/re
 import type { ResourceOverrides } from '../../../../src/utils/overrides/overrides.types';
 import { OVERRIDE_TEST_CONSTANTS } from '../../../utils/constants/overrides';
 import { IS_TEST_CONSTANTS } from '@tests/utils/constants/integration-service';
+import { TEST_CONSTANTS } from '@tests/utils/constants/common';
+import { ValidationError } from '@/core/errors';
 
 const KEY = Symbol.for(OVERRIDE_TEST_CONSTANTS.CHANNEL_KEY);
 
@@ -66,19 +68,19 @@ describe('resolveOverride', () => {
       'asset.A': { name: 'unscoped' },
       'asset.A.Shared/Apps': { name: 'scoped' },
     }));
-    expect(resolveOverride('Asset', 'A', 'Shared/Apps')?.name).toBe('scoped');
+    expect(resolveOverride('Asset', 'A', { folderPath: 'Shared/Apps' })?.name).toBe('scoped');
   });
 
   it('matches the scoped folder segment case-sensitively too', () => {
     install(() => ({
       'asset.A.Shared/Apps': { name: 'scoped' },
     }));
-    expect(resolveOverride('Asset', 'A', 'shared/apps')).toBeUndefined();
+    expect(resolveOverride('Asset', 'A', { folderPath: 'shared/apps' })).toBeUndefined();
   });
 
   it('falls back to the unscoped entry when the scoped key is not published — solution-inline shape', () => {
     install(() => ({ 'asset.A': { name: 'unscoped' } }));
-    expect(resolveOverride('Asset', 'A', 'Shared/Apps')?.name).toBe('unscoped');
+    expect(resolveOverride('Asset', 'A', { folderPath: 'Shared/Apps' })?.name).toBe('unscoped');
   });
 
   it('does not narrow an unscoped call to a folder-scoped entry either', () => {
@@ -123,6 +125,38 @@ describe('resolveOverride', () => {
       throw new Error('host broke');
     });
     expect(resolveOverride('Asset', 'MyAsset')).toBeUndefined();
+  });
+});
+
+describe('resolveOverride — unavailable entries', () => {
+  const { UNAVAILABLE_MESSAGE } = OVERRIDE_TEST_CONSTANTS;
+  const PREVIEW: ResourceOverrides = { 'process.Invoices': { unavailable: UNAVAILABLE_MESSAGE } };
+
+  const NO_REDIRECT = { name: undefined, folderPath: undefined };
+
+  it.each([
+    ['no folder', undefined],
+    ['an empty folder', {}],
+    ["'.', the folder the code runs in", { folderPath: '.' }],
+    ["the Solution's own folder, as its tooling spells it", { folderPath: 'solution_folder' }],
+  ])('stops a lookup that names %s with a ValidationError carrying the mark\'s message', (_case, folder) => {
+    install(() => PREVIEW);
+    expect(() => resolveOverride('Process', 'Invoices', folder)).toThrow(ValidationError);
+    expect(() => resolveOverride('Process', 'Invoices', folder)).toThrow(UNAVAILABLE_MESSAGE);
+  });
+
+  it.each([
+    ['path', { folderPath: TEST_CONSTANTS.FOLDER_PATH }],
+    ['key', { folderKey: TEST_CONSTANTS.FOLDER_KEY }],
+    ['id', { folderId: TEST_CONSTANTS.FOLDER_ID }],
+  ])('lets a lookup that names a folder by %s through, without redirecting it', (_case, folder) => {
+    install(() => PREVIEW);
+    expect(resolveOverride('Process', 'Invoices', folder)).toEqual(NO_REDIRECT);
+  });
+
+  it('treats an empty message as no mark', () => {
+    install(() => ({ 'process.Invoices': { unavailable: '' } }));
+    expect(resolveOverride('Process', 'Invoices')).toEqual(NO_REDIRECT);
   });
 });
 

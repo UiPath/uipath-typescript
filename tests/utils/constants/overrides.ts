@@ -19,6 +19,9 @@ export const OVERRIDE_TEST_CONSTANTS = {
   /** Redirect target published under a folder-scoped key. */
   SCOPED_TARGET_NAME: 'Finance-DatabaseConnection',
 
+  /** The message a host marks a resource unavailable with, and the SDK fails a lookup of it with. */
+  UNAVAILABLE_MESSAGE: 'It is part of this solution. Debug or deploy the solution to use it.',
+
   /** Connection an admin mapped a connection binding to, and that connection's folder. */
   TARGET_CONNECTION_ID: '0f8e7d6c-5b4a-4392-8171-6a5b4c3d2e1f',
   TARGET_CONNECTION_FOLDER_KEY: 'a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d',
