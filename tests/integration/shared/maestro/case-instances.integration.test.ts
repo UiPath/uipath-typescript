@@ -126,7 +126,8 @@ describeIntegration('Maestro Case Instances - Integration Tests', 'both', modes,
       });
     }, TWO_TRANSITIONS_TIMEOUT_MS);
 
-    it('updatePriority should set the priority through the folder route', async () => {
+    // The route answers a PAT with 403, though it accepts one for pause and resume
+    it.skipIf(authMode !== 'user')('updatePriority should set the priority through the folder route', async () => {
       const { caseInstances } = getServices();
       await withRunning(startTimerCase, async (instanceId) => {
         const setHigh = () => runOperation(() => caseInstances.updatePriority(instanceId, fixtureFolderKey(), CasePriority.High, { reason: 'Integration test priority' }));
