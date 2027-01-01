@@ -399,6 +399,32 @@ export interface ProcessGetByIdOptions extends BaseOptions {}
 export interface ProcessGetByNameOptions extends FolderScopedOptions {}
 
 /**
+ * Options for getting the entry points of a process package
+ */
+export interface ProcessGetEntryPointsOptions {
+  /** Feed that holds the package (a process's `feedId`). The tenant feed is searched when omitted */
+  feedId?: string;
+}
+
+/**
+ * A place a process package can be started from, with the arguments it takes there
+ */
+export interface ProcessEntryPointGetResponse {
+  /** GUID of the entry point */
+  uniqueId: string;
+  /** Path inside the package. Pass it as `entryPointPath` when starting the process */
+  path: string | null;
+  /** Name shown to users, null when none is set */
+  displayName: string | null;
+  /** Kind of process the entry point starts, null when the package does not say */
+  type: PackageType | null;
+  /** JSON text describing the input arguments, null when there are none */
+  inputArguments: string | null;
+  /** JSON text describing the output arguments, null when there are none */
+  outputArguments: string | null;
+}
+
+/**
  * Options for starting a process. Combines folder scoping
  * (`folderId` / `folderKey` / `folderPath`) with the OData query options
  * (`expand`, `select`, `filter`, `orderby`) accepted by the start endpoint.

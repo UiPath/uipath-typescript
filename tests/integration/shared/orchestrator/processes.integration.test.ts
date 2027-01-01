@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll } from 'vitest';
 import { getServices, getTestConfig, describeIntegration, InitMode } from '../../config/unified-setup';
 import { isNotFoundError } from '../../../../src/core/errors';
 import { resource } from '@/resources';
-import type { ProcessGetResponse } from '@/models/orchestrator/processes.types';
+import { PackageType, type ProcessGetResponse } from '@/models/orchestrator/processes.types';
 
 const modes: InitMode[] = ['v0', 'v1'];
 
@@ -79,6 +79,39 @@ describeIntegration('Orchestrator Processes - Integration Tests', 'both', modes,
       expect(result).toBeDefined();
       expect(result.id).toBe(processId);
       expect(result.key).toBeDefined();
+    });
+  });
+
+  describe('getEntryPoints', () => {
+    let process!: ProcessGetResponse;
+
+    beforeAll(async () => {
+      const { folderId, orchestratorTestProcessKey } = getTestConfig();
+      if (!folderId) throw new Error('INTEGRATION_TEST_FOLDER_ID must be configured');
+      if (!orchestratorTestProcessKey) throw new Error('ORCHESTRATOR_TEST_PROCESS_KEY must be configured');
+
+      const { items } = await getServices().processes.getAll({
+        folderId: Number(folderId),
+        filter: `key eq '${orchestratorTestProcessKey}'`,
+      });
+      if (items.length !== 1) throw new Error('The configured test process is not in the test folder');
+      process = items[0];
+    });
+
+    it('should list the entry points of the package the process runs', async () => {
+      const entryPoints = await getServices().processes.getEntryPoints(
+        process.packageKey, process.packageVersion, { feedId: process.feedId },
+      );
+
+      expect(entryPoints.length).toBeGreaterThan(0);
+      for (const entryPoint of entryPoints) {
+        expect(entryPoint).toMatchObject({ uniqueId: expect.any(String), path: expect.any(String) });
+        expect([null, ...Object.values(PackageType)]).toContain(entryPoint.type);
+        // The whole key list, so no field keeps its original casing.
+        expect(Object.keys(entryPoint).sort()).toEqual([
+          'displayName', 'inputArguments', 'outputArguments', 'path', 'type', 'uniqueId',
+        ]);
+      }
     });
   });
 

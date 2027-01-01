@@ -1,5 +1,5 @@
 import { RequestOptions } from '../common/types';
-import { ProcessGetAllOptions, ProcessGetResponse, ProcessRef, ProcessStartRefOptions, ProcessStartRequest, ProcessStartResponse, ProcessGetByIdOptions, ProcessGetByNameOptions, ProcessStartOptions } from './processes.types';
+import { ProcessGetAllOptions, ProcessGetResponse, ProcessRef, ProcessStartRefOptions, ProcessStartRequest, ProcessStartResponse, ProcessGetByIdOptions, ProcessGetByNameOptions, ProcessStartOptions, ProcessGetEntryPointsOptions, ProcessEntryPointGetResponse } from './processes.types';
 import { PaginatedResponse, NonPaginatedResponse, HasPaginationOptions } from '../../utils/pagination';
 import type { ProcessResource } from '@/resources';
 
@@ -127,6 +127,43 @@ export interface ProcessServiceModel {
    * ```
    */
   getByName(process: ProcessResource, options?: ProcessGetByNameOptions): Promise<ProcessGetResponse>;
+
+  /**
+   * Lists the entry points of a process package, with the arguments each one takes.
+   *
+   * Use it to ask a user for the right inputs before starting a process. First, get the process with
+   * `processes.getAll()` or `processes.getByName()` for its `packageKey`, `packageVersion` and `feedId`.
+   *
+   * @param packageKey - Package the process runs
+   * @param packageVersion - Version of the package
+   * @param options - Optional lookup parameters. Set `feedId` when the package is in a folder feed; the tenant feed is used otherwise
+   * @returns Promise resolving to an array of {@link ProcessEntryPointGetResponse}
+   *
+   * @experimental
+   *
+   * /// warning
+   * Preview: This method is experimental and may change or be removed in future releases.
+   * ///
+   *
+   * @example
+   * ```typescript
+   * const entryPoints = await processes.getEntryPoints('<packageKey>', '<packageVersion>');
+   * ```
+   *
+   * @example Read the arguments of the package a process runs
+   * ```typescript
+   * const process = await processes.getByName('MyProcess', { folderPath: 'Shared/Finance' });
+   *
+   * const entryPoints = await processes.getEntryPoints(process.packageKey, process.packageVersion, {
+   *   feedId: process.feedId,
+   * });
+   *
+   * for (const entryPoint of entryPoints) {
+   *   console.log(entryPoint.path, entryPoint.inputArguments);
+   * }
+   * ```
+   */
+  getEntryPoints(packageKey: string, packageVersion: string, options?: ProcessGetEntryPointsOptions): Promise<ProcessEntryPointGetResponse[]>;
 
   /**
    * Starts a process. First fetch the process via `processes.getAll()` or

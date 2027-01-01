@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import { getServices, describeIntegration, InitMode } from '../../config/unified-setup';
 import { isValidationError } from '../../../../src/core/errors';
-import { escapeODataString } from '../../../../src/services/folder-scoped';
+import { escapeODataString } from '@/utils/encoding/odata';
 import { OrchestratorUsers, OrchestratorUserType } from '../../../../src/services/orchestrator/users';
 import type { OrchestratorUserGetResponse } from '../../../../src/services/orchestrator/users';
 

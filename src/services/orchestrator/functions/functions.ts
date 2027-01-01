@@ -1,4 +1,5 @@
-import { FolderScopedService, escapeODataString } from '../../folder-scoped';
+import { FolderScopedService } from '@/services/folder-scoped';
+import { escapeODataString } from '@/utils/encoding/odata';
 import {
   FunctionGetAllOptions,
   FunctionHttpMethod,

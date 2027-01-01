@@ -12,10 +12,13 @@ import {
   ProcessGetByIdOptions,
   ProcessGetByNameOptions,
   ProcessStartOptions,
-} from '../../../models/orchestrator/processes.types';
+  ProcessGetEntryPointsOptions,
+  ProcessEntryPointGetResponse,
+} from '@/models/orchestrator/processes.types';
 import { ProcessServiceModel } from '../../../models/orchestrator/processes.models';
 import { addPrefixToKeys, pascalToCamelCaseKeys, transformData, transformRequest, transformOptions } from '../../../utils/transform';
 import { createHeaders } from '../../../utils/http/headers';
+import { createParams } from '@/utils/http/params';
 import { ProcessMap } from '../../../models/orchestrator/processes.constants';
 import { FOLDER_ID, JOB_KEY } from '../../../utils/constants/headers';
 import { PROCESS_ENDPOINTS } from '../../../utils/constants/endpoints';
@@ -268,6 +271,27 @@ export class ProcessService extends FolderScopedService implements ProcessServic
       overrideScope,
     );
     return result;
+  }
+
+  @track('Processes.GetEntryPoints')
+  async getEntryPoints(
+    packageKey: string,
+    packageVersion: string,
+    options?: ProcessGetEntryPointsOptions
+  ): Promise<ProcessEntryPointGetResponse[]> {
+    if (!packageKey) throw new ValidationError({ message: 'packageKey is required for getEntryPoints' });
+    if (!packageVersion) throw new ValidationError({ message: 'packageVersion is required for getEntryPoints' });
+
+    const response = await this.get<CollectionResponse<Record<string, unknown>>>(
+      PROCESS_ENDPOINTS.GET_PACKAGE_ENTRY_POINTS(packageKey, packageVersion),
+      { params: createParams({ feedId: options?.feedId }) }
+    );
+    return (response.data?.value ?? []).map(entryPoint => {
+      // Only the described fields: the API also sends ones for its own use.
+      const { uniqueId, path, displayName, type, inputArguments, outputArguments } =
+        pascalToCamelCaseKeys(entryPoint) as ProcessEntryPointGetResponse;
+      return { uniqueId, path, displayName, type: type ?? null, inputArguments, outputArguments };
+    });
   }
 }
 
