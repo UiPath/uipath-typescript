@@ -6,6 +6,7 @@
 import type {
   PlatformDirectoryEntry,
   PlatformDirectorySearchOptions,
+  PlatformDirectoryGetByIdsOptions,
   PlatformDirectoryGroup,
 } from './directory.types';
 
@@ -62,6 +63,47 @@ export interface PlatformDirectoryServiceModel {
    * ```
    */
   search(startsWith: string, options?: PlatformDirectorySearchOptions): Promise<PlatformDirectoryEntry[]>;
+
+  /**
+   * Looks up principals by their IDs, for example to show names for the user IDs on a record.
+   *
+   * IDs that do not resolve, such as a deleted user's, are left out, so match the results on
+   * `id` rather than by position. The returned `id` is always lower case, whatever case was
+   * passed in, and `domain` is always `null`. Any number of IDs can be passed.
+   *
+   * @param ids - GUIDs of the principals to look up
+   * @param options - Principal kinds to look for; users only by default
+   * @returns The principals that resolved, as {@link PlatformDirectoryEntry} items
+   *
+   * @experimental
+   *
+   * /// warning
+   * Preview: This method is experimental and may change or be removed in future releases.
+   * ///
+   *
+   * @example Show names for user IDs
+   * ```typescript
+   * import { UiPath } from '@uipath/uipath-typescript/core';
+   * import { Directory } from '@uipath/uipath-typescript/directory';
+   *
+   * const sdk = new UiPath(config);
+   * await sdk.initialize();
+   *
+   * const directory = new Directory(sdk);
+   * const entries = await directory.getByIds(['<userId>', '<otherUserId>']);
+   * const namesById = new Map(entries.map(entry => [entry.id, entry.displayName]));
+   * ```
+   *
+   * @example Look up users and groups together
+   * ```typescript
+   * import { PlatformDirectoryEntityType } from '@uipath/uipath-typescript/directory';
+   *
+   * const entries = await directory.getByIds(['<userId>', '<groupId>'], {
+   *   entityTypes: [PlatformDirectoryEntityType.User, PlatformDirectoryEntityType.Group],
+   * });
+   * ```
+   */
+  getByIds(ids: string[], options?: PlatformDirectoryGetByIdsOptions): Promise<PlatformDirectoryEntry[]>;
 
   /**
    * Checks which of the given groups a user belongs to.

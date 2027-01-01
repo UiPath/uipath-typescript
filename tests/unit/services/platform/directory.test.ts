@@ -11,6 +11,7 @@ import { ApiClient } from '../../../../src/core/http/api-client';
 import { ValidationError } from '../../../../src/core/errors';
 import {
   createBasicRawPlatformDirectoryEntry,
+  createBasicRawPlatformDirectoryResolvedEntry,
   createBasicRawPlatformDirectoryGroup,
   createMockError,
   PLATFORM_TEST_CONSTANTS,
@@ -20,6 +21,7 @@ import {
 } from '../../../utils/mocks';
 import { createServiceTestDependencies, createMockApiClient, getPrivateSDK } from '../../../utils/setup';
 import { IDENTITY_DIRECTORY_ENDPOINTS } from '../../../../src/utils/constants/endpoints';
+import { DIRECTORY_RESOLVE_BATCH_SIZE } from '@/models/platform/directory.constants';
 
 // ===== MOCKING =====
 vi.mock('../../../../src/core/http/api-client');
@@ -147,6 +149,78 @@ describe('Directory Service Unit Tests', () => {
       await expect(directoryService.search(PLATFORM_DIRECTORY_TEST_CONSTANTS.SEARCH_PREFIX)).rejects.toThrow(
         PLATFORM_DIRECTORY_TEST_CONSTANTS.ERROR_DIRECTORY_FORBIDDEN
       );
+    });
+  });
+
+  describe('getByIds', () => {
+    const { UNRESOLVED_ID, ERROR_DIRECTORY_FORBIDDEN } = PLATFORM_DIRECTORY_TEST_CONSTANTS;
+
+    it('should POST the ids and return the entries that resolved', async () => {
+      mockApiClient.post.mockResolvedValue({ [userId]: { ...createBasicRawPlatformDirectoryResolvedEntry(), city: 'Bellevue' }, [UNRESOLVED_ID]: null });
+
+      const entries = await directoryService.getByIds([userId.toUpperCase(), userId, UNRESOLVED_ID]);
+
+      const [endpoint, body] = mockApiClient.post.mock.calls[0];
+      expect(endpoint).toBe(IDENTITY_DIRECTORY_ENDPOINTS.BULK_RESOLVE(organizationId));
+      expect(body).toEqual({ entityIds: [userId.toLowerCase(), UNRESOLVED_ID], entityTypes: ['user'] });
+      expect(entries).toHaveLength(1);
+      expect(entries[0].id).toBe(userId);
+      expect(entries[0].name).toBe(PLATFORM_DIRECTORY_TEST_CONSTANTS.ENTRY_NAME);
+      expect(entries[0].type).toBe(PlatformDirectoryEntityType.User);
+      expect(entries[0].domain).toBeNull();
+      expect(entries[0]).not.toHaveProperty('city');
+      expect(entries[0]).not.toHaveProperty('identifier');
+      expect(entries[0]).not.toHaveProperty('identityName');
+      expect(entries[0]).not.toHaveProperty('objectType');
+    });
+
+    it.each([
+      ['LocalUser', PlatformDirectoryEntityType.User],
+      ['DirectoryGroup', PlatformDirectoryEntityType.Group],
+      ['DirectoryApplication', PlatformDirectoryEntityType.Application],
+    ])('should read the kind of an entry without a type code from its object type %s', async (objectType, type) => {
+      mockApiClient.post.mockResolvedValue({ [userId]: createBasicRawPlatformDirectoryResolvedEntry({ objectType }) });
+
+      const [entry] = await directoryService.getByIds([userId]);
+
+      expect(entry.type).toBe(type);
+      expect(entry).not.toHaveProperty('objectType');
+    });
+
+    it('should send the requested principal kinds', async () => {
+      mockApiClient.post.mockResolvedValue({});
+
+      await directoryService.getByIds([groupId], { entityTypes: [PlatformDirectoryEntityType.Group] });
+
+      expect(mockApiClient.post.mock.calls[0][1]).toEqual({ entityIds: [groupId], entityTypes: ['group'] });
+    });
+
+    it('should split more ids than one request takes and combine the results', async () => {
+      const ids = Array.from({ length: DIRECTORY_RESOLVE_BATCH_SIZE + 1 }, (_, index) => `id-${index}`);
+      mockApiClient.post.mockImplementation((_endpoint: string, { entityIds }: { entityIds: string[] }) =>
+        Promise.resolve(Object.fromEntries(
+          entityIds.map(id => [id, createBasicRawPlatformDirectoryResolvedEntry({ identifier: id })])
+        ))
+      );
+
+      const entries = await directoryService.getByIds(ids);
+
+      expect(mockApiClient.post).toHaveBeenCalledTimes(2);
+      expect(entries.map(entry => entry.id)).toEqual(ids);
+    });
+
+    it.each([
+      ['no ids', []],
+      ['an empty id', [userId, '']],
+    ])('should throw ValidationError for %s', async (_label, ids) => {
+      await expect(directoryService.getByIds(ids)).rejects.toBeInstanceOf(ValidationError);
+      expect(mockApiClient.post).not.toHaveBeenCalled();
+    });
+
+    it('should propagate API errors', async () => {
+      mockApiClient.post.mockRejectedValue(createMockError(ERROR_DIRECTORY_FORBIDDEN));
+
+      await expect(directoryService.getByIds([userId])).rejects.toThrow(ERROR_DIRECTORY_FORBIDDEN);
     });
   });
 

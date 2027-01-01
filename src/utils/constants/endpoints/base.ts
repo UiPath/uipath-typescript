@@ -32,6 +32,11 @@ export const IDENTITY_API_BASE = `../${IDENTITY_BASE}`;
  * Do NOT remove the leading `../`.
  */
 export const AUTHORIZATION_BASE = '../pap_';
+/**
+ * Organization management base. Routed at the **organization** level, so the `../` prefix drops
+ * the tenant segment {@link ApiClient} inserts; see {@link IDENTITY_API_BASE}. Do NOT remove it.
+ */
+export const ORGANIZATION_BASE = '../organization_';
 export const AUTOPILOT_BASE = 'autopilotforeveryone_';
 export const LLMOPS_BASE = 'llmopstenant_';
 export const INSIGHTS_RTM_BASE = 'insightsrtm_';

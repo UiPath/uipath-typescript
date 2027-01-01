@@ -29,3 +29,16 @@ export const PlatformDirectoryEntityTypeMap: { [key: number]: PlatformDirectoryE
   1: PlatformDirectoryEntityType.Group,
   2: PlatformDirectoryEntityType.Application,
 };
+
+/**
+ * Ends of the `objectType` names (`LocalUser`, `DirectoryGroup`, ...), which bulk resolve sends
+ * in place of a `type` code.
+ */
+export const PLATFORM_DIRECTORY_OBJECT_TYPE_SUFFIXES: readonly (readonly [string, PlatformDirectoryEntityType])[] = [
+  ['User', PlatformDirectoryEntityType.User],
+  ['Group', PlatformDirectoryEntityType.Group],
+  ['Application', PlatformDirectoryEntityType.Application],
+];
+
+/** The most IDs the bulk-resolve endpoint accepts in one request. */
+export const DIRECTORY_RESOLVE_BATCH_SIZE = 50;

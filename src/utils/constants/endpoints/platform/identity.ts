@@ -63,4 +63,6 @@ export const IDENTITY_DIRECTORY_ENDPOINTS = {
   /** Membership check: which of the given groups a user belongs to */
   GROUP_MEMBERSHIP: (organizationId: string) =>
     `${IDENTITY_API_BASE}/api/Directory/GroupMembership/${organizationId}`,
+  /** Resolves principal IDs to directory entries */
+  BULK_RESOLVE: (organizationId: string) => `${IDENTITY_API_BASE}/api/Directory/BulkResolve/${organizationId}`,
 } as const;

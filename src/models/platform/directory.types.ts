@@ -46,7 +46,7 @@ export interface PlatformDirectoryEntry {
   email: string | null;
   /** Where the principal is provisioned from (e.g. `local`). */
   source: string;
-  /** Directory domain the principal belongs to; `null` for local principals. */
+  /** Directory domain the principal belongs to; `null` for local principals and for entries from `getByIds()`. */
   domain: string | null;
   /** Whether the entry is a user, group, or application. */
   type: PlatformDirectoryEntityType;
@@ -79,4 +79,12 @@ export interface PlatformDirectoryGroup {
   source: string;
   /** Identifier in the external directory; `null` for local groups. */
   externalId: string | null;
+}
+
+/**
+ * Options for `directory.getByIds()`.
+ */
+export interface PlatformDirectoryGetByIdsOptions {
+  /** Kinds of principal the IDs may belong to. Defaults to users only. */
+  entityTypes?: PlatformDirectoryEntityType[];
 }

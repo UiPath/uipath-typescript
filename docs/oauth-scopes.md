@@ -358,6 +358,7 @@ Creating a validation action and polling its result both go through the [Documen
 | Method | OAuth Scope |
 |--------|-------------|
 | `search()` | `PM.Directory` |
+| `getByIds()` | `PM.Directory` |
 | `getGroupMembership()` | `PM.Directory` |
 
 ### Groups

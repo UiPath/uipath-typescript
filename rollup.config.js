@@ -291,6 +291,11 @@ const serviceEntries = [
     output: 'directory/index'
   },
   {
+    name: 'tenants',
+    input: 'src/services/platform/tenants/index.ts',
+    output: 'tenants/index'
+  },
+  {
     name: 'ontologies',
     input: 'src/services/ontology/index.ts',
     output: 'ontologies/index'
