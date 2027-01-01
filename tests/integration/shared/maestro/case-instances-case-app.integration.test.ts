@@ -1,10 +1,12 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { CASE_APP_UNKNOWN_VARIABLE_TYPE } from '@/models/maestro/case-app.constants';
 import { isNotFoundError } from '@/core/errors';
-import { CaseInstanceElementType, CaseInstanceMessageName, CaseInstanceSortBy, CaseInstanceSortOrder, CaseInstances, InstanceStatus } from '@/services/maestro/cases';
+import { CaseAppSlaStatus, CaseAppStageState, CaseAppState, CaseAppTaskState, CaseInstanceElementType, CaseInstanceMessageName, CaseInstanceSortBy, CaseInstanceSortOrder, CaseInstances, CasePriority, CaseInstanceReopenEventType, InstanceStatus } from '@/services/maestro/cases';
 import { describeIntegration, getServices, InitMode } from '@tests/integration/config/unified-setup';
 import { generateRandomString } from '@tests/integration/utils/helpers';
 import {
   ONE_TRANSITION_TIMEOUT_MS,
+  ROLE_CASE_STAGE_NAME,
   TWO_TRANSITIONS_TIMEOUT_MS,
   cancelIfActive,
   deliverMessage,
@@ -68,11 +70,55 @@ describeIntegration('Maestro Case Instances (Case App routes) - Integration Test
       expect(new Set(items.map((item) => item.latestRunStatus))).toEqual(new Set([InstanceStatus.COMPLETED]));
     });
 
+    it('getById should return it with SDK field names', async () => {
+      const instance = await caseApp.getById(completedId, roleCase.folderKey);
+
+      expect(instance).toMatchObject({
+        instanceId: completedId,
+        latestRunStatus: InstanceStatus.COMPLETED,
+        startedTime: expect.any(String),
+      });
+      expect(instance).not.toHaveProperty('startedTimeUtc');
+      expect(instance).not.toHaveProperty('externalId');
+    });
+
+    it('getStatusForCaseApp should return the stage, task and milestone statuses', async () => {
+      const { stages, tasks, milestones } = await caseApp.getStatusForCaseApp(completedId, roleCase.folderKey);
+
+      expect(stages.map((stage) => stage.name)).toEqual([ROLE_CASE_STAGE_NAME]);
+      for (const { status } of stages) expect(Object.values(CaseAppStageState)).toContain(status);
+      for (const { status } of tasks) expect(Object.values(CaseAppTaskState)).toContain(status);
+      for (const entry of [...stages, ...expectRows(tasks), ...milestones]) {
+        expect(entry.name).toBeTruthy();
+        expect(entry).not.toHaveProperty('lastUpdated');
+      }
+    });
+
+    it('getVariablesForCaseApp should return the variables with a name and type', async () => {
+      const result = await caseApp.getVariablesForCaseApp(completedId, roleCase.folderKey);
+
+      expect(result.instanceId).toBe(completedId);
+      for (const variable of expectRows(result.globalVariables)) {
+        expect(variable).toMatchObject({ name: expect.any(String), type: expect.any(String) });
+      }
+      const types = result.globalVariables.map(({ type }) => type);
+      expect(types.some((type) => type !== CASE_APP_UNKNOWN_VARIABLE_TYPE), `Types: ${types.join(', ')}`).toBe(true);
+      for (const wireName of ['globals', 'globalDefinitions']) {
+        expect(result).not.toHaveProperty(wireName);
+      }
+    });
+
     it('getStagesForCaseApp should return its stages', async () => {
       const result = await caseApp.getStagesForCaseApp(completedId, roleCase.folderKey);
 
       expect(result.caseInstanceId).toBe(completedId);
-      expectRows(result.stages);
+      for (const stage of expectRows(result.stages)) {
+        expect(stage).toMatchObject({ elementId: expect.any(String), latestStatus: expect.any(String), startedTime: expect.any(String) });
+        expect(Object.values(CaseAppSlaStatus)).toContain(stage.slaStatus);
+        for (const wireName of ['startedTimeUtc', 'completedTimeUtc']) {
+          expect(stage).not.toHaveProperty(wireName);
+        }
+      }
     });
 
     it('getSlaSummaryForCaseApp should return its SLA summary', async () => {
@@ -80,6 +126,8 @@ describeIntegration('Maestro Case Instances (Case App routes) - Integration Test
 
       expect(result.caseInstanceId).toBe(completedId);
       expect(result.instanceStatus).toBe(InstanceStatus.COMPLETED);
+      expect(result.state).toBe(CaseAppState.Completed);
+      expect(Object.values(CaseAppSlaStatus)).toContain(result.slaStatus);
       expect(result).not.toHaveProperty('externalId');
     });
 
@@ -144,8 +192,23 @@ describeIntegration('Maestro Case Instances (Case App routes) - Integration Test
     }, ONE_TRANSITION_TIMEOUT_MS);
   });
 
+  it('reopen should enter the stage an event names', async () => {
+    const { folderKey } = roleCase;
+    const instanceId = await startTimerCase();
+    await waitForStatus(instanceId, InstanceStatus.COMPLETED, folderKey);
+    const completed = await getServices().caseInstances.getById(instanceId, folderKey);
+
+    const result = await runOperation(() => caseApp.reopen(instanceId, folderKey, {
+      event: { type: CaseInstanceReopenEventType.StageEntered, parameters: { stageNames: [ROLE_CASE_STAGE_NAME] } },
+      comment: 'Integration test reopen',
+    }));
+
+    expect(result.data.instanceId).toBe(instanceId);
+    await waitForRerun(completed);
+  }, TWO_TRANSITIONS_TIMEOUT_MS);
+
   describe('running instance', () => {
-    it('should accept a message, reject unknown names, and close', async () => {
+    it('should accept a message, reject unknown names, change priority, and close', async () => {
       const { folderKey } = roleCase;
       await withRunning(startTimerCase, async (instanceId) => {
         // Unknown names go through routing, authorization and body parsing without starting work on the case
@@ -156,6 +219,11 @@ describeIntegration('Maestro Case Instances (Case App routes) - Integration Test
         );
         await expect(caseApp.triggerAdhocTaskForCaseApp(instanceId, folderKey, unknownName())).rejects.toSatisfy(isNotFoundError);
         await expect(caseApp.selectStageForCaseApp(instanceId, folderKey, unknownName())).rejects.toSatisfy(isNotFoundError);
+
+        const priorityReason = 'Integration test priority';
+        const updated = await runOperation(() => caseApp.updatePriority(instanceId, folderKey, CasePriority.High, { reason: priorityReason }));
+        expect(updated).toMatchObject({ instanceId, priority: CasePriority.High });
+        expect(await caseApp.getById(instanceId, folderKey)).toMatchObject({ priority: CasePriority.High, priorityReason });
 
         const closed = await runOperation(() => caseApp.close(instanceId, folderKey, { comment: 'Integration test close' }));
         expect(closed.data.instanceId).toBe(instanceId);

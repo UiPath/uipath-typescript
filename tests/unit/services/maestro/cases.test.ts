@@ -484,6 +484,55 @@ describe('CasesService', () => {
     });
   });
 
+  describe('getVariableDefinitions', () => {
+    const { CASE_PROCESS_KEY, PACKAGE_VERSION, VARIABLE_NAME, START_EVENT_ID, START_TIME } = MAESTRO_TEST_CONSTANTS;
+    const variables = { [VARIABLE_NAME]: { variableType: 'string', elementId: START_EVENT_ID } };
+
+    it('should return the definitions with eventTimeUtc renamed and variable names untouched', async () => {
+      mockApiClient.get.mockResolvedValue({
+        processes: [{ processKey: CASE_PROCESS_KEY, packageVersion: PACKAGE_VERSION, eventTimeUtc: START_TIME, variables }],
+      });
+
+      const [definition] = await service.getVariableDefinitions(CASE_PROCESS_KEY, { packageVersion: PACKAGE_VERSION });
+
+      expect(mockApiClient.get).toHaveBeenCalledWith(MAESTRO_ENDPOINTS.INSIGHTS.CUSTOM_VARIABLE_LIST, {
+        params: { processKey: CASE_PROCESS_KEY, packageVersion: PACKAGE_VERSION },
+      });
+      expect(definition).toEqual({
+        processKey: CASE_PROCESS_KEY,
+        packageVersion: PACKAGE_VERSION,
+        eventTime: START_TIME,
+        variables,
+      });
+      expect(definition).not.toHaveProperty('eventTimeUtc');
+    });
+
+    it('should omit packageVersion and default missing variables to an empty map', async () => {
+      mockApiClient.get.mockResolvedValue({
+        processes: [{ processKey: CASE_PROCESS_KEY, packageVersion: PACKAGE_VERSION, eventTimeUtc: START_TIME, variables: null }],
+      });
+
+      const [definition] = await service.getVariableDefinitions(CASE_PROCESS_KEY);
+
+      expect(mockApiClient.get).toHaveBeenCalledWith(MAESTRO_ENDPOINTS.INSIGHTS.CUSTOM_VARIABLE_LIST, {
+        params: { processKey: CASE_PROCESS_KEY },
+      });
+      expect(definition.variables).toEqual({});
+    });
+
+    it('should return an empty array when the API returns no processes', async () => {
+      mockApiClient.get.mockResolvedValue({});
+
+      expect(await service.getVariableDefinitions(CASE_PROCESS_KEY)).toEqual([]);
+    });
+
+    it('should propagate API errors', async () => {
+      mockApiClient.get.mockRejectedValue(createMockError(TEST_CONSTANTS.ERROR_MESSAGE));
+
+      await expect(service.getVariableDefinitions(CASE_PROCESS_KEY)).rejects.toThrow(TEST_CONSTANTS.ERROR_MESSAGE);
+    });
+  });
+
   describe('explore', () => {
     const query: CaseExploreQuery = {
       groupBy: [EXPLORE.FIELD_CASE_ID, EXPLORE.FIELD_STATUS],

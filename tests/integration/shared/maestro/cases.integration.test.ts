@@ -60,6 +60,28 @@ describeIntegration('Maestro Cases - Integration Tests', 'both', modes, (_mode, 
     faults: false,
   });
 
+  // insightsrtm_ rejects a PAT
+  describe.skipIf(authMode !== 'user')('getVariableDefinitions', () => {
+    it('should answer for a case process, with SDK field names on any variables it tracks', async () => {
+      const { cases } = getServices();
+      const { processKey } = await findRoleCase();
+      const [caseProcess] = expectRows(await cases.getAll({ processKey }));
+
+      const definitions = await caseProcess.getVariableDefinitions();
+
+      // The fixture case need not track any variable; the unit tests cover the mapping
+      expect(Array.isArray(definitions)).toBe(true);
+      for (const definition of definitions) {
+        expect(definition.processKey).toBe(processKey);
+        expect(definition.eventTime).toBeTruthy();
+        expect(definition).not.toHaveProperty('eventTimeUtc');
+        for (const variable of Object.values(definition.variables)) {
+          expect(variable).toMatchObject({ variableType: expect.any(String), elementId: expect.any(String) });
+        }
+      }
+    });
+  });
+
   // insightsrtm_ rejects a PAT, and Explore returns only the cases the caller holds a case role on
   describe.skipIf(authMode !== 'user')('explore', () => {
     const CASE_ID_FIELD = EXPLORE.FIELD_CASE_ID;

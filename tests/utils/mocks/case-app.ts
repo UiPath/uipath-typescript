@@ -5,6 +5,13 @@
 import { CASE_APP_TEST_CONSTANTS as C } from '../constants/case-app';
 import { InstanceStatus } from '@/models/maestro/common.types';
 import { ProcessIncidentStatus } from '../../../src/models/maestro/incidents.types';
+import {
+  CaseAppMilestoneType,
+  CaseAppStageState,
+  CaseAppTaskErrorCategory,
+  CaseAppTaskExitReason,
+  CaseAppTaskState,
+} from '@/models/maestro/case-app.types';
 import { ProcessType } from '../../../src/models/maestro/cases.internal-types';
 
 export const createRawCaseAppInstance = (overrides?: Record<string, unknown>) => ({
@@ -122,4 +129,34 @@ export const createCaseAppAdhocTasksResponse = () => ({
       tasks: [{ taskName: C.TASK_NAME, taskId: C.ELEMENT_ID }],
     },
   ],
+});
+
+export const createRawCaseAppStatusResponse = () => ({
+  stages: [
+    { name: C.STAGE_NAME, status: CaseAppStageState.Entered, lastUpdated: C.LAST_UPDATED_MS },
+    { name: C.STAGE_NAME_ALT, status: CaseAppStageState.Completed },
+  ],
+  tasks: [
+    {
+      identifier: `${C.EVENT_IDENTIFIER}:${C.TASK_NAME}`,
+      name: C.TASK_NAME,
+      status: CaseAppTaskState.Exited,
+      lastUpdated: C.LAST_UPDATED_MS,
+      reason: CaseAppTaskExitReason.Failed,
+      error: { code: C.TASK_ERROR_CODE, category: CaseAppTaskErrorCategory.System, status: C.TASK_ERROR_STATUS },
+    },
+  ],
+  milestones: [
+    { name: C.MILESTONE_NAME, type: CaseAppMilestoneType.Stage, stage: C.STAGE_NAME, lastUpdated: C.LAST_UPDATED_MS },
+  ],
+});
+
+export const createRawCaseAppVariablesResponse = (overrides?: Record<string, unknown>) => ({
+  instanceId: C.INSTANCE_ID,
+  workflowId: C.RUN_ID,
+  parentElementId: null,
+  elements: [],
+  globals: { [C.VARIABLE_ID]: C.VARIABLE_VALUE, [C.VARIABLE_ID_UNDEFINED]: null },
+  globalDefinitions: { [C.VARIABLE_ID]: { name: C.VARIABLE_NAME, type: C.VARIABLE_TYPE } },
+  ...overrides,
 });

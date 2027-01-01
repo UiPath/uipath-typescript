@@ -23,7 +23,8 @@ describe('Case Models', () => {
       getTopFaultedCount: vi.fn(),
       getTopExecutionDuration: vi.fn(),
       getElementStats: vi.fn(),
-      getInstanceStats: vi.fn()
+      getInstanceStats: vi.fn(),
+      getVariableDefinitions: vi.fn()
     } as any;
   });
 
@@ -124,6 +125,24 @@ describe('Case Models', () => {
 
         expect(() => caseObj.getInstanceStatusTimeline(START_TIME, END_TIME)).toThrow('Process key is undefined');
         expect(mockService.getInstanceStatusTimeline).not.toHaveBeenCalled();
+      });
+    });
+
+    describe('case.getVariableDefinitions()', () => {
+      it('should call service.getVariableDefinitions with bound processKey', async () => {
+        const caseObj = createCaseWithMethods(createMockCase(), mockService);
+        const options = { packageVersion: MAESTRO_TEST_CONSTANTS.PACKAGE_VERSION };
+
+        await caseObj.getVariableDefinitions(options);
+
+        expect(mockService.getVariableDefinitions).toHaveBeenCalledWith(MAESTRO_TEST_CONSTANTS.CASE_PROCESS_KEY, options);
+      });
+
+      it('should throw when processKey is undefined', () => {
+        const caseObj = createCaseWithMethods(createMockCase({ processKey: undefined }), mockService);
+
+        expect(() => caseObj.getVariableDefinitions()).toThrow('Process key is undefined');
+        expect(mockService.getVariableDefinitions).not.toHaveBeenCalled();
       });
     });
 

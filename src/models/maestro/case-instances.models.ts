@@ -14,11 +14,17 @@ import {
   CaseInstanceGetVariablesOptions,
   CaseInstanceGetVariablesResponse,
   CaseInstanceGetExecutionHistoryOptions,
+  CaseInstanceUpdatePriorityOptions,
+  CaseInstanceUpdatePriorityResponse,
+  CasePriority,
 } from './case-instances.types';
 import type {
   CaseAppAdhocTaskStage,
   CaseAppGetSlaSummaryResponse,
   CaseAppGetStagesResponse,
+  CaseAppGetStatusResponse,
+  CaseAppGetVariablesOptions,
+  CaseAppGetVariablesResponse,
   CaseAppIncidentGetResponse,
   CaseAppSelectStageOptions,
   CaseAppTriggerAdhocTaskOptions,
@@ -69,8 +75,8 @@ import { TaskGetResponse, TaskGetAllOptions } from '../action-center';
  *
  * | Methods | Behavior |
  * | --- | --- |
- * | `getAll`, `getStages`, `close`, `reopen`, `sendMessage`, `getExecutionHistory` | Call the Case App routes |
- * | `getById`, `pause`, `resume`, `getVariables` | Throw a `ValidationError` — no Case App route exists |
+ * | `getAll`, `getById`, `getStages`, `close`, `reopen`, `updatePriority`, `sendMessage`, `getExecutionHistory` | Call the Case App routes |
+ * | `pause`, `resume`, `getVariables` | Throw a `ValidationError` — no equivalent Case App route exists |
  * | Methods ending in `ForCaseApp` | Always call the Case App routes, whatever the option |
  *
  * !!! note
@@ -135,8 +141,6 @@ export interface CaseInstancesServiceModel {
 
   /**
    * Get a specific case instance by ID
-   *
-   * Throws a `ValidationError` with Case App routes, which have no route for this operation.
    *
    * @param instanceId - The case instance ID
    * @param folderKey - Required folder key
@@ -205,10 +209,14 @@ export interface CaseInstancesServiceModel {
   pause(instanceId: string, folderKey: string, options?: CaseInstanceOperationOptions): Promise<OperationResponse<CaseInstanceOperationResponse>>;
 
   /**
-   * Reopen a case instance from a specified element
+   * Reopen a completed case instance
+   *
+   * Restart it in a stage with `stageId`, have it enter one or more stages by name with `event`, or
+   * omit both to reopen it with its state unchanged.
+   *
    * @param instanceId - The ID of the case instance
    * @param folderKey - Required folder key
-   * @param options - Reopen options containing stageId (the stage ID to resume from) and an optional comment
+   * @param options - Optional stage to resume from, or event to deliver, and a comment
    * @returns Promise resolving to operation result with instance data
    * {@link CaseInstanceOperationResponse}
    * @example
@@ -240,8 +248,57 @@ export interface CaseInstancesServiceModel {
    * const stages = await instance.getStages();
    * const result = await instance.reopen({ stageId: stages[0].id });
    * ```
+   *
+   * @example
+   * ```typescript
+   * import { CaseInstanceReopenEventType } from '@uipath/uipath-typescript/cases';
+   *
+   * // Reopen and enter two stages at once
+   * await caseInstances.reopen('<instanceId>', '<folderKey>', {
+   *   event: {
+   *     type: CaseInstanceReopenEventType.StageEntered,
+   *     parameters: { stageNames: ['Review', 'Payment'] },
+   *   },
+   * });
+   * ```
    */
-  reopen(instanceId: string, folderKey: string, options: CaseInstanceReopenOptions): Promise<OperationResponse<CaseInstanceOperationResponse>>;
+  reopen(instanceId: string, folderKey: string, options?: CaseInstanceReopenOptions): Promise<OperationResponse<CaseInstanceOperationResponse>>;
+
+  /**
+   * Update the priority of a case instance
+   *
+   * A case that has completed, or is cancelled or being cancelled, cannot be updated, and a priority cannot be cleared
+   * once set.
+   *
+   * @param instanceId - The ID of the case instance
+   * @param folderKey - Required folder key
+   * @param priority - The new priority
+   * @param options - Optional reason for the change
+   * @returns Promise resolving to {@link CaseInstanceUpdatePriorityResponse} with the priority before and after
+   * @example
+   * ```typescript
+   * import { CasePriority } from '@uipath/uipath-typescript/cases';
+   *
+   * // First, get case instances with caseInstances.getAll()
+   * const result = await caseInstances.updatePriority('<instanceId>', '<folderKey>', CasePriority.High);
+   * console.log(result.previousPriority, result.priority);
+   * ```
+   *
+   * @example
+   * ```typescript
+   * import { CasePriority } from '@uipath/uipath-typescript/cases';
+   *
+   * // Using the bound method, with a reason
+   * const instance = await caseInstances.getById('<instanceId>', '<folderKey>');
+   * await instance.updatePriority(CasePriority.Critical, { reason: 'Customer escalation' });
+   * ```
+   */
+  updatePriority(
+    instanceId: string,
+    folderKey: string,
+    priority: CasePriority,
+    options?: CaseInstanceUpdatePriorityOptions
+  ): Promise<CaseInstanceUpdatePriorityResponse>;
 
   /**
    * Resume a case instance
@@ -497,7 +554,7 @@ export interface CaseInstancesServiceModel {
    * Returns the case instance's elements with their inputs/outputs and the global variables
    * enriched with metadata (name, type, source element) parsed from the case's BPMN definition.
    *
-   * Throws a `ValidationError` with Case App routes, which have no route for this operation.
+   * Throws a `ValidationError` with Case App routes, which have no equivalent route for this operation.
    *
    * @param instanceId The ID of the case instance to get variables for
    * @param folderKey The folder key for authorization
@@ -723,6 +780,68 @@ export interface CaseInstancesServiceModel {
     stageName: string,
     options?: CaseAppSelectStageOptions
   ): Promise<void>;
+
+  /**
+   * Gets what has happened in a case instance so far: the stages it entered, the runs of its tasks and
+   * the milestones it reached.
+   *
+   * @internal
+   *
+   * Requires `Cases.ViewSummary` on the case.
+   *
+   * @param instanceId - ID of the case instance
+   * @param folderKey - Key of the folder the case instance lives in
+   * @returns Promise resolving to {@link CaseAppGetStatusResponse}
+   *
+   * @example
+   * ```typescript
+   * const { stages, tasks, milestones } = await caseInstances.getStatusForCaseApp('<instanceId>', '<folderKey>');
+   * stages.forEach(stage => console.log(stage.name, stage.status, stage.lastUpdatedTime));
+   * milestones.forEach(milestone => console.log(milestone.name, milestone.type));
+   * ```
+   *
+   * @example
+   * ```typescript
+   * import { CaseAppTaskExitReason } from '@uipath/uipath-typescript/cases';
+   *
+   * // Tasks that failed
+   * const { tasks } = await caseInstances.getStatusForCaseApp('<instanceId>', '<folderKey>');
+   * const failed = tasks.filter(task => task.reason === CaseAppTaskExitReason.Failed);
+   * failed.forEach(task => console.log(task.name, task.error?.code));
+   * ```
+   */
+  getStatusForCaseApp(instanceId: string, folderKey: string): Promise<CaseAppGetStatusResponse>;
+
+  /**
+   * Gets the variables of a case instance, with the name and type each has in the case design.
+   *
+   * @internal
+   *
+   * Requires permission to view apps in the folder rather than a Case persona grant. Secret values
+   * are masked.
+   *
+   * @param instanceId - ID of the case instance
+   * @param folderKey - Key of the folder the case instance lives in
+   * @param options - Optional parent element to scope the variables to
+   * @returns Promise resolving to {@link CaseAppGetVariablesResponse}
+   *
+   * @example
+   * ```typescript
+   * const { globalVariables } = await caseInstances.getVariablesForCaseApp('<instanceId>', '<folderKey>');
+   * globalVariables.forEach(variable => console.log(variable.name, variable.type, variable.value));
+   * ```
+   *
+   * @example
+   * ```typescript
+   * // Variables of one parent element
+   * await caseInstances.getVariablesForCaseApp('<instanceId>', '<folderKey>', { parentElementId: '<elementId>' });
+   * ```
+   */
+  getVariablesForCaseApp(
+    instanceId: string,
+    folderKey: string,
+    options?: CaseAppGetVariablesOptions
+  ): Promise<CaseAppGetVariablesResponse>;
 }
 
 // Method interface that will be added to case instance objects
@@ -748,12 +867,27 @@ export interface CaseInstanceMethods {
   pause(options?: CaseInstanceOperationOptions): Promise<OperationResponse<CaseInstanceOperationResponse>>;
 
   /**
-   * Reopens this case instance from a specified element
+   * Reopens this completed case instance
    *
-   * @param options - Reopen options containing stageId (the stage ID to resume from) and an optional comment
+   * Restart it in a stage with `stageId`, have it enter one or more stages by name with `event`, or
+   * omit both to reopen it with its state unchanged.
+   *
+   * @param options - Optional stage to resume from, or event to deliver, and a comment
    * @returns Promise resolving to operation result
    */
-  reopen(options: CaseInstanceReopenOptions): Promise<OperationResponse<CaseInstanceOperationResponse>>;
+  reopen(options?: CaseInstanceReopenOptions): Promise<OperationResponse<CaseInstanceOperationResponse>>;
+
+  /**
+   * Updates the priority of this case instance
+   *
+   * A case that has completed, or is cancelled or being cancelled, cannot be updated, and a priority cannot be cleared
+   * once set.
+   *
+   * @param priority - The new priority
+   * @param options - Optional reason for the change
+   * @returns Promise resolving to the priority before and after
+   */
+  updatePriority(priority: CasePriority, options?: CaseInstanceUpdatePriorityOptions): Promise<CaseInstanceUpdatePriorityResponse>;
 
   /**
    * Resumes this case instance
@@ -832,8 +966,8 @@ export interface CaseInstanceMethods {
   /**
    * Gets global variables for this case instance
    *
-   * Throws a `ValidationError` on an instance from Case App routes, which have no route for this
-   * operation.
+   * Throws a `ValidationError` on an instance from Case App routes, which have no equivalent route for
+   * this operation.
    *
    * @param options - Optional options including parentElementId to filter by parent element
    * @returns Promise resolving to variables response with elements and enriched global variables
@@ -867,11 +1001,18 @@ function createCaseInstanceMethods(instanceData: RawCaseInstanceGetResponse, ser
       return service.pause(instanceData.instanceId, instanceData.folderKey, options);
     },
 
-    async reopen(options: CaseInstanceReopenOptions): Promise<OperationResponse<CaseInstanceOperationResponse>> {
+    async reopen(options?: CaseInstanceReopenOptions): Promise<OperationResponse<CaseInstanceOperationResponse>> {
       if (!instanceData.instanceId) throw new Error('Case instance ID is undefined');
       if (!instanceData.folderKey) throw new Error('Case instance folder key is undefined');
 
       return service.reopen(instanceData.instanceId, instanceData.folderKey, options);
+    },
+
+    async updatePriority(priority: CasePriority, options?: CaseInstanceUpdatePriorityOptions): Promise<CaseInstanceUpdatePriorityResponse> {
+      if (!instanceData.instanceId) throw new Error('Case instance ID is undefined');
+      if (!instanceData.folderKey) throw new Error('Case instance folder key is undefined');
+
+      return service.updatePriority(instanceData.instanceId, instanceData.folderKey, priority, options);
     },
 
     async resume(options?: CaseInstanceOperationOptions): Promise<OperationResponse<CaseInstanceOperationResponse>> {

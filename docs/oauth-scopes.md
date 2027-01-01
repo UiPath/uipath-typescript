@@ -274,6 +274,7 @@ Creating a validation action and polling its result both go through the [Documen
 | `pause()` | `PIMS` |
 | `resume()` | `PIMS` |
 | `reopen()` | `PIMS` |
+| `updatePriority()` | `PIMS` |
 | `sendMessage()` | `PIMS` |
 | `getExecutionHistory()` | `PIMS` |
 | `getVariables()` | `PIMS OR.Execution.Read` |
@@ -302,6 +303,7 @@ Creating a validation action and polling its result both go through the [Documen
 | `getTopExecutionDuration()` | `Insights.RealTimeData Insights OR.Folders.Read` |
 | `getElementStats()` | `Insights.RealTimeData Insights OR.Folders.Read` |
 | `getInstanceStats()` | `Insights.RealTimeData Insights OR.Folders.Read` |
+| `getVariableDefinitions()` | `Insights.RealTimeData Insights OR.Folders.Read` |
 
 ## Maestro Process Instances
 

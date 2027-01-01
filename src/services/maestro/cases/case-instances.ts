@@ -24,8 +24,11 @@ import {
   CaseInstanceGetVariablesOptions,
   CaseInstanceGetVariablesResponse,
   CaseInstancesOptions,
-  CaseInstanceGetExecutionHistoryOptions
-} from '../../../models/maestro';
+  CaseInstanceGetExecutionHistoryOptions,
+  CaseInstanceUpdatePriorityOptions,
+  CaseInstanceUpdatePriorityResponse,
+  CasePriority
+} from '@/models/maestro';
 import { fetchInstanceVariables } from '../instance-variables';
 import { RequestSpec } from '../../../models/common/request-spec';
 import { TaskGetResponse } from '../../../models/action-center';
@@ -63,14 +66,22 @@ import type {
   CaseAppSelectStageOptions,
   CaseAppGetSlaSummaryResponse,
   CaseAppGetStagesResponse,
+  CaseAppStage,
+  CaseAppGetStatusResponse,
+  CaseAppGetVariablesOptions,
+  CaseAppGetVariablesResponse,
   CaseAppTriggerAdhocTaskOptions,
-} from '../../../models/maestro/case-app.types';
+} from '@/models/maestro/case-app.types';
 import type {
   RawCaseAppGetSlaSummaryResponse,
   RawCaseAppAdhocTasksResponse,
-} from '../../../models/maestro/case-app.internal-types';
-import { CaseAppIncidentMap } from '../../../models/maestro/case-app.constants';
+  RawCaseAppGetStagesResponse,
+  RawCaseAppGetStatusResponse,
+  RawCaseAppGetVariablesResponse,
+} from '@/models/maestro/case-app.internal-types';
+import { CaseAppIncidentMap, CASE_APP_UNKNOWN_VARIABLE_TYPE } from '@/models/maestro/case-app.constants';
 import { ValidationError } from '../../../core/errors';
+import { createParams } from '@/utils/http/params';
 
 export class CaseInstancesService extends BaseService implements CaseInstancesServiceModel {
   private taskService: TaskService;
@@ -152,9 +163,10 @@ export class CaseInstancesService extends BaseService implements CaseInstancesSe
 
   @track('CaseInstances.GetById')
   async getById(instanceId: string, folderKey: string): Promise<CaseInstanceGetResponse> {
-    this.assertNotCaseAppRoutes('getById');
     const response = await this.get<RawCaseInstanceGetResponse>(
-      MAESTRO_ENDPOINTS.INSTANCES.GET_BY_ID(instanceId),
+      this.useCaseAppRoutes
+        ? MAESTRO_ENDPOINTS.CASE_APP.GET_BY_ID(instanceId)
+        : MAESTRO_ENDPOINTS.INSTANCES.GET_BY_ID(instanceId),
       {
         headers: createHeaders({ [FOLDER_KEY]: folderKey })
       }
@@ -270,11 +282,15 @@ export class CaseInstancesService extends BaseService implements CaseInstancesSe
   }
 
   @track('CaseInstances.Reopen')
-  async reopen(instanceId: string, folderKey: string, options: CaseInstanceReopenOptions): Promise<OperationResponse<CaseInstanceOperationResponse>> {
+  async reopen(instanceId: string, folderKey: string, options?: CaseInstanceReopenOptions): Promise<OperationResponse<CaseInstanceOperationResponse>> {
+    if (options?.stageId !== undefined && !options.stageId) {
+      throw new ValidationError({ message: 'stageId must not be empty' });
+    }
     // Transform SDK options to API request format
     const requestBody = {
-      StartElementId: options.stageId,
-      ...(options.comment && { Comment: options.comment })
+      ...(options?.stageId && { StartElementId: options.stageId }),
+      ...(options?.comment && { Comment: options.comment }),
+      ...(options?.event && { Event: options.event })
     };
 
     const endpoint = this.useCaseAppRoutes
@@ -288,6 +304,24 @@ export class CaseInstancesService extends BaseService implements CaseInstancesSe
       success: true,
       data: response.data
     };
+  }
+
+  @track('CaseInstances.UpdatePriority')
+  async updatePriority(
+    instanceId: string,
+    folderKey: string,
+    priority: CasePriority,
+    options?: CaseInstanceUpdatePriorityOptions
+  ): Promise<CaseInstanceUpdatePriorityResponse> {
+    const endpoint = this.useCaseAppRoutes
+      ? MAESTRO_ENDPOINTS.CASE_APP.UPDATE_PRIORITY(instanceId)
+      : MAESTRO_ENDPOINTS.INSTANCES.UPDATE_PRIORITY(instanceId);
+    const response = await this.put<CaseInstanceUpdatePriorityResponse>(
+      endpoint,
+      { priority, ...(options?.reason && { reason: options.reason }) },
+      { headers: createHeaders({ [FOLDER_KEY]: folderKey }) }
+    );
+    return response.data;
   }
 
   @track('CaseInstances.Resume')
@@ -618,11 +652,14 @@ export class CaseInstancesService extends BaseService implements CaseInstancesSe
 
   @track('CaseInstances.GetStagesForCaseApp')
   async getStagesForCaseApp(instanceId: string, folderKey: string): Promise<CaseAppGetStagesResponse> {
-    const response = await this.get<CaseAppGetStagesResponse>(
+    const { data } = await this.get<RawCaseAppGetStagesResponse>(
       MAESTRO_ENDPOINTS.CASE_APP.GET_STAGES(instanceId),
       { headers: createHeaders({ [FOLDER_KEY]: folderKey }) }
     );
-    return response.data;
+    return {
+      ...data,
+      stages: transformData(data?.stages ?? [], TimeFieldTransformMap) as unknown as CaseAppStage[],
+    };
   }
 
   @track('CaseInstances.GetSlaSummaryForCaseApp')
@@ -690,6 +727,51 @@ export class CaseInstancesService extends BaseService implements CaseInstancesSe
       { stageName, ...(options?.waitingStageId !== undefined && { waitingStageId: options.waitingStageId }) },
       { headers: createHeaders({ [FOLDER_KEY]: folderKey }) }
     );
+  }
+
+  @track('CaseInstances.GetStatusForCaseApp')
+  async getStatusForCaseApp(instanceId: string, folderKey: string): Promise<CaseAppGetStatusResponse> {
+    const { data } = await this.get<RawCaseAppGetStatusResponse>(
+      MAESTRO_ENDPOINTS.CASE_APP.GET_CASE_STATUS(instanceId),
+      { headers: createHeaders({ [FOLDER_KEY]: folderKey }) }
+    );
+    return {
+      stages: this.withLastUpdatedTime(data?.stages),
+      tasks: this.withLastUpdatedTime(data?.tasks),
+      milestones: this.withLastUpdatedTime(data?.milestones),
+    } as CaseAppGetStatusResponse;
+  }
+
+  @track('CaseInstances.GetVariablesForCaseApp')
+  async getVariablesForCaseApp(
+    instanceId: string,
+    folderKey: string,
+    options?: CaseAppGetVariablesOptions
+  ): Promise<CaseAppGetVariablesResponse> {
+    const { data } = await this.get<RawCaseAppGetVariablesResponse>(
+      MAESTRO_ENDPOINTS.CASE_APP.GET_VARIABLES(instanceId),
+      {
+        headers: createHeaders({ [FOLDER_KEY]: folderKey }),
+        params: createParams({ parentElementId: options?.parentElementId }),
+      }
+    );
+    return {
+      instanceId: data.instanceId,
+      parentElementId: data.parentElementId,
+      globalVariables: Object.entries(data.globals ?? {}).map(([id, value]) => {
+        const definition = data.globalDefinitions?.[id];
+        return { id, name: definition?.name ?? id, type: definition?.type ?? CASE_APP_UNKNOWN_VARIABLE_TYPE, value };
+      }),
+      elements: data.elements ?? [],
+    };
+  }
+
+  /** Replaces the epoch-millisecond `lastUpdated` with an ISO `lastUpdatedTime`, absent when not recorded */
+  private withLastUpdatedTime<Entry extends { lastUpdated?: number }>(entries: Entry[] = []) {
+    return entries.map(({ lastUpdated, ...entry }) => ({
+      ...entry,
+      ...(lastUpdated != null && { lastUpdatedTime: new Date(lastUpdated).toISOString() }),
+    }));
   }
 
   private toCaseInstanceData(item: RawCaseInstanceGetResponse): RawCaseInstanceGetResponse {

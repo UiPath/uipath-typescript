@@ -3,7 +3,7 @@
  * Model classes for Maestro cases
  */
 
-import { CaseGetAllResponse, CaseGetAllOptions, CaseGetTopRunCountResponse, CaseGetTopFaultedCountResponse, CaseGetTopDurationResponse } from './cases.types';
+import { CaseGetAllResponse, CaseGetAllOptions, CaseGetTopRunCountResponse, CaseGetTopFaultedCountResponse, CaseGetTopDurationResponse, CaseGetVariableDefinitionsOptions, CaseGetVariableDefinitionsResponse } from './cases.types';
 import { CaseExploreQuery, CaseExploreResponse } from './case-explore.types';
 import { PaginatedResponse, NonPaginatedResponse, HasPaginationOptions, PaginationOptions } from '@/utils/pagination';
 import { TopQueryOptions, IncidentTimelineResponse, InstanceStatusTimelineResponse, TimelineOptions, ElementGetTopFailedCountResponse, ElementStats, InstanceStats, MaestroProcessStatsRequest } from './insights.types';
@@ -392,6 +392,36 @@ export interface CasesServiceModel {
   getInstanceStats(request: MaestroProcessStatsRequest): Promise<InstanceStats>;
 
   /**
+   * Get the variables tracked for a case process.
+   *
+   * Returns one entry for the version whose definitions were saved last, or for `packageVersion` when
+   * given, listing its variables by name with their type and the element that sets them. The array is
+   * empty when no variables are tracked.
+   *
+   * @param processKey - Key of the case process
+   * @param options - Optional published version to read
+   * @returns Promise resolving to an array of {@link CaseGetVariableDefinitionsResponse}
+   * @example
+   * ```typescript
+   * // First, get case processes with cases.getAll()
+   * const definitions = await cases.getVariableDefinitions('<processKey>');
+   *
+   * for (const [name, { variableType }] of Object.entries(definitions[0]?.variables ?? {})) {
+   *   console.log(`${name} (${variableType})`);
+   * }
+   * ```
+   *
+   * @example
+   * ```typescript
+   * // A specific version, using the bound method on a case
+   * const allCases = await cases.getAll();
+   * const caseItem = allCases[0];
+   * const definitions = await caseItem.getVariableDefinitions({ packageVersion: caseItem.packageVersions[0] });
+   * ```
+   */
+  getVariableDefinitions(processKey: string, options?: CaseGetVariableDefinitionsOptions): Promise<CaseGetVariableDefinitionsResponse[]>;
+
+  /**
    * Run an explore query over case and element runs.
    *
    * @internal
@@ -501,6 +531,14 @@ export interface CaseMethods {
    * @returns Promise resolving to an array of {@link IncidentTimelineResponse}
    */
   getIncidentsTimeline(startTime: Date, endTime: Date, options?: Omit<TimelineOptions, 'processKeys'>): Promise<IncidentTimelineResponse[]>;
+
+  /**
+   * Get the variables tracked for this case process, for the version saved last or for `packageVersion`.
+   *
+   * @param options - Optional published version to read
+   * @returns Promise resolving to an array of {@link CaseGetVariableDefinitionsResponse}
+   */
+  getVariableDefinitions(options?: CaseGetVariableDefinitionsOptions): Promise<CaseGetVariableDefinitionsResponse[]>;
 }
 
 // Combined type for case data with methods
@@ -548,6 +586,11 @@ function createCaseMethods(caseData: CaseGetAllResponse, service: CasesServiceMo
       if (!caseData.processKey) throw new Error('Process key is undefined');
 
       return service.getIncidentsTimeline(startTime, endTime, { ...options, processKeys: [caseData.processKey] });
+    },
+    getVariableDefinitions(options?: CaseGetVariableDefinitionsOptions): Promise<CaseGetVariableDefinitionsResponse[]> {
+      if (!caseData.processKey) throw new Error('Process key is undefined');
+
+      return service.getVariableDefinitions(caseData.processKey, options);
     }
   };
 }

@@ -1,9 +1,8 @@
-import { CaseGetAllResponse, CaseGetAllOptions, CaseGetTopRunCountResponse, CaseGetTopFaultedCountResponse, CaseGetTopDurationResponse, GetTopRunCountResponse, GetTopDurationResponse, ElementGetTopFailedCountResponse, IncidentTimelineResponse, InstanceStatusTimelineResponse, ElementStats, InstanceStats } from '../../../models/maestro';
+import type { CaseGetAllResponse, CaseGetAllOptions, CaseGetTopRunCountResponse, CaseGetTopFaultedCountResponse, CaseGetTopDurationResponse, GetTopRunCountResponse, GetTopDurationResponse, ElementGetTopFailedCountResponse, IncidentTimelineResponse, InstanceStatusTimelineResponse, ElementStats, InstanceStats, CaseGetVariableDefinitionsOptions, CaseGetVariableDefinitionsResponse, MaestroProcessStatsRequest, TimelineOptions, TopQueryOptions } from '@/models/maestro';
 import type { RawElementGetTopFailedCountResponse, RawInstanceStats } from '../../../models/maestro/insights.internal-types';
 import { InstanceStatsMap } from '../../../models/maestro/insights.constants';
 import { transformData } from '../../../utils/transform';
-import type { MaestroProcessStatsRequest, TimelineOptions, TopQueryOptions } from '../../../models/maestro';
-import { ProcessType } from '../../../models/maestro/cases.internal-types';
+import { ProcessType, type RawCaseGetVariableDefinitionsResponse } from '@/models/maestro/cases.internal-types';
 import { MAESTRO_ENDPOINTS } from '../../../utils/constants/endpoints';
 import type { CasesServiceModel } from '../../../models/maestro/cases.models';
 import { createCaseWithMethods, CaseGetAllWithMethodsResponse } from '../../../models/maestro/cases.models';
@@ -135,6 +134,22 @@ export class CasesService extends BaseService implements CasesServiceModel {
       buildInsightsCommonBody(request)
     );
     return transformData(data, InstanceStatsMap) as unknown as InstanceStats;
+  }
+
+  @track('Cases.GetVariableDefinitions')
+  async getVariableDefinitions(
+    processKey: string,
+    options?: CaseGetVariableDefinitionsOptions
+  ): Promise<CaseGetVariableDefinitionsResponse[]> {
+    const { data } = await this.get<RawCaseGetVariableDefinitionsResponse>(
+      MAESTRO_ENDPOINTS.INSIGHTS.CUSTOM_VARIABLE_LIST,
+      { params: createParams({ processKey, packageVersion: options?.packageVersion }) }
+    );
+    return (data?.processes ?? []).map(({ eventTimeUtc, variables, ...definition }) => ({
+      ...definition,
+      eventTime: eventTimeUtc,
+      variables: variables ?? {},
+    }));
   }
 
   @track('Cases.Explore')

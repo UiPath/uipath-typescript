@@ -23,6 +23,8 @@ import {
   type CaseInstanceGetExecutionHistoryOptions,
 } from '../../../../src/models/maestro';
 
+import { CasePriority } from '@/models/maestro/case-instances.types';
+
 // ===== TEST SUITE =====
 describe('Case Instance Models', () => {
   let mockService: CaseInstancesServiceModel;
@@ -36,6 +38,7 @@ describe('Case Instance Models', () => {
       pause: vi.fn(),
       resume: vi.fn(),
       reopen: vi.fn(),
+      updatePriority: vi.fn(),
       sendMessage: vi.fn(),
       getExecutionHistory: vi.fn(),
       getStages: vi.fn(),
@@ -243,6 +246,18 @@ describe('Case Instance Models', () => {
           MAESTRO_TEST_CONSTANTS.CASE_INSTANCE_ID,
           MAESTRO_TEST_CONSTANTS.FOLDER_KEY,
           request
+        );
+      });
+
+      it('should call caseInstance.reopen without options', async () => {
+        const instance = createCaseInstanceWithMethods(createMockCaseInstance(), mockService);
+
+        await instance.reopen();
+
+        expect(mockService.reopen).toHaveBeenCalledWith(
+          MAESTRO_TEST_CONSTANTS.CASE_INSTANCE_ID,
+          MAESTRO_TEST_CONSTANTS.FOLDER_KEY,
+          undefined
         );
       });
 
@@ -527,6 +542,36 @@ describe('Case Instance Models', () => {
       });
     });
 
+    describe('caseInstance.updatePriority()', () => {
+      it('should call caseInstance.updatePriority with bound instanceId and folderKey', async () => {
+        const instance = createCaseInstanceWithMethods(createMockCaseInstance(), mockService);
+        const options = { reason: MAESTRO_TEST_CONSTANTS.TEST_COMMENT };
+
+        await instance.updatePriority(CasePriority.High, options);
+
+        expect(mockService.updatePriority).toHaveBeenCalledWith(
+          MAESTRO_TEST_CONSTANTS.CASE_INSTANCE_ID,
+          MAESTRO_TEST_CONSTANTS.FOLDER_KEY,
+          CasePriority.High,
+          options
+        );
+      });
+
+      it('should throw error if instanceId is missing', async () => {
+        const instance = createCaseInstanceWithMethods({ ...createMockCaseInstance(), instanceId: '' }, mockService);
+
+        await expect(instance.updatePriority(CasePriority.Low)).rejects.toThrow('Case instance ID is undefined');
+        expect(mockService.updatePriority).not.toHaveBeenCalled();
+      });
+
+      it('should throw error if folderKey is missing', async () => {
+        const instance = createCaseInstanceWithMethods({ ...createMockCaseInstance(), folderKey: '' }, mockService);
+
+        await expect(instance.updatePriority(CasePriority.Low)).rejects.toThrow('Case instance folder key is undefined');
+        expect(mockService.updatePriority).not.toHaveBeenCalled();
+      });
+    });
+
     describe('caseInstance.getVariables()', () => {
       it('should call caseInstance.getVariables with bound instanceId and folderKey', async () => {
         const mockInstanceData = createMockCaseInstance();
@@ -605,6 +650,7 @@ describe('Case Instance Models', () => {
       expect(typeof instance.pause).toBe('function');
       expect(typeof instance.resume).toBe('function');
       expect(typeof instance.reopen).toBe('function');
+      expect(typeof instance.updatePriority).toBe('function');
       expect(typeof instance.sendMessage).toBe('function');
       expect(typeof instance.getExecutionHistory).toBe('function');
       expect(typeof instance.getStages).toBe('function');
