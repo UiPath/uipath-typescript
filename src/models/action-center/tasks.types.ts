@@ -142,6 +142,41 @@ export interface TaskAssignment {
 }
 
 /**
+ * Kind of instance a task is linked to.
+ */
+export enum TaskLinkInstanceType {
+  Undefined = 'Undefined',
+  Process = 'Process',
+  /** A process instance, which may run under a case. */
+  ProcessOrchestration = 'ProcessOrchestration',
+  WebApp = 'WebApp',
+  Agent = 'Agent',
+  TestAutomationProcess = 'TestAutomationProcess',
+  Api = 'Api',
+  MCPServer = 'MCPServer',
+  BusinessRules = 'BusinessRules',
+  /** A case instance. */
+  CaseManagement = 'CaseManagement',
+  Flow = 'Flow',
+  Function = 'Function',
+}
+
+/**
+ * A Maestro instance a task belongs to. A task raised by a process that runs under a
+ * case is linked to both the process instance and the case instance.
+ */
+export interface TaskLink {
+  /** Id of the linked instance. */
+  instanceId: string;
+  /** Kind of the linked instance. */
+  instanceType: TaskLinkInstanceType;
+  /** Id of the case instance a linked process instance runs under, null when there is none. */
+  hierarchyKey: string | null;
+  /** Key of the linked instance's process, null when it is not known. */
+  processKey: string | null;
+}
+
+/**
  * Base interface containing common fields shared across all task response types
  */
 export interface TaskBaseResponse {
@@ -229,6 +264,8 @@ export interface RawTaskGetResponse extends TaskBaseResponse {
   lastModifierUser?: UserLoginInfo;
   taskAssignments?: TaskAssignment[];
   activities?: TaskActivity[];
+  /** Maestro instances the task belongs to. Returned when `taskLinks` is expanded. */
+  taskLinks?: TaskLink[] | null;
   tags?: Tag[];
 
   //additional fields for form tasks
@@ -301,6 +338,50 @@ export interface TaskAssignmentResponse {
 }
 
 /**
+ * Options for assigning a case task when called from a task instance.
+ * Requires either userKey or userNameOrEmail, but not both.
+ *
+ * @internal
+ */
+export type TaskAssignForCaseAppOptions = (
+  | {
+      /** GUID of the user or group in the organization's directory, not the numeric id `assign` takes. */
+      userKey: string;
+      userNameOrEmail?: never;
+    }
+  | { userKey?: never; userNameOrEmail: string }
+) & {
+  /**
+   * How the assignment is distributed. Defaults to {@link TaskAssignmentCriteria.SingleUser};
+   * set a group criteria when `userKey` is a group's.
+   */
+  assignmentCriteria?: TaskAssignmentCriteria;
+};
+
+/**
+ * Options for assigning a case task when called from the service.
+ *
+ * @internal
+ */
+export type TaskAssignmentForCaseAppOptions = { taskId: number } & TaskAssignForCaseAppOptions;
+
+/**
+ * A case task assignment that failed, with the reason.
+ *
+ * @internal
+ */
+export interface TaskAssignmentForCaseAppResponse {
+  taskId: number;
+  /** GUID of the requested assignee, null when they were not found. */
+  userKey: string | null;
+  /** Numeric id of the requested assignee, null when they were not found. */
+  userId: number | null;
+  errorCode: number;
+  errorMessage: string | null;
+  userNameOrEmail: string | null;
+}
+
+/**
  * Options for completing a task
  */
 export type TaskCompleteOptions =
@@ -332,6 +413,19 @@ export type TaskGetAllOptions = RequestOptions & PaginationOptions & {
    * where the user has at least Task.View, Task.Edit and TaskAssignment.Create permissions
    * When false or omitted, fetches tasks across folders
    * where the user has at least Task.View and Task.Edit permissions
+   */
+  asTaskAdmin?: boolean;
+}
+
+/**
+ * Options for getting tasks across cases
+ *
+ * @internal
+ */
+export type TaskGetAllForCaseAppOptions = RequestOptions & PaginationOptions & {
+  /**
+   * When true, gets the tasks of every assignee in the cases and folders the caller administers.
+   * When false or omitted, gets the tasks the caller can work on.
    */
   asTaskAdmin?: boolean;
 }

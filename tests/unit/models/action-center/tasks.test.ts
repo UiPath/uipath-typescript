@@ -18,10 +18,12 @@ describe('Task Models', () => {
     mockService = {
       assign: vi.fn(),
       reassign: vi.fn(),
+      assignForCaseApp: vi.fn(),
       unassign: vi.fn(),
       complete: vi.fn(),
       create: vi.fn(),
       getAll: vi.fn(),
+      getAllForCaseApp: vi.fn(),
       getById: vi.fn(),
       getUsers: vi.fn(),
       getSchema: vi.fn(),
@@ -131,6 +133,38 @@ describe('Task Models', () => {
 
 
         await expect(task.assign({ userId: TASK_TEST_CONSTANTS.USER_ID })).rejects.toThrow('Task ID is undefined');
+      });
+    });
+
+    describe('task.assignForCaseApp()', () => {
+      it.each([
+        [{ userKey: TASK_TEST_CONSTANTS.USER_KEY }],
+        [{ userNameOrEmail: TASK_TEST_CONSTANTS.USER_EMAIL }],
+      ])('should delegate to assignForCaseApp with the task id and %o', async (assignee) => {
+        const task = createTaskWithMethods(createBasicTask(), mockService);
+        const response = createMockOperationResponse([{ taskId: TASK_TEST_CONSTANTS.TASK_ID, ...assignee }]);
+        vi.mocked(mockService.assignForCaseApp).mockResolvedValue(response);
+
+        const result = await task.assignForCaseApp(assignee);
+
+        expect(mockService.assignForCaseApp).toHaveBeenCalledWith({ taskId: TASK_TEST_CONSTANTS.TASK_ID, ...assignee });
+        expect(result).toEqual(response);
+      });
+
+      it('should always assign this task, even when the options carry another task id', async () => {
+        const task = createTaskWithMethods(createBasicTask(), mockService);
+        const options = { taskId: TASK_TEST_CONSTANTS.TASK_ID_2, userKey: TASK_TEST_CONSTANTS.USER_KEY };
+
+        await task.assignForCaseApp(options);
+
+        expect(mockService.assignForCaseApp).toHaveBeenCalledWith({ ...options, taskId: TASK_TEST_CONSTANTS.TASK_ID });
+      });
+
+      it('should throw when the task has no id', async () => {
+        const task = createTaskWithMethods({ ...createBasicTask(), id: 0 }, mockService);
+
+        await expect(task.assignForCaseApp({ userKey: TASK_TEST_CONSTANTS.USER_KEY })).rejects.toThrow('Task ID is undefined');
+        expect(mockService.assignForCaseApp).not.toHaveBeenCalled();
       });
     });
 

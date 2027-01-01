@@ -10,8 +10,11 @@ import {
   TaskCompletionOptions,
   TaskCreateOptions,
   TaskGetAllOptions,
-  TaskGetUsersOptions
-} from '../../../../src/models/action-center/tasks.types';
+  TaskGetUsersOptions,
+  TaskLinkInstanceType,
+  type TaskAssignmentForCaseAppOptions,
+  type TaskAssignmentForCaseAppResponse
+} from '@/models/action-center/tasks.types';
 import type { TaskGetResponse } from '@/models/action-center/tasks.models';
 import { PaginationHelpers } from '../../../../src/utils/pagination/helpers';
 import { ApiClient } from '../../../../src/core/http/api-client';
@@ -1261,6 +1264,137 @@ describe('TaskService Unit Tests', () => {
       // field names like createdTime / folderId / completedTime are rewritten
       // to API names before the request is built.
       expect(transformOptions).toHaveBeenCalledWith(options, TaskMap);
+    });
+  });
+
+  describe('getAllForCaseApp', () => {
+    type ListConfig = Parameters<typeof PaginationHelpers.getAll>[0];
+    let config: ListConfig;
+
+    beforeEach(() => {
+      vi.mocked(PaginationHelpers.getAll).mockImplementation(async (listConfig) => {
+        config = listConfig;
+        return { items: [], totalCount: 0 };
+      });
+    });
+
+    it.each([
+      [undefined, TASK_ENDPOINTS.CASE_APP.GET_ALL],
+      [false, TASK_ENDPOINTS.CASE_APP.GET_ALL],
+      [true, TASK_ENDPOINTS.CASE_APP.GET_ALL_ADMIN],
+    ])('should pick the endpoint for asTaskAdmin %s and not send the flag', async (asTaskAdmin, endpoint) => {
+      await taskService.getAllForCaseApp({ asTaskAdmin, pageSize: TEST_CONSTANTS.PAGE_SIZE });
+
+      expect(config.getEndpoint()).toBe(endpoint);
+      expect(vi.mocked(PaginationHelpers.getAll).mock.calls[0][1]).toEqual({ pageSize: TEST_CONSTANTS.PAGE_SIZE });
+    });
+
+    it('should call the case route without options', async () => {
+      const result = await taskService.getAllForCaseApp();
+
+      expect(config.getEndpoint()).toBe(TASK_ENDPOINTS.CASE_APP.GET_ALL);
+      expect(result.items).toEqual([]);
+    });
+
+    it('should rewrite SDK field names in the query', async () => {
+      const options = { filter: 'createdTime gt 2026-01-01', orderby: 'createdTime desc' };
+
+      await taskService.getAllForCaseApp(options);
+
+      expect(transformOptions).toHaveBeenCalledWith(options, TaskMap);
+    });
+
+    it('should transform tasks and their links and attach the bound methods', async () => {
+      const actual = await vi.importActual<typeof import('@/utils/transform')>('@/utils/transform');
+      vi.mocked(pascalToCamelCaseKeys).mockImplementationOnce(actual.pascalToCamelCaseKeys);
+      vi.mocked(transformData).mockImplementationOnce(actual.transformData);
+      await taskService.getAllForCaseApp();
+
+      const task = config.transformFn!({
+        Id: TASK_TEST_CONSTANTS.TASK_ID,
+        CreationTime: TASK_TEST_CONSTANTS.CREATION_TIME,
+        OrganizationUnitId: TEST_CONSTANTS.FOLDER_ID,
+        TaskLinks: [{
+          InstanceId: TASK_TEST_CONSTANTS.CASE_INSTANCE_ID,
+          InstanceType: TaskLinkInstanceType.CaseManagement,
+          HierarchyKey: null,
+          ProcessKey: TASK_TEST_CONSTANTS.CASE_PROCESS_KEY,
+        }],
+      }) as TaskGetResponse;
+
+      expect(task.createdTime).toBe(TASK_TEST_CONSTANTS.CREATION_TIME);
+      expect(task.folderId).toBe(TEST_CONSTANTS.FOLDER_ID);
+      expect(task.taskLinks).toEqual([{
+        instanceId: TASK_TEST_CONSTANTS.CASE_INSTANCE_ID,
+        instanceType: TaskLinkInstanceType.CaseManagement,
+        hierarchyKey: null,
+        processKey: TASK_TEST_CONSTANTS.CASE_PROCESS_KEY,
+      }]);
+      for (const wireKey of ['CreationTime', 'creationTime', 'OrganizationUnitId', 'organizationUnitId', 'TaskLinks']) {
+        expect(task).not.toHaveProperty(wireKey);
+      }
+      expect(task.assignForCaseApp).toBeTypeOf('function');
+    });
+
+    it('should propagate request errors', async () => {
+      vi.mocked(PaginationHelpers.getAll).mockRejectedValue(createMockError(TEST_CONSTANTS.ERROR_MESSAGE));
+
+      await expect(taskService.getAllForCaseApp()).rejects.toThrow(TEST_CONSTANTS.ERROR_MESSAGE);
+    });
+  });
+
+  describe('assignForCaseApp', () => {
+    const byKey: TaskAssignmentForCaseAppOptions = { taskId: TASK_TEST_CONSTANTS.TASK_ID, userKey: TASK_TEST_CONSTANTS.USER_KEY };
+    const byKeyOnWire = { taskId: TASK_TEST_CONSTANTS.TASK_ID, userId: TASK_TEST_CONSTANTS.USER_KEY };
+    const byEmail: TaskAssignmentForCaseAppOptions = { taskId: TASK_TEST_CONSTANTS.TASK_ID_2, userNameOrEmail: TASK_TEST_CONSTANTS.USER_EMAIL };
+
+    it.each([
+      ['one assignment', byKey, [byKey], [byKeyOnWire]],
+      ['several assignments', [byKey, byEmail], [byKey, byEmail], [byKeyOnWire, byEmail]],
+    ])('should send %s in camelCase and accept an empty response body', async (_name, input, requested, sent) => {
+      vi.mocked(camelToPascalCaseKeys).mockClear();
+      mockApiClient.post.mockResolvedValue(undefined);
+
+      const result = await taskService.assignForCaseApp(input);
+
+      expect(result).toEqual({ success: true, data: requested });
+      expect(mockApiClient.post).toHaveBeenCalledWith(TASK_ENDPOINTS.CASE_APP.ASSIGN, { taskAssignments: sent }, expect.any(Object));
+      expect(camelToPascalCaseKeys).not.toHaveBeenCalled();
+    });
+
+    it('should report the assignments the server rejected', async () => {
+      const rejected: TaskAssignmentForCaseAppResponse = {
+        taskId: TASK_TEST_CONSTANTS.TASK_ID,
+        userKey: TASK_TEST_CONSTANTS.USER_KEY,
+        userId: TASK_TEST_CONSTANTS.USER_ID,
+        errorCode: 2417,
+        errorMessage: TASK_TEST_CONSTANTS.ERROR_ALREADY_ASSIGNED,
+        userNameOrEmail: null,
+      };
+      mockApiClient.post.mockResolvedValue([rejected]);
+
+      const result = await taskService.assignForCaseApp(byKey);
+
+      expect(result).toEqual({ success: false, data: [rejected] });
+    });
+
+    it('should report success when the server lists no failures', async () => {
+      mockApiClient.post.mockResolvedValue([]);
+
+      const result = await taskService.assignForCaseApp(byKey);
+
+      expect(result).toEqual({ success: true, data: [byKey] });
+    });
+
+    it('should reject an empty list before calling the API', async () => {
+      await expect(taskService.assignForCaseApp([])).rejects.toBeInstanceOf(ValidationError);
+      expect(mockApiClient.post).not.toHaveBeenCalled();
+    });
+
+    it('should propagate request errors', async () => {
+      mockApiClient.post.mockRejectedValue(createMockError(TASK_TEST_CONSTANTS.ERROR_CASE_ACCESS_DENIED));
+
+      await expect(taskService.assignForCaseApp(byKey)).rejects.toThrow(TASK_TEST_CONSTANTS.ERROR_CASE_ACCESS_DENIED);
     });
   });
 

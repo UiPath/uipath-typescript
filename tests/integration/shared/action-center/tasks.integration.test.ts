@@ -6,9 +6,11 @@ import {
   cleanupTestTask,
   InitMode,
 } from '../../config/unified-setup';
+import { randomUUID } from 'node:crypto';
+import { isAuthorizationError } from '@/core/errors';
 import { registerResource } from '../../utils/cleanup';
 import { generateTestResourceName, generateRandomString } from '../../utils/helpers';
-import { TaskPriority, TaskType, TaskUserType, TaskAssignmentCriteria, type TaskSchemaGetResponse } from '@/models/action-center/tasks.types';
+import { TaskPriority, TaskStatus, TaskType, TaskUserType, TaskAssignmentCriteria, type TaskSchemaGetResponse } from '@/models/action-center/tasks.types';
 import type { TaskCreateResponse } from '@/models/action-center/tasks.models';
 
 const modes: InitMode[] = ['v0', 'v1'];
@@ -784,6 +786,64 @@ describeIntegration('Action Center Task Comments - Integration Tests', 'both', [
 
       const comments = await tasks.getComments(taskId, { folderId, pageSize: 100 });
       expect(comments.items.some((n) => n.text === text)).toBe(true);
+    });
+  });
+});
+
+/** The highest id a task can have, so no task has it. */
+const MISSING_TASK_ID = 2 ** 31 - 1;
+
+// Case tasks are authorized on the caller's case role, which only a user can hold.
+describeIntegration('Action Center Case Tasks - Integration Tests', 'user', modes, () => {
+  describe('getAllForCaseApp', () => {
+    it('should retrieve a page of tasks across cases', async () => {
+      const { tasks } = getServices();
+
+      const result = await tasks.getAllForCaseApp({ pageSize: 5 });
+
+      expect(Array.isArray(result.items)).toBe(true);
+      expect(result.items.length).toBeLessThanOrEqual(5);
+    });
+
+    it('should accept filtering, ordering and expanding by SDK field names', async () => {
+      const { tasks } = getServices();
+
+      const result = await tasks.getAllForCaseApp({
+        filter: "status ne 'Completed' and isDeleted eq false",
+        orderby: 'priority desc,createdTime desc,id desc',
+        expand: 'taskLinks',
+        pageSize: 5,
+      });
+
+      expect(Array.isArray(result.items)).toBe(true);
+      result.items.forEach((task) => {
+        expect(task.status).not.toBe(TaskStatus.Completed);
+        expect(task.createdTime).toBeDefined();
+        expect(task).not.toHaveProperty('CreationTime');
+        expect(task).not.toHaveProperty('TaskLinks');
+      });
+    });
+
+    it('should return no tasks for a case instance that has none', async () => {
+      const { items } = await getServices().tasks.getAllForCaseApp({
+        filter: `taskLinks/any(l: l/instanceId eq ${randomUUID()})`,
+        expand: 'taskLinks',
+        pageSize: 5,
+      });
+
+      expect(items).toEqual([]);
+    });
+  });
+
+  describe('assignForCaseApp', () => {
+    // The case role is checked before the task is looked up, so an unknown id is refused, not reported missing.
+    // Assigning a real case task needs a case with a human task that the test user holds a role on.
+    it('should refuse a task the caller holds no case role on', async () => {
+      const { tasks } = getServices();
+
+      await expect(
+        tasks.assignForCaseApp({ taskId: MISSING_TASK_ID, userNameOrEmail: 'nobody@example.com' }),
+      ).rejects.toSatisfy(isAuthorizationError);
     });
   });
 });

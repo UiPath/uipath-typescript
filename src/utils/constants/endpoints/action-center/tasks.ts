@@ -1,10 +1,11 @@
 /**
  * Action Center Endpoints
  *
- * Tasks, task catalogs and task notes are served by the Orchestrator API.
+ * Tasks, task catalogs and task notes are served by the Orchestrator API,
+ * except the case-scoped task routes, which Action Center serves itself.
  */
 
-import { ORCHESTRATOR_BASE } from '../base';
+import { ACTION_CENTER_BASE, ORCHESTRATOR_BASE } from '@/utils/constants/endpoints/base';
 
 /**
  * Task Service (Action Center) Endpoints
@@ -32,6 +33,11 @@ export const TASK_ENDPOINTS = {
   SAVE_FORM_TASK_DATA: `${ORCHESTRATOR_BASE}/forms/TaskForms/SaveTaskData`,
   SAVE_APP_TASK_DATA: `${ORCHESTRATOR_BASE}/tasks/AppTasks/SaveAppTasksData`,
   EDIT_TASK_METADATA: `${ORCHESTRATOR_BASE}/odata/Tasks/UiPath.Server.Configuration.OData.EditTaskMetadata`,
+  CASE_APP: {
+    GET_ALL: `${ACTION_CENTER_BASE}/odata/v1/CaseTasks/UiPath.Server.Configuration.OData.GetTasksAcrossCases`,
+    GET_ALL_ADMIN: `${ACTION_CENTER_BASE}/odata/v1/CaseTasks/UiPath.Server.Configuration.OData.GetTasksAcrossCasesForAdmin`,
+    ASSIGN: `${ACTION_CENTER_BASE}/v1/tasks/CaseTasks/AssignTasksForCase`,
+  },
 } as const;
 
 /**

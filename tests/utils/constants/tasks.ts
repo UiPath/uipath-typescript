@@ -13,6 +13,14 @@ export const TASK_TEST_CONSTANTS = {
   USER_ID: 456,
   USER_ID_2: 101,
 
+  USER_KEY: '7d0f3c52-8f0b-4c39-9d0e-2b6a4f1c8e55',
+
+  // Case the task belongs to
+  CASE_INSTANCE_ID: '5b1f0c1e-6d0a-4a5b-9a53-0f1f6f3f7a10',
+  CASE_PROCESS_KEY: 'c2a9d3f4-1b2c-4d5e-8f90-a1b2c3d4e5f6',
+  ERROR_CASE_ACCESS_DENIED: 'Not authorized on the case',
+  ERROR_ALREADY_ASSIGNED: 'The task is already assigned',
+
   // Task Metadata
   TASK_TITLE: 'Test Task',
   TASK_TITLE_COMPLEX: 'Complex Task',

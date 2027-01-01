@@ -3,6 +3,8 @@
  */
 
 export const ORCHESTRATOR_BASE = 'orchestrator_';
+/** Action Center base for the case-scoped task routes; the other task routes are served by Orchestrator. */
+export const ACTION_CENTER_BASE = 'actions_';
 export const PIMS_BASE = 'pims_';
 export const DATAFABRIC_BASE = 'datafabric_';
 export const ONTOLOGY_BASE = 'ontology_';
