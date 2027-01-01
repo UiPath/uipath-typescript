@@ -135,6 +135,7 @@ console.log(`Total count: ${allAssets.totalCount}`);
 | Entities | `getRecordsByName()` | ✅ Yes |
 | Entities | `queryRecords()` | ✅ Yes |
 | Entities | `queryRecordsById()` | ✅ Yes |
+| Entities | `queryMemberRecords()` | ✅ Yes |
 | ChoiceSets | `getById()` | ✅ Yes |
 | Processes | `getAll()` | ✅ Yes |
 | Functions | `getAll()` | ✅ Yes |

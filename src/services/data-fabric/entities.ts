@@ -21,6 +21,11 @@ import {
   EntityDeleteResponse,
   EntityUpsertOptions,
   EntityUpsertResponse,
+  EntityQueryMemberRecordsOptions,
+  EntityUpdateRecordByKeyOptions,
+  EntityUpdateRecordByKeyResponse,
+  EntityDeleteMemberRecordOptions,
+  EntityDeleteMemberRecordResponse,
   EntityRecord,
   RawEntityGetResponse,
   FieldMetaData,
@@ -57,7 +62,7 @@ import {
   EntityCloneJobState,
   EntityCloneMode,
   EntityCloneScopeType,
-} from '../../models/data-fabric/entities.types';
+} from '@/models/data-fabric/entities.types';
 import { PaginatedResponse, NonPaginatedResponse, HasPaginationOptions } from '../../utils/pagination/types';
 import { PaginationType } from '../../utils/pagination/internal-types';
 import { PaginationHelpers } from '../../utils/pagination/helpers';
@@ -166,6 +171,21 @@ function applyEntityNameOverride(entityName: string): string {
   const override = resolveOverride('Entity', entityName);
   return override?.name ?? entityName;
 }
+
+/** A path segment that URL parsing resolves away, encoded or not. */
+const DOT_SEGMENT = /^(\.|%2e){1,2}$/i;
+
+/** How the record query routes page. */
+const RECORD_QUERY_PAGINATION = {
+  paginationType: PaginationType.OFFSET,
+  itemsField: ENTITY_PAGINATION.ITEMS_FIELD,
+  totalCountField: ENTITY_PAGINATION.TOTAL_COUNT_FIELD,
+  paginationParams: {
+    pageSizeParam: ENTITY_OFFSET_PARAMS.PAGE_SIZE_PARAM,
+    offsetParam: ENTITY_OFFSET_PARAMS.OFFSET_PARAM,
+    countParam: ENTITY_OFFSET_PARAMS.COUNT_PARAM
+  }
+};
 
 /**
  * Unwraps an {@link EntityRef} into the identifier and which Data Fabric route to hit.
@@ -325,6 +345,60 @@ export class EntityService extends BaseService implements EntityServiceModel {
     // The route is name-only, so an id ref costs a lookup.
     const entityName = byId ? await this.resolveEntityName(identifier, options.folderKey) : identifier;
     return this.upsertImpl(entityName, data, options);
+  }
+
+  @track('Entities.UpdateRecordByKey')
+  async updateRecordByKey(
+    entityRef: EntityRef,
+    key: string,
+    data: Record<string, any>,
+    options?: EntityUpdateRecordByKeyOptions
+  ): Promise<EntityUpdateRecordByKeyResponse> {
+    this.requireValues('Entities.updateRecordByKey', { key });
+    const entityName = await this.resolveRefName(entityRef, 'Entities.updateRecordByKey', options?.folderKey);
+    // Returned as sent: record keys are the entity's own schema.
+    const response = await this.post<EntityUpdateRecordByKeyResponse>(
+      DATA_FABRIC_ENDPOINTS.ENTITY.UPDATE_BY_KEY(entityName, key),
+      data,
+      { headers: createHeaders({ [FOLDER_KEY]: options?.folderKey }) }
+    );
+    return response.data;
+  }
+
+  @track('Entities.QueryMemberRecords')
+  async queryMemberRecords<T extends EntityQueryMemberRecordsOptions = EntityQueryMemberRecordsOptions>(
+    entityRef: EntityRef,
+    memberName: string,
+    options?: T
+  ): Promise<T extends HasPaginationOptions<T> ? PaginatedResponse<EntityRecord> : NonPaginatedResponse<EntityRecord>> {
+    this.requireValues('Entities.queryMemberRecords', { memberName });
+    const entityName = await this.resolveRefName(entityRef, 'Entities.queryMemberRecords', options?.folderKey);
+    // folderKey is header-only
+    const { folderKey, ...rest } = options ?? {};
+    return PaginationHelpers.getAll({
+      serviceAccess: this.createPaginationServiceAccess(),
+      getEndpoint: () => DATA_FABRIC_ENDPOINTS.ENTITY.MEMBER.QUERY(entityName, memberName),
+      method: HTTP_METHODS.POST,
+      headers: createHeaders({ [FOLDER_KEY]: folderKey }),
+      pagination: RECORD_QUERY_PAGINATION,
+      excludeFromPrefix: ['filterGroup', 'sortOptions']
+    }, options === undefined ? undefined : (rest as T));
+  }
+
+  @track('Entities.DeleteMemberRecord')
+  async deleteMemberRecord(
+    entityRef: EntityRef,
+    memberName: string,
+    recordId: string,
+    options?: EntityDeleteMemberRecordOptions
+  ): Promise<EntityDeleteMemberRecordResponse> {
+    this.requireValues('Entities.deleteMemberRecord', { memberName, recordId });
+    const entityName = await this.resolveRefName(entityRef, 'Entities.deleteMemberRecord', options?.folderKey);
+    const response = await this.delete<EntityDeleteMemberRecordResponse>(
+      DATA_FABRIC_ENDPOINTS.ENTITY.MEMBER.DELETE_RECORD(entityName, memberName, recordId),
+      { headers: createHeaders({ [FOLDER_KEY]: options?.folderKey }) }
+    );
+    return response.data;
   }
 
   @track('Entities.DeleteRecords')
@@ -1302,6 +1376,21 @@ export class EntityService extends BaseService implements EntityServiceModel {
     return response.data;
   }
 
+  /** Resolves an entity ref to a name for the routes that take only a name; an id ref costs a lookup. */
+  private async resolveRefName(entityRef: EntityRef, callerLabel: string, folderKey?: string): Promise<string> {
+    const { byId, identifier } = unwrapEntityRef(entityRef, callerLabel);
+    this.requireValues(callerLabel, { entityName: identifier });
+    return byId ? this.resolveEntityName(identifier, folderKey) : identifier;
+  }
+
+  /** Rejects path values that are empty, or that a URL parser would read as a move up the path. */
+  private requireValues(callerLabel: string, values: Record<string, string>): void {
+    for (const [name, value] of Object.entries(values)) {
+      if (!value) throw new ValidationError({ message: `${name} is required for ${callerLabel}` });
+      if (DOT_SEGMENT.test(value)) throw new ValidationError({ message: `${name} for ${callerLabel} cannot be '${value}'` });
+    }
+  }
+
   private async upsertImpl(
     entityName: string,
     data: Record<string, any>,
@@ -1380,16 +1469,7 @@ export class EntityService extends BaseService implements EntityServiceModel {
       method: HTTP_METHODS.POST,
       headers: createHeaders({ [FOLDER_KEY]: folderKey }),
       queryParams: createParams({ expansionLevel }),
-      pagination: {
-        paginationType: PaginationType.OFFSET,
-        itemsField: ENTITY_PAGINATION.ITEMS_FIELD,
-        totalCountField: ENTITY_PAGINATION.TOTAL_COUNT_FIELD,
-        paginationParams: {
-          pageSizeParam: ENTITY_OFFSET_PARAMS.PAGE_SIZE_PARAM,
-          offsetParam: ENTITY_OFFSET_PARAMS.OFFSET_PARAM,
-          countParam: ENTITY_OFFSET_PARAMS.COUNT_PARAM
-        }
-      },
+      pagination: RECORD_QUERY_PAGINATION,
       excludeFromPrefix: ['filterGroup', 'selectedFields', 'sortOptions', 'aggregates', 'groupBy', 'joins', 'havingFilter']
     }, downstreamOptions);
   }

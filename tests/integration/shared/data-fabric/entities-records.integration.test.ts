@@ -21,8 +21,11 @@ import {
 } from '../../../../src/models/data-fabric/entities.types';
 import { EntityGetResponse } from '../../../../src/models/data-fabric/entities.models';
 import { DATA_FABRIC_TENANT_FOLDER_ID } from '../../../../src/utils/constants/endpoints';
-import { isNotFoundError } from '../../../../src/core/errors/guards';
+import { isNotFoundError, isValidationError } from '@/core/errors/guards';
 import { resource } from '@/resources';
+
+/** How long a write gets to show in, or leave, a query. */
+const INDEX_WAIT = { timeout: 30_000, interval: 1000 };
 
 // Cache for choice set values to avoid repeated API calls within a test run
 const choiceSetValueCache = new Map<string, any[]>();
@@ -236,7 +239,7 @@ async function resolveImportedRecordIds(
   return ids;
 }
 
-describeIntegration('Data Fabric Entities Records - Integration Tests', 'both', modes, (mode) => {
+describeIntegration('Data Fabric Entities Records - Integration Tests', 'both', modes, (mode, authMode) => {
 
   let testEntityId: string | null = null;
   let entityMetadata: RawEntityGetResponse | null = null;
@@ -1547,6 +1550,36 @@ describeIntegration('Data Fabric Entities Records - Integration Tests', 'both', 
         recordIds: [tx.members[0].id],
       });
       treeChildRecordIds.push(...collectDescendantIds(tx));
+    }, 90_000);
+
+    // Only composite entities take the child-record routes, and a test cannot create one. This checks that
+    // both calls reach the service and that its refusal is typed. A PAT is refused earlier, with a 403.
+    it.skipIf(authMode !== 'user')('should refuse child record calls on an entity that is not a composite', async () => {
+      const { entities } = getServices();
+      const root = { name: treeEntityName };
+
+      await expect(entities.queryMemberRecords(root, treeChildEntityName, { pageSize: 1 })).rejects.toSatisfy(isValidationError);
+      await expect(entities.deleteMemberRecord(root, treeChildEntityName, crypto.randomUUID())).rejects.toSatisfy(isValidationError);
+    });
+
+    // A test cannot create an entity with a business key. Without one, the key is the record's own ID.
+    it('should update the record a key names', async () => {
+      const { entities } = getServices();
+      const field = treeMetadata.fields.find(
+        ({ name, fieldDataType }) => name === 'subject' && fieldDataType?.name === EntityFieldDataType.STRING,
+      );
+      if (!field) throw new Error(`Entity ${treeEntityName} needs a text field named subject`);
+
+      const { Id: recordId } = await entities.insertRecordById(treeMetadata.id, await buildDummyRecord(treeMetadata));
+      treeRootRecordIds.push(recordId);
+      registerResource('entityRecords', { entityId: treeMetadata.id, recordIds: [recordId] });
+      await awaitRecordVisible(entities, treeMetadata.id, recordId);
+
+      const value = generateFieldValue(field);
+      await entities.updateRecordByKey({ name: treeEntityName }, recordId, { [field.name]: value });
+
+      const storedValue = async () => (await entities.getRecordById(treeMetadata.id, recordId))[field.name];
+      await expect.poll(storedValue, INDEX_WAIT).toBe(value);
     }, 90_000);
 
     it('should write a tree through the bound method on the entity', async () => {

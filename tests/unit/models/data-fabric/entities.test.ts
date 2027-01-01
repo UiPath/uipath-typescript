@@ -44,6 +44,9 @@ describe("Entity Models", () => {
       updateRecords: vi.fn(),
       updateRecordsById: vi.fn(),
       upsert: vi.fn(),
+      updateRecordByKey: vi.fn(),
+      queryMemberRecords: vi.fn(),
+      deleteMemberRecord: vi.fn(),
       deleteRecords: vi.fn(),
       deleteRecordsById: vi.fn(),
       queryRecords: vi.fn(),
@@ -408,6 +411,36 @@ describe("Entity Models", () => {
         expect(result.failureRecords[0]).toHaveProperty("record");
         expect(result.failureRecords[0].record).toEqual(testData[1]);
         expect(typeof result.failureRecords[0].error).toBe("string");
+      });
+    });
+
+    describe("methods for records addressed through this entity", () => {
+      const options = { folderKey: ENTITY_TEST_CONSTANTS.FIELD_ID };
+      const ref = { name: ENTITY_TEST_CONSTANTS.ENTITY_NAME };
+      const member = ENTITY_TEST_CONSTANTS.TREE_CHILD_ENTITY_NAME;
+      const key = ENTITY_TEST_CONSTANTS.RECORD_BUSINESS_KEY;
+      const recordId = ENTITY_TEST_CONSTANTS.TREE_CHILD_RECORD_ID;
+      const data = ENTITY_TEST_CONSTANTS.TEST_TREE_RECORD_DATA;
+
+      it("should delegate with a name ref", async () => {
+        const entity = createEntityWithMethods(createBasicEntity(), mockService);
+
+        await entity.updateRecordByKey(key, data, options);
+        await entity.queryMemberRecords(member, options);
+        await entity.deleteMemberRecord(member, recordId, options);
+
+        expect(mockService.updateRecordByKey).toHaveBeenCalledWith(ref, key, data, options);
+        expect(mockService.queryMemberRecords).toHaveBeenCalledWith(ref, member, options);
+        expect(mockService.deleteMemberRecord).toHaveBeenCalledWith(ref, member, recordId, options);
+      });
+
+      it("should throw when the entity has no name", async () => {
+        const entity = createEntityWithMethods(createBasicEntity({ name: "" }), mockService);
+        const message = ENTITY_TEST_CONSTANTS.ERROR_MESSAGE_ENTITY_NAME_UNDEFINED;
+
+        await expect(entity.updateRecordByKey(key, data)).rejects.toThrow(message);
+        await expect(entity.queryMemberRecords(member)).rejects.toThrow(message);
+        await expect(entity.deleteMemberRecord(member, recordId)).rejects.toThrow(message);
       });
     });
 

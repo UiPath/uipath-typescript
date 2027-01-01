@@ -10,6 +10,8 @@ const ID_SEGMENT = /^(\d+|(?=[\w.~-]*\d)[\w.~-]{16,})$/;
  * comma) is a value and not part of the endpoint, and may be an email address or a name.
  */
 const ROUTE_WORD = /^[\w.$(){}-]*$/;
+/** Route words always followed by a business key, which may read like a route word itself. */
+const KEY_ROUTES = new Set(['updateByKey']);
 
 /**
  * Turns a request path into a route with every id replaced by `{id}`, so the record names the
@@ -24,7 +26,9 @@ export function templateRoute(path: string): string {
     .replace(GUID, '{id}')
     .replace(ODATA_KEY, '({id})')
     .split('/')
-    .map((segment) => (ID_SEGMENT.test(segment) || !ROUTE_WORD.test(segment) ? '{id}' : segment))
+    .map((segment, index, segments) =>
+      KEY_ROUTES.has(segments[index - 1]) || ID_SEGMENT.test(segment) || !ROUTE_WORD.test(segment) ? '{id}' : segment
+    )
     .join('/');
 }
 

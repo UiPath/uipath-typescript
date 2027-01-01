@@ -388,6 +388,16 @@ export type EntityQueryRecordsOptions = {
 } & PaginationOptions & EntityFolderScopedOptions;
 
 /**
+ * Options for querying the records of a child entity through its root entity.
+ */
+export type EntityQueryMemberRecordsOptions = PaginationOptions & EntityFolderScopedOptions & {
+  /** Filter conditions to apply */
+  filterGroup?: EntityQueryFilterGroup;
+  /** Sort options for the results */
+  sortOptions?: EntityQuerySortOption[];
+};
+
+/**
  * Response from querying entity records
  */
 export interface EntityQueryRecordsResponse {
@@ -838,6 +848,46 @@ export interface EntityUpsertResponse extends EntityRecord {
  */
 export interface EntityUpsertOptions extends EntityFolderScopedOptions {
   expansionLevel?: number;
+}
+
+/**
+ * Options for updating a record by its business key
+ */
+export interface EntityUpdateRecordByKeyOptions extends EntityFolderScopedOptions {}
+
+/**
+ * Child records a write touched in one child entity.
+ */
+export interface EntityMemberWriteResult {
+  /** The records written. */
+  records: EntityRecord[];
+  /** Whether the child entity has more records than the ones listed. */
+  hasMore: boolean;
+}
+
+/**
+ * Response from updating a record by its business key.
+ */
+export interface EntityUpdateRecordByKeyResponse extends EntityRecord {
+  /** Results for the child records, keyed by child entity name. Empty when the entity is not a composite. */
+  children: Record<string, EntityMemberWriteResult>;
+}
+
+/**
+ * Options for deleting a record of a child entity
+ */
+export interface EntityDeleteMemberRecordOptions extends EntityFolderScopedOptions {}
+
+/**
+ * Response from deleting a record of a child entity.
+ */
+export interface EntityDeleteMemberRecordResponse {
+  /** ID of the child record, or null when the API does not name it. */
+  recordId: string | null;
+  /** 1 when the record was deleted, 0 when no record has the ID. */
+  deletedCount: number;
+  /** Number of records deleted along with it, keyed by child entity name. */
+  cascadeDeletedChildren: Record<string, number>;
 }
 
 /**
