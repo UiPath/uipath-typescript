@@ -1,7 +1,9 @@
 import {
+  RawProcessSpan,
+  RawProcessSpanPageResponse,
   RawSpanOtelResponse,
   RawSpanOtelPageResponse,
-} from '../../../src/models/observability/traces/traces.internal-types';
+} from '@/models/observability/traces/traces.internal-types';
 import { TRACES_TEST_CONSTANTS } from '../constants/traces';
 
 export const createMockRawOtelSpan = (
@@ -33,6 +35,26 @@ export const createMockRawOtelSpan = (
   PermissionStatus: 0, // SpanPermissionStatus.Allow
   Context: null,
   ...overrides,
+});
+
+/** A span as the process trace route sends it: enums by name, attributes as JSON text. */
+export const createMockRawProcessSpan = (overrides: Partial<RawProcessSpan> = {}): RawProcessSpan => {
+  const { ExpiryTimeUtc: _expiry, AgentVersion: _version, ...span } = createMockRawOtelSpan();
+  return {
+    ...span,
+    Attributes: JSON.stringify(TRACES_TEST_CONSTANTS.ATTRIBUTES),
+    Status: 'Ok',
+    Source: 'Case',
+    VerbosityLevel: 'Information',
+    ExecutionType: 'Runtime',
+    PermissionStatus: 'Allow',
+    Attachments: null,
+    ...overrides,
+  };
+};
+
+export const createMockProcessSpanPage = (spans: RawProcessSpan[] = [createMockRawProcessSpan()]): RawProcessSpanPageResponse => ({
+  Spans: spans,
 });
 
 export const createMockOtelPageResponse = (

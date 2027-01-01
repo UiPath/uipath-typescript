@@ -36,6 +36,18 @@ export const SpanSourceMap: Record<number, SpanSource> = {
   13: SpanSource.MCP,
   14: SpanSource.A2A,
   15: SpanSource.Serverless,
+  16: SpanSource.DocumentUnderstanding,
+  17: SpanSource.ActionCenter,
+  18: SpanSource.LLMGateway,
+  19: SpanSource.IntegrationService,
+  20: SpanSource.CXAgents,
+  21: SpanSource.BusinessRules,
+  22: SpanSource.Case,
+  23: SpanSource.Bpmn,
+  24: SpanSource.Flow,
+  26: SpanSource.ExternalAgents,
+  27: SpanSource.Delegate,
+  28: SpanSource.Apps,
 };
 
 /** Maps integer VerbosityLevel values from the otel API to {@link SpanVerbosityLevel} enum values. */
@@ -66,6 +78,7 @@ export const SpanPermissionStatusMap: Record<number, SpanPermissionStatus> = {
 export const SpanAttachmentProviderMap: Record<number, SpanAttachmentProvider> = {
   0: SpanAttachmentProvider.Orchestrator,
   1: SpanAttachmentProvider.LLMOps,
+  2: SpanAttachmentProvider.IDP,
 };
 
 /** Maps integer Direction values from the otel API to {@link SpanAttachmentDirection} enum values. */
@@ -74,3 +87,15 @@ export const SpanAttachmentDirectionMap: Record<number, SpanAttachmentDirection>
   1: SpanAttachmentDirection.In,
   2: SpanAttachmentDirection.Out,
 };
+
+/** Spans per page of a process trace, and the most the API returns in one. */
+export const PROCESS_SPANS_PAGE_SIZE = 500;
+
+/** The continuation token the API sends with a trace's last page: base64 of `{}`. */
+export const LAST_TRACE_PAGE_TOKEN = 'e30=';
+
+/** Times span attributes may be JSON-encoded over: some sources encode them twice. */
+export const MAX_ATTRIBUTE_ENCODINGS = 2;
+
+/** The folder key the process trace route sends for a span that has no folder. */
+export const NO_FOLDER_KEY = '00000000-0000-0000-0000-000000000000';

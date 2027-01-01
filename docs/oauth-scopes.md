@@ -465,6 +465,7 @@ Caller's platform roles govern access
 |--------|-------------|
 | `getById()` | `Traces.Api` |
 | `getSpansByIds()` | `Traces.Api` |
+| `getProcessSpans()` | `Traces.Api` |
 
 ### Decisions
 

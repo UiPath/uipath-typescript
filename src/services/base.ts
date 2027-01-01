@@ -1,4 +1,5 @@
 import { ApiClient } from '../core/http/api-client';
+import type { HeaderAwareRequestSpec } from '@/core/http/response-headers';
 import type { PublicAppTransport } from '../core/http/public-app-client';
 import { RequestSpec } from '../models/common/request-spec';
 import { PaginatedResponse, PaginationOptions } from '../utils/pagination/types';
@@ -134,7 +135,7 @@ export class BaseService {
     return this.request<T>(spec.method, spec.url, spec);
   }
 
-  protected async get<T>(path: string, options: RequestSpec = {}): Promise<ApiResponse<T>> {
+  protected async get<T>(path: string, options: HeaderAwareRequestSpec = {}): Promise<ApiResponse<T>> {
     if (this.publicApp?.serves(path)) {
       return { data: (await this.publicApp.request('GET', path, { params: options.params })) as T };
     }

@@ -4,6 +4,7 @@ import { currentTraceContext, traceHeaders } from '@/core/context/trace';
 import { licensingHeaders } from '@/core/context/licensing';
 import { sessionTracerOf } from '@/core/tracing/types';
 import { RequestSpec } from '../../models/common/request-spec';
+import type { HeaderAwareRequestSpec } from './response-headers';
 import { TokenManager } from '../auth/token-manager';
 import { errorResponseParser } from '../errors/parser';
 import { ErrorFactory } from '../errors/error-factory';
@@ -67,7 +68,7 @@ export class ApiClient {
   }
 
 
-  private async request<T>(method: string, path: string, options: RequestSpec = {}): Promise<T> {
+  private async request<T>(method: string, path: string, options: HeaderAwareRequestSpec = {}): Promise<T> {
     // Ensure path starts with a forward slash
     const normalizedPath = path.startsWith('/') ? path.substring(1) : path;
     
@@ -136,6 +137,7 @@ export class ApiClient {
       // Ended once the body is read, so the code that awaited this call runs while the call's
       // click is still open and its own calls sit under that click.
       const result = await this.readBody<T>(response, headers, options);
+      options.onResponseHeaders?.(response.headers);
       tracedCall?.end({ statusCode: response.status });
       return result;
     } catch (error: any) {
@@ -152,7 +154,7 @@ export class ApiClient {
 
   }
 
-  async get<T>(path: string, options: RequestSpec = {}): Promise<T> {
+  async get<T>(path: string, options: HeaderAwareRequestSpec = {}): Promise<T> {
     return this.request<T>('GET', path, options);
   }
 

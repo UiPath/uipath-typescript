@@ -1,3 +1,4 @@
+import type { PaginationOptions } from '@/utils/pagination';
 
 /** Status of a span: whether it completed successfully, with an error, or was not set. */
 export enum SpanStatus {
@@ -37,6 +38,26 @@ export enum SpanSource {
   A2A = 'A2A',
   /** Serverless — span produced by a serverless function execution. */
   Serverless = 'Serverless',
+  /** Document Understanding — classic and modern document processing. */
+  DocumentUnderstanding = 'DocumentUnderstanding',
+  ActionCenter = 'ActionCenter',
+  LLMGateway = 'LLMGateway',
+  IntegrationService = 'IntegrationService',
+  /** Customer experience conversational agents. */
+  CXAgents = 'CXAgents',
+  BusinessRules = 'BusinessRules',
+  /** Maestro case runtime. */
+  Case = 'Case',
+  /** Maestro process runtime. */
+  Bpmn = 'Bpmn',
+  /** Maestro flow runtime. */
+  Flow = 'Flow',
+  /** Agents that run outside UiPath. */
+  ExternalAgents = 'ExternalAgents',
+  /** Delegate desktop agent. */
+  Delegate = 'Delegate',
+  /** Sessions of deployed apps. */
+  Apps = 'Apps',
 }
 
 /** Minimum severity level of events captured in the span. */
@@ -69,6 +90,8 @@ export enum SpanAttachmentProvider {
   Orchestrator = 'Orchestrator',
   /** Span attachment stored by the observability platform. */
   LLMOps = 'LLMOps',
+  /** Span attachment stored by document processing. */
+  IDP = 'IDP',
 }
 
 /** Whether the attachment is an input, output, or neither. */
@@ -166,4 +189,5 @@ export interface TracesGetByIdOptions {
   includeExpiredSpans?: boolean;
 }
 
-
+/** Options for listing the spans of a process trace. */
+export type TracesGetProcessSpansOptions = PaginationOptions;

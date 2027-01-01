@@ -7,6 +7,8 @@ import { TRACES_TEST_CONSTANTS } from '../../../../utils/constants/traces';
 import {
   createMockOtelPageResponse,
   createMockRawOtelSpan,
+  createMockProcessSpanPage,
+  createMockRawProcessSpan,
 } from '../../../../utils/mocks/traces';
 import {
   SpanStatus,
@@ -18,6 +20,9 @@ import {
   SpanAttachmentDirection,
 } from '../../../../../src/models/observability/traces/traces.types';
 
+import type { HeaderAwareRequestSpec } from '@/core/http/response-headers';
+import { ValidationError } from '@/core/errors';
+import { UIPATH_TRACE_TOKENS } from '@/utils/constants/headers';
 
 vi.mock('../../../../../src/core/http/api-client');
 
@@ -33,7 +38,7 @@ describe('TracesService Unit Tests', () => {
   });
 
   afterEach(() => {
-    vi.clearAllMocks();
+    vi.restoreAllMocks();
   });
 
   describe('getById', () => {
@@ -299,4 +304,125 @@ describe('TracesService Unit Tests', () => {
     });
   });
 
+
+  describe('getProcessSpans', () => {
+    const { TRACE_ID, TRACE_ID_OTEL, PAGE_TOKEN, LAST_PAGE_TOKEN, PROCESS_SPANS_PAGE_SIZE } = TRACES_TEST_CONSTANTS;
+
+    /** Answers a page the way the API client does: headers to the callback, then the body. */
+    const mockPage = (body: object, token?: string) => {
+      mockApiClient.get.mockImplementationOnce(async (_path: string, spec: HeaderAwareRequestSpec) => {
+        spec.onResponseHeaders?.(new Headers(token ? { [UIPATH_TRACE_TOKENS]: token } : {}));
+        return body;
+      });
+    };
+
+    it('should request the first page and transform its spans', async () => {
+      mockPage(createMockProcessSpanPage(), LAST_PAGE_TOKEN);
+
+      const page = await tracesService.getProcessSpans(TRACE_ID);
+
+      expect(mockApiClient.get).toHaveBeenCalledWith(TRACES_ENDPOINTS.GET_PROCESS_SPANS, expect.objectContaining({
+        params: { traceId: TRACE_ID_OTEL, pageSize: PROCESS_SPANS_PAGE_SIZE },
+        headers: {},
+      }));
+      expect(page.items[0].id).toBe(TRACES_TEST_CONSTANTS.SPAN_ID_1);
+      expect(page.items[0].status).toBe(SpanStatus.Ok);
+      expect(page.items[0].attributes).toEqual(TRACES_TEST_CONSTANTS.ATTRIBUTES);
+      expect(page.items[0]).not.toHaveProperty('TraceId');
+      expect(page.hasNextPage).toBe(false);
+      expect(page.nextCursor).toBeUndefined();
+      expect(page.supportsPageJump).toBe(false);
+    });
+
+    it('should send the token of the previous page back for the next one', async () => {
+      mockPage(createMockProcessSpanPage(), PAGE_TOKEN);
+      const first = await tracesService.getProcessSpans(TRACE_ID, { pageSize: 10 });
+      mockPage(createMockProcessSpanPage(), LAST_PAGE_TOKEN);
+
+      const second = await tracesService.getProcessSpans(TRACE_ID, { cursor: first.nextCursor });
+
+      expect(first.hasNextPage).toBe(true);
+      expect(mockApiClient.get.mock.calls[1][1]).toMatchObject({
+        params: { traceId: TRACE_ID_OTEL, pageSize: 10 },
+        headers: { [UIPATH_TRACE_TOKENS]: PAGE_TOKEN },
+      });
+      expect(second.hasNextPage).toBe(false);
+    });
+
+    it('should stop when the token does not advance', async () => {
+      mockPage(createMockProcessSpanPage(), PAGE_TOKEN);
+      const first = await tracesService.getProcessSpans(TRACE_ID);
+      mockPage(createMockProcessSpanPage(), PAGE_TOKEN);
+
+      const second = await tracesService.getProcessSpans(TRACE_ID, { cursor: first.nextCursor });
+
+      expect(second.hasNextPage).toBe(false);
+    });
+
+    it('should cap the page size at what the API returns', async () => {
+      mockPage({});
+
+      const page = await tracesService.getProcessSpans(TRACE_ID, { pageSize: PROCESS_SPANS_PAGE_SIZE + 1 });
+
+      expect(mockApiClient.get.mock.calls[0][1].params.pageSize).toBe(PROCESS_SPANS_PAGE_SIZE);
+      expect(page.items).toEqual([]);
+    });
+
+    it('should read enums sent by name and null the fields this route does not send', async () => {
+      mockPage(createMockProcessSpanPage([createMockRawProcessSpan({
+        Status: 'Error',
+        PermissionStatus: 'PartialBlock',
+        FolderKey: TRACES_TEST_CONSTANTS.NO_FOLDER_KEY,
+        Attachments: [{ Provider: 'IDP', Id: TRACES_TEST_CONSTANTS.SPAN_ID_1, FileName: 'a.pdf', MimeType: 'application/pdf', Direction: 'Out' }],
+      })]));
+
+      const { items: [span] } = await tracesService.getProcessSpans(TRACE_ID);
+
+      expect(span).toMatchObject({
+        status: SpanStatus.Error,
+        source: SpanSource.Case,
+        verbosityLevel: SpanVerbosityLevel.Information,
+        executionType: SpanExecutionType.Runtime,
+        permissionStatus: SpanPermissionStatus.PartialBlock,
+        folderKey: null,
+        agentVersion: null,
+        expiredTime: null,
+      });
+      expect(span.attachments?.[0]).toMatchObject({ provider: SpanAttachmentProvider.IDP, direction: SpanAttachmentDirection.Out });
+    });
+
+    it('should not pass on enum names the SDK does not know', async () => {
+      mockPage(createMockProcessSpanPage([createMockRawProcessSpan({ Status: 'NewStatus', Source: 'NewSource' })]));
+
+      const { items: [span] } = await tracesService.getProcessSpans(TRACE_ID);
+
+      expect(span.status).toBe(SpanStatus.Unset);
+      expect(span.source).toBeNull();
+    });
+
+    it.each([
+      ['encoded once', JSON.stringify(TRACES_TEST_CONSTANTS.ATTRIBUTES), TRACES_TEST_CONSTANTS.ATTRIBUTES],
+      ['encoded twice', JSON.stringify(JSON.stringify(TRACES_TEST_CONSTANTS.ATTRIBUTES)), TRACES_TEST_CONSTANTS.ATTRIBUTES],
+      ['missing', null, {}],
+      ['not JSON', '{broken', {}],
+    ])('should decode attributes that are %s', async (_label, Attributes, expected) => {
+      vi.spyOn(console, 'warn').mockImplementation(() => {});
+      mockPage(createMockProcessSpanPage([createMockRawProcessSpan({ Attributes })]));
+
+      const { items } = await tracesService.getProcessSpans(TRACE_ID);
+
+      expect(items[0].attributes).toEqual(expected);
+    });
+
+    it('should throw ValidationError when traceId is empty', async () => {
+      await expect(tracesService.getProcessSpans('')).rejects.toBeInstanceOf(ValidationError);
+      expect(mockApiClient.get).not.toHaveBeenCalled();
+    });
+
+    it('should propagate API errors', async () => {
+      mockApiClient.get.mockRejectedValue(new Error(TRACES_TEST_CONSTANTS.ERROR_TRACE_NOT_FOUND));
+
+      await expect(tracesService.getProcessSpans(TRACE_ID)).rejects.toThrow(TRACES_TEST_CONSTANTS.ERROR_TRACE_NOT_FOUND);
+    });
+  });
 });
