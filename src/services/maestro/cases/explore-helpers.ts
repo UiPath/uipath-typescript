@@ -1,24 +1,100 @@
-import { CaseExploreFilter, CaseExploreFilterKind, CaseExploreQuery, CaseExploreResponse } from '@/models/maestro/case-explore.types';
-import { CaseExploreSearchType, CaseExploreValueType } from '@/models/maestro/case-explore.internal-types';
+import { CaseExploreFilterKind, CaseExploreSearchMatch } from '@/models/maestro/case-explore.types';
+import type {
+  CaseExploreAggregate,
+  CaseExploreFilter,
+  CaseExploreQuery,
+  CaseExploreRangeFilter,
+  CaseExploreResponse,
+  CaseExploreValueFilter,
+} from '@/models/maestro/case-explore.types';
+import { CaseExploreValueType } from '@/models/maestro/case-explore.internal-types';
 import type {
   RawCaseExploreColumns,
+  RawCaseExploreFilter,
   RawCaseExplorePagedResponse,
   RawCaseExploreQuery,
-  RawCaseExploreSearchFilter,
+  RawCaseExploreRangeFilter,
   RawCaseExploreValueFilter,
 } from '@/models/maestro/case-explore.internal-types';
 import { CASE_EXPLORE_MARKER_PREFIX } from '@/models/maestro/case-explore.constants';
+import { ValidationError } from '@/core/errors';
+
+/** The type the engine compares a value filter's values as, read from the values themselves. */
+function toWireValueType(values: CaseExploreValueFilter['values']): RawCaseExploreValueFilter['Type'] {
+  const candidates: readonly (string | number | boolean | null)[] = values;
+  // The engine drops a null listed beside other values, so unset rows would go missing silently.
+  if (candidates.length > 1 && candidates.includes(null)) {
+    throw new ValidationError({ message: 'null must be the only value of an explore value filter' });
+  }
+  const types = new Set(candidates.map(value => (value === null ? 'string' : typeof value)));
+  if (types.size > 1) {
+    throw new ValidationError({ message: 'The values of an explore value filter must all be of one type' });
+  }
+  if (types.has('number')) return CaseExploreValueType.NumericValues;
+  if (types.has('boolean')) return CaseExploreValueType.BooleanValues;
+  return CaseExploreValueType.StringValues;
+}
+
+const toWireBound = (bound?: number | Date) => (bound instanceof Date ? bound.toISOString() : bound ?? null);
+
+function toWireRangeFilter({ kind, field, start, end, includeEnd, invert }: CaseExploreRangeFilter): RawCaseExploreRangeFilter {
+  const bounds = [start, end].filter(bound => bound !== undefined);
+  const dateCount = bounds.filter(bound => bound instanceof Date).length;
+  if (bounds.length === 0) {
+    throw new ValidationError({ message: `The explore range filter on ${field} needs a start or an end` });
+  }
+  if (dateCount > 0 && dateCount < bounds.length) {
+    throw new ValidationError({ message: `The start and end of the explore range filter on ${field} must be of one type` });
+  }
+  return {
+    Kind: kind,
+    Type: dateCount > 0 ? CaseExploreValueType.DateTimeValues : CaseExploreValueType.NumericValues,
+    Dimension: field,
+    Range: { Start: toWireBound(start), End: toWireBound(end), Inclusive: includeEnd ?? false },
+    ...(invert ? { Invert: true } : {}),
+  };
+}
 
 /**
  * Maps an SDK filter to the shape the query engine reads.
  *
  * @internal
  */
-function toWireExploreFilter(filter: CaseExploreFilter): RawCaseExploreValueFilter | RawCaseExploreSearchFilter {
-  if (filter.kind === CaseExploreFilterKind.Search) {
-    return { Kind: filter.kind, Dimension: filter.field, Pattern: filter.pattern, FilterType: CaseExploreSearchType.StartsWith };
+function toWireExploreFilter(filter: CaseExploreFilter): RawCaseExploreFilter {
+  switch (filter.kind) {
+    case CaseExploreFilterKind.Search:
+      return {
+        Kind: filter.kind,
+        Dimension: filter.field,
+        Pattern: filter.pattern,
+        FilterType: filter.match ?? CaseExploreSearchMatch.StartsWith,
+      };
+    case CaseExploreFilterKind.Range:
+      return toWireRangeFilter(filter);
+    default:
+      return {
+        Kind: filter.kind,
+        Type: toWireValueType(filter.values),
+        Dimension: filter.field,
+        Values: [...filter.values],
+        ...(filter.invert ? { Invert: true } : {}),
+      };
   }
-  return { Kind: filter.kind, Type: CaseExploreValueType.StringValues, Dimension: filter.field, Values: [...filter.values] };
+}
+
+function toWireExploreAggregate(aggregate: CaseExploreAggregate): RawCaseExploreQuery['aggregates'][number] {
+  if ('measureRef' in aggregate) return { id: aggregate.id, measureRef: aggregate.measureRef };
+  const { id, countField, filters } = aggregate;
+  return {
+    id,
+    expression: {
+      type: 'aggregate',
+      aggregation: 'COUNT',
+      id: `${id}_agg`,
+      argument: { type: 'reference', id: `${id}_arg`, reference: countField },
+      filters: filters.map(toWireExploreFilter),
+    },
+  };
 }
 
 /**
@@ -33,7 +109,7 @@ export function toWireExploreQuery(query: CaseExploreQuery, pageSize?: number): 
   const limit = pageSize ?? query.limit;
   return {
     groupBy: [...query.groupBy],
-    aggregates: (query.aggregates ?? []).map(({ id, measureRef }) => ({ id, measureRef })),
+    aggregates: (query.aggregates ?? []).map(toWireExploreAggregate),
     filters: (query.filters ?? []).map(group => group.map(toWireExploreFilter)),
     sort: (query.sort ?? []).map(({ field, direction }) => ({ Field: field, Direction: direction })),
     ...(limit !== undefined ? { limit } : {}),

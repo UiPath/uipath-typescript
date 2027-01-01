@@ -4,7 +4,7 @@
  */
 
 import { CaseGetAllResponse, CaseGetAllOptions, CaseGetTopRunCountResponse, CaseGetTopFaultedCountResponse, CaseGetTopDurationResponse } from './cases.types';
-import { CaseExploreQuery, CaseExploreResponse } from './case-explore.types';
+import { CaseExploreQuery, CaseExploreResponse, CaseExploreSchema, CaseExploreSchemaOptions } from './case-explore.types';
 import { PaginatedResponse, NonPaginatedResponse, HasPaginationOptions, PaginationOptions } from '@/utils/pagination';
 import { TopQueryOptions, IncidentTimelineResponse, InstanceStatusTimelineResponse, TimelineOptions, ElementGetTopFailedCountResponse, ElementStats, InstanceStats, MaestroProcessStatsRequest } from './insights.types';
 
@@ -449,6 +449,32 @@ export interface CasesServiceModel {
    *   console.log(nextPage.items);
    * }
    * ```
+   *
+   * @example
+   * ```typescript
+   * import { Cases, CaseExploreFilterKind } from '@uipath/uipath-typescript/cases';
+   *
+   * const cases = new Cases(sdk);
+   *
+   * // Cases opened and completed since April, counted side by side per case process
+   * const since = new Date('2026-04-01');
+   * const { items } = await cases.explore({
+   *   groupBy: ['PROCESSRUNS.PROCESSKEY'],
+   *   filters: [[{ kind: CaseExploreFilterKind.Value, field: 'PROCESSRUNS.ISLATEST', values: ['1'] }]],
+   *   aggregates: [
+   *     {
+   *       id: 'opened',
+   *       countField: 'PROCESSRUNS.CASEINSTANCEID',
+   *       filters: [{ kind: CaseExploreFilterKind.Range, field: 'PROCESSRUNS.STARTTIMEUTC', start: since }],
+   *     },
+   *     {
+   *       id: 'completed',
+   *       countField: 'PROCESSRUNS.CASEINSTANCEID',
+   *       filters: [{ kind: CaseExploreFilterKind.Range, field: 'PROCESSRUNS.ENDTIMEUTC', start: since }],
+   *     },
+   *   ],
+   * });
+   * ```
    */
   explore<T extends PaginationOptions = PaginationOptions>(
     query: CaseExploreQuery,
@@ -458,6 +484,33 @@ export interface CasesServiceModel {
       ? PaginatedResponse<CaseExploreResponse>
       : NonPaginatedResponse<CaseExploreResponse>
   >;
+
+  /**
+   * List the fields and measures an explore query can name on this tenant.
+   *
+   * @internal
+   *
+   * A deployment may not offer a measure yet, and a query naming an unknown one fails, so check here first.
+   *
+   * @param options - Case process to list custom variable fields for
+   * @returns Promise resolving to {@link CaseExploreSchema} with the field and measure ids
+   * @example
+   * ```typescript
+   * import { Cases } from '@uipath/uipath-typescript/cases';
+   *
+   * const cases = new Cases(sdk);
+   *
+   * const schema = await cases.getExploreSchema();
+   *
+   * if (schema.measures.includes('PROCESSRUNS.CASE_COUNT')) {
+   *   const { items } = await cases.explore({
+   *     groupBy: ['PROCESSRUNS.STATUS'],
+   *     aggregates: [{ id: 'count', measureRef: 'PROCESSRUNS.CASE_COUNT' }],
+   *   });
+   * }
+   * ```
+   */
+  getExploreSchema(options?: CaseExploreSchemaOptions): Promise<CaseExploreSchema>;
 }
 
 // Method interface that will be added to case objects

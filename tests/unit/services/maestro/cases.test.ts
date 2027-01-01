@@ -20,10 +20,10 @@ import {
   createRawExplorePagedResponse
 } from '../../../utils/mocks';
 import { CASE_EXPLORE_TEST_CONSTANTS as EXPLORE, PAGINATION_TEST_CONSTANTS } from '@tests/utils/constants';
-import { CaseExploreFilterKind, CaseExploreSortDirection } from '@/models/maestro/case-explore.types';
-import type { CaseExploreQuery } from '@/models/maestro/case-explore.types';
+import { CaseExploreFilterKind, CaseExploreSearchMatch, CaseExploreSortDirection } from '@/models/maestro/case-explore.types';
+import type { CaseExploreFilter, CaseExploreQuery } from '@/models/maestro/case-explore.types';
 import type { PaginationCursor } from '@/utils/pagination';
-import { ServerError } from '@/core/errors';
+import { ServerError, ValidationError } from '@/core/errors';
 import { createServiceTestDependencies, createMockApiClient } from '../../../utils/setup';
 import { ProcessType } from '../../../../src/models/maestro/cases.internal-types';
 
@@ -550,6 +550,102 @@ describe('CasesService', () => {
       );
     });
 
+    it.each<[string, CaseExploreFilter, Record<string, unknown>]>([
+      [
+        'a filter on an unset value',
+        { kind: CaseExploreFilterKind.Value, field: EXPLORE.FIELD_STATUS, values: [null] },
+        { Kind: 'ValueFilter', Type: 'StringValues', Dimension: EXPLORE.FIELD_STATUS, Values: [null] },
+      ],
+      [
+        'an inverted numeric filter',
+        { kind: CaseExploreFilterKind.Value, field: EXPLORE.FIELD_DURATION, values: [EXPLORE.MIN_DURATION], invert: true },
+        { Kind: 'ValueFilter', Type: 'NumericValues', Dimension: EXPLORE.FIELD_DURATION, Values: [EXPLORE.MIN_DURATION], Invert: true },
+      ],
+      [
+        'a boolean filter',
+        { kind: CaseExploreFilterKind.Value, field: EXPLORE.FIELD_VARIABLE_FLAG, values: [false] },
+        { Kind: 'ValueFilter', Type: 'BooleanValues', Dimension: EXPLORE.FIELD_VARIABLE_FLAG, Values: [false] },
+      ],
+      [
+        'a date range',
+        { kind: CaseExploreFilterKind.Range, field: EXPLORE.FIELD_START_TIME, start: EXPLORE.WINDOW_START, end: EXPLORE.WINDOW_END },
+        {
+          Kind: 'RangeFilter',
+          Type: 'DateTimeValues',
+          Dimension: EXPLORE.FIELD_START_TIME,
+          Range: { Start: EXPLORE.WINDOW_START.toISOString(), End: EXPLORE.WINDOW_END.toISOString(), Inclusive: false },
+        },
+      ],
+      [
+        'an open numeric range with an included, zero end, inverted',
+        { kind: CaseExploreFilterKind.Range, field: EXPLORE.FIELD_DURATION, end: 0, includeEnd: true, invert: true },
+        {
+          Kind: 'RangeFilter',
+          Type: 'NumericValues',
+          Dimension: EXPLORE.FIELD_DURATION,
+          Range: { Start: null, End: 0, Inclusive: true },
+          Invert: true,
+        },
+      ],
+      [
+        'a contains search',
+        { kind: CaseExploreFilterKind.Search, field: EXPLORE.FIELD_CASE_TITLE, pattern: EXPLORE.TITLE_PREFIX, match: CaseExploreSearchMatch.Contains },
+        { Kind: 'SearchFilter', Dimension: EXPLORE.FIELD_CASE_TITLE, Pattern: EXPLORE.TITLE_PREFIX, FilterType: 'Default' },
+      ],
+    ])('should map %s to the wire shape', async (_name, filter, wireFilter) => {
+      mockApiClient.post.mockResolvedValue({});
+
+      await service.explore({ groupBy: [EXPLORE.FIELD_STATUS], filters: [[filter]] });
+
+      expect(mockApiClient.post).toHaveBeenCalledWith(
+        MAESTRO_ENDPOINTS.INSIGHTS.CASE_EXPLORE,
+        expect.objectContaining({ filters: [[wireFilter]] }),
+        {}
+      );
+    });
+
+    it('should map a filtered count to an aggregate expression', async () => {
+      mockApiClient.post.mockResolvedValue({});
+
+      await service.explore({
+        groupBy: [EXPLORE.FIELD_PROCESS_KEY],
+        aggregates: [{
+          id: EXPLORE.COUNT_AGGREGATE_ID,
+          countField: EXPLORE.FIELD_CASE_ID,
+          filters: [{ kind: CaseExploreFilterKind.Value, field: EXPLORE.FIELD_STATUS, values: [EXPLORE.STATUS_RUNNING] }],
+        }],
+      });
+
+      expect(mockApiClient.post).toHaveBeenCalledWith(
+        MAESTRO_ENDPOINTS.INSIGHTS.CASE_EXPLORE,
+        expect.objectContaining({
+          aggregates: [{
+            id: EXPLORE.COUNT_AGGREGATE_ID,
+            expression: {
+              type: 'aggregate',
+              aggregation: 'COUNT',
+              id: `${EXPLORE.COUNT_AGGREGATE_ID}_agg`,
+              argument: { type: 'reference', id: `${EXPLORE.COUNT_AGGREGATE_ID}_arg`, reference: EXPLORE.FIELD_CASE_ID },
+              filters: [{ Kind: 'ValueFilter', Type: 'StringValues', Dimension: EXPLORE.FIELD_STATUS, Values: [EXPLORE.STATUS_RUNNING] }],
+            },
+          }],
+        }),
+        {}
+      );
+    });
+
+    it.each<[string, CaseExploreFilter]>([
+      ['a range without bounds', { kind: CaseExploreFilterKind.Range, field: EXPLORE.FIELD_DURATION }],
+      ['a range mixing a number and a date', { kind: CaseExploreFilterKind.Range, field: EXPLORE.FIELD_DURATION, start: 1, end: EXPLORE.WINDOW_END }],
+      // @ts-expect-error -- deliberately malformed: values of two types
+      ['values of two types', { kind: CaseExploreFilterKind.Value, field: EXPLORE.FIELD_STATUS, values: [1, 'a'] }],
+      // @ts-expect-error -- deliberately malformed: null beside another value
+      ['null beside another value', { kind: CaseExploreFilterKind.Value, field: EXPLORE.FIELD_STATUS, values: [null, EXPLORE.STATUS_RUNNING] }],
+    ])('should reject %s before any request', async (_name, filter) => {
+      await expect(service.explore({ groupBy: [EXPLORE.FIELD_STATUS], filters: [[filter]] })).rejects.toBeInstanceOf(ValidationError);
+      expect(mockApiClient.post).not.toHaveBeenCalled();
+    });
+
     it('should keep numeric aggregate values', async () => {
       mockApiClient.post.mockResolvedValue({
         [EXPLORE.FIELD_STATUS]: createRawExploreColumn([EXPLORE.STATUS_RUNNING, EXPLORE.STATUS_COMPLETED]),
@@ -691,6 +787,48 @@ describe('CasesService', () => {
       mockApiClient.post.mockRejectedValue(new Error(TEST_CONSTANTS.ERROR_MESSAGE));
 
       await expect(service.explore(query, { pageSize: EXPLORE.PAGE_SIZE })).rejects.toThrow(TEST_CONSTANTS.ERROR_MESSAGE);
+    });
+  });
+  describe('getExploreSchema', () => {
+    it('should list the field and measure ids of every table', async () => {
+      mockApiClient.get.mockResolvedValue({
+        data: [
+          { fields: [{ id: EXPLORE.FIELD_STATUS }, { id: EXPLORE.FIELD_CASE_ID }], measures: [{ id: EXPLORE.MEASURE_CASE_COUNT }] },
+          { fields: null, measures: [{ id: EXPLORE.MEASURE_STAGE_COUNT }] },
+          { fields: [{ id: EXPLORE.FIELD_VARIABLE_FLAG }] },
+        ],
+      });
+
+      const schema = await service.getExploreSchema();
+
+      expect(mockApiClient.get).toHaveBeenCalledWith(MAESTRO_ENDPOINTS.INSIGHTS.CASE_EXPLORE_INFO, { params: {} });
+      expect(schema).toEqual({
+        fields: [EXPLORE.FIELD_STATUS, EXPLORE.FIELD_CASE_ID, EXPLORE.FIELD_VARIABLE_FLAG],
+        measures: [EXPLORE.MEASURE_CASE_COUNT, EXPLORE.MEASURE_STAGE_COUNT],
+      });
+    });
+
+    it('should send the process key', async () => {
+      mockApiClient.get.mockResolvedValue({ data: [] });
+
+      await service.getExploreSchema({ processKey: EXPLORE.PROCESS_KEY });
+
+      expect(mockApiClient.get).toHaveBeenCalledWith(
+        MAESTRO_ENDPOINTS.INSIGHTS.CASE_EXPLORE_INFO,
+        { params: { processKey: EXPLORE.PROCESS_KEY } }
+      );
+    });
+
+    it('should return an empty schema when no table is listed', async () => {
+      mockApiClient.get.mockResolvedValue({ data: null });
+
+      await expect(service.getExploreSchema()).resolves.toEqual({ fields: [], measures: [] });
+    });
+
+    it('should handle API errors', async () => {
+      mockApiClient.get.mockRejectedValue(new Error(TEST_CONSTANTS.ERROR_MESSAGE));
+
+      await expect(service.getExploreSchema()).rejects.toThrow(TEST_CONSTANTS.ERROR_MESSAGE);
     });
   });
 });
