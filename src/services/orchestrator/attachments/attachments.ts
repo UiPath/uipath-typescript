@@ -19,7 +19,10 @@ import {
   transformOptions,
   arrayDictionaryToRecord,
 } from '../../../utils/transform';
-import { ORCHESTRATOR_ATTACHMENT_ENDPOINTS } from '../../../utils/constants/endpoints';
+import {
+  ORCHESTRATOR_ADDRESS_PATH,
+  ORCHESTRATOR_ATTACHMENT_ENDPOINTS,
+} from '@/utils/constants/endpoints';
 import { ODATA_PREFIX } from '../../../utils/constants/common';
 import { createHeaders } from '../../../utils/http/headers';
 import { FOLDER_ID } from '../../../utils/constants/headers';
@@ -30,8 +33,34 @@ import {
 } from '@/models/orchestrator/attachments.constants';
 import { BaseService } from '../../../services/base';
 import { BucketMap } from '../../../models/orchestrator/buckets.constants';
+import type { IUiPath } from '@/core/types';
+import type { ExecutionContext } from '@/core/context/execution';
+import { SDKInternalsRegistry } from '@/core/internals';
+import { currentTraceContext, traceHeaders } from '@/core/context/trace';
 
 export class AttachmentService extends BaseService implements AttachmentServiceModel {
+  /**
+   * Configured SDK base URL. A blob transfer that needs the token goes to its origin.
+   */
+  readonly #baseUrl: string;
+
+  /**
+   * Execution context, read for the trace headers of a transfer to the base URL.
+   */
+  readonly #executionContext: ExecutionContext;
+
+  /**
+   * Creates an instance of the Attachments service.
+   *
+   * @param instance - UiPath SDK instance providing authentication and configuration
+   * @param headers - Optional headers sent with every request of this service
+   */
+  constructor(instance: IUiPath, headers?: Record<string, string>) {
+    super(instance, headers);
+    this.#baseUrl = instance.config.baseUrl;
+    this.#executionContext = SDKInternalsRegistry.get(instance).context;
+  }
+
   @track('Attachments.GetById')
   async getById(id: string, options: AttachmentGetByIdOptions = {}): Promise<AttachmentResponse> {
     if (!id) {
@@ -59,10 +88,10 @@ export class AttachmentService extends BaseService implements AttachmentServiceM
       throw new ServerError({ message: 'Attachment download URI missing from the response' });
     }
 
-    // No tracing headers: the URI points at blob storage, not a UiPath service
-    const headers = createHeaders(await this.blobRequestHeaders(blobFileAccess));
-    const response = await this.transferBlob(id, () =>
-      fetch(blobFileAccess.uri, { method: 'GET', headers, signal: options.signal })
+    const request = await this.#blobRequest(id, blobFileAccess);
+    const headers = createHeaders(request.headers);
+    const response = await this.transferBlob(id, 'download', () =>
+      fetch(request.url, { method: 'GET', headers, signal: options.signal })
     );
 
     if (!response.ok) {
@@ -132,13 +161,15 @@ export class AttachmentService extends BaseService implements AttachmentServiceM
       throw new ServerError({ message: 'Attachment upload URI missing from the create response' });
     }
 
-    const requestHeaders = await this.blobRequestHeaders(blobFileAccess);
+    const request = await this.#blobRequest(id, blobFileAccess);
 
-    const response = await fetch(blobFileAccess.uri, {
-      method: 'PUT',
-      body: content,
-      headers: createHeaders(requestHeaders),
-    });
+    const response = await this.transferBlob(id, 'upload', () =>
+      fetch(request.url, {
+        method: 'PUT',
+        body: content,
+        headers: createHeaders(request.headers),
+      })
+    );
 
     if (!response.ok) {
       throw await this.blobStatusError(id, 'upload', response);
@@ -184,36 +215,70 @@ export class AttachmentService extends BaseService implements AttachmentServiceM
     return transformData(camelCased, AttachmentsMap);
   }
 
-  private async blobRequestHeaders(
+  async #blobRequest(
+    id: string,
     blobFileAccess: BucketGetUriResponse
-  ): Promise<Record<string, string>> {
+  ): Promise<{ url: string; headers: Record<string, string> }> {
     // Storage returns its required headers (e.g. x-ms-blob-type) as parallel
     // key/value arrays; sending them unconverted drops them and the PUT is rejected.
     const rawHeaders = blobFileAccess.headers;
-    const requestHeaders: Record<string, string> =
+    const headers: Record<string, string> =
       rawHeaders && 'keys' in rawHeaders && 'values' in rawHeaders
         ? arrayDictionaryToRecord(rawHeaders as unknown as { keys: string[]; values: string[] })
         : { ...rawHeaders };
 
-    if (blobFileAccess.requiresAuth) {
-      requestHeaders['Authorization'] = `Bearer ${await this.getValidAuthToken()}`;
+    // No trace headers: the URI points at blob storage, not a UiPath service
+    if (!blobFileAccess.requiresAuth) {
+      return { url: blobFileAccess.uri, headers };
     }
 
-    return requestHeaders;
+    // The URI is server-provided: the token goes only to the configured base URL
+    const url = this.#orchestratorUrl(blobFileAccess.uri);
+    if (!url) {
+      throw new ServerError({
+        message: `Attachment ${id} asks for credentials on a storage address that is not an Orchestrator address`,
+      });
+    }
+    headers['Authorization'] = `Bearer ${await this.getValidAuthToken()}`;
+    // Sent to the base URL, so it carries the trace headers of any other SDK call
+    Object.assign(headers, traceHeaders(currentTraceContext(this.#executionContext), url, this.#baseUrl));
+    return { url, headers };
+  }
+
+  #orchestratorUrl(uri: string): string | undefined {
+    try {
+      // Orchestrator sends an absolute address, so a relative one is refused, not resolved
+      const { pathname, search } = new URL(uri);
+      // Orchestrator names its own host, which is not the base URL behind an API gateway
+      const url = new URL(new URL(this.#baseUrl).origin);
+      url.pathname = pathname;
+      url.search = search;
+      // Checked after the assignment, which can rewrite the path
+      return ORCHESTRATOR_ADDRESS_PATH.test(url.pathname) ? url.href : undefined;
+    } catch {
+      // The caught error is not logged because its message can contain the URI
+      console.warn('Could not parse the attachment storage address or the configured base URL');
+      return undefined;
+    }
   }
 
   /**
-   * Runs one step of a blob download. The URI is a credential and a fetch
+   * Runs one step of a blob transfer. The URI is a credential and a fetch
    * error message can contain it, so only abort and timeout errors pass through.
    */
-  private async transferBlob<T>(id: string, step: () => Promise<T>): Promise<T> {
+  private async transferBlob<T>(
+    id: string,
+    transfer: 'download' | 'upload',
+    step: () => Promise<T>
+  ): Promise<T> {
     try {
       return await step();
     } catch (error) {
       const isCancellation =
         error instanceof Error && (error.name === 'AbortError' || error.name === 'TimeoutError');
+      const label = transfer === 'download' ? 'Download' : 'Upload';
       throw ErrorFactory.createNetworkError(
-        isCancellation ? error : new Error(`Download of attachment ${id} failed`)
+        isCancellation ? error : new Error(`${label} of attachment ${id} failed`)
       );
     }
   }
@@ -248,7 +313,7 @@ export class AttachmentService extends BaseService implements AttachmentServiceM
 
     // Runtimes without response streams must not return silently empty content
     if (!response.body) {
-      const blob = await this.transferBlob(id, () => response.blob());
+      const blob = await this.transferBlob(id, 'download', () => response.blob());
       if (blob.size > maxBytes) {
         throw tooLarge();
       }
@@ -259,7 +324,7 @@ export class AttachmentService extends BaseService implements AttachmentServiceM
     const chunks: BlobPart[] = [];
     let total = 0;
     for (;;) {
-      const { done, value } = await this.transferBlob(id, () => reader.read());
+      const { done, value } = await this.transferBlob(id, 'download', () => reader.read());
       if (done) {
         return chunks;
       }

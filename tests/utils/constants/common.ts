@@ -58,6 +58,9 @@ export const TEST_CONSTANTS = {
   BASE_URL_WITH_PORT: 'http://localhost:8080',
   BASE_URL_NON_HTTP: 'file:///tmp/worker',
   BASE_URL_NOT_A_URL: 'not a url',
+  // An Automation Cloud API gateway base URL and the platform host of its environment
+  GATEWAY_BASE_URL: 'https://api.uipath.com',
+  GATEWAY_PLATFORM_ORIGIN: 'https://cloud.uipath.com',
   CLIENT_ID: 'test-client-id',
   CLIENT_SECRET: 'test-client-secret',
   ORGANIZATION_ID: 'test-org-id',

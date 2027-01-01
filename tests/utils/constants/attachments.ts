@@ -50,4 +50,12 @@ export const ATTACHMENT_TEST_CONSTANTS = {
   ERROR_DOWNLOAD_FORBIDDEN: 'Server failed to authenticate the request.',
   STORAGE_REQUEST_ID: 'storage-request-id',
   DEFAULT_MAX_BYTES: 104857600,
+
+  // Path and query of a storage address that Orchestrator serves itself, appended to a host
+  ORCHESTRATOR_ADDRESS_PATH: '/org/tenant/orchestrator_/api/BlobFileAccess/Get?t=tenant&r=request&s=signature',
+  // A path that starts with two slashes, which a URL parser can read as another host
+  DOUBLE_SLASH_ADDRESS_PATH: '//storage.blob.core.windows.net/org/tenant/orchestrator_/api/BlobFileAccess/Get',
+  // A non-HTTP address keeps these backslashes; on an HTTPS URL they become separators and climb out
+  BACKSLASH_ADDRESS: 'custom://example.test/org/tenant/orchestrator_/..\\..\\..\\outside',
+  STORAGE_ORIGIN: 'https://storage.blob.core.windows.net',
 } as const;
