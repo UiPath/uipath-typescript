@@ -66,8 +66,11 @@ export class MaestroProcessesService extends BaseService implements MaestroProce
       }
     );
 
+    // This route leaves out the two keys the request is scoped to
+    const incidents = (rawResponse.data || []).map(incident => ({ ...incident, processKey, folderKey }));
+
     // Fetch BPMN XML and add element name/type to each incident
-    return BpmnHelpers.enrichIncidentsWithBpmnData(rawResponse.data || [], folderKey, this.processInstancesService);
+    return BpmnHelpers.enrichIncidentsWithBpmnData(incidents, folderKey, this.processInstancesService);
   }
 
   @track('MaestroProcesses.GetTopRunCount')
@@ -127,7 +130,7 @@ export class MaestroProcessesService extends BaseService implements MaestroProce
     );
     return (data ?? []).map(item => ({
       packageId: item.packageId,
-      processKey: item.processKey,
+      processKey: options?.processKey ?? item.processKey, // the API sends null here
       faultedCount: item.runCount,
       name: item.packageId,
     }));

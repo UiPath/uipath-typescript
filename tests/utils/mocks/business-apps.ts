@@ -1,8 +1,8 @@
 /**
  * Business App mock factories.
  *
- * Shapes mirror the `v1/business-apps` wire contract — `createdTimeUtc` / `modifiedTimeUtc`
- * / `modifiedBy` are renamed by the service, so mocks must carry the API's names.
+ * Shapes mirror the `v1/business-apps` wire contract — `createdTimeUtc` and
+ * `modifiedTimeUtc` are renamed by the service, so mocks must carry the API's names.
  */
 
 import type { BusinessAppApiResponse } from '../../../src/models/maestro/business-apps.internal-types';
@@ -20,9 +20,7 @@ export const createBasicBusinessApp = (
   icon: BUSINESS_APP_TEST_CONSTANTS.ICON,
   color: BUSINESS_APP_TEST_CONSTANTS.COLOR,
   processKeys: [BUSINESS_APP_TEST_CONSTANTS.PROCESS_KEY],
-  createdBy: BUSINESS_APP_TEST_CONSTANTS.USER_ID,
   createdTimeUtc: BUSINESS_APP_TEST_CONSTANTS.CREATED_TIME,
-  modifiedBy: BUSINESS_APP_TEST_CONSTANTS.USER_ID,
   modifiedTimeUtc: BUSINESS_APP_TEST_CONSTANTS.MODIFIED_TIME,
   ...overrides,
 });

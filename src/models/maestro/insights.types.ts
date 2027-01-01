@@ -36,6 +36,8 @@ export interface GetTopRunCountResponse extends GetTopBaseResponse {
 
 /**
  * Response for the top failure count Insights endpoint
+ *
+ * This ranking is per package, so `processKey` is `null` at runtime unless the call filters by `processKey`.
  */
 export interface GetTopFaultedCountResponse extends GetTopBaseResponse {
   /** Number of faulted instances in the given time range */
@@ -178,7 +180,10 @@ export interface InstanceStats extends DurationStats {
   completedCount: number;
   /** Number of cancelled instances */
   cancelledCount: number;
-  /** Number of deleted instances */
+  /**
+   * Number of deleted instances
+   * @deprecated Always `undefined` at runtime: the API does not report deleted instances.
+   */
   deletedCount: number;
 }
 

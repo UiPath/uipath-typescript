@@ -145,8 +145,8 @@ export async function pollUntil<T>(
 }
 
 /**
- * Runs an operation on an instance, repeating it on a server error. PIMS can answer 500 to an
- * operation sent just after a status change, and accepts the same one a moment later.
+ * Runs an operation, repeating it on a server error. PIMS can answer 500 to an operation sent just
+ * after a status change, and Insights a brief 503; both accept the same request a moment later.
  */
 export async function runOperation<T>(operation: () => Promise<T>): Promise<T> {
   for (let attempt = 1; ; attempt++) {

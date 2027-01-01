@@ -4,7 +4,7 @@ import type { CaseExploreQuery } from '@/models/maestro/case-explore.types';
 import { CASE_EXPLORE_TEST_CONSTANTS as EXPLORE } from '@tests/utils/constants/case-explore';
 import { describeIntegration, getServices, InitMode } from '@tests/integration/config/unified-setup';
 import { describeInsights } from './insights-tests';
-import { expectNumbers, expectRows, findRoleCase, fixtureFolderKey, fixtureProcessKey, insightsWindow, settledRoleCaseIds } from './maestro-fixtures';
+import { expectNumbers, expectRows, findRoleCase, fixtureFolderKey, fixtureProcessKey, insightsWindow, runOperation, settledRoleCaseIds } from './maestro-fixtures';
 
 const modes: InitMode[] = ['v0', 'v1'];
 
@@ -83,24 +83,24 @@ describeIntegration('Maestro Cases - Integration Tests', 'both', modes, (_mode, 
     });
 
     it('should return one row per group keyed by field id, without engine marker columns', async () => {
-      const { items } = await getServices().cases.explore(settledCasesQuery());
+      const { items } = await runOperation(() => getServices().cases.explore(settledCasesQuery()));
 
       expect(items).toEqual(caseIds.map((id) => ({ [CASE_ID_FIELD]: id, [STATUS_FIELD]: EXPLORE.STATUS_COMPLETED })));
     });
 
     it('should compute aggregates per group', async () => {
-      const { items } = await getServices().cases.explore({
+      const { items } = await runOperation(() => getServices().cases.explore({
         groupBy: [STATUS_FIELD],
         aggregates: [countAggregate],
         filters: settledCasesQuery().filters,
-      });
+      }));
 
       expect(items.map((row) => ({ ...row, [COUNT_ID]: Number(row[COUNT_ID]) })), JSON.stringify(items))
         .toEqual([{ [STATUS_FIELD]: EXPLORE.STATUS_COMPLETED, [COUNT_ID]: caseIds.length }]);
     });
 
     it('should accept an aggregate as the sort field', async () => {
-      const { items } = await getServices().cases.explore({
+      const { items } = await runOperation(() => getServices().cases.explore({
         groupBy: [CASE_ID_FIELD],
         aggregates: [countAggregate],
         filters: settledCasesQuery().filters,
@@ -108,7 +108,7 @@ describeIntegration('Maestro Cases - Integration Tests', 'both', modes, (_mode, 
           { field: COUNT_ID, direction: CaseExploreSortDirection.Descending },
           { field: CASE_ID_FIELD, direction: CaseExploreSortDirection.Ascending },
         ],
-      });
+      }));
 
       expect(items.map((row) => ({ ...row, [COUNT_ID]: Number(row[COUNT_ID]) })), JSON.stringify(items))
         .toEqual(caseIds.map((id) => ({ [CASE_ID_FIELD]: id, [COUNT_ID]: 1 })));
@@ -117,12 +117,13 @@ describeIntegration('Maestro Cases - Integration Tests', 'both', modes, (_mode, 
     it('should page through results with a cursor', async () => {
       const { cases } = getServices();
 
-      const first = await cases.explore(settledCasesQuery(), { pageSize: 1 });
+      const first = await runOperation(() => cases.explore(settledCasesQuery(), { pageSize: 1 }));
       expect(first.items.map((row) => row[CASE_ID_FIELD])).toEqual([caseIds[0]]);
       expect(first.currentPage).toBe(1);
-      if (!first.nextCursor) throw new Error('The first page has no cursor, though a second case follows');
+      const cursor = first.nextCursor;
+      if (!cursor) throw new Error('The first page has no cursor, though a second case follows');
 
-      const second = await cases.explore(settledCasesQuery(), { cursor: first.nextCursor });
+      const second = await runOperation(() => cases.explore(settledCasesQuery(), { cursor }));
       expect(second.items.map((row) => row[CASE_ID_FIELD])).toEqual([caseIds[1]]);
       expect(second.currentPage).toBe(2);
     });

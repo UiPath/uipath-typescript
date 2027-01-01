@@ -23,11 +23,17 @@ export interface RawBusinessAppGetResponse {
   color: string | null;
   /** Orchestrator process (release) keys the app surfaces. */
   processKeys: string[];
-  /** GUID of the user who created the app. */
+  /**
+   * GUID of the user who created the app.
+   * @deprecated Always `undefined` at runtime: the API does not report who created an app.
+   */
   createdBy: string;
   /** When the app was created. */
   createdTime: string;
-  /** GUID of the user who last modified the app. */
+  /**
+   * GUID of the user who last modified the app.
+   * @deprecated Always `undefined` at runtime: the API does not report who modified an app.
+   */
   lastModifiedBy: string;
   /** When the app was last modified. */
   lastModifiedTime: string;

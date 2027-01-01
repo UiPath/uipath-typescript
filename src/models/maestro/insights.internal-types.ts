@@ -27,5 +27,4 @@ export interface RawInstanceStats extends DurationStats {
   countOfFaulted: number;
   countOfCompleted: number;
   countOfCancelled: number;
-  countOfDeleted: number;
 }

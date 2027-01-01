@@ -104,7 +104,7 @@ export class CasesService extends BaseService implements CasesServiceModel {
     );
     return (data ?? []).map(item => ({
       packageId: item.packageId,
-      processKey: item.processKey,
+      processKey: options?.processKey ?? item.processKey, // the API sends null here
       faultedCount: item.runCount,
       name: this.extractCaseName(item.packageId),
     }));
