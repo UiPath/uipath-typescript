@@ -112,6 +112,8 @@ export interface EntityServiceModel {
   /**
    * Gets entity metadata by entity ID with attached operation methods
    *
+   * Rejects with a `NotFoundError` when no entity has this ID.
+   *
    * @param id - UUID of the entity
    * @param options - Optional {@link EntityGetByIdOptions} (e.g. `folderKey` for folder-scoped entities) The `folderKey` property is **experimental**.
    * @returns Promise resolving to entity metadata with operation methods ({@link EntityGetResponse})
@@ -1002,6 +1004,7 @@ export interface EntityServiceModel {
    * Sibling of {@link getById} that addresses the entity by name — useful when
    * you only have the resource name (e.g. solution binding overrides that resolve
    * resources by name and `folderKey`), avoiding a lookup to resolve the entity ID.
+   * Rejects with a `NotFoundError` when no entity has this name.
    *
    * @param entityName - Name of the entity
    * @param options - Optional lookup options such as `folderKey` for folder-scoped entities. The `folderKey` property is **experimental**.

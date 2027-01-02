@@ -117,5 +117,8 @@ export const ENTITY_TEST_CONSTANTS = {
   ERROR_MESSAGE_ENTITY_ID_UNDEFINED: 'Entity ID is undefined',
   ERROR_MESSAGE_ENTITY_NAME_UNDEFINED: 'Entity name is undefined',
   ERROR_MESSAGE_RECORD_ID_UNDEFINED: 'Record ID is undefined',
+  ERROR_ENTITY_ID_NOT_FOUND: "Entity with id 'e1234567-e89b-12d3-a456-426614174000' not found.",
+  ERROR_ENTITY_NAME_NOT_FOUND: "Entity with name 'Customer' not found.",
+  ERROR_CHOICE_SET_NOT_FOUND: "Choice set with id 'd1234567-e89b-12d3-a456-426614174000' not found.",
 } as const;
 

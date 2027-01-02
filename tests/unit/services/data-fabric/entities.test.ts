@@ -66,7 +66,7 @@ import { ENTITY_TEST_CONSTANTS } from "../../../utils/constants/entities";
 import { TEST_CONSTANTS } from "../../../utils/constants/common";
 import { OVERRIDE_TEST_CONSTANTS } from "../../../utils/constants/overrides";
 import { DATA_FABRIC_ENDPOINTS, DATA_FABRIC_TENANT_FOLDER_ID } from "../../../../src/utils/constants/endpoints";
-import { ValidationError } from "../../../../src/core/errors";
+import { NotFoundError, ValidationError } from "../../../../src/core/errors";
 import { SqlFieldType, FieldSchemaPayload, EntityClassId } from "@/models/data-fabric/entities.internal-types";
 
 // ===== MOCKING =====
@@ -351,6 +351,16 @@ describe("EntityService Unit Tests", () => {
       await expect(
         entityService.getById(ENTITY_TEST_CONSTANTS.ENTITY_ID),
       ).rejects.toThrow(TEST_CONSTANTS.ERROR_MESSAGE);
+    });
+
+    it("should throw NotFoundError when the API answers 204 for an unknown entity", async () => {
+      // ApiClient returns undefined for a 204 No Content response
+      mockApiClient.get.mockResolvedValue(undefined);
+
+      const result = entityService.getById(ENTITY_TEST_CONSTANTS.ENTITY_ID);
+
+      await expect(result).rejects.toThrow(NotFoundError);
+      await expect(result).rejects.toThrow(ENTITY_TEST_CONSTANTS.ERROR_ENTITY_ID_NOT_FOUND);
     });
   });
 
@@ -2326,6 +2336,15 @@ describe("EntityService Unit Tests", () => {
       ).rejects.toThrow(TEST_CONSTANTS.ERROR_MESSAGE);
     });
 
+    it("should throw NotFoundError when the API answers 204 for an unknown entity", async () => {
+      mockApiClient.get.mockResolvedValue(undefined);
+
+      const result = entityService.getByName(ENTITY_TEST_CONSTANTS.ENTITY_NAME);
+
+      await expect(result).rejects.toThrow(NotFoundError);
+      await expect(result).rejects.toThrow(ENTITY_TEST_CONSTANTS.ERROR_ENTITY_NAME_NOT_FOUND);
+    });
+
     it("redirects the URL entity name when a runtime override matches (unscoped entity.<name> key)", async () => {
       // DF doesn't accept folderPath so the override's folderPath field is intentionally ignored;
       // only the redirected name lands in the URL.
@@ -2687,6 +2706,19 @@ describe("EntityService Unit Tests", () => {
 
     const mockEntityNameLookup = (name: string) =>
       mockApiClient.get.mockResolvedValue({ name });
+
+    it("should throw NotFoundError and write nothing when the entity id does not exist", async () => {
+      mockApiClient.get.mockResolvedValue(undefined);
+
+      const result = entityService.upsert(
+        { id: ENTITY_TEST_CONSTANTS.ENTITY_ID },
+        ENTITY_TEST_CONSTANTS.TEST_RECORD_DATA,
+      );
+
+      await expect(result).rejects.toThrow(NotFoundError);
+      await expect(result).rejects.toThrow(ENTITY_TEST_CONSTANTS.ERROR_ENTITY_ID_NOT_FOUND);
+      expect(mockApiClient.post).not.toHaveBeenCalled();
+    });
 
     it("should write a record tree successfully", async () => {
       mockApiClient.post.mockResolvedValue(
@@ -4356,6 +4388,21 @@ describe("EntityService Unit Tests", () => {
         expect(f?.referenceChoiceSet?.name).toBe("FolderCS");
       });
 
+      it("should throw NotFoundError and create nothing when the choice-set target does not exist", async () => {
+        mockApiClient.get.mockResolvedValue(undefined);
+
+        const result = entityService.create("my_entity", [{
+          name: "cat",
+          type: EntityFieldDataType.CHOICE_SET_SINGLE,
+          choiceSetId: ENTITY_TEST_CONSTANTS.CHOICE_SET_TARGET_ID,
+          referenceFolderKey: ENTITY_TEST_CONSTANTS.REFERENCE_TARGET_FOLDER_KEY,
+        }]);
+
+        await expect(result).rejects.toThrow(NotFoundError);
+        await expect(result).rejects.toThrow(ENTITY_TEST_CONSTANTS.ERROR_CHOICE_SET_NOT_FOUND);
+        expect(mockApiClient.post).not.toHaveBeenCalled();
+      });
+
       it("should emit a bare { id } reference when referenceFolderKey is omitted (same-scope default)", async () => {
         await entityService.create("my_entity", [{
           name: "rel_field",
@@ -4469,6 +4516,18 @@ describe("EntityService Unit Tests", () => {
         },
       ],
     };
+
+    it("should throw NotFoundError and send no update when the entity does not exist", async () => {
+      mockApiClient.get.mockResolvedValue(undefined);
+
+      const result = entityService.updateById(ENTITY_TEST_CONSTANTS.ENTITY_ID, {
+        addFields: [{ name: "count", type: EntityFieldDataType.INTEGER }],
+      });
+
+      await expect(result).rejects.toThrow(NotFoundError);
+      await expect(result).rejects.toThrow(ENTITY_TEST_CONSTANTS.ERROR_ENTITY_ID_NOT_FOUND);
+      expect(mockApiClient.post).not.toHaveBeenCalled();
+    });
 
     it("should GET entity and POST full schema with added field", async () => {
       mockApiClient.get.mockResolvedValue(mockRawEntity);
