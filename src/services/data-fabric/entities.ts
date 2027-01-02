@@ -1,4 +1,4 @@
-import { ValidationError } from '../../core/errors';
+import { NotFoundError, ValidationError } from '../../core/errors';
 import { BaseService } from '../base';
 import { type EntityResource, isEntityResource } from '@/resources';
 import { EntityServiceModel, EntityGetResponse, createEntityWithMethods } from '../../models/data-fabric/entities.models';
@@ -211,15 +211,21 @@ function toEntityCloneJob(raw: RawEntityCloneJob): EntityCloneJob {
 export class EntityService extends BaseService implements EntityServiceModel {
   @track('Entities.GetById')
   async getById(id: string, options?: EntityGetByIdOptions): Promise<EntityGetResponse> {
-    return this.fetchEntityMetadata(DATA_FABRIC_ENDPOINTS.ENTITY.GET_BY_ID(id), options?.folderKey);
+    const raw = await this.fetchRawEntityById(id, options?.folderKey);
+    return this.toEntityResponse(raw);
   }
 
   getByName(entityName: string, options?: EntityGetByNameOptions): Promise<EntityGetResponse>;
   getByName(entity: EntityResource, options?: EntityGetByNameOptions): Promise<EntityGetResponse>;
   @track('Entities.GetByName')
   async getByName(nameOrHandle: string | EntityResource, options?: EntityGetByNameOptions): Promise<EntityGetResponse> {
-    const entityName = isEntityResource(nameOrHandle) ? nameOrHandle.name : nameOrHandle;
-    return this.fetchEntityMetadata(DATA_FABRIC_ENDPOINTS.ENTITY.GET_BY_NAME(applyEntityNameOverride(entityName)), options?.folderKey);
+    const entityName = applyEntityNameOverride(isEntityResource(nameOrHandle) ? nameOrHandle.name : nameOrHandle);
+    const raw = await this.fetchRawEntity(
+      DATA_FABRIC_ENDPOINTS.ENTITY.GET_BY_NAME(entityName),
+      `Entity with name '${entityName}' not found.`,
+      options?.folderKey,
+    );
+    return this.toEntityResponse(raw);
   }
 
   @track('Entities.GetAllRecords')
@@ -613,11 +619,7 @@ export class EntityService extends BaseService implements EntityServiceModel {
    */
   private async applySchemaUpdate(entityId: string, options: Pick<EntityUpdateByIdOptions, 'addFields' | 'removeFields' | 'updateFields' | 'folderKey'> & FederatedUpdateDeltas): Promise<void> {
     const folderHeaders = createHeaders({ [FOLDER_KEY]: options.folderKey });
-    const entityResponse = await this.get<RawEntityGetResponse>(
-      DATA_FABRIC_ENDPOINTS.ENTITY.GET_BY_ID(entityId),
-      { headers: folderHeaders },
-    );
-    const raw = entityResponse.data;
+    const raw = await this.fetchRawEntityById(entityId, options.folderKey);
 
     // Carry forward existing non-system fields from GET response (skip system/primary-key
     // fields). Exclude external fields: on a Federated entity the GET flattens the external
@@ -725,11 +727,8 @@ export class EntityService extends BaseService implements EntityServiceModel {
    * @private
    */
   private async resolveEntityName(id: string, folderKey?: string): Promise<string> {
-    const response = await this.get<RawEntityGetResponse>(
-      DATA_FABRIC_ENDPOINTS.ENTITY.GET_BY_ID(id),
-      { headers: createHeaders({ [FOLDER_KEY]: folderKey }) }
-    );
-    return transformData(response.data, EntityMap).name;
+    const raw = await this.fetchRawEntityById(id, folderKey);
+    return raw.name;
   }
 
   /**
@@ -1019,13 +1018,14 @@ export class EntityService extends BaseService implements EntityServiceModel {
     }
     if (field.choiceSetId !== undefined) {
       const lookupFolderKey = folderId === DATA_FABRIC_TENANT_FOLDER_ID ? undefined : folderId;
-      const target = await this.get<RawEntityGetResponse>(
+      const target = await this.fetchRawEntity(
         DATA_FABRIC_ENDPOINTS.ENTITY.GET_BY_ID(field.choiceSetId),
-        { headers: createHeaders({ [FOLDER_KEY]: lookupFolderKey }) },
+        `Choice set with id '${field.choiceSetId}' not found.`,
+        lookupFolderKey,
       );
       meta.referenceChoiceSet = {
         id: field.choiceSetId,
-        name: target.data.name,
+        name: target.name,
         folderId,
         entityType: EntityType.ChoiceSet,
         entityTypeId: ENTITY_TYPE_IDS[EntityType.ChoiceSet],
@@ -1189,12 +1189,27 @@ export class EntityService extends BaseService implements EntityServiceModel {
     }
   }
 
-  private async fetchEntityMetadata(endpoint: string, folderKey?: string): Promise<EntityGetResponse> {
-    const response = await this.get<RawEntityGetResponse>(
+  /**
+   * Gets an entity as the API returns it. For an unknown entity, Data Fabric answers
+   * `204 No Content` instead of a 404, so an empty body is reported as not found.
+   */
+  private async fetchRawEntity(endpoint: string, notFoundMessage: string, folderKey?: string): Promise<RawEntityGetResponse> {
+    const response = await this.get<RawEntityGetResponse | undefined>(
       endpoint,
       { headers: createHeaders({ [FOLDER_KEY]: folderKey }) }
     );
-    const metadata = transformData(response.data as RawEntityGetResponse, EntityMap);
+    if (!response.data) {
+      throw new NotFoundError({ message: notFoundMessage });
+    }
+    return response.data;
+  }
+
+  private fetchRawEntityById(id: string, folderKey?: string): Promise<RawEntityGetResponse> {
+    return this.fetchRawEntity(DATA_FABRIC_ENDPOINTS.ENTITY.GET_BY_ID(id), `Entity with id '${id}' not found.`, folderKey);
+  }
+
+  private toEntityResponse(raw: RawEntityGetResponse): EntityGetResponse {
+    const metadata = transformData(raw, EntityMap);
     this.applyFieldMappings(metadata);
     return createEntityWithMethods(metadata, this);
   }

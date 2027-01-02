@@ -6,6 +6,7 @@ import {
   InitMode,
 } from '../../config/unified-setup';
 import { registerResource } from '../../utils/cleanup';
+import { isNotFoundError } from '@/core/errors';
 import { DATA_FABRIC_TENANT_FOLDER_ID } from '../../../../src/utils/constants/endpoints';
 import { awaitRecordVisible, createEntityAwaitingReady, generateRandomString } from '../../utils/helpers';
 import {
@@ -96,6 +97,21 @@ describeIntegration('Data Fabric Entities Schema - Integration Tests', 'both', m
       expect(fileField?.referenceEntity?.name).toBe('EntityAttachment');
       expect(fileField?.referenceEntity?.id).not.toBe(targetId);
     }, 90_000);
+  });
+
+  describe('unknown entity', () => {
+    it('should reject getById with a not-found error', async () => {
+      const { entities } = getServices();
+
+      await expect(entities.getById(crypto.randomUUID())).rejects.toSatisfy(isNotFoundError);
+    });
+
+    it('should reject getByName with a not-found error', async () => {
+      const { entities } = getServices();
+      const name = `sdkmissing${generateRandomString(8).toLowerCase()}`;
+
+      await expect(entities.getByName(name)).rejects.toSatisfy(isNotFoundError);
+    });
   });
 
   describe('updateById', () => {
