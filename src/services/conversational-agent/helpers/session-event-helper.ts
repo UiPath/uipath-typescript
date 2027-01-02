@@ -41,6 +41,7 @@ import type { SessionStream } from '@/models/conversational-agent';
 import type { ConversationEventHelperManager, ConversationEventHelperManagerImpl } from './conversation-event-helper-manager';
 import type { ExchangeEventHelper } from './exchange-event-helper';
 import { ExchangeEventHelperImpl } from './exchange-event-helper';
+import { getLocalRobotHooks } from './local-robot-hooks';
 
 /**
  * Helper for managing conversation session events. Handles conversation lifecycle including exchanges, input streams,
@@ -127,6 +128,8 @@ export abstract class SessionEventHelper extends ConversationEventHelperBase<
    */
   public sendSessionEnd(endSession: SessionEndEvent = {}) {
     this.assertNotEnded();
+    // Before the session end, so the server still records the cancelled local robot tool calls.
+    getLocalRobotHooks(this)?.sessionEnding();
     this.setEnded();
     this.emit({ endSession });
     this.delete();
@@ -152,8 +155,10 @@ export abstract class SessionEventHelper extends ConversationEventHelperBase<
 
     const [ args, cb ] = typeof argsOrCb === 'function' ? [ {}, argsOrCb ] : [ argsOrCb ?? {}, maybeCb ];
 
-    const { exchangeId: providedId, properties, ...startExchange } = args;
+    const { exchangeId: providedId, properties, ...options } = args;
     const exchangeId = providedId ?? this.manager.makeId();
+    // The app's own localRobotAvailable, if any, wins over the local robot's.
+    const startExchange = { ...getLocalRobotHooks(this)?.exchangeStartOptions(), ...options };
 
     // shallow copy start event because helper will add timestamp property we don't need to send to the service
     const helper = new ExchangeEventHelperImpl(this, exchangeId, { ...startExchange });
@@ -161,6 +166,7 @@ export abstract class SessionEventHelper extends ConversationEventHelperBase<
     this._exchangeMap.set(exchangeId, helper);
 
     helper.emit({ startExchange });
+    getLocalRobotHooks(this)?.exchangeStarted(helper);
 
     if (cb) {
       return cb(helper).then((endEvent) => helper.sendExchangeEnd(endEvent || {}));

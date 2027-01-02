@@ -124,8 +124,9 @@ import type { ConnectionStatus } from '@/core/websocket';
  * session.onExchangeStart((exchange) => {
  *   exchange.onMessageStart((message) => {
  *     message.onToolCallStart((toolCall) => {
- *       const { isClientSideTool, toolName } = toolCall.startEvent;
- *       if (!isClientSideTool) return;
+ *       const { isClientSideTool, localExecution, toolName } = toolCall.startEvent;
+ *       // Local robot tool calls are run by the session (see below)
+ *       if (!isClientSideTool || localExecution) return;
  *
  *       // 2. Execute when the server signals the tool is ready
  *       toolCall.onExecutingToolCall(async (event) => {
@@ -148,6 +149,26 @@ import type { ConnectionStatus } from '@/core/websocket';
  *
  *   exchange.sendMessageWithContentPart({ data: 'What is the weather near me?' });
  * });
+ * ```
+ *
+ * ## Local robot tool calls
+ *
+ * Agents with `hasLocalRobotTools: true` (from `getById()`) can run process tools on the user's
+ * own robot (UiPath Assistant) instead of a server robot. In a browser, pass that flag to
+ * `startSession` and the SDK handles it with the usual session calls:
+ * - `session.startExchange()` tells the agent whether Assistant is running.
+ * - The session runs each local robot tool call (its start event has `localExecution`) and ends
+ *   it with the result. If the process can't start locally, the agent runs it on the server.
+ * - `exchange.sendExchangeEnd()` and ending the session cancel open local robot tool calls.
+ * - `onToolCallEnd` handlers receive those ends, even without `echo: true`. An end with
+ *   `localExecutionUnavailable: true` means the agent is running the process on the server instead.
+ *
+ * If your app handles client-side tools itself, skip tool calls that have `localExecution`.
+ * Assistant must be running, and a Content-Security-Policy `connect-src` must allow
+ * `http://localhost:*`. See the `localRobot` option for details.
+ *
+ * ```typescript
+ * const session = conversation.startSession({ localRobot: agent.hasLocalRobotTools });
  * ```
  *
  * ## App-scoped authentication (anonymous, sign-in-free chat)

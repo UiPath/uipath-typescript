@@ -64,4 +64,6 @@ export interface RawAgentGetResponse {
 export interface RawAgentGetByIdResponse extends RawAgentGetResponse {
   /** Agent appearance configuration */
   appearance?: AgentAppearance;
+  /** True when at least one of the agent's tools may run on the user's local robot (UiPath Assistant). */
+  hasLocalRobotTools?: boolean;
 }

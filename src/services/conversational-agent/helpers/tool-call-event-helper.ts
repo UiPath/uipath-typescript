@@ -10,6 +10,7 @@ import type {
 
 import { ConversationEventHelperBase } from './conversation-event-helper-base';
 import {
+  ConversationEventInvalidOperationError,
   ConversationEventValidationError,
   type ErrorEndEventOptions,
   type ErrorStartEventOptions,
@@ -19,6 +20,7 @@ import {
 } from './conversation-event-helper-common';
 import type { ToolCallStream } from '@/models/conversational-agent';
 import type { MessageEventHelper, MessageEventHelperImpl } from './message-event-helper';
+import { getLocalRobotHooks } from './local-robot-hooks';
 
 /**
  * Helper for managing tool call events within a message.
@@ -80,9 +82,25 @@ export abstract class ToolCallEventHelper extends ConversationEventHelperBase<
    */
   public sendToolCallEnd(endToolCall: ToolCallEndEvent = {}) {
     this.assertNotEnded();
+    const session = this.getSession();
+    const localRobot = getLocalRobotHooks(session);
+    // The local robot sends the end with the process's real result; an app's end would replace it.
+    if (localRobot?.runsToolCall(this) && !localRobot.isLocalRobotEnd(this)) {
+      throw new ConversationEventInvalidOperationError(
+        `${this.toString()} is run by the local robot, which ends it. Skip tool calls that have localExecution.`
+      );
+    }
     this.setEnded();
     this.emit({ endToolCall });
-    this.delete();
+    try {
+      // The local robot sends this end for the app, so the app's handlers get it too; an echo session already did.
+      if (!session.echo && localRobot?.isLocalRobotEnd(this)) {
+        // A copy: a handler may unsubscribe itself, which would skip the next one.
+        this._endHandlers.slice().forEach(cb => cb(endToolCall));
+      }
+    } finally {
+      this.delete();
+    }
   }
 
   /**

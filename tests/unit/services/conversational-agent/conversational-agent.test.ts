@@ -292,6 +292,28 @@ describe('ConversationalAgentService Unit Tests', () => {
       );
     });
 
+    it('should return hasLocalRobotTools from the response, which startSession({ localRobot }) takes', async () => {
+      mockApiClient.get.mockResolvedValue(createMockRawAgentById({ hasLocalRobotTools: true }));
+
+      const result = await conversationalAgent.getById(
+        CONVERSATIONAL_AGENT_TEST_CONSTANTS.AGENT_ID,
+        TEST_CONSTANTS.FOLDER_ID
+      );
+
+      expect(result.hasLocalRobotTools).toBe(true);
+    });
+
+    it('should leave hasLocalRobotTools undefined when the response omits it', async () => {
+      mockApiClient.get.mockResolvedValue(createMockRawAgentById());
+
+      const result = await conversationalAgent.getById(
+        CONVERSATIONAL_AGENT_TEST_CONSTANTS.AGENT_ID,
+        TEST_CONSTANTS.FOLDER_ID
+      );
+
+      expect(result.hasLocalRobotTools).toBeUndefined();
+    });
+
     it('should include processType for a Flow release', async () => {
       const mockAgent = createMockRawAgentById({
         processType: CONVERSATIONAL_AGENT_TEST_CONSTANTS.FLOW_PROCESS_TYPE,

@@ -37,6 +37,27 @@ export interface ConversationSessionOptions {
   logLevel?: LogLevel;
 
   /**
+   * Runs the agent's process tools on the user's local robot (UiPath Assistant) in this browser. Pass the agent's
+   * `hasLocalRobotTools` flag from `conversationalAgent.getById()`; otherwise, or outside a browser, it does nothing.
+   *
+   * The session tells the agent at each exchange start whether Assistant is running, runs the local robot tool calls
+   * (those with `localExecution`) and ends them, and cancels them when the exchange or session ends. `onToolCallEnd`
+   * handlers receive these ends; one with `localExecutionUnavailable: true` means the agent is running the process on
+   * the server instead. Skip `localExecution` calls in your own client-side tool handlers.
+   *
+   * Needs Assistant running on the user's machine, and `http://localhost:*` in your Content-Security-Policy
+   * `connect-src` if you set one. Otherwise tools run on the server.
+   *
+   * @example
+   * ```typescript
+   * const agent = await conversationalAgent.getById(<agentId>, <folderId>);
+   * const conversation = await agent.conversations.create();
+   * const session = conversation.startSession({ localRobot: agent.hasLocalRobotTools });
+   * ```
+   */
+  localRobot?: boolean;
+
+  /**
    * Optional capabilities of this client to advertise to the service when starting the session.
    * Generally not needed unless the client is accessing more advanced features.
    */

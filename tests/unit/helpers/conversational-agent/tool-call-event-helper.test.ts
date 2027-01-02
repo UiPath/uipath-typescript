@@ -10,6 +10,8 @@ import {
   ConversationEventValidationError,
 } from '@/services/conversational-agent/helpers/conversation-event-helper-common';
 import { MessageRole } from '@/models/conversational-agent/conversations/types/common.types';
+import { LocalRobotUnavailableReason } from '@/models/conversational-agent/conversations/types/events/protocol.types';
+import { LOCAL_ROBOT_UNAVAILABLE_CODE } from '@/models/conversational-agent/conversations/conversations.constants';
 
 // ===== TEST CONSTANTS =====
 const CONVERSATION_ID = 'test-conv-id';
@@ -134,6 +136,27 @@ describe('ToolCallEventHelper', () => {
                 toolCallId: TOOL_CALL_ID,
                 endToolCall: {},
               }),
+            }),
+          }),
+        })
+      );
+    });
+
+    it('should send localExecutionUnavailable on the endToolCall event', () => {
+      const { emitSpy, toolCall } = createToolCall();
+      const endEvent = {
+        output: { code: LOCAL_ROBOT_UNAVAILABLE_CODE, reason: LocalRobotUnavailableReason.RobotUnavailable },
+        isError: true,
+        localExecutionUnavailable: true,
+      };
+
+      toolCall.sendToolCallEnd(endEvent);
+
+      expect(emitSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          exchange: expect.objectContaining({
+            message: expect.objectContaining({
+              toolCall: expect.objectContaining({ toolCallId: TOOL_CALL_ID, endToolCall: endEvent }),
             }),
           }),
         })

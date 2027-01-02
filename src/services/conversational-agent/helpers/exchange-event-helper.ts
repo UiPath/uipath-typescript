@@ -27,6 +27,7 @@ import type { MessageEventHelper } from './message-event-helper';
 import { MessageEventHelperImpl } from './message-event-helper';
 import type { ExchangeStream } from '@/models/conversational-agent';
 import type { SessionEventHelper, SessionEventHelperImpl } from './session-event-helper';
+import { getLocalRobotHooks } from './local-robot-hooks';
 
 /**
  * Helper for managing exchange events within a conversation.
@@ -147,6 +148,8 @@ export abstract class ExchangeEventHelper extends ConversationEventHelperBase<
    */
   public sendExchangeEnd(endExchange: ExchangeEndEvent = {}) {
     this.assertNotEnded();
+    // The server ignores events for an ended exchange, so open local robot tool calls end first.
+    getLocalRobotHooks(this.session)?.exchangeEnding(this);
     this.setEnded();
     this.emit({ endExchange });
     // Remove locally so late events for this exchange (e.g. chunks still in flight after a stop) are dropped.
