@@ -1,0 +1,37 @@
+{
+    "inputs": {
+        "type": "object",
+        "properties": {
+            "contentValidationData": {
+                "type": "ContentValidationData",
+                "required": true,
+                "description": "Handed over by the Document Understanding workflow. Locates the document, its taxonomy and its extraction results in the storage bucket."
+            }
+        }
+    },
+    "outputs": {
+        "type": "object",
+        "properties": {
+            "reasoning": {
+                "type": "object",
+                "required": false,
+                "description": "Why the reviewer submitted or reported an exception, and why each corrected field changed (from its Validator Notes)."
+            }
+        }
+    },
+    "inOuts": {
+        "type": "object",
+        "properties": {}
+    },
+    "outcomes": {
+        "type": "object",
+        "properties": {
+            "Submit": {
+                "type": "string"
+            },
+            "ReportException": {
+                "type": "string"
+            }
+        }
+    }
+}
